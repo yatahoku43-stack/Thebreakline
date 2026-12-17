@@ -4,7 +4,7 @@
 
 ## 遊ぶ
 
-▶ [ここから遊ぶ](YOUR_GAS_URL)
+▶ [ここから遊ぶ](https://script.google.com/macros/s/AKfycbzb22heNQWHnC6SHVIcag2jUtEViRWzz677JoJy5bGPSXmzYZqUqhZtA8gZkD8_8CKA/exec)
 
 操作・モード・武器・ルールは、ゲーム内のロビーにある「ガイドライン」にまとめてある。
 
