@@ -1258,12 +1258,14 @@ function updatePlayerWalkAnimation(mesh, movedDist, delta, airState) {
     unposeOrbitalArms(mesh);
     unposeTrowelArms(mesh);
     unposeReactArms(mesh);
+    unposeActArms(mesh);
     updatePlayerBodyPose(mesh, movedDist, delta, airState);
     poseDaggerArms(mesh, delta);
     poseGunbladeArms(mesh, delta);
     poseOrbitalArms(mesh);
     poseTrowelArms(mesh);
     poseReactArms(mesh, delta);
+    poseActArms(mesh, delta);
     poseLanceArms(mesh, delta);
 
     finalizeHeldGunPose(mesh);
@@ -8657,10 +8659,12 @@ function updateLobbyDrinkVisual() {
     if (!D.item || !D.mesh) return;
     if (gameMode !== 'lobby' || pvp.isDown) { D.mesh.visible = false; return; }
     D.mesh.visible = true;
+    if (state.thirdPerson && D.tossP < 0) { D.mesh.visible = false; return; }
     const s = D.sipT >= 0 ? Math.sin(Math.min(1, D.sipT / LOBBY_SIP_SEC) * Math.PI) : 0;
     const k = s * s * (3 - 2 * s);
     let tilt = k * 1.5;
     if (!state.thirdPerson) {
+        D.mesh.scale.setScalar(1.25);
         _ldR.set(1, 0, 0).applyQuaternion(camera.quaternion);
         _ldU.set(0, 1, 0).applyQuaternion(camera.quaternion);
         _ldF.set(0, 0, -1).applyQuaternion(camera.quaternion);
@@ -9079,6 +9083,7 @@ function cigStartTake() {
 function cigDropButt(ash) {
     const S = cigSt;
     if (!S.cigMesh) return;
+    S.cigMesh.visible = true;
     if (ash) {
         const m = S.cigMesh, dn = new THREE.Vector3((Math.random() - 0.5) * 0.3, -1, (Math.random() - 0.5) * 0.3).normalize();
         cigUpdateCigParts(m, S.burn, false, 0);
@@ -9305,7 +9310,7 @@ function cigQuatFrom(out, n, up) {
 function cigSmokeInit() {
     const S = cigSt;
     if (S.smoke.length) return;
-    for (let i = 0; i < 48; i++) {
+    for (let i = 0; i < 96; i++) {
         const sp = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xe4e4e4, alphaMap: cigSmokeTex(), transparent: true, depthWrite: false, opacity: 0 }));
         sp.visible = false; sp.renderOrder = 4; cigFinishMesh(sp); lobbyGroup.add(sp);
         S.smoke.push({ sp: sp, v: new THREE.Vector3(), t: 0, life: 1, size: 0.05, alpha: 0.3, on: false });
@@ -9356,6 +9361,9 @@ function updateCigaretteVisual(delta) {
     if (S.cigMesh) S.cigMesh.visible = show;
     if (S.lighter) S.lighter.visible = show && S.phase === 'light';
     if (!show || !S.brand) return;
+    // 三人称は体のモーション側(updateActProps)で手に持たせる
+    if (state.thirdPerson) { if (S.packMesh) S.packMesh.visible = false; if (S.cigMesh) S.cigMesh.visible = false; if (S.lighter) S.lighter.visible = false; return; }
+    if (S.cigMesh) S.cigMesh.scale.setScalar(CIG_SCALE);
 
     const fp = !state.thirdPerson, P = fp ? CIG_POSE.fp : CIG_POSE.tp;
     if (fp) {
@@ -9428,6 +9436,330 @@ function updateCigaretteVisual(delta) {
         }
     }
 }
+
+// たばこ・飲み物の体モーション(三人称の自分と他プレイヤー)
+// 状態はロビーの位置パケットの a に詰めて送る
+//   bit0-2 たばこ段階(1取り出す 2火をつける 3持つ 4吸う) / bit3-5 燃え具合 / bit6-9 飲み物(番号+1) / bit10 空 / bit11 飲んでる / bit12-14 銘柄(番号+1)
+var ACT_READY = false;
+var ACT_POSE = {
+    low: [-0.3, 0.25, -1.7, 0],
+    chest: [-1.0, 0.35, -1.3, 0],
+    mouth: [-1.35, 0.33, -1.2, 0],
+    dLow: [-0.35, 0.22, -1.5, 0],
+    sip: [-1.45, 0.4, -0.9, 0]
+};
+var ACT_SC = { cig: 2.6, pack: 2.2, lighter: 2.6, drink: 2.0 };
+var ACT_PH = { take: 1, light: 2, hold: 3, puff: 4 };
+var actOwners = new Set();
+var actFlights = [];
+var _acV = new THREE.Vector3(), _acF = new THREE.Vector3(), _acR = new THREE.Vector3(), _acU = new THREE.Vector3(0, 1, 0), _acO = new THREE.Vector3();
+var _acH = new THREE.Vector3(), _acM = new THREE.Vector3(), _acP = new THREE.Vector3(), _acD = new THREE.Vector3(), _acT = new THREE.Vector3(), _acX = new THREE.Vector3();
+var _acQ = new THREE.Quaternion(), _acY0 = new THREE.Vector3(0, 1, 0);
+
+function localActCode() {
+    if (gameMode !== 'lobby' || pvp.isDown) return 0;
+    let a = 0;
+    const S = cigSt, ph = ACT_PH[S.phase] || 0;
+    if (S.brand && ph && !cigPen.active && !cigBanActive) {
+        a |= ph | (Math.round(cigClamp(S.burn, 0, 1) * 7) << 3);
+        const bi = CIG_BRANDS.indexOf(S.brand);
+        if (bi >= 0) a |= (bi + 1) << 12;
+    }
+    const D = lobbyDrink;
+    if (D.item) {
+        const di = LOBBY_VEND_MENU.indexOf(D.item);
+        if (di >= 0) {
+            a |= (di + 1) << 6;
+            if (D.empty) a |= 1 << 10;
+            if (D.sipT >= 0) a |= 1 << 11;
+        }
+    }
+    return a;
+}
+
+function actSipK(t) {
+    if (t < 0) return 0;
+    const s = Math.sin(Math.min(1, t / LOBBY_SIP_SEC) * Math.PI);
+    return s * s * (3 - 2 * s);
+}
+
+// 毎フレームの状態(自分は今の値をそのまま、他人はパケットから組み立てて時間を進める)
+function actTick(mesh, delta) {
+    const d = mesh.userData;
+    const A = d.act || (d.act = { ph: 0, phT: 0, burn: 0, lit: false, glow: 0.3, mouth: 0, brand: 0, di: 0, empty: false, sipT: -1, sipBit: false, toss: false, cigHand: 0, drinkHand: -1 });
+    if (mesh === player) {
+        const S = cigSt, D = lobbyDrink;
+        const ok = gameMode === 'lobby' && !pvp.isDown && !cigPen.active && !cigBanActive;
+        A.ph = (ok && S.brand) ? (ACT_PH[S.phase] || 0) : 0;
+        A.phT = S.t; A.burn = S.burn; A.lit = S.lit; A.glow = S.glow; A.mouth = S.mouthK;
+        A.brand = S.brand ? CIG_BRANDS.indexOf(S.brand) + 1 : 0;
+        A.di = (gameMode === 'lobby' && !pvp.isDown && D.item) ? LOBBY_VEND_MENU.indexOf(D.item) + 1 : 0;
+        A.empty = !!D.empty; A.sipT = D.sipT; A.toss = D.tossP >= 0;
+    } else {
+        const e = findRemoteEntryByMesh(mesh);
+        const code = (e && !e.tvData && e.remoteGameMode === 'lobby' && gameMode === 'lobby' && !e.isDown) ? (e.act | 0) : 0;
+        const ph = code & 7;
+        if (ph !== A.ph) { A.ph = ph; A.phT = 0; }
+        else A.phT += delta;
+        A.burn = ((code >> 3) & 7) / 7;
+        A.brand = (code >> 12) & 7;
+        A.lit = ph >= 3 || (ph === 2 && A.phT >= 0.95);
+        A.glow += ((ph === 4 ? 1 : 0.3) - A.glow) * Math.min(1, delta * 6);
+        A.mouth += (((ph === 1 || ph === 2 || ph === 4) ? 1 : 0) - A.mouth) * Math.min(1, delta * 7);
+        A.di = (code >> 6) & 15;
+        if (A.di > LOBBY_VEND_MENU.length) A.di = 0;
+        A.empty = !!((code >> 10) & 1);
+        const sipBit = !!((code >> 11) & 1);
+        if (sipBit && !A.sipBit && A.sipT < 0) A.sipT = 0;
+        A.sipBit = sipBit;
+        if (A.sipT >= 0) { A.sipT += delta; if (A.sipT >= LOBBY_SIP_SEC) A.sipT = -1; }
+        if (!A.di) A.sipT = -1;
+        A.toss = false;
+    }
+    const offIdx = 1 - weaponHandIndex(d.heldGun), mainIdx = 1 - offIdx;
+    A.cigHand = offIdx;
+    A.drinkHand = A.ph > 0 ? (d.heldGun ? -1 : mainIdx) : offIdx;
+    return A;
+}
+
+function actCigPose(A) {
+    const P = ACT_POSE;
+    if (A.ph === 1) {
+        if (A.phT < 0.5) return P.chest;
+        return cigLerpA(P.chest, P.mouth, cigEase(cigClamp((A.phT - 0.5) / 0.5, 0, 1))).concat([0]);
+    }
+    if (A.ph === 2) return P.mouth;
+    return cigLerpA(P.low, P.mouth, cigClamp(A.mouth, 0, 1)).concat([0]);
+}
+
+function unposeActArms(mesh) {
+    const d = mesh.userData, o = d.actArmOfs;
+    if (!o) return;
+    for (let i = 0; i < 2; i++) {
+        const v = o[i];
+        d.armPivots[i].rotation.x -= v[0]; d.armPivots[i].rotation.y -= v[1];
+        d.armElbows[i].rotation.x -= v[2]; d.armWrists[i].rotation.x -= v[3];
+        v[0] = v[1] = v[2] = v[3] = 0;
+    }
+}
+function poseActArms(mesh, delta) {
+    if (!ACT_READY) return;
+    const d = mesh.userData;
+    if (!d.armPivots || !d.gunAttachPoints) return;
+    const A = actTick(mesh, delta);
+    const o = d.actArmOfs || (d.actArmOfs = [[0, 0, 0, 0], [0, 0, 0, 0]]);
+    const hw = d.actHW || (d.actHW = [0, 0]), last = d.actTgt || (d.actTgt = [null, null]);
+    const fp = mesh === player && !state.thirdPerson;
+    const tg = [null, null];
+    if (!fp) {
+        if (A.ph > 0) tg[A.cigHand] = actCigPose(A);
+        if (A.di > 0 && A.drinkHand >= 0 && !A.toss && !tg[A.drinkHand]) {
+            const k = actSipK(A.sipT);
+            tg[A.drinkHand] = cigLerpA(ACT_POSE.dLow, ACT_POSE.sip, k).concat([0]);
+        }
+    }
+    const rw = 1 - Math.max(0, Math.min(1, d.reactW || 0));
+    for (let i = 0; i < 2; i++) {
+        hw[i] = Math.max(0, Math.min(1, hw[i] + (tg[i] ? 6 : -4) * delta));
+        if (tg[i]) { const t = tg[i]; last[i] = [t[0], i === HAND_IDX_RIGHT ? t[1] : -t[1], t[2], t[3] || 0]; }
+        if (hw[i] <= 0.001 || !last[i]) continue;
+        const T = last[i], ww = hw[i] * hw[i] * (3 - 2 * hw[i]) * rw, v = o[i];
+        const piv = d.armPivots[i], elb = d.armElbows[i], wr = d.armWrists[i];
+        v[0] = (T[0] - piv.rotation.x) * ww; v[1] = (T[1] - piv.rotation.y) * ww;
+        v[2] = (T[2] - elb.rotation.x) * ww; v[3] = (T[3] - wr.rotation.x) * ww;
+        piv.rotation.x += v[0]; piv.rotation.y += v[1]; elb.rotation.x += v[2]; wr.rotation.x += v[3];
+    }
+}
+
+function actRemoveProp(P, key) {
+    if (P[key]) { if (P[key].parent) P[key].parent.remove(P[key]); P[key] = null; }
+}
+function actClearProps(mesh) {
+    const P = mesh.userData.actProps;
+    if (!P) return;
+    actRemoveProp(P, 'cig'); actRemoveProp(P, 'pack'); actRemoveProp(P, 'lighter'); actRemoveProp(P, 'drink');
+    P.packBrand = 0; P.drinkId = 0; P.prevPh = 0; P.prevDi = 0; P.prevEmpty = false;
+}
+function actHideProps(P) {
+    if (P.cig) P.cig.visible = false; if (P.pack) P.pack.visible = false;
+    if (P.lighter) P.lighter.visible = false; if (P.drink) P.drink.visible = false;
+}
+
+// 口の位置(手の側に少し寄せる)
+function actMouthPoint(d, hand, z, out) {
+    return d.head.localToWorld(out.set(hand === HAND_IDX_RIGHT ? -0.06 : 0.06, -0.13, z));
+}
+
+function actPropsFor(mesh, show, delta, isLocal) {
+    const d = mesh.userData;
+    if (!d || !d.gunAttachPoints || !d.head) return;
+    const P = d.actProps || (d.actProps = { cig: null, pack: null, packBrand: 0, lighter: null, drink: null, drinkId: 0, prevPh: 0, prevDi: 0, prevEmpty: false, wisp: 0, puffT: 0, exNext: 1.4, exLeft: 0, exAcc: 0 });
+    const A = d.act;
+    actOwners.add(mesh);
+    if (!show || !A) { actHideProps(P); P.prevPh = 0; P.prevDi = 0; P.prevEmpty = false; P.exLeft = 0; return; }
+    mesh.updateMatrixWorld(true);
+    mesh.getWorldQuaternion(_acQ);
+    _acF.set(0, 0, 1).applyQuaternion(_acQ); _acF.y = 0;
+    if (_acF.lengthSq() < 1e-6) _acF.set(0, 0, 1); _acF.normalize();
+    _acR.set(-_acF.z, 0, _acF.x);
+
+    // たばこ
+    if (!isLocal && P.prevPh >= 2 && A.ph === 0 && P.cig) {
+        cigSt.butts.push({ mesh: P.cig, vy: 0.5, t: 0 });
+        P.cig = null;
+    }
+    if (A.ph > 0) {
+        const hi = A.cigHand, out = hi === HAND_IDX_RIGHT ? 1 : -1;
+        _acO.copy(_acR).multiplyScalar(out);
+        d.gunAttachPoints[hi].getWorldPosition(_acH);
+        if (!P.cig) { P.cig = cigBuildCigMesh(); P.cig.scale.setScalar(ACT_SC.cig); lobbyGroup.add(P.cig); }
+        const t = A.phT;
+        // 箱
+        const packOn = A.ph === 1 && t < 0.55 && A.brand > 0;
+        if (packOn) {
+            if (!P.pack || P.packBrand !== A.brand) {
+                actRemoveProp(P, 'pack');
+                const b = CIG_BRANDS[A.brand - 1];
+                if (b) { P.pack = cigBuildPackMesh(b); P.pack.scale.setScalar(ACT_SC.pack); lobbyGroup.add(P.pack); P.packBrand = A.brand; }
+            }
+            if (P.pack) {
+                P.pack.visible = true;
+                P.pack.position.copy(_acH).addScaledVector(_acU, 0.06).addScaledVector(_acF, 0.03);
+                P.pack.quaternion.copy(_acQ);
+            }
+        } else if (P.pack) P.pack.visible = false;
+
+        let cigVis = true;
+        if (A.ph === 1 && t < 0.5) {
+            const s = cigEase(cigClamp((t - 0.12) / 0.36, 0, 1));
+            cigVis = t >= 0.12;
+            _acP.copy(_acH).addScaledVector(_acU, 0.06 - 0.09 + 0.17 * s).addScaledVector(_acF, 0.03);
+            _acD.copy(_acU);
+        } else {
+            const m = A.ph === 1 ? cigEase(cigClamp((t - 0.5) / 0.5, 0, 1)) : (A.ph === 2 ? 1 : cigClamp(A.mouth, 0, 1));
+            _acP.copy(_acH).addScaledVector(_acF, 0.05).addScaledVector(_acU, 0.03);
+            _acD.copy(_acF).multiplyScalar(0.75).addScaledVector(_acU, 0.55).addScaledVector(_acO, -0.25).normalize();
+            actMouthPoint(d, hi, 0.45, _acM);
+            _acT.copy(_acF).addScaledVector(_acU, -0.12).addScaledVector(_acO, 0.3).normalize();
+            _acP.lerp(_acM, m); _acD.lerp(_acT, m).normalize();
+        }
+        P.cig.visible = cigVis;
+        P.cig.position.copy(_acP);
+        P.cig.quaternion.setFromUnitVectors(_acY0, _acD);
+        const tipY = cigUpdateCigParts(P.cig, A.burn, A.lit, A.glow);
+        _acX.copy(_acP).addScaledVector(_acD, tipY * ACT_SC.cig);
+
+        // ライター
+        if (A.ph === 2) {
+            if (!P.lighter) { P.lighter = cigBuildLighter(); P.lighter.scale.setScalar(ACT_SC.lighter); lobbyGroup.add(P.lighter); }
+            const kin = cigEase(cigClamp(t / 0.45, 0, 1)), kout = cigEase(cigClamp((t - 1.35) / 0.45, 0, 1)), k = kin * (1 - kout);
+            _acT.copy(_acM).addScaledVector(_acF, 0.2).addScaledVector(_acU, -0.4).addScaledVector(_acO, -0.15);
+            P.lighter.visible = k > 0.02;
+            P.lighter.position.copy(_acT).lerp(_acV.copy(_acX).addScaledVector(_acU, -0.015), k);
+            P.lighter.quaternion.copy(_acQ);
+            const fl = P.lighter.userData.flame;
+            fl.visible = t >= 0.45 && t < 1.3;
+            if (fl.visible) { const f = 1 + 0.12 * Math.sin(performance.now() * 0.05) + 0.1 * Math.random(); fl.scale.set(1 + 0.1 * Math.random(), f, 1); }
+        } else if (P.lighter) P.lighter.visible = false;
+
+        // 煙
+        const near = camera.position.distanceToSquared(_acX) < 30 * 30;
+        if (A.lit && cigVis && near) {
+            P.wisp -= delta;
+            if (P.wisp <= 0) { P.wisp = A.ph === 4 ? 0.22 : 0.13; cigEmit(_acX, (Math.random() - 0.5) * 0.02, 0.1 + Math.random() * 0.05, (Math.random() - 0.5) * 0.02, 0.04, 1.8, 0.22); }
+        }
+        if (A.ph === 4) {
+            P.puffT += delta;
+            if (P.puffT >= P.exNext) { P.exNext = P.puffT + 3.0; P.exLeft = 1.0; if (isLocal) cigSfx('exhale'); }
+        } else { P.puffT = 0; P.exNext = 1.4; }
+        if (P.exLeft > 0) {
+            P.exLeft -= delta; P.exAcc += delta;
+            actMouthPoint(d, hi, 0.5, _acM);
+            while (P.exAcc > 0.05) {
+                P.exAcc -= 0.05;
+                if (near) cigEmit(_acM, _acF.x * (0.5 + Math.random() * 0.2) + _acR.x * (Math.random() - 0.5) * 0.12, 0.1 + Math.random() * 0.08, _acF.z * (0.5 + Math.random() * 0.2) + _acR.z * (Math.random() - 0.5) * 0.12, 0.09, 2.2, 0.34);
+            }
+        } else P.exAcc = 0;
+
+        // 自分の手元のたばこ(吸い殻を落とす処理用)を体の位置に合わせておく
+        if (isLocal && cigSt.cigMesh) {
+            cigSt.cigMesh.position.copy(P.cig.position); cigSt.cigMesh.quaternion.copy(P.cig.quaternion);
+            cigSt.cigMesh.scale.setScalar(ACT_SC.cig);
+            cigUpdateCigParts(cigSt.cigMesh, A.burn, A.lit, A.glow);
+        }
+    } else {
+        if (P.cig) { if (isLocal) actRemoveProp(P, 'cig'); else P.cig.visible = false; }
+        if (P.pack) P.pack.visible = false;
+        if (P.lighter) P.lighter.visible = false;
+        P.exLeft = 0; P.puffT = 0; P.exNext = 1.4;
+    }
+    P.prevPh = A.ph;
+
+    // 飲み物
+    if (!isLocal && P.prevDi > 0 && A.di === 0 && P.drink) {
+        let best = null, bd = 3.0;
+        for (const b of lobbyBins) { const dd = Math.hypot(b.x - mesh.position.x, b.z - mesh.position.z); if (dd < bd) { bd = dd; best = b; } }
+        if (best && P.prevEmpty) {
+            actFlights.push({ mesh: P.drink, from: P.drink.position.clone(), to: new THREE.Vector3(best.x, 0.95, best.z), t: 0 });
+            P.drink = null; P.drinkId = 0;
+        } else actRemoveProp(P, 'drink');
+    }
+    if (A.di > 0 && A.drinkHand >= 0 && !A.toss) {
+        if (!P.drink || P.drinkId !== A.di) {
+            actRemoveProp(P, 'drink');
+            const it = LOBBY_VEND_MENU[A.di - 1];
+            if (it) { P.drink = lobbyDrinkBuildMesh(it); P.drink.scale.setScalar(ACT_SC.drink); lobbyGroup.add(P.drink); P.drinkId = A.di; }
+        }
+        if (P.drink) {
+            const hi = A.drinkHand, H = (P.drink.userData.h || 0.18) * ACT_SC.drink;
+            d.gunAttachPoints[hi].getWorldPosition(_acH);
+            const k = actSipK(A.sipT), tilt = k * 1.45;
+            _acP.copy(_acH).addScaledVector(_acU, H * 0.28).addScaledVector(_acF, 0.02);
+            _acD.copy(_acU).multiplyScalar(Math.cos(tilt)).addScaledVector(_acF, -Math.sin(tilt)).normalize();
+            actMouthPoint(d, hi, 0.47, _acM).addScaledVector(_acF, 0.03).addScaledVector(_acD, -H * 0.5);
+            _acP.lerp(_acM, k);
+            P.drink.visible = true;
+            P.drink.position.copy(_acP);
+            P.drink.quaternion.setFromUnitVectors(_acY0, _acD);
+            if (isLocal && lobbyDrink.mesh) {
+                lobbyDrink.mesh.position.copy(_acP); lobbyDrink.mesh.quaternion.copy(P.drink.quaternion);
+                lobbyDrink.mesh.scale.setScalar(ACT_SC.drink);
+            }
+        }
+    } else if (P.drink) {
+        if (isLocal) { actRemoveProp(P, 'drink'); P.drinkId = 0; } else P.drink.visible = false;
+    }
+    P.prevDi = A.di; P.prevEmpty = A.empty;
+}
+
+function updateActProps(delta) {
+    if (!ACT_READY) return;
+    const inLobby = gameMode === 'lobby';
+    const alive = new Set();
+    if (player) {
+        alive.add(player);
+        actPropsFor(player, inLobby && state.thirdPerson && !pvp.isDown && !cigPen.active && !cigBanActive, delta, true);
+    }
+    for (const id in remotePlayers) {
+        const e = remotePlayers[id];
+        if (!e || !e.mesh) continue;
+        alive.add(e.mesh);
+        actPropsFor(e.mesh, inLobby && e.mesh.visible && e.remoteGameMode === 'lobby' && !e.isDown, delta, false);
+    }
+    for (const m of actOwners) {
+        if (!alive.has(m)) { actClearProps(m); actOwners.delete(m); }
+    }
+    for (let i = actFlights.length - 1; i >= 0; i--) {
+        const f = actFlights[i];
+        f.t += delta / LOBBY_TOSS_SEC;
+        const t = Math.min(1, f.t), e = t * t * (3 - 2 * t);
+        f.mesh.position.copy(f.from).lerp(f.to, e); f.mesh.position.y += Math.sin(t * Math.PI) * 0.35;
+        f.mesh.rotation.x += delta * 6;
+        f.mesh.visible = inLobby;
+        if (f.t >= 1 || !inLobby) { if (f.mesh.parent) f.mesh.parent.remove(f.mesh); actFlights.splice(i, 1); }
+    }
+}
+ACT_READY = true;
 
 setTimeout(function () { try { cigBanInit(); } catch (e) {} }, 0);
 
@@ -38251,18 +38583,21 @@ function sendLocalStateIfDue(delta) {
     s |= encodeMoveAxis(state.moveRight)   << NET_MOVE_SHIFT_R;
 
     const w = encodeWeaponKey((currentHotbarSlot >= 0) ? HOTBAR_ITEMS[currentHotbarSlot] : null);
+    const a = localActCode();
 
     const now = Date.now();
     const unchanged = lastSentPacket
         && lastSentPacket.x === x && lastSentPacket.y === y && lastSentPacket.z === z
-        && lastSentPacket.yaw === yaw && lastSentPacket.s === s && lastSentPacket.w === w;
+        && lastSentPacket.yaw === yaw && lastSentPacket.s === s && lastSentPacket.w === w && lastSentPacket.a === a;
     if (unchanged && (now - lastNetSentAt) < NET_HEARTBEAT_MS) return;
 
     lastNetSentAt = now;
     netSeq = (netSeq + 1) & 0xfff;
-    lastSentPacket = { x, y, z, yaw, s, w };
+    lastSentPacket = { x, y, z, yaw, s, w, a };
 
-    myRoomRef.set({ x, y, z, yaw, s, w, n: netSeq });
+    const pkt = { x, y, z, yaw, s, w, n: netSeq };
+    if (a) pkt.a = a;
+    myRoomRef.set(pkt);
 }
 
 function publishPresenceMeta() {
@@ -38433,6 +38768,7 @@ function updateRemotePlayerTarget(id, data) {
     entry.spawnProt = !!(s & NET_FLAG_SPAWN_PROT);
     entry.frozen = !!(s & NET_FLAG_FROZEN);
     entry.reactKind = (s >> NET_REACT_SHIFT) & 3;
+    entry.act = data.a | 0;
     const lanceSpinNow = !!(s & NET_FLAG_LANCE_SPIN);
     if (lanceSpinNow && !entry.lanceSpin) entry.lanceSpinSince = performance.now();
     entry.lanceSpin = lanceSpinNow;
@@ -50800,6 +51136,7 @@ function animateFrame() {
 
     sendLocalStateIfDue(delta);
     updateRemotePlayers(delta);
+    updateActProps(delta);
     updateDockSun();
     updateStationTrain(delta);
     updateCorpses();
