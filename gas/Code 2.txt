@@ -1,7 +1,7 @@
 // ブレイクライン 配信用(GAS)
 // ゲーム本体は GitHub に置いて jsDelivr から読む。GAS は入口だけ
 
-// GitHubのユーザー名/リポジトリ名に置き換える
+// GitHubのユーザー名
 var BL_REPO = 'yatahoku43-stack/Thebreakline';
 // 更新したら付けたタグに書き換えてデプロイし直す(@main は古いのが配られることがあるので使わない)
 var BL_VERSION = 'v1.0.0';
