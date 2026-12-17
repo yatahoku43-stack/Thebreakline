@@ -8518,7 +8518,7 @@ function lobbyVendOpenUi() {
     if (lobbyVendOpen || gameMode !== 'lobby') return;
     const ui = lobbyDrinkEnsureUi();
     lobbyVendOpen = true;
-    if (document.pointerLockElement) document.exitPointerLock();
+    blExitLock();
     for (const k in keys) keys[k] = false;
     state.moveForward = 0; state.moveRight = 0;
     ui.ov.classList.add('show');
@@ -9038,7 +9038,7 @@ function cigShopOpenUi() {
     if (cigShopOpen || gameMode !== 'lobby') return;
     const ui = cigEnsureUi();
     cigShopOpen = true;
-    if (document.pointerLockElement) document.exitPointerLock();
+    blExitLock();
     for (const k in keys) keys[k] = false;
     state.moveForward = 0; state.moveRight = 0;
     ui.ov.classList.add('show');
@@ -9185,7 +9185,7 @@ function cigBanShow() {
     cigEnsureUi();
     cigBanActive = true;
     for (const k in keys) keys[k] = false;
-    if (document.pointerLockElement) document.exitPointerLock();
+    blExitLock();
     cigSt.banEl.classList.add('show');
     cigBanTick();
     if (!cigBanTimer) cigBanTimer = setInterval(cigBanTick, 250);
@@ -10607,7 +10607,7 @@ function breakBoardOpenUi() {
     if (breakBoardOpen || gameMode !== 'lobby' || !breakBoardOnline()) return;
     const ui = breakBoardEnsureUi();
     breakBoardOpen = true;
-    if (document.pointerLockElement) document.exitPointerLock();
+    blExitLock();
     for (const k in keys) keys[k] = false;
     state.moveForward = 0; state.moveRight = 0;
     ui.status.textContent = '';
@@ -36285,12 +36285,50 @@ function updateSlideCrouchBtnIcon() {
     if (state.isRunning && state.crouching) state.crouching = false;
 }
 
+// マウス固定の代わり(GASなどマウス固定が禁止された枠の中用)
+// 固定できない時はカーソルを消して普通のマウス移動で視点を動かす
+var pointerSoftLock = false;
+var BL_SOFT_ONLY = false;
+var BL_IN_FRAME = (function () { try { return window.self !== window.top; } catch (e) { return true; } })();
+function blIsLocked() {
+    if (pointerSoftLock) return true;
+    try { return !!document.pointerLockElement && document.pointerLockElement === renderer.domElement; } catch (e) { return false; }
+}
+function blSyncLock() { document.dispatchEvent(new Event('pointerlockchange')); }
+function blEnterSoftLock() {
+    if (pointerSoftLock) return;
+    pointerSoftLock = true;
+    renderer.domElement.style.cursor = 'none';
+    blSyncLock();
+}
+function blExitLock() {
+    if (document.pointerLockElement) document.exitPointerLock();
+    if (pointerSoftLock) {
+        pointerSoftLock = false;
+        renderer.domElement.style.cursor = '';
+        blSyncLock();
+    }
+}
+function blRequestLock() {
+    if (BL_SOFT_ONLY) { blEnterSoftLock(); return; }
+    const fail = () => { if (BL_IN_FRAME) { BL_SOFT_ONLY = true; blEnterSoftLock(); } };
+    try {
+        const r = renderer.domElement.requestPointerLock();
+        if (r && typeof r.catch === 'function') r.catch(fail);
+    } catch (e) { fail(); }
+}
+window.addEventListener('keydown', (e) => {
+    if (!pointerSoftLock || e.key !== 'Escape') return;
+    const t = document.activeElement;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+    blExitLock();
+});
 let pointerLocked = false;
 const resumeOverlay = document.getElementById('resume-overlay');
 
 function requestLock() {
     if (isMobileDevice()) return;
-    renderer.domElement.requestPointerLock();
+    blRequestLock();
 }
 
 renderer.domElement.addEventListener('click', () => {
@@ -36298,7 +36336,7 @@ renderer.domElement.addEventListener('click', () => {
 });
 
 renderer.domElement.addEventListener('pointerdown', (e) => {
-    if (e.pointerType === 'mouse' && isMobileDevice() && !pointerLocked) renderer.domElement.requestPointerLock();
+    if (e.pointerType === 'mouse' && isMobileDevice() && !pointerLocked) blRequestLock();
 });
 
 renderer.domElement.addEventListener('mousedown', (e) => {
@@ -36336,13 +36374,14 @@ resumeOverlay.addEventListener('click', () => {
 });
 
 document.addEventListener('pointerlockchange', () => {
-    pointerLocked = document.pointerLockElement === renderer.domElement;
+    pointerLocked = blIsLocked();
     resumeOverlay.style.display = (!pointerLocked && !isMobileDevice() && startOverlay.style.display === 'none')
         ? 'flex' : 'none';
     if (!pointerLocked) { stopAutoFireHold(); stopSickleFireHold(); stopRevolverFanning(); releaseGrenadeCook(); setAdsActive(false); }
 });
 
 document.addEventListener('pointerlockerror', () => {
+    if (BL_IN_FRAME) { BL_SOFT_ONLY = true; blEnterSoftLock(); return; }
     pointerLocked = false;
     if (!isMobileDevice() && startOverlay.style.display === 'none') {
         resumeOverlay.style.display = 'flex';
@@ -36689,7 +36728,7 @@ function openLoadoutScreen() {
     loadoutOverlayEl.classList.add('active');
     setLobbyBgmMuffled(true);
 
-    if (document.pointerLockElement) document.exitPointerLock();
+    blExitLock();
 }
 
 function resetHeldWeaponAfterLoadoutChange() {
@@ -36737,7 +36776,7 @@ function closeLoadoutScreen() {
     if (duel.active) resetHeldWeaponAfterLoadoutChange();
 
     if (!isMobileDevice() && startOverlay.style.display === 'none') {
-        try { renderer.domElement.requestPointerLock(); } catch (e) {}
+        blRequestLock();
     }
 }
 
@@ -36957,7 +36996,7 @@ function finishLoadingAndEnterGame() {
         }
 
         showUpdateInfoIfFirstTime(() => {
-            if (!isMobileDevice()) renderer.domElement.requestPointerLock();
+            if (!isMobileDevice()) blRequestLock();
         });
     }, 900);
 }
@@ -37078,7 +37117,7 @@ function openUpdateInfoOverlay(onClosed) {
     applyUpdateInfoTabFilter(updateInfoActiveTab, false);
     playUpdateInfoTitleAnim();
 
-    if (document.pointerLockElement) document.exitPointerLock();
+    blExitLock();
 }
 function closeUpdateInfoOverlay() {
     if (!updateInfoOverlayEl || !updateInfoOverlayEl.classList.contains('active')) return;
@@ -37090,7 +37129,7 @@ function closeUpdateInfoOverlay() {
         cb();
     } else if (!isMobileDevice() && startOverlay.style.display === 'none') {
 
-        try { renderer.domElement.requestPointerLock(); } catch (e) {}
+        blRequestLock();
     }
 }
 function showUpdateInfoIfFirstTime(onClosed) {
@@ -37178,14 +37217,14 @@ function openSettingsOverlay() {
     syncOfflineSettingUI();
     settingsOverlayEl.classList.add('active');
 
-    if (document.pointerLockElement) document.exitPointerLock();
+    blExitLock();
 }
 function closeSettingsOverlay() {
     if (!settingsOverlayEl || !settingsOverlayEl.classList.contains('active')) return;
     settingsOverlayEl.classList.remove('active');
     if (!isMobileDevice() && startOverlay.style.display === 'none') {
 
-        try { renderer.domElement.requestPointerLock(); } catch (e) {}
+        blRequestLock();
     }
 }
 if (settingsBtnEl) {
@@ -39122,7 +39161,7 @@ function beginDuelRoundCountdown(startAt) {
     duelSpectateTarget = null;
     player.visible = true;
     state.thirdPersonForcedByDeath = false;
-    if (!duel.spectator && !isMobileDevice() && !document.pointerLockElement) renderer.domElement.requestPointerLock();
+    if (!duel.spectator && !isMobileDevice() && !blIsLocked()) blRequestLock();
 
     if (duel.mySpawn && !duel.spectator) {
 
@@ -40507,7 +40546,7 @@ function openFinisherPanel() {
     finUi.open = true;
     renderFinisherPanel();
     finUi.panelEl.classList.add('show');
-    if (document.pointerLockElement) document.exitPointerLock();
+    blExitLock();
 }
 function closeFinisherPanel() {
     if (!finUi.panelEl) return;
@@ -41125,7 +41164,7 @@ function showDuelVictory(iWon, winTeam) {
     if (countdownEl) countdownEl.style.display = 'none';
     const deathOverlay = document.getElementById('duel-death-overlay');
     if (deathOverlay) deathOverlay.style.display = 'none';
-    if (document.pointerLockElement) document.exitPointerLock();
+    blExitLock();
     if (duelSpectateTimer) { clearInterval(duelSpectateTimer); duelSpectateTimer = null; }
     duelSpectateTarget = null;
     duelFreezeMovement = true;
@@ -41658,7 +41697,7 @@ function showDuelVoteOverlay(data) {
     document.getElementById('duel-vote-sub').textContent = '遊びたいマップを選んでください';
     el.style.display = 'flex';
     duelFreezeMovement = true;
-    if (document.pointerLockElement) document.exitPointerLock();
+    blExitLock();
     if (duelVote.uiTimer) clearInterval(duelVote.uiTimer);
     duelVote.uiTimer = setInterval(updateDuelVoteTimerUI, 100);
     updateDuelVoteTimerUI();
@@ -41766,7 +41805,7 @@ function exitDuelToLobby() {
 
     connectToRoom(MAIN_LOBBY_ID);
     setGameMode('lobby');
-    if (!isMobileDevice()) renderer.domElement.requestPointerLock();
+    if (!isMobileDevice()) blRequestLock();
 }
 
 const BOT_ROOM_PREFIX = 'botduel_';
@@ -45686,7 +45725,7 @@ function srvDetachViewer(stopping) {
     updateDuelScoreboard();
     player.visible = true;
     setGameMode('lobby');
-    if (!isMobileDevice() && !stopping) renderer.domElement.requestPointerLock();
+    if (!isMobileDevice() && !stopping) blRequestLock();
 }
 
 function srvEnsureOverlay() {
@@ -45948,7 +45987,7 @@ function showBotPodPanel() {
     botPodState.shown = true; botPodState.countdownAt = 0; botPodState.lastTxt = null;
     renderBotPodPanel();
     el.classList.add('show');
-    if (document.pointerLockElement) document.exitPointerLock();
+    blExitLock();
 }
 window.addEventListener('keydown', (e) => {
     if (e.repeat || e.code !== 'KeyB' || gameMode !== 'lobby' || isChatTyping() || isLoadoutScreenOpen()) return;
@@ -46317,7 +46356,7 @@ for (const ev of ['mousedown', 'touchstart', 'pointerdown']) {
 }
 chatInputEl.addEventListener('focus', () => {
 
-    if (document.pointerLockElement) document.exitPointerLock();
+    blExitLock();
     for (const k in keys) keys[k] = false;
     state.moveForward = 0; state.moveRight = 0;
 });
@@ -51894,7 +51933,7 @@ function setAdminPanelOpen(open) {
     document.body.classList.toggle('admin-panel-open', adminState.open);
     if (adminState.open) {
         renderAdminPanel();
-        if (document.pointerLockElement) document.exitPointerLock();
+        blExitLock();
     }
 }
 function syncAdminPanelVisibility() {
