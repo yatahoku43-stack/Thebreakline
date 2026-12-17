@@ -29,4 +29,4 @@ gas/              Google Apps Script用の入口
 
 ## ライセンス
 
-未定
+追加済み
