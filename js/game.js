@@ -36709,6 +36709,7 @@ document.addEventListener('pointerlockchange', () => {
     pointerLocked = blIsLocked();
     resumeOverlay.style.display = (!pointerLocked && !isMobileDevice() && startOverlay.style.display === 'none')
         ? 'flex' : 'none';
+    document.body.classList.toggle('bl-resume', resumeOverlay.style.display === 'flex');
     if (!pointerLocked) { stopAutoFireHold(); stopSickleFireHold(); stopRevolverFanning(); releaseGrenadeCook(); setAdsActive(false); }
 });
 
@@ -36717,6 +36718,7 @@ document.addEventListener('pointerlockerror', () => {
     pointerLocked = false;
     if (!isMobileDevice() && startOverlay.style.display === 'none') {
         resumeOverlay.style.display = 'flex';
+        document.body.classList.add('bl-resume');
     }
 });
 
@@ -38347,7 +38349,7 @@ function connectToRoom(roomId) {
             if (presenceCount >= 2 && !fullSyncActive) {
 
                 activateFullSync(roomId);
-            } else if (presenceCount < 2 && fullSyncActive) {
+            } else if (presenceCount < 2 && fullSyncActive && !duel.active) {
 
                 deactivateFullSync();
             }
@@ -39753,27 +39755,30 @@ function startDuelSpectateRefresh(killerEntry) {
 }
 
 const duelLeftHandled = {};
+const DUEL_LEFT_CONFIRM_MS = 900;
 function handleDuelParticipantLeft(id) {
     if (!fbDb || !duel.roomId) return;
-    const key = duel.roomId + ':' + id;
+    const roomId = duel.roomId;
+    const key = roomId + ':' + id;
     if (duelLeftHandled[key]) return;
     duelLeftHandled[key] = true;
 
     setTimeout(() => {
-        if (!duel.active || duel.phase === 'matchEnd') return;
+        if (!duel.active || duel.roomId !== roomId || duel.phase === 'matchEnd') return;
+        // 一瞬消えただけならやり直せるように戻す
+        if (remotePlayers[id]) { delete duelLeftHandled[key]; return; }
         const stillHere = Object.keys(remotePlayers).filter((rid) => duel.teams[rid]);
         const enemyStill = stillHere.filter((rid) => !isTeammate(rid));
 
         if (enemyStill.length === 0) { winDuelByOpponentDisconnect(); return; }
 
-        // ホストが落ちても続行
-    }, 1500);
-
-    if (duel.isHost && fbDb) {
-        fbDb.ref('rooms/' + duel.roomId + '/deathReport').push({
-            victim: id, roundStartAt: duel.currentRoundStartAt || 0, ts: Date.now(), left: true
-        });
-    }
+        // ホストが落ちても続行(引き継いだ側がここでホストになってる)
+        if (duel.isHost && fbDb) {
+            fbDb.ref('rooms/' + roomId + '/deathReport').push({
+                victim: id, roundStartAt: duel.currentRoundStartAt || 0, ts: Date.now(), left: true
+            });
+        }
+    }, DUEL_LEFT_CONFIRM_MS);
 }
 
 function winDuelByOpponentDisconnect() {
@@ -39888,6 +39893,12 @@ function updateDuelTimeLimit() {
     el.classList.toggle('low', sec <= 10);
     el.classList.remove('up');
     if (remain <= 0 && duel.isHost && !duel.timeoutFired) { duel.timeoutFired = true; hostResolveDuelTimeout(); }
+}
+
+function clearDuelTimeUp() {
+    duel.timeUp = false; duel.timeoutFired = false;
+    const te = document.getElementById('duel-timer');
+    if (te) { te.style.display = 'none'; te.className = ''; }
 }
 
 function hostResolveDuelTimeout() {
@@ -41496,6 +41507,7 @@ function planDuelResultStage(spawn, towardCenter, camDist, withPartner) {
 function showDuelVictory(iWon, winTeam) {
     hideDuelRespawnScreen();
     hideDuelRoundResult();
+    { const te = document.getElementById('duel-timer'); if (te) { te.style.display = 'none'; te.className = ''; } }
     const countdownEl = document.getElementById('duel-round-countdown');
     if (countdownEl) countdownEl.style.display = 'none';
     const deathOverlay = document.getElementById('duel-death-overlay');
@@ -42109,6 +42121,7 @@ function exitDuelToLobby() {
     despawnAllRemotePlayers();
 
     duel.active = false;
+    clearDuelTimeUp();
 
     if (typeof updateAmmoUI === 'function') updateAmmoUI();
     duel.roomId = null;
@@ -46057,6 +46070,7 @@ function srvDetachViewer(stopping) {
     duel.active = false; duel.spectator = false; duel.roomId = null; duel.opponentId = null; duel.opponentName = '';
     duel.myScore = 0; duel.opponentScore = 0; duel.scores = { A: 0, B: 0, C: 0 }; duel.phase = 'none'; duel.mode = '1v1'; duel.myTeam = 'A'; duel.teams = {}; duel.downed = {}; duel.hostId = null; duel.matchId = null; duel.currentRoundStartAt = 0;
     duelFreezeMovement = false; duelCountdownActive = false;
+    clearDuelTimeUp();
     specRestoreHidden();
     updateDuelScoreboard();
     player.visible = true;
