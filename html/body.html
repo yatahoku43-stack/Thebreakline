@@ -254,7 +254,7 @@ REVEAL 4.0m/2.0s</div>
             <div class="update-item-body">
                 <div class="update-item-genre-label" style="--genre-color:#4fe0ff">操作</div>
                 <div class="update-item-name">Q&amp;A(管理者に質問する)</div>
-                <div class="update-item-desc">「設定」の<b>Q&amp;A</b>から、管理者に質問を送れる。ユーザーネームと質問の文はそのまま管理者に届く。<br>回答が来ると、設定の同じ場所に質問と並んで表示され、画面にも通知が出る。自分の質問と回答は自分と管理者しか見られない。<br>質問は300文字まで、送れるのは30秒に1回まで。パスワードや個人情報は書かないこと。</div>
+                <div class="update-item-desc">ロビーの<b>Q&amp;A</b>ボタンから専用画面を開いて、管理者に質問を送れる。ユーザーネームと質問の文はそのまま管理者に届く。<br>回答が来ると、Q&amp;A画面の「自分の質問」に表示され、画面にも通知が出る。回答が付いた質問は「みんなのQ&amp;A」にも載って、全員が見られる(質問の文とユーザーネームも載る)。回答前の質問は自分と管理者しか見られない。<br>質問は300文字まで、送れるのは30秒に1回まで。パスワードや個人情報は書かないこと。</div>
             </div>
         </div>
         <div class="update-item" data-genre="mode" style="--genre-color:#fdba74">
@@ -371,7 +371,7 @@ REVEAL 4.0m/2.0s</div>
             <div class="update-item-body">
                 <div class="update-item-genre-label" style="--genre-color:#d8b4fe">管理者</div>
                 <div class="update-item-name">管理者について</div>
-                <div class="update-item-desc">管理者はサーバー側に登録された人だけで、ゲームの中から自分でなることはできない。管理者のキャラには胸にバッジが付いている。<br>バッジが無いのにチャットで「管理者です」と言う人は本物ではない。パスワードや個人情報を聞いてくる人がいても答えないこと。<br>管理者は荒らしへの対応(キックなど)や、みんなへのお知らせをする。困ったことや聞きたいことがあったら、設定の「Q&amp;A」から管理者に質問を送れる。</div>
+                <div class="update-item-desc">管理者はサーバー側に登録された人だけで、ゲームの中から自分でなることはできない。管理者のキャラには胸にバッジが付いている。<br>バッジが無いのにチャットで「管理者です」と言う人は本物ではない。パスワードや個人情報を聞いてくる人がいても答えないこと。<br>管理者は荒らしへの対応(キックなど)や、みんなへのお知らせをする。困ったことや聞きたいことがあったら、ロビーの「Q&amp;A」から管理者に質問を送れる。</div>
             </div>
         </div>
         </div>
@@ -480,6 +480,15 @@ REVEAL 4.0m/2.0s</div>
         <span class="update-log-btn-label">ガイドライン</span>
     </div>
 
+    <div id="qa-btn" title="Q&A">
+        <svg class="qa-btn-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M4 5.5 H20 V15.5 H11 L7 19 V15.5 H4 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+            <path d="M9.6 9.2 C9.6 7.9 14.4 7.9 14.4 9.6 C14.4 10.9 12 10.8 12 12.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+            <circle cx="12" cy="13.8" r="0.8" fill="currentColor" stroke="none" />
+        </svg>
+        <span class="qa-btn-label">Q&amp;A</span>
+    </div>
+
     <div id="settings-btn" title="設定">
         <svg class="settings-btn-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
             <circle cx="12" cy="12" r="3.1" fill="none" stroke="currentColor" stroke-width="1.8" />
@@ -517,19 +526,12 @@ REVEAL 4.0m/2.0s</div>
                 <button class="settings-action-btn" id="settings-uid-copy-btn" type="button">コピー</button>
             </div>
         </div>
-        <div class="settings-row settings-row-slider" id="settings-qa-row">
-            <div class="settings-slider-head">
-                <div>
-                    <div class="settings-row-label">Q&amp;A(管理者に質問)</div>
-                    <div class="settings-row-desc">ユーザーネームと質問の文がそのまま管理者に届く。回答はこの下に出て、届いた時は画面にも通知が出る。送れるのは30秒に1回まで。</div>
-                </div>
+        <div class="settings-row" id="settings-qa-row">
+            <div>
+                <div class="settings-row-label">Q&amp;A</div>
+                <div class="settings-row-desc">管理者に質問したり、みんなの質問と回答を見たりできる専用の画面を開く。</div>
             </div>
-            <div class="settings-slider-line">
-                <input type="text" id="settings-qa-input" maxlength="300" placeholder="質問を書く(300文字まで)" aria-label="質問" />
-                <button class="settings-action-btn" id="settings-qa-send-btn" type="button">送る</button>
-            </div>
-            <div id="settings-qa-status"></div>
-            <div id="settings-qa-list"></div>
+            <button class="settings-action-btn" id="settings-qa-open-btn" type="button">開く</button>
         </div>
         <div class="settings-row settings-row-slider">
             <div class="settings-slider-head">
@@ -632,6 +634,27 @@ REVEAL 4.0m/2.0s</div>
             <button class="settings-action-btn" id="settings-hud-layout-btn" type="button">編集する</button>
         </div>
         <button id="settings-close-btn" type="button">閉じる</button>
+    </div>
+</div>
+
+<div id="qa-overlay">
+    <div id="qa-window">
+        <h2>Q&amp;A</h2>
+        <div id="qa-ask">
+            <div class="settings-row-desc">ユーザーネームと質問の文がそのまま管理者に届く。管理者が回答すると、質問と回答が「みんなのQ&amp;A」に載る。送れるのは30秒に1回まで。パスワードや個人情報は書かないこと。</div>
+            <div class="settings-slider-line">
+                <input type="text" id="settings-qa-input" maxlength="300" placeholder="質問を書く(300文字まで)" aria-label="質問" />
+                <button class="settings-action-btn" id="settings-qa-send-btn" type="button">送る</button>
+            </div>
+            <div id="settings-qa-status"></div>
+        </div>
+        <div id="qa-tabs">
+            <button type="button" class="qa-tab active" data-qa-tab="pub">みんなのQ&amp;A</button>
+            <button type="button" class="qa-tab" data-qa-tab="mine">自分の質問</button>
+        </div>
+        <div id="qa-pub-list" class="qa-list"></div>
+        <div id="settings-qa-list" class="qa-list" style="display:none;"></div>
+        <button id="qa-close-btn" type="button">閉じる</button>
     </div>
 </div>
 

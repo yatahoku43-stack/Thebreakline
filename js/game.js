@@ -11848,6 +11848,10 @@ function setGameMode(mode) {
     if (settingsBtnEl2) settingsBtnEl2.style.display = inLobby ? 'flex' : 'none';
     if (!inLobby && typeof closeSettingsOverlay === 'function') closeSettingsOverlay();
 
+    const qaBtnEl2 = document.getElementById('qa-btn');
+    if (qaBtnEl2) qaBtnEl2.style.display = inLobby ? 'flex' : 'none';
+    if (!inLobby && typeof closeQaOverlay === 'function') closeQaOverlay();
+
     if (!inLobby && !inDuelArena && typeof loadoutScreenOpen !== 'undefined' && loadoutScreenOpen) {
         loadoutScreenOpen = false;
         document.getElementById('loadout-overlay').classList.remove('active');
@@ -37574,6 +37578,27 @@ if (settingsOverlayEl) {
     settingsOverlayEl.addEventListener('click', (e) => { if (e.target === settingsOverlayEl) closeSettingsOverlay(); });
 }
 
+// Q&A 専用画面
+{
+    const qaBtn = document.getElementById('qa-btn');
+    const qaOpenInSettings = document.getElementById('settings-qa-open-btn');
+    const qaCloseBtn = document.getElementById('qa-close-btn');
+    const bind = (el, fn) => {
+        if (!el) return;
+        el.addEventListener('click', (e) => { e.preventDefault(); fn(); });
+        el.addEventListener('touchstart', (e) => { e.preventDefault(); fn(); }, { passive: false });
+    };
+    bind(qaBtn, openQaOverlay);
+    bind(qaOpenInSettings, openQaOverlay);
+    bind(qaCloseBtn, closeQaOverlay);
+    document.querySelectorAll('#qa-tabs .qa-tab').forEach((b) => bind(b, () => qaSetTab(b.getAttribute('data-qa-tab'))));
+    const qaOv = document.getElementById('qa-overlay');
+    if (qaOv) {
+        qaOv.addEventListener('click', (e) => { if (e.target === qaOv) closeQaOverlay(); });
+        qaOv.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') closeQaOverlay(); });
+    }
+}
+
 const settingsQualitySelectEl = document.getElementById('settings-quality-select');
 if (settingsQualitySelectEl) {
     settingsQualitySelectEl.value = renderQuality;
@@ -51963,15 +51988,20 @@ function stopAdminGhost() {
     renderAdminPanel();
 }
 
-// Q&A  qa/<uid>/<id> = { n, q, ts, a, an, at }  本人と管理者だけ読める
+// Q&A  qa/<uid>/<id> = { n, q, ts, a, an, at }  本人と管理者だけ読める(従来どおり)
+// 公開用 qa_pub/<id> = { n, q, ts, a, an, at }  回答済みだけの写し。ログインしていれば誰でも読めて、書けるのは管理者だけ
+//   <id> は qa/<uid>/<id> の <id> と同じ(pushIdなので全体で重ならない。UIDは公開しない)
 const QA_PATH = 'qa';
+const QA_PUB_PATH = 'qa_pub';
 const QA_TEXT_MAX = 300, QA_ANSWER_MAX = 500;
 const QA_COOLDOWN_MS = 31000;   // ルール側は30s
-const qa = { mine: {}, all: {}, mineRef: null, allRef: null, mineReady: false, allReady: false, lastSentAt: 0 };
+const qa = { mine: {}, all: {}, pub: {}, mineRef: null, allRef: null, pubRef: null, mineReady: false, allReady: false, pubReady: false, lastSentAt: 0, mirrored: {}, tab: 'pub' };
 const qaInputEl = document.getElementById('settings-qa-input');
 const qaSendBtnEl = document.getElementById('settings-qa-send-btn');
 const qaStatusEl = document.getElementById('settings-qa-status');
 const qaListEl = document.getElementById('settings-qa-list');
+const qaPubListEl = document.getElementById('qa-pub-list');
+const qaOverlayEl = document.getElementById('qa-overlay');
 
 function qaClean(s) {
     return String(s || '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '').trim();
@@ -51990,15 +52020,85 @@ function qaAdminEntries() {
     // 未回答を上に、その中は新しい順
     return list.sort((x, y) => ((x.v.a ? 1 : 0) - (y.v.a ? 1 : 0)) || ((y.v.ts || 0) - (x.v.ts || 0)));
 }
+function qaItemHtml(v, showName) {
+    return '<div class="qa-item"><div class="qa-meta">' + (showName ? '<span class="qa-who">' + adminEsc(v.n || '名無し') + '</span> ・ ' : '') + adminEsc(qaTimeLabel(v.ts)) + '</div>' +
+        '<div class="qa-q">' + adminEsc(v.q || '') + '</div>' +
+        (v.a
+            ? '<div class="qa-a">' + adminEsc(v.a) + '<div class="qa-meta">' + adminEsc((v.an || '管理者') + ' ・ ' + qaTimeLabel(v.at)) + '</div></div>'
+            : '<div class="qa-wait">回答待ち</div>') +
+        '</div>';
+}
+function renderQaPub() {
+    if (!qaPubListEl) return;
+    const list = qaEntriesOf(qa.pub, '').filter((e) => e.v.q && e.v.a).sort((x, y) => (y.v.at || y.v.ts || 0) - (x.v.at || x.v.ts || 0));
+    qaPubListEl.setAttribute('data-empty', qa.pubReady ? 'まだ公開されたQ&Aは無い' : (fbAuthUid ? '読み込み中…' : 'オンラインに繋がると見られる'));
+    qaPubListEl.innerHTML = list.map((e) => qaItemHtml(e.v, true)).join('');
+}
+function qaSetTab(tab) {
+    qa.tab = tab === 'mine' ? 'mine' : 'pub';
+    document.querySelectorAll('#qa-tabs .qa-tab').forEach((b) => b.classList.toggle('active', b.getAttribute('data-qa-tab') === qa.tab));
+    if (qaPubListEl) qaPubListEl.style.display = qa.tab === 'pub' ? '' : 'none';
+    if (qaListEl) qaListEl.style.display = qa.tab === 'mine' ? '' : 'none';
+}
+function qaSubscribePub() {
+    if (qa.pubRef || !fbAuthUid || typeof firebase === 'undefined' || fullyOffline) { renderQaPub(); return; }
+    qa.pubReady = false;
+    qa.pubRef = firebase.database().ref(QA_PUB_PATH);
+    qa.pubRef.on('value', (snap) => {
+        qa.pub = snap.val() || {}; qa.pubReady = true;
+        renderQaPub();
+        qaMirrorAnswered();
+    }, () => { qa.pubReady = false; if (qaPubListEl) qaPubListEl.setAttribute('data-empty', '読み込めなかった(サーバーの許可が無い)'); renderQaPub(); });
+    renderQaPub();
+}
+function qaUnsubscribePub() {
+    if (qa.pubRef) { qa.pubRef.off(); qa.pubRef = null; }
+    qa.pub = {}; qa.pubReady = false;
+}
+function openQaOverlay() {
+    if (!qaOverlayEl) return;
+    if (typeof closeSettingsOverlay === 'function') closeSettingsOverlay();
+    renderQaMine();
+    qaSetTab(qa.tab);
+    qaSubscribePub();
+    qaOverlayEl.classList.add('active');
+    blExitLock();
+}
+function closeQaOverlay() {
+    if (!qaOverlayEl || !qaOverlayEl.classList.contains('active')) return;
+    qaOverlayEl.classList.remove('active');
+    if (!localIsAdmin) qaUnsubscribePub();
+    if (!isMobileDevice() && startOverlay.style.display === 'none') blRequestLock();
+}
+// 管理者: すでに回答済みの質問(公開用ができる前のものも含む)を公開用に写す。1件ずつ、セッション中1回だけ
+function qaMirrorAnswered() {
+    if (!localIsAdmin || !qa.allReady || !qa.pubReady) return;
+    for (const uid in qa.all) {
+        for (const e of qaEntriesOf(qa.all[uid], uid)) {
+            if (!e.v.a || !e.v.q) continue;
+            const cur = qa.pub[e.id];
+            if (cur && cur.a === e.v.a && cur.q === e.v.q) continue;
+            const sig = e.id + '|' + e.v.a;
+            if (qa.mirrored[sig]) continue;
+            qa.mirrored[sig] = true;
+            qaPublish(e.id, e.v);
+        }
+    }
+}
+function qaPublish(id, v) {
+    const o = { n: String(v.n || '名無し').slice(0, PLAYER_NAME_MAX_LENGTH), q: String(v.q || '').slice(0, QA_TEXT_MAX), a: String(v.a || '').slice(0, QA_ANSWER_MAX) };
+    if (typeof v.ts === 'number') o.ts = v.ts;
+    if (v.an) o.an = String(v.an).slice(0, PLAYER_NAME_MAX_LENGTH);
+    if (typeof v.at === 'number') o.at = v.at;
+    return firebase.database().ref(QA_PUB_PATH + '/' + id).set(o).catch(() => {
+        if (!qa.pubWarned) { qa.pubWarned = true; showAdminToast('公開用のQ&Aを書けなかった。サーバーの許可(qa_pub)を確認して', 'Q&A'); }
+    });
+}
 function renderQaMine() {
     if (!qaListEl) return;
+    qaListEl.setAttribute('data-empty', '自分の質問はまだ無い');
     const list = qaEntriesOf(qa.mine, '').sort((x, y) => (y.v.ts || 0) - (x.v.ts || 0));
-    qaListEl.innerHTML = list.map((e) => '<div class="qa-item"><div class="qa-meta">' + adminEsc(qaTimeLabel(e.v.ts)) + '</div>' +
-        '<div class="qa-q">' + adminEsc(e.v.q || '') + '</div>' +
-        (e.v.a
-            ? '<div class="qa-a">' + adminEsc(e.v.a) + '<div class="qa-meta">' + adminEsc((e.v.an || '管理者') + ' ・ ' + qaTimeLabel(e.v.at)) + '</div></div>'
-            : '<div class="qa-wait">回答待ち</div>') +
-        '</div>').join('');
+    qaListEl.innerHTML = list.map((e) => qaItemHtml(e.v, false)).join('');
 }
 function qaSay(msg) { if (qaStatusEl) qaStatusEl.textContent = msg; }
 function qaSubscribeMine(uid) {
@@ -52035,7 +52135,7 @@ function qaSend() {
     db.ref().update(upd).then(() => {
         qa.lastSentAt = Date.now();
         qaInputEl.value = '';
-        qaSay('管理者に送った。回答はこの下に出る');
+        qaSay('管理者に送った。回答は「自分の質問」に出る');
     }, () => {
         qaSay('送れなかった(連続送信の制限か、サーバーの許可が無い)');
     }).then(() => { if (qaSendBtnEl) qaSendBtnEl.disabled = false; });
@@ -52055,6 +52155,7 @@ function qaSyncAdmin() {
     if (want && !qa.allRef) {
         qa.all = {}; qa.allReady = false;
         qa.allRef = firebase.database().ref(QA_PATH);
+        qaSubscribePub();   // 回答済みを公開用に写すため、管理者は常に見ておく
         qa.allRef.on('value', (snap) => {
             const v = snap.val() || {};
             if (qa.allReady) {
@@ -52069,10 +52170,12 @@ function qaSyncAdmin() {
                 if (open) showAdminToast('未回答の質問が' + open + '件ある。管理者パネルのQ&Aから答えられる', 'Q&A');
             }
             qa.all = v; qa.allReady = true;
+            qaMirrorAnswered();
             if (adminState.open && !isAdminPanelTyping()) renderAdminPanel();
         }, () => {});
     } else if (!want && qa.allRef) {
         qa.allRef.off(); qa.allRef = null; qa.all = {}; qa.allReady = false;
+        if (!(qaOverlayEl && qaOverlayEl.classList.contains('active'))) qaUnsubscribePub();
     }
 }
 function qaAnswer(key, text) {
@@ -52083,7 +52186,8 @@ function qaAnswer(key, text) {
     firebase.database().ref(QA_PATH + '/' + key).update({
         a: text, an: String(localPlayerName || '管理者').slice(0, PLAYER_NAME_MAX_LENGTH), at: firebase.database.ServerValue.TIMESTAMP
     }).then(() => {
-        showAdminToast(who + ' に回答した');
+        // 公開用への写しは qa.all の更新で qaMirrorAnswered が自動でやる
+        showAdminToast(who + ' に回答した(Q&A画面にも載る)');
         adminLogPush('Q&A ' + who + ' に回答: ' + text.slice(0, 30));
     }, () => showAdminToast('回答を保存できなかった'));
 }
@@ -52091,6 +52195,7 @@ function qaDelete(key) {
     const p = key.split('/');
     const e = p.length === 2 && qa.all[p[0]] && qa.all[p[0]][p[1]];
     if (!e) return;
+    firebase.database().ref(QA_PUB_PATH + '/' + p[1]).remove().catch(() => {});
     firebase.database().ref(QA_PATH + '/' + key).remove().then(() => {
         adminLogPush('Q&A ' + (e.n || '名無し') + ' の質問を消した');
     }, () => showAdminToast('質問を消せなかった'));
