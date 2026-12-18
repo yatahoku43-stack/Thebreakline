@@ -2153,13 +2153,17 @@
     .vend-item i.glass { border-radius: 9px 9px 5px 5px; }
     .vend-item small { display: block; font-weight: 600; color: #c4d4ff; font-size: 11px; }
 /* タバコ */
-#cig-prompt-e, #cig-prompt-h, #cig-prompt-u { position: fixed; left: 50%; transform: translateX(-50%); display: none; z-index: 9100; padding: 10px 18px; border-radius: 999px; background: rgba(8,18,28,0.88); border: 1.5px solid rgba(255,255,255,0.7); color: #fff; font: 700 14px system-ui, sans-serif; white-space: nowrap; cursor: pointer; user-select: none; touch-action: manipulation; }
+#cig-prompt-e, #cig-prompt-h, #cig-prompt-u, #cig-prompt-j, #cig-prompt-k { position: fixed; left: 50%; transform: translateX(-50%); display: none; z-index: 9100; padding: 10px 18px; border-radius: 999px; background: rgba(8,18,28,0.88); border: 1.5px solid rgba(255,255,255,0.7); color: #fff; font: 700 14px system-ui, sans-serif; white-space: nowrap; cursor: pointer; user-select: none; touch-action: manipulation; }
     #cig-prompt-e { bottom: calc(138px + env(safe-area-inset-bottom)); }
     #cig-prompt-h { bottom: calc(242px + env(safe-area-inset-bottom)); border-color: rgba(255,190,110,0.95); }
     #cig-prompt-u { bottom: calc(294px + env(safe-area-inset-bottom)); border-color: rgba(190,190,190,0.8); }
-    #cig-prompt-e b, #cig-prompt-h b, #cig-prompt-u b { display: inline-block; min-width: 22px; padding: 1px 6px; margin-right: 6px; border-radius: 6px; background: #fff; color: #14202a; text-align: center; }
+    #cig-prompt-j { bottom: calc(190px + env(safe-area-inset-bottom)); border-color: rgba(125,255,176,0.9); }
+    #cig-prompt-k { bottom: calc(346px + env(safe-area-inset-bottom)); border-color: rgba(255,120,80,0.95); }
+    #cig-prompt-j b { background: #7dffb0; }
+    #cig-prompt-k b { background: #ff9a6e; }
+    #cig-prompt-e b, #cig-prompt-h b, #cig-prompt-u b, #cig-prompt-j b, #cig-prompt-k b { display: inline-block; min-width: 22px; padding: 1px 6px; margin-right: 6px; border-radius: 6px; background: #fff; color: #14202a; text-align: center; }
     #cig-prompt-h b { background: #ffbe6e; }
-    #cig-prompt-e small, #cig-prompt-h small, #cig-prompt-u small { margin-left: 8px; font-weight: 600; color: #9fb4c2; }
+    #cig-prompt-e small, #cig-prompt-h small, #cig-prompt-u small, #cig-prompt-j small, #cig-prompt-k small { margin-left: 8px; font-weight: 600; color: #9fb4c2; }
     #cig-toast { position: fixed; left: 50%; bottom: calc(346px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 9100; padding: 8px 16px; border-radius: 10px; background: rgba(8,18,28,0.9); color: #fff; font: 700 13px system-ui, sans-serif; opacity: 0; transition: opacity 0.25s; pointer-events: none; white-space: nowrap; }
     #cig-shop { position: fixed; inset: 0; z-index: 9300; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,0.55); touch-action: auto; }
     #cig-shop.show { display: flex; }

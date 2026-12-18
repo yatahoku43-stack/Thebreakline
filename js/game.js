@@ -8694,6 +8694,8 @@ const CIG_ZONE = { x0: -15.5, x1: -11.9, z0: 14.4, z1: 19.0 };
 const CIG_SHELF = { x: -12.27, z0: 14.66, z1: 18.96, h: 2.2, dep: 0.22 };
 const CIG_BURN_SEC = 12;
 const CIG_TAKE_SEC = 1.0, CIG_LIGHT_SEC = 1.8;
+// 吸いすぎるとむせる: 吸っている時間が肺にたまって、離している間にだんだん抜ける
+const CIG_LUNG_MAX = 5.0, CIG_LUNG_WARN = 3.6, CIG_LUNG_RECOVER = 0.5, CIG_COUGH_SEC = 2.0;
 const CIG_BAN_MS = 60000, CIG_BAN_KEY = 'cigBanUntil_v1';
 const CIG_HOLE_R = 1.05;
 const CIG_LEN = 0.084, CIG_SCALE = 1.6, CIG_FILTER = 0.027, CIG_PAPER = 0.057;
@@ -8844,6 +8846,7 @@ const cigSt = {
     phase: 'none',
     t: 0, lit: false, burn: 0, puffT: 0, flicked: false, ignited: false, mouthK: 0, glow: 0.3,
     cigMesh: null, lighter: null, butts: [], smoke: [], smokeNext: 0, wispT: 0, nextExhale: 1.4, exhaleLeft: 0, exAcc: 0,
+    lung: 0, lungWarned: false, coughT: 0, offer: false, offerT: 0, acceptT: 0, borrow: false, lendCd: 0, modeJ: '', modeK: '', promptJ: null, promptK: null,
     modeE: '', modeH: '', modeU: '', promptE: null, promptH: null, promptU: null, toast: null, toastT: 0, ui: null, shopOv: null, fadeEl: null, banEl: null, banTimeEl: null
 };
 const cigPen = { active: false, phase: '', t: 0, holeMesh: null };
@@ -8893,6 +8896,7 @@ function cigSfx(kind) {
         else if (kind === 'rumble') { tone('sawtooth', 70, 38, 0, 0.8, 0.28); noise(0, 0.8, 0.22, 300, 90); tone('square', 120, 60, 0.15, 0.4, 0.1); }
         else if (kind === 'whoosh') { noise(0, 2.2, 0.25, 1800, 160); tone('sine', 520, 70, 0, 2.0, 0.12); }
         else if (kind === 'out') { noise(0, 0.25, 0.1, 3000, 1500); }
+        else if (kind === 'cough') { for (let i = 0; i < 4; i++) { noise(i * 0.2, 0.13, 0.26, 1400 - i * 150, 420); tone('sawtooth', 210 - i * 18, 105, i * 0.2, 0.11, 0.1); } }
     } catch (e) {   }
 }
 
@@ -9019,14 +9023,14 @@ function cigToast(msg) {
     S.toast.textContent = msg; S.toast.style.opacity = '1'; S.toastT = 2.8;
 }
 function cigSetPrompt(which, mode, html) {
-    const S = cigSt, key = which === 'E' ? 'promptE' : which === 'H' ? 'promptH' : 'promptU';
-    if (which === 'E') S.modeE = mode; else if (which === 'H') S.modeH = mode; else S.modeU = mode;
+    const S = cigSt, key = 'prompt' + which;
+    S['mode' + which] = mode;
     let el = S[key];
     if (!el) {
         if (!mode) return;
         cigEnsureUi();
-        el = document.createElement('div'); el.id = which === 'E' ? 'cig-prompt-e' : which === 'H' ? 'cig-prompt-h' : 'cig-prompt-u';
-        const fire = (e) => { e.preventDefault(); e.stopPropagation(); if (which === 'E') cigShopEKey(); else if (which === 'H') cigHKey(); else cigUKey(); };
+        el = document.createElement('div'); el.id = 'cig-prompt-' + which.toLowerCase();
+        const fire = (e) => { e.preventDefault(); e.stopPropagation(); if (which === 'E') cigShopEKey(); else if (which === 'H') cigHKey(); else if (which === 'J') cigJKey(); else if (which === 'K') cigKKey(); else cigUKey(); };
         el.addEventListener('click', fire);
         el.addEventListener('touchend', fire, { passive: false });
         ['mousedown', 'touchstart', 'pointerdown'].forEach((t) => el.addEventListener(t, (e) => e.stopPropagation(), { passive: true }));
@@ -9036,7 +9040,7 @@ function cigSetPrompt(which, mode, html) {
     if (el._html !== html) { el.innerHTML = html; el._html = html; }
     el.style.display = 'block';
 }
-function cigHidePrompts() { cigSetPrompt('E', '', ''); cigSetPrompt('H', '', ''); cigSetPrompt('U', '', ''); }
+function cigHidePrompts() { cigSetPrompt('E', '', ''); cigSetPrompt('H', '', ''); cigSetPrompt('U', '', ''); cigSetPrompt('J', '', ''); cigSetPrompt('K', '', ''); }
 
 function cigShopOpenUi() {
     if (cigShopOpen || gameMode !== 'lobby') return;
@@ -9072,9 +9076,10 @@ function cigDiscardPack() {
     cigToast('空き箱を捨てました');
 }
 
-function cigStartTake() {
+function cigStartTake(borrow) {
     const S = cigSt;
     if (!S.brand || S.left <= 0 || S.phase !== 'none') return;
+    S.offer = false; S.borrow = !!borrow;
     S.left--; cigPackShow(S.packMesh, S.left); S.phase = 'take'; S.t = 0; S.lit = false; S.burn = 0; S.puffT = 0; S.flicked = false; S.ignited = false; S.glow = 0.3;
     S.cigMesh = cigBuildCigMesh(); lobbyGroup.add(S.cigMesh);
     if (!S.lighter) { S.lighter = cigBuildLighter(); lobbyGroup.add(S.lighter); }
@@ -9100,10 +9105,16 @@ function cigDropButt(ash) {
 function cigEnd(msg, sfx, ash) {
     const S = cigSt;
     cigDropButt(ash);
-    S.lit = false; S.phase = 'none'; S.t = 0; S.burn = 0; S.puffT = 0; S.exhaleLeft = 0;
+    S.lit = false; S.phase = 'none'; S.t = 0; S.burn = 0; S.puffT = 0; S.exhaleLeft = 0; S.borrow = false; S.coughT = 0;
     if (S.lighter) S.lighter.userData.flame.visible = false;
     if (sfx) cigSfx(sfx);
     if (S.brand && S.left <= 0) cigDiscardPack(); else if (msg) cigToast(msg);
+}
+function cigCoughStart() {
+    const S = cigSt;
+    S.phase = 'cough'; S.coughT = 0; S.puffT = 0; S.exhaleLeft = 1.3; S.exAcc = 0;
+    cigSfx('cough');
+    cigToast('げほっ！げほっ！吸いすぎた…');
 }
 function cigHKey() {
     if (gameMode !== 'lobby' || cigShopOpen || cigBanActive || cigPen.active || lobbyVendOpen || isLoadoutScreenOpen()) return false;
@@ -9111,7 +9122,13 @@ function cigHKey() {
     if (!S.brand) return false;
     if (S.phase === 'none') { if (S.left <= 0) return false; cigStartTake(); return true; }
     if (S.phase === 'hold') { S.phase = 'puff'; S.puffT = 0; S.nextExhale = 1.4; S.exhaleLeft = 0; cigSfx('inhale'); return true; }
-    if (S.phase === 'puff') { S.phase = 'hold'; return true; }
+    if (S.phase === 'puff') {
+        // 煙は口を離した時に吐く(吸った長さに応じて量が増える)
+        S.phase = 'hold';
+        S.exhaleLeft = cigClamp(S.puffT * 0.45, 0.45, 1.6); S.exAcc = 0;
+        cigSfx('exhale');
+        return true;
+    }
     return true;
 }
 function cigUKey() {
@@ -9120,6 +9137,81 @@ function cigUKey() {
     if (S.phase !== 'hold' && S.phase !== 'puff') return false;
     cigEnd('火を消しました', 'out');
     return true;
+}
+// ---- お裾分け(J)と火のリレー(K) ----
+// 他の人の状態は位置パケットの a に乗っている。bit15 差し出し中 / bit16 受け取った直後 / bit17 火を借りている最中
+const CIG_SHARE_RANGE = 2.6, CIG_FIRE_RANGE = 1.9;
+function cigPeers(range, test) {
+    if (gameMode !== 'lobby') return null;
+    const p = player.position; let best = null, bd = range;
+    for (const id in remotePlayers) {
+        const e = remotePlayers[id];
+        if (!e || !e.mesh || e.tvData || e.isDown || e.remoteGameMode !== 'lobby' || !e.mesh.visible) continue;
+        if (Math.abs(e.mesh.position.y - p.y) > 1.3) continue;
+        const code = e.act | 0;
+        if (test && !test(code)) continue;
+        const d = Math.hypot(e.mesh.position.x - p.x, e.mesh.position.z - p.z);
+        if (d < bd) { bd = d; best = { id: id, e: e, code: code, d: d }; }
+    }
+    return best;
+}
+function cigPeerName(pr) { return (pr && pr.e && pr.e.name) || '誰か'; }
+function cigCanUseKeys() { return gameMode === 'lobby' && !cigShopOpen && !cigBanActive && !cigPen.active && !lobbyVendOpen && !isLoadoutScreenOpen(); }
+function cigJKey() {
+    if (!cigCanUseKeys()) return false;
+    const S = cigSt;
+    if (S.phase !== 'none') return false;
+    if (S.offer) { S.offer = false; cigToast('お裾分けをやめた'); return true; }
+    const giver = cigPeers(CIG_SHARE_RANGE, (c) => !!((c >> 15) & 1));
+    if (giver) {
+        if (S.brand && S.left >= S.brand.count) { cigToast('箱がいっぱいでもらえない'); return true; }
+        const b = CIG_BRANDS[((giver.code >> 12) & 7) - 1] || CIG_BRANDS[0];
+        if (!S.brand) { cigSetPack(b); S.left = 1; cigPackShow(S.packMesh, S.left); }
+        else S.left = Math.min(S.brand.count, S.left + 1);
+        cigPackShow(S.packMesh, S.left);
+        S.acceptT = 2.5;
+        lobbyDrinkSfx('buy');
+        cigToast(cigPeerName(giver) + ' からたばこをもらった');
+        return true;
+    }
+    if (S.brand && S.left > 0 && cigPeers(CIG_SHARE_RANGE, null)) {
+        S.offer = true; S.offerT = 0;
+        cigToast('たばこを差し出した(もらってくれるのを待ってる。J: やめる)');
+        cigSfx('pack');
+        return true;
+    }
+    return false;
+}
+function cigKKey() {
+    if (!cigCanUseKeys()) return false;
+    const S = cigSt;
+    if (S.phase !== 'none' || !S.brand || S.left <= 0) return false;
+    const lender = cigPeers(CIG_FIRE_RANGE, (c) => (c & 7) >= 3);
+    if (!lender) return false;
+    cigStartTake(true);
+    return true;
+}
+function cigShareTick(delta) {
+    const S = cigSt;
+    if (S.acceptT > 0) S.acceptT -= delta;
+    if (S.lendCd > 0) S.lendCd -= delta;
+    if (S.offer) {
+        S.offerT += delta;
+        if (S.phase !== 'none' || !S.brand || S.left <= 0 || S.offerT > 12) { S.offer = false; if (S.offerT > 12) cigToast('お裾分けの受け取り手がいなかった'); }
+        else if (S.offerT > 0.4) {
+            const taker = cigPeers(CIG_SHARE_RANGE + 0.4, (c) => !!((c >> 16) & 1));
+            if (taker) {
+                S.offer = false; S.left--; cigPackShow(S.packMesh, S.left);
+                cigToast(cigPeerName(taker) + ' にたばこをあげた');
+                if (S.brand && S.left <= 0) cigDiscardPack();
+            }
+        }
+    }
+    // 火を貸した時の通知
+    if (S.lit && (S.phase === 'hold' || S.phase === 'puff') && S.lendCd <= 0) {
+        const b = cigPeers(CIG_FIRE_RANGE + 0.7, (c) => !!((c >> 17) & 1));
+        if (b) { S.lendCd = 6; cigToast(cigPeerName(b) + ' に火を貸した'); }
+    }
 }
 function cigAshKey() {
     const S = cigSt;
@@ -9239,8 +9331,10 @@ function updateCigarette(delta) {
         cigHidePrompts();
         if (cigShopOpen) cigShopClose();
         if (S.phase !== 'none') cigEnd(null, null);
+        S.offer = false; S.lung = 0;
         return;
     }
+    cigShareTick(delta);
     if (S.toast && S.toastT > 0) { S.toastT -= delta; if (S.toastT <= 0) S.toast.style.opacity = '0'; }
     if (cigShopOpen) { state.moveForward = 0; state.moveRight = 0; cigHidePrompts(); return; }
 
@@ -9249,17 +9343,26 @@ function updateCigarette(delta) {
         if (S.t >= CIG_TAKE_SEC) { S.phase = 'light'; S.t = 0; S.flicked = false; S.ignited = false; }
     } else if (S.phase === 'light') {
         S.t += delta;
-        if (!S.flicked && S.t >= 0.45) { S.flicked = true; cigSfx('flick'); }
-        if (!S.ignited && S.t >= 0.95) {
+        const igAt = S.borrow ? 0.7 : 0.95, lightSec = S.borrow ? 1.2 : CIG_LIGHT_SEC;
+        if (!S.flicked && S.t >= 0.45) { S.flicked = true; if (!S.borrow) cigSfx('flick'); }
+        if (!S.ignited && S.t >= igAt) {
             S.ignited = true; S.lit = true; cigSfx('inhale');
             if (!cigInSmokeRoom()) { cigPenaltyStart(); return; }
         }
-        if (S.t >= CIG_LIGHT_SEC) { S.phase = 'hold'; S.t = 0; cigToast('H: 吸う / 口から離す   U: 火を消す'); }
+        if (S.t >= lightSec) { S.phase = 'hold'; S.t = 0; S.borrow = false; cigToast('H: 吸う / 口から離す   U: 火を消す'); }
     } else if (S.phase === 'puff') {
         if (!cigInSmokeRoom()) { cigPenaltyStart(); return; }
         S.puffT += delta; S.burn += delta / CIG_BURN_SEC;
+        S.lung += delta;
+        if (S.lung >= CIG_LUNG_MAX) { cigCoughStart(); }
+        else if (S.lung >= CIG_LUNG_WARN && !S.lungWarned) { S.lungWarned = true; cigToast('息が苦しい…吸いすぎ注意'); }
         if (S.burn >= 1) { S.burn = 1; cigEnd('吸い終わりました', null); }
+    } else if (S.phase === 'cough') {
+        S.coughT += delta;
+        state.moveForward = 0; state.moveRight = 0;
+        if (S.coughT >= CIG_COUGH_SEC) { S.phase = 'hold'; S.t = 0; S.coughT = 0; S.lung = CIG_LUNG_MAX * 0.45; S.lungWarned = false; }
     }
+    if (S.phase !== 'puff' && S.lung > 0) { S.lung = Math.max(0, S.lung - delta * (S.phase === 'cough' ? 0 : CIG_LUNG_RECOVER)); if (S.lung < 1.5) S.lungWarned = false; }
     const goal = (S.phase === 'take' || S.phase === 'light' || S.phase === 'puff') ? 1 : 0;
     S.mouthK += (goal - S.mouthK) * Math.min(1, delta * 7);
     S.glow += ((S.phase === 'puff' ? 1 : 0.3) - S.glow) * Math.min(1, delta * 6);
@@ -9273,9 +9376,18 @@ function updateCigarette(delta) {
     if (S.brand) {
         if (S.phase === 'none') { modeH = 'take'; htmlH = '<b>H</b> たばこを吸う<small>(残り' + S.left + '本' + ')</small>'; }
         else if (S.phase === 'hold') { modeH = 'puff'; htmlH = '<b>H</b> 吸う<small>(残り' + Math.max(0, Math.ceil((1 - S.burn) * CIG_BURN_SEC)) + '秒分' + ')</small>'; modeU = 'out'; htmlU = '<b>U</b> 火を消す'; }
-        else if (S.phase === 'puff') { modeH = 'hold'; htmlH = '<b>H</b> 口から離す<small>(あと' + Math.max(0, Math.ceil((1 - S.burn) * CIG_BURN_SEC)) + '秒)</small>'; modeU = 'out'; htmlU = '<b>U</b> 火を消す'; }
+        else if (S.phase === 'puff') { modeH = 'hold'; htmlH = '<b>H</b> 口から離す<small>(あと' + Math.max(0, Math.ceil((1 - S.burn) * CIG_BURN_SEC)) + '秒' + (S.lung >= CIG_LUNG_WARN ? ' 息が苦しい!' : '') + ')</small>'; modeU = 'out'; htmlU = '<b>U</b> 火を消す'; }
     }
-    cigSetPrompt('E', modeE, htmlE); cigSetPrompt('H', modeH, htmlH); cigSetPrompt('U', modeU, htmlU);
+    // お裾分け(J)・火を借りる(K)
+    let htmlJ = '', modeJ = '', htmlK = '', modeK = '';
+    if (S.phase === 'none') {
+        const giver = cigPeers(CIG_SHARE_RANGE, (c) => !!((c >> 15) & 1));
+        if (S.offer) { modeJ = 'offer'; htmlJ = '<b>J</b> 差し出すのをやめる'; }
+        else if (giver) { modeJ = 'take'; htmlJ = '<b>J</b> ' + adminEsc(cigPeerName(giver)) + ' からたばこをもらう'; }
+        else if (S.brand && S.left > 0 && cigPeers(CIG_SHARE_RANGE, null)) { modeJ = 'give'; htmlJ = '<b>J</b> たばこをお裾分け<small>(近くの人に差し出す)</small>'; }
+        if (S.brand && S.left > 0 && cigPeers(CIG_FIRE_RANGE, (c) => (c & 7) >= 3)) { modeK = 'fire'; htmlK = '<b>K</b> 火をもらう<small>(近くの人のたばこから)</small>'; }
+    }
+    cigSetPrompt('E', modeE, htmlE); cigSetPrompt('H', modeH, htmlH); cigSetPrompt('U', modeU, htmlU); cigSetPrompt('J', modeJ, htmlJ); cigSetPrompt('K', modeK, htmlK);
 }
 
 const CIG_POSE = {
@@ -9359,7 +9471,7 @@ function updateCigaretteVisual(delta) {
     const show = !cigPen.active && !cigBanActive && !pvp.isDown && !lobbyVendOpen;
     if (S.packMesh) S.packMesh.visible = show && !!S.brand;
     if (S.cigMesh) S.cigMesh.visible = show;
-    if (S.lighter) S.lighter.visible = show && S.phase === 'light';
+    if (S.lighter) S.lighter.visible = show && S.phase === 'light' && !S.borrow;
     if (!show || !S.brand) return;
     // 三人称は体のモーション側(updateActProps)で手に持たせる
     if (state.thirdPerson) { if (S.packMesh) S.packMesh.visible = false; if (S.cigMesh) S.cigMesh.visible = false; if (S.lighter) S.lighter.visible = false; return; }
@@ -9377,12 +9489,13 @@ function updateCigaretteVisual(delta) {
     const t = S.t;
     let packK = 0;
     if (S.phase === 'take') packK = t < 0.5 ? cigEase(t / 0.5) : 1 - cigEase((t - 0.5) / 0.5);
+    else if (S.offer) packK = cigEase(cigClamp(S.offerT / 0.4, 0, 1)) * 0.85;
     const posPack = (k, outPos, outQuat) => {
         cigW(outPos, cigLerpA(P.packRest.p, P.packTake.p, k));
         cigQuatFrom(outQuat, cigLerpA(P.packRest.n, P.packTake.n, k), cigLerpA(P.packRest.u, P.packTake.u, k));
     };
     posPack(packK, _cvA, _cqQ);
-    S.packMesh.position.copy(_cvA); S.packMesh.quaternion.copy(_cqQ);
+    if (S.packMesh) { S.packMesh.position.copy(_cvA); S.packMesh.quaternion.copy(_cqQ); }
 
     let tipW = null;
     if (S.cigMesh && S.phase !== 'none') {
@@ -9408,7 +9521,7 @@ function updateCigaretteVisual(delta) {
         const tipY = cigUpdateCigParts(S.cigMesh, S.burn, S.lit, S.glow);
         tipW = cp.clone().addScaledVector(cd, tipY * CIG_SCALE);
 
-        if (S.phase === 'light' && S.lighter) {
+        if (S.phase === 'light' && S.lighter && !S.borrow) {
             const kin = cigEase(cigClamp(t / 0.45, 0, 1)), kout = cigEase(cigClamp((t - 1.35) / 0.45, 0, 1)), k = kin * (1 - kout);
             const away = cigW(_cvB, P.lighterAway).clone();
             S.lighter.position.copy(away).lerp(tipW.clone().addScaledVector(_cvU, -0.006), k);
@@ -9422,18 +9535,16 @@ function updateCigaretteVisual(delta) {
             S.wispT -= delta;
             if (S.wispT <= 0) { S.wispT = S.phase === 'puff' ? 0.22 : 0.13; cigEmit(tipW, (Math.random() - 0.5) * 0.02, 0.1 + Math.random() * 0.05, (Math.random() - 0.5) * 0.02, 0.03, 1.7, 0.22); }
         }
-        if (S.phase === 'puff') {
-            if (S.puffT >= S.nextExhale) { S.nextExhale = S.puffT + 3.0; S.exhaleLeft = 1.0; cigSfx('exhale'); }
-            if (S.exhaleLeft > 0) {
-                S.exhaleLeft -= delta; S.exAcc += delta;
-                const o = P.mouthOut;
-                while (S.exAcc > 0.045) {
-                    S.exAcc -= 0.045;
-                    cigW(_cvB, o);
-                    cigEmit(_cvB, _cvF.x * (0.5 + Math.random() * 0.2) + _cvR.x * (Math.random() - 0.5) * 0.12, 0.12 + Math.random() * 0.08, _cvF.z * (0.5 + Math.random() * 0.2) + _cvR.z * (Math.random() - 0.5) * 0.12, 0.07, 2.2, 0.34);
-                }
+        // 煙を吐くのは口を離した時(cigHKey)とむせた時だけ。吸っている間は吐かない
+        if (S.exhaleLeft > 0) {
+            S.exhaleLeft -= delta; S.exAcc += delta;
+            const o = P.mouthOut, strong = S.phase === 'cough' ? 1.6 : 1;
+            while (S.exAcc > 0.045) {
+                S.exAcc -= 0.045;
+                cigW(_cvB, o);
+                cigEmit(_cvB, _cvF.x * (0.5 + Math.random() * 0.2) * strong + _cvR.x * (Math.random() - 0.5) * 0.12 * strong, 0.12 + Math.random() * 0.08, _cvF.z * (0.5 + Math.random() * 0.2) * strong + _cvR.z * (Math.random() - 0.5) * 0.12 * strong, 0.07 * strong, 2.2, 0.34);
             }
-        }
+        } else S.exAcc = 0;
     }
 }
 
@@ -9446,10 +9557,11 @@ var ACT_POSE = {
     chest: [-1.0, 0.35, -1.3, 0],
     mouth: [-1.35, 0.33, -1.2, 0],
     dLow: [-0.35, 0.22, -1.5, 0],
-    sip: [-1.45, 0.4, -0.9, 0]
+    sip: [-1.45, 0.4, -0.9, 0],
+    offer: [-1.15, 0.12, -0.35, 0]
 };
 var ACT_SC = { cig: 2.6, pack: 2.2, lighter: 2.6, drink: 2.0 };
-var ACT_PH = { take: 1, light: 2, hold: 3, puff: 4 };
+var ACT_PH = { take: 1, light: 2, hold: 3, puff: 4, cough: 5 };
 var actOwners = new Set();
 var actFlights = [];
 var _acV = new THREE.Vector3(), _acF = new THREE.Vector3(), _acR = new THREE.Vector3(), _acU = new THREE.Vector3(0, 1, 0), _acO = new THREE.Vector3();
@@ -9464,7 +9576,13 @@ function localActCode() {
         a |= ph | (Math.round(cigClamp(S.burn, 0, 1) * 7) << 3);
         const bi = CIG_BRANDS.indexOf(S.brand);
         if (bi >= 0) a |= (bi + 1) << 12;
+        if (S.borrow && S.phase === 'light') a |= 1 << 17;
+    } else if (S.brand && S.offer && S.phase === 'none' && !cigPen.active && !cigBanActive) {
+        const bi = CIG_BRANDS.indexOf(S.brand);
+        a |= 1 << 15;
+        if (bi >= 0) a |= (bi + 1) << 12;
     }
+    if (S.acceptT > 0) a |= 1 << 16;
     const D = lobbyDrink;
     if (D.item) {
         const di = LOBBY_VEND_MENU.indexOf(D.item);
@@ -9493,6 +9611,7 @@ function actTick(mesh, delta) {
         A.ph = (ok && S.brand) ? (ACT_PH[S.phase] || 0) : 0;
         A.phT = S.t; A.burn = S.burn; A.lit = S.lit; A.glow = S.glow; A.mouth = S.mouthK;
         A.brand = S.brand ? CIG_BRANDS.indexOf(S.brand) + 1 : 0;
+        A.offer = !!(ok && S.offer && S.phase === 'none'); A.borrow = !!S.borrow;
         A.di = (gameMode === 'lobby' && !pvp.isDown && D.item) ? LOBBY_VEND_MENU.indexOf(D.item) + 1 : 0;
         A.empty = !!D.empty; A.sipT = D.sipT; A.toss = D.tossP >= 0;
     } else {
@@ -9503,6 +9622,7 @@ function actTick(mesh, delta) {
         else A.phT += delta;
         A.burn = ((code >> 3) & 7) / 7;
         A.brand = (code >> 12) & 7;
+        A.offer = !!((code >> 15) & 1); A.borrow = !!((code >> 17) & 1);
         A.lit = ph >= 3 || (ph === 2 && A.phT >= 0.95);
         A.glow += ((ph === 4 ? 1 : 0.3) - A.glow) * Math.min(1, delta * 6);
         A.mouth += (((ph === 1 || ph === 2 || ph === 4) ? 1 : 0) - A.mouth) * Math.min(1, delta * 7);
@@ -9524,6 +9644,7 @@ function actTick(mesh, delta) {
 
 function actCigPose(A) {
     const P = ACT_POSE;
+    if (A.ph === 5) { const j = Math.sin(A.phT * 34) * 0.09; return [P.mouth[0] + j, P.mouth[1], P.mouth[2] - j * 0.6, 0]; }
     if (A.ph === 1) {
         if (A.phT < 0.5) return P.chest;
         return cigLerpA(P.chest, P.mouth, cigEase(cigClamp((A.phT - 0.5) / 0.5, 0, 1))).concat([0]);
@@ -9553,6 +9674,7 @@ function poseActArms(mesh, delta) {
     const tg = [null, null];
     if (!fp) {
         if (A.ph > 0) tg[A.cigHand] = actCigPose(A);
+        else if (A.offer) tg[A.cigHand] = ACT_POSE.offer.slice();
         if (A.di > 0 && A.drinkHand >= 0 && !A.toss && !tg[A.drinkHand]) {
             const k = actSipK(A.sipT);
             tg[A.drinkHand] = cigLerpA(ACT_POSE.dLow, ACT_POSE.sip, k).concat([0]);
@@ -9649,8 +9771,8 @@ function actPropsFor(mesh, show, delta, isLocal) {
         const tipY = cigUpdateCigParts(P.cig, A.burn, A.lit, A.glow);
         _acX.copy(_acP).addScaledVector(_acD, tipY * ACT_SC.cig);
 
-        // ライター
-        if (A.ph === 2) {
+        // ライター(火を借りる時は出さない)
+        if (A.ph === 2 && !A.borrow) {
             if (!P.lighter) { P.lighter = cigBuildLighter(); P.lighter.scale.setScalar(ACT_SC.lighter); lobbyGroup.add(P.lighter); }
             const kin = cigEase(cigClamp(t / 0.45, 0, 1)), kout = cigEase(cigClamp((t - 1.35) / 0.45, 0, 1)), k = kin * (1 - kout);
             _acT.copy(_acM).addScaledVector(_acF, 0.2).addScaledVector(_acU, -0.4).addScaledVector(_acO, -0.15);
@@ -9662,22 +9784,22 @@ function actPropsFor(mesh, show, delta, isLocal) {
             if (fl.visible) { const f = 1 + 0.12 * Math.sin(performance.now() * 0.05) + 0.1 * Math.random(); fl.scale.set(1 + 0.1 * Math.random(), f, 1); }
         } else if (P.lighter) P.lighter.visible = false;
 
-        // 煙
+        // 煙(吐くのは口を離した時とむせた時だけ)
         const near = camera.position.distanceToSquared(_acX) < 30 * 30;
+        if (P.prevPh === 4 && A.ph === 3) { P.exLeft = cigClamp(P.puffT * 0.45, 0.45, 1.6); P.exAcc = 0; }
+        else if (P.prevPh !== 5 && A.ph === 5) { P.exLeft = 1.3; P.exAcc = 0; }
         if (A.lit && cigVis && near) {
             P.wisp -= delta;
             if (P.wisp <= 0) { P.wisp = A.ph === 4 ? 0.22 : 0.13; cigEmit(_acX, (Math.random() - 0.5) * 0.02, 0.1 + Math.random() * 0.05, (Math.random() - 0.5) * 0.02, 0.04, 1.8, 0.22); }
         }
-        if (A.ph === 4) {
-            P.puffT += delta;
-            if (P.puffT >= P.exNext) { P.exNext = P.puffT + 3.0; P.exLeft = 1.0; if (isLocal) cigSfx('exhale'); }
-        } else { P.puffT = 0; P.exNext = 1.4; }
+        if (A.ph === 4) P.puffT += delta; else P.puffT = 0;
         if (P.exLeft > 0) {
             P.exLeft -= delta; P.exAcc += delta;
             actMouthPoint(d, hi, 0.5, _acM);
+            const st = A.ph === 5 ? 1.6 : 1;
             while (P.exAcc > 0.05) {
                 P.exAcc -= 0.05;
-                if (near) cigEmit(_acM, _acF.x * (0.5 + Math.random() * 0.2) + _acR.x * (Math.random() - 0.5) * 0.12, 0.1 + Math.random() * 0.08, _acF.z * (0.5 + Math.random() * 0.2) + _acR.z * (Math.random() - 0.5) * 0.12, 0.09, 2.2, 0.34);
+                if (near) cigEmit(_acM, (_acF.x * (0.5 + Math.random() * 0.2) + _acR.x * (Math.random() - 0.5) * 0.12) * st, 0.1 + Math.random() * 0.08, (_acF.z * (0.5 + Math.random() * 0.2) + _acR.z * (Math.random() - 0.5) * 0.12) * st, 0.09 * st, 2.2, 0.34);
             }
         } else P.exAcc = 0;
 
@@ -9689,7 +9811,21 @@ function actPropsFor(mesh, show, delta, isLocal) {
         }
     } else {
         if (P.cig) { if (isLocal) actRemoveProp(P, 'cig'); else P.cig.visible = false; }
-        if (P.pack) P.pack.visible = false;
+        if (A.offer && A.brand > 0) {
+            // お裾分け: 箱を前に差し出す
+            const hi = A.cigHand;
+            d.gunAttachPoints[hi].getWorldPosition(_acH);
+            if (!P.pack || P.packBrand !== A.brand) {
+                actRemoveProp(P, 'pack');
+                const b = CIG_BRANDS[A.brand - 1];
+                if (b) { P.pack = cigBuildPackMesh(b); P.pack.scale.setScalar(ACT_SC.pack); lobbyGroup.add(P.pack); P.packBrand = A.brand; }
+            }
+            if (P.pack) {
+                P.pack.visible = true;
+                P.pack.position.copy(_acH).addScaledVector(_acU, 0.05).addScaledVector(_acF, 0.12);
+                P.pack.quaternion.copy(_acQ);
+            }
+        } else if (P.pack) P.pack.visible = false;
         if (P.lighter) P.lighter.visible = false;
         P.exLeft = 0; P.puffT = 0; P.exNext = 1.4;
     }
@@ -40932,6 +41068,8 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyE' && gameMode === 'lobby' && cigShopEKey()) { e.preventDefault(); return; }
     if (e.code === 'KeyH' && gameMode === 'lobby' && cigHKey()) { e.preventDefault(); return; }
     if (e.code === 'KeyU' && gameMode === 'lobby' && cigUKey()) { e.preventDefault(); return; }
+    if (e.code === 'KeyJ' && gameMode === 'lobby' && cigJKey()) { e.preventDefault(); return; }
+    if (e.code === 'KeyK' && gameMode === 'lobby' && cigKKey()) { e.preventDefault(); return; }
     if (e.code === 'KeyE' && gameMode === 'lobby' && lobbySeatToggle()) { e.preventDefault(); return; }
     if (e.code === 'KeyE' && gameMode === 'lobby' && !finUi.open && finUi.near && !isLoadoutScreenOpen()) { e.preventDefault(); openFinisherPanel(); }
     else if (e.code === 'Escape' && finUi.open) closeFinisherPanel();
