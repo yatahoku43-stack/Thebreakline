@@ -11,6 +11,8 @@
         'https://cdnjs.cloudflare.com/ajax/libs/firebase/10.13.0/firebase-auth-compat.js'
     ];
     var APP = ['js/config.js', 'js/game.js'];
+    // 画像の置き場所(weaponimg/ mapimg/)を game.js から使えるように渡す
+    window.BL_BASE = base;
 
     function fail(what) {
         var el = document.createElement('div');

@@ -22,6 +22,28 @@ function blPhotoCachePut(k, url) {
     blPhotoSaveTimer = setTimeout(() => { try { localStorage.setItem(BL_PHOTO_CACHE_KEY, JSON.stringify(blPhotoCache)); } catch (e) {} }, 1500);
 }
 
+// 撮影済みの画像(weaponimg/<武器>.png と mapimg/<マップ>.jpg)
+// 置いてあれば起動時に撮影しない。無いものだけ今まで通りその場で撮る
+// 作り直す時は tools/make-photos.js を実行する(武器やマップの見た目を変えた時)
+const BL_STATIC_WEAPON_DIR = 'weaponimg/', BL_STATIC_MAP_DIR = 'mapimg/';
+var blStaticWeapon = {}, blStaticMap = {};
+function blStaticUrl(dir, name, ext) { return (typeof window !== 'undefined' && window.BL_BASE ? window.BL_BASE : './') + dir + encodeURIComponent(name) + '.' + ext; }
+function blStaticLoad(url) {
+    return new Promise((resolve) => {
+        const im = new Image();
+        const t = setTimeout(() => resolve(false), 8000);
+        im.onload = () => { clearTimeout(t); resolve(im.naturalWidth > 0); };
+        im.onerror = () => { clearTimeout(t); resolve(false); };
+        im.src = url;
+    });
+}
+function blStaticPreload(weaponKeys, mapKeys) {
+    const jobs = [];
+    for (const k of weaponKeys) { const u = blStaticUrl(BL_STATIC_WEAPON_DIR, k, 'png'); jobs.push(blStaticLoad(u).then((ok) => { if (ok) blStaticWeapon[k] = u; })); }
+    for (const m of mapKeys) { const u = blStaticUrl(BL_STATIC_MAP_DIR, m, 'jpg'); jobs.push(blStaticLoad(u).then((ok) => { if (ok) blStaticMap[m] = u; })); }
+    return Promise.all(jobs);
+}
+
 const DEFAULT_PLAYER_MODEL_CONFIG = { bodyHeight: 1.8, bodyWidth: 0.6 };
 const WALK_ANIM_CONFIG = {
     stepsPerSecond: 1.15,
@@ -36221,6 +36243,7 @@ function startWeaponPhotoIcons() {
         let rendered = false;
         while (i < keys.length && !rendered) {
             const k = keys[i++];
+            if (blStaticWeapon[k]) { weaponPhotoIcons[k] = blStaticWeapon[k]; continue; }
             const hit = blPhotoCacheGet('w:' + k);
             if (hit) { weaponPhotoIcons[k] = hit; continue; }
             const url = renderWeaponPhoto(k);
@@ -36238,7 +36261,8 @@ function startWeaponPhotoIcons() {
         const ws = weaponPhotoWaiters; weaponPhotoWaiters = [];
         ws.forEach((cb) => { try { cb(); } catch (e) { console.warn(e); } });
     };
-    requestAnimationFrame(step);
+    // 撮影済みの画像を先に全部読む(読めたものは撮らない)
+    blStaticPreload(keys, DUEL_MAPS).then(() => requestAnimationFrame(step), () => requestAnimationFrame(step));
 }
 
 function shuffleIconSvg(cls) {
@@ -37432,6 +37456,7 @@ function waitForInitialAssets(done) {
             const shoot = () => {
                 if (finished) return;
                 if (mi >= DUEL_MAPS.length) { tourOk = true; check(); return; }
+                if (blStaticMap[DUEL_MAPS[mi]]) { mi++; shoot(); return; }
                 try { getDuelMapThumbnail(DUEL_MAPS[mi]); } catch (e) {}
                 mi++;
                 setTimeout(shoot, 30);
@@ -37800,16 +37825,17 @@ if (settingsAimAssistToggleEl) {
 }
 
 if (settingsUsernameSaveBtnEl && settingsUsernameInputEl) {
+    let nameBusy = false;
     const applyUsername = () => {
-        const ok = changeLocalPlayerName(settingsUsernameInputEl.value);
-
-        settingsUsernameInputEl.value = localPlayerName;
-        if (ok) {
-
-            const original = settingsUsernameSaveBtnEl.textContent;
-            settingsUsernameSaveBtnEl.textContent = '変更しました';
-            setTimeout(() => { settingsUsernameSaveBtnEl.textContent = original; }, 1200);
-        }
+        if (nameBusy) return;
+        nameBusy = true;
+        const original = '変更する';
+        settingsUsernameSaveBtnEl.textContent = '確認中…';
+        changeLocalPlayerName(settingsUsernameInputEl.value).then((r) => {
+            settingsUsernameInputEl.value = localPlayerName;
+            settingsUsernameSaveBtnEl.textContent = r === 'ok' ? '変更しました' : (r === 'taken' ? 'その名前は使われてる' : original);
+            setTimeout(() => { settingsUsernameSaveBtnEl.textContent = original; }, r === 'taken' ? 2200 : 1200);
+        }).catch(() => { settingsUsernameSaveBtnEl.textContent = original; }).then(() => { nameBusy = false; });
     };
     settingsUsernameSaveBtnEl.addEventListener('click', (e) => { e.preventDefault(); applyUsername(); });
     settingsUsernameSaveBtnEl.addEventListener('touchstart', (e) => { e.preventDefault(); applyUsername(); }, { passive: false });
@@ -38215,7 +38241,8 @@ function ensureFirebaseAuth() {
                 unsub();
                 fbAuthUid = user.uid;
                 try { onFirebaseSignedIn(user.uid); } catch (e) { console.warn(e); }
-                resolve(user.uid);
+                // 名前の取り合いを先に片付けてから、部屋に入れるようにする
+                Promise.resolve().then(() => nameClaimInitial()).catch(() => {}).then(() => resolve(user.uid));
             } else if (first) {
                 // 毎回作るとUID変わるので初回だけ
                 auth.signInAnonymously().catch((err) => { unsub(); reject(err); });
@@ -38288,13 +38315,73 @@ let localPlayerName = (() => {
     return 'Player-' + localPlayerId.slice(2, 6);
 })();
 
+// 名前は同じものを2人が使えない(ロビーでも試合中でも)。names/<名前> = { u: UID, n: 名前, ts }
+//   名前を使っている間だけ置いて、切断したら onDisconnect で消える。大文字小文字・全角半角・空白の違いは同じ名前として扱う
+const NAME_CLAIM_PATH = 'names';
+const NAME_HEARTBEAT_MS = 40000;
+let nameClaimedKey = null;
+function nameKeyOf(name) {
+    let k = String(name || '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+    if (!k) return '';
+    return encodeURIComponent(k).replace(/\./g, '%2E').replace(/\*/g, '%2A').replace(/!/g, '%21').replace(/'/g, '%27').replace(/\(/g, '%28').replace(/\)/g, '%29').replace(/~/g, '%7E');
+}
+// 'ok'(自分のものにできた) / 'taken'(ほかの人が使っている) / 'unknown'(確認できない: オフライン・サーバーの許可が無い。この時は止めない)
+function nameClaim(name) {
+    const key = nameKeyOf(name);
+    if (!key || fullyOffline || !fbAuthUid || typeof firebase === 'undefined' || typeof firebase.database !== 'function') return Promise.resolve('unknown');
+    let ref;
+    try { ref = firebase.database().ref(NAME_CLAIM_PATH + '/' + key); } catch (e) { return Promise.resolve('unknown'); }
+    const uid = fbAuthUid;
+    const other = (v) => !!(v && v.u && v.u !== uid);
+    return ref.once('value').then((snap) => {
+        if (other(snap.val())) return 'taken';
+        return ref.set({ u: uid, n: String(name).slice(0, PLAYER_NAME_MAX_LENGTH), ts: firebase.database.ServerValue.TIMESTAMP }).then(() => {
+            ref.onDisconnect().remove();
+            nameClaimedKey = key;
+            return 'ok';
+        }, () => ref.once('value').then((s2) => (other(s2.val()) ? 'taken' : 'unknown'), () => 'unknown'));
+    }, () => 'unknown').catch(() => 'unknown');
+}
+function nameRelease(key) {
+    if (!key || !fbAuthUid || typeof firebase === 'undefined' || typeof firebase.database !== 'function') return;
+    try {
+        const ref = firebase.database().ref(NAME_CLAIM_PATH + '/' + key);
+        ref.onDisconnect().cancel();
+        ref.once('value').then((snap) => { const v = snap.val(); if (v && v.u === fbAuthUid) ref.remove(); }).catch(() => {});
+    } catch (e) {}
+}
+// ログイン直後: いま使っている名前を取る。取られていたら、空いている名前になるまで入れ直してもらう(最初の名前決めも同じ)
+function nameClaimInitial() {
+    if (fullyOffline) return Promise.resolve();
+    const fallback = 'Player-' + localPlayerId.slice(2, 6);
+    const tryName = (name, n) => nameClaim(name).then((r) => {
+        if (r !== 'taken') { if (name !== localPlayerName) { localPlayerName = name; savePlayerName(name); } return; }
+        if (n >= 5) return tryName(fallback, 99);
+        let input = null;
+        try { input = window.prompt('「' + name + '」は、いま別の人が使っているよ。別のプレイヤー名を入力してください', ''); } catch (e) {}
+        const next = String(input || '').trim().slice(0, PLAYER_NAME_MAX_LENGTH);
+        return tryName(next || fallback, n + 1);
+    });
+    return tryName(localPlayerName, 0);
+}
+setInterval(() => {
+    if (!fbAuthUid || fullyOffline || !localPlayerName) return;
+    nameClaim(localPlayerName);
+}, NAME_HEARTBEAT_MS);
+
+// 'ok' / 'empty' / 'taken'
 function changeLocalPlayerName(newName) {
     const trimmed = String(newName || '').trim().slice(0, PLAYER_NAME_MAX_LENGTH);
-    if (!trimmed) return false;
-    localPlayerName = trimmed;
-    savePlayerName(trimmed);
-    if (typeof publishPresenceMeta === 'function') publishPresenceMeta();
-    return true;
+    if (!trimmed) return Promise.resolve('empty');
+    const oldKey = nameKeyOf(localPlayerName), newKey = nameKeyOf(trimmed);
+    return nameClaim(trimmed).then((r) => {
+        if (r === 'taken') return 'taken';
+        localPlayerName = trimmed;
+        savePlayerName(trimmed);
+        if (r === 'ok' && oldKey && oldKey !== newKey) nameRelease(oldKey);
+        if (typeof publishPresenceMeta === 'function') publishPresenceMeta();
+        return 'ok';
+    });
 }
 
 const REMOTE_PLAYER_COLORS = [0xf0f0f0, 0x6ec6ff, 0xffb74d, 0x81c784, 0xf06292, 0xba68c8, 0x4dd0e1, 0xffd54f];
@@ -42041,6 +42128,7 @@ function castDuelVote(option) {
 
 function getDuelMapThumbnail(map) {
     if (duelVote.thumbs[map] !== undefined) return duelVote.thumbs[map];
+    if (blStaticMap[map]) { duelVote.thumbs[map] = blStaticMap[map]; return blStaticMap[map]; }   // 撮影済みの画像があれば撮らない
     { const hit = blPhotoCacheGet('m:' + map); if (hit) { duelVote.thumbs[map] = hit; return hit; } }   // 前回の写真があれば撮らない
     let url = null;
     try {

@@ -22,6 +22,9 @@ js/game.js        ゲーム本体
 css/style.css     見た目
 html/body.html    画面のHTML
 img/              画像
+weaponimg/        武器の写真(起動時に撮らなくて済むよう撮影済みを置いてある)
+mapimg/           マップのサムネ(同上)
+tools/make-photos.js  weaponimg/ と mapimg/ を作り直すスクリプト(武器やマップの見た目を変えたら実行)
 gas/              Google Apps Script用の入口
 ```
 
