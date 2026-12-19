@@ -10739,8 +10739,11 @@ function lobbyBuildBreakRoom() {
         const plane = (tex, w, h, x, y, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex })); m.position.set(x, y, z); m.rotation.y = ry; lobbyGroup.add(m); return m; };
         const sign = (t1, t2, w, h, x, y, z, ry, bg) => plane(lobbyCreateTextureFromCanvas((ctx, cw, ch) => {
             ctx.fillStyle = bg; ctx.fillRect(0, 0, cw, ch); ctx.strokeStyle = '#f2e6c8'; ctx.lineWidth = 5; ctx.strokeRect(5, 5, cw - 10, ch - 10);
-            ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.font = 'bold 90px sans-serif'; ctx.fillText(t1, cw / 2, ch / 2 - 18);
-            ctx.fillStyle = '#f2e6c8'; ctx.font = 'bold 34px sans-serif'; ctx.fillText(t2, cw / 2, ch - 36);
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            // 枠(左右20pxの余白)に収まるまで文字を小さくする(「休憩コーナー」が枠からはみ出ていた)
+            const fit = (txt, px) => { while (px > 12) { ctx.font = 'bold ' + px + 'px sans-serif'; if (ctx.measureText(txt).width <= cw - 40) break; px -= 2; } };
+            ctx.fillStyle = '#fff'; fit(t1, 90); ctx.fillText(t1, cw / 2, ch / 2 - 18);
+            ctx.fillStyle = '#f2e6c8'; fit(t2, 34); ctx.fillText(t2, cw / 2, ch - 36);
         }, 512, 170), w, h, x, y, z, ry);
         sign('食堂・売店', 'CAFETERIA & SHOP', 1.2, 0.4, dCx, 2.85, B.zMax - 0.005, Math.PI, '#3a2616');
         sign('売店', 'SHOP', 1.8, 0.6, -14.8, 2.7, Z1 - 0.005, Math.PI, '#143a52');
