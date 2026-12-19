@@ -52989,7 +52989,12 @@ function setAdminBanner(col, msg) {
     const val = msg ? { m: msg.slice(0, 160), from: localPlayerId, nm: localPlayerName, ts: Date.now(), ad: 1 } : null;
     if (fbDb && !(typeof fullyOffline !== 'undefined' && fullyOffline)) {
         const ref = fbDb.ref(ADMIN_BANNER_PATH + '/' + col);
-        if (val) ref.set(val); else ref.remove();
+        const fail = (e) => {
+            const why = (e && e.code) ? String(e.code) : String((e && e.message) || e || '');
+            console.warn('お知らせを書き込めませんでした', e);
+            showAdminToast(/permission/i.test(why) ? 'サーバーに断られた(管理者として認識されていないかも)' : ('理由: ' + why.slice(0, 80)), 'お知らせを' + (val ? '出せなかった' : '消せなかった'));
+        };
+        try { Promise.resolve(val ? ref.set(val) : ref.remove()).catch(fail); } catch (e) { fail(e); }
     } else {
         adminBanners[col] = val;
         renderAdminBanners();

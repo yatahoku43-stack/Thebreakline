@@ -2370,3 +2370,7 @@
         #play-menu .pm-title small { display: none; }
     }
     body.spectating #lobby-bar, body.duel-result-active #lobby-bar, body.spectating #qm-bar, body.duel-result-active #qm-bar { display: none !important; }
+
+    /* 管理者パネルを開くとマウスの固定が外れて「クリックで再開」の幕(z45)が出る。パネルが幕の下に入ると押せないので上に出す */
+    body.admin-panel-open #admin-panel { z-index: 49; }
+    body.admin-panel-open #admin-panel-btn { z-index: 50; }
