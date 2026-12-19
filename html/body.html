@@ -390,6 +390,35 @@ REVEAL 4.0m/2.0s</div>
         </svg>
         <div class="bots-shortcut-label">ボット対戦</div>
     </div>
+<!-- ロビー下のプレイボタン(クイックマッチ) -->
+<div id="lobby-bar">
+    <div id="lobby-loadout-btn" title="ロードアウト  [Lキー]">
+        <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect x="8" y="10" width="20" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="3.5" />
+            <rect x="36" y="10" width="20" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="3.5" />
+            <rect x="8" y="36" width="20" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="3.5" />
+            <rect x="36" y="36" width="20" height="20" rx="4" fill="currentColor" />
+        </svg>
+        <div class="lobby-loadout-label">ロードアウト</div>
+    </div>
+    <button id="play-btn" type="button"><span class="play-tri"></span><span class="play-label">プレイ</span></button>
+    <div class="lobby-bar-spacer"></div>
+</div>
+<div id="qm-bar">
+    <canvas id="qm-bar-icon" width="96" height="96"></canvas>
+    <span id="qm-bar-mode"></span><span id="qm-bar-time">0:00</span><span id="qm-bar-ppl"></span>
+    <button id="qm-bar-cancel" type="button">キャンセル</button>
+</div>
+<div id="play-menu">
+    <div class="pm-head">
+        <div class="pm-title">プレイ<small>遊びたいモードを押すとマッチングが始まる</small></div>
+        <button class="pm-close" id="play-menu-close" type="button">×</button>
+    </div>
+    <div class="pm-section">オンライン対戦</div>
+    <div class="pm-grid pm-online" id="pm-online"></div>
+    <div class="pm-section pm-section2">オフライン</div>
+    <div class="pm-grid pm-offline" id="pm-offline"></div>
+</div>
 <div id="mobile-controls">
     <div class="joystick-zone" id="joystick-zone">
         <div id="joystick-base"><div id="joystick-knob"></div></div>

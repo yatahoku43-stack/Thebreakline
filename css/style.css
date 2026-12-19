@@ -2262,3 +2262,111 @@
     #qa-close-btn:active { transform: scale(0.98); }
     .qa-item { flex-shrink: 0; }
     .qa-item .qa-who { font-size: 11px; opacity: 0.6; font-weight: 600; }
+
+    /* ===== ロビー下のプレイボタン / プレイ画面 / マッチング中の帯(クイックマッチ) ===== */
+    #arena-shortcut-btn, #bots-shortcut-btn { display: none !important; }
+    #lobby-bar {
+        position: fixed; left: 50%; bottom: 22px; z-index: 30; transform: translateX(-50%);
+        display: none; align-items: flex-end; gap: 16px; pointer-events: none;
+    }
+    body.bl-resume #lobby-bar { z-index: 47; }
+    #lobby-bar > * { pointer-events: auto; }
+    .lobby-bar-spacer { width: 66px; height: 1px; pointer-events: none !important; }
+    #play-btn {
+        width: 240px; height: 84px; border: none; border-radius: 20px; cursor: pointer; padding: 0;
+        background: linear-gradient(180deg, #c8f77a 0%, #a6ec4e 45%, #8fdd34 100%);
+        box-shadow: inset 0 3px 0 rgba(255,255,255,0.65), inset 0 -4px 0 rgba(60,120,10,0.35), 0 6px 0 #5f9e1c, 0 10px 18px rgba(0,0,0,0.35);
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+        color: #fff; font-family: system-ui, -apple-system, "Hiragino Sans", sans-serif;
+        -webkit-tap-highlight-color: transparent; transition: transform .08s;
+    }
+    #play-btn:active { transform: translateY(4px); box-shadow: inset 0 3px 0 rgba(255,255,255,0.65), inset 0 -4px 0 rgba(60,120,10,0.35), 0 2px 0 #5f9e1c, 0 5px 10px rgba(0,0,0,0.35); }
+    #play-btn .play-tri { width: 0; height: 0; margin-left: 5px; border-left: 20px solid #fff; border-top: 12px solid transparent; border-bottom: 12px solid transparent; filter: drop-shadow(0 0 2px rgba(70,130,20,0.9)); }
+    #play-btn .play-label { font-size: 28px; font-weight: 900; letter-spacing: 2px; line-height: 1; text-shadow: 0 0 3px #6fb52a, 0 0 3px #6fb52a, 0 2px 0 #6fb52a; }
+    #lobby-loadout-btn {
+        width: 66px; height: 66px; border-radius: 50%; cursor: pointer;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        background: radial-gradient(circle at 35% 30%, #1d3b4b, #0a141a 70%);
+        border: 3px solid rgba(79,224,255,0.85);
+        box-shadow: 0 4px 14px rgba(0,0,0,0.55), 0 0 10px rgba(0,184,220,0.35);
+        color: #fff; -webkit-tap-highlight-color: transparent;
+    }
+    #lobby-loadout-btn:active { transform: scale(0.92); }
+    #lobby-loadout-btn svg { width: 28px; height: 28px; margin-bottom: 1px; color: #e8fbff; }
+    #lobby-loadout-btn .lobby-loadout-label { font-size: 9px; font-weight: bold; line-height: 1; white-space: nowrap; }
+
+    #play-menu {
+        position: fixed; inset: 0; z-index: 55; display: none; flex-direction: column;
+        padding: 28px 40px 30px; background: rgba(6,9,14,0.93); color: #fff;
+        font-family: system-ui, -apple-system, "Hiragino Sans", sans-serif;
+        -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    }
+    #play-menu.show { display: flex; }
+    body.play-menu-open #admin-banners { z-index: 39; }
+    #play-menu .pm-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex: 0 0 auto; }
+    #play-menu .pm-title { font-size: 30px; font-weight: 900; letter-spacing: 2px; }
+    #play-menu .pm-title small { font-size: 14px; font-weight: 700; opacity: 0.6; margin-left: 12px; letter-spacing: 0; }
+    #play-menu .pm-close { width: 46px; height: 46px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.35); background: rgba(255,255,255,0.06); color: #fff; font-size: 26px; font-weight: 700; line-height: 1; cursor: pointer; }
+    #play-menu .pm-section { font-size: 13px; font-weight: 800; letter-spacing: 3px; opacity: 0.55; margin: 4px 2px 10px; flex: 0 0 auto; }
+    #play-menu .pm-section2 { margin-top: 14px; }
+    #play-menu .pm-grid { display: grid; gap: 14px; min-height: 0; grid-auto-rows: 1fr; }
+    #play-menu .pm-online { grid-template-columns: repeat(3, 1fr); flex: 2 1 0; }
+    #play-menu .pm-offline { grid-template-columns: repeat(2, 1fr); flex: 1 1 0; }
+    .pm-card { position: relative; min-height: 0; border-radius: 16px; overflow: hidden; cursor: pointer; border: 2px solid rgba(255,255,255,0.12); background: #111722; -webkit-tap-highlight-color: transparent; }
+    .pm-card .pm-bg { position: absolute; inset: 0; background-size: cover; background-position: center 55%; opacity: 0.55; transition: opacity .15s; }
+    .pm-card::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 30%, rgba(0,0,0,0.6)); pointer-events: none; }
+    .pm-card:hover .pm-bg { opacity: 0.75; }
+    .pm-card:active { transform: scale(0.985); }
+    .pm-card .pm-name { position: absolute; left: 18px; bottom: 40px; z-index: 1; font-size: 30px; font-weight: 900; letter-spacing: 1px; text-shadow: 0 2px 8px rgba(0,0,0,0.6); }
+    .pm-card .pm-desc { position: absolute; left: 18px; bottom: 16px; right: 14px; z-index: 1; font-size: 13px; font-weight: 700; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pm-card .pm-count { position: absolute; right: 14px; top: 12px; z-index: 1; font-size: 12px; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: rgba(255,255,255,0.14); }
+    .pm-card .pm-state { position: absolute; left: 14px; top: 12px; z-index: 1; display: none; padding: 4px 10px; border-radius: 999px; background: rgba(0,0,0,0.45); font-size: 12px; font-weight: 800; color: #b8ff4a; }
+    .pm-card.matching { border-color: #b8ff4a; box-shadow: 0 0 0 2px rgba(184,255,74,0.35), 0 0 24px rgba(184,255,74,0.25); }
+    .pm-card.matching .pm-bg { opacity: 0.75; }
+    .pm-card.matching .pm-desc { color: #b8ff4a; opacity: 1; }
+    .pm-card.matching .pm-state { display: block; }
+    .pm-offline .pm-card .pm-name { font-size: 26px; }
+
+    #qm-bar {
+        position: fixed; bottom: 124px; left: 50%; transform: translateX(-50%); z-index: 31;
+        display: none; align-items: center; gap: 12px; padding: 6px 12px 6px 8px; border-radius: 999px;
+        background: rgba(10,14,20,0.82); border: 2px solid rgba(255,255,255,0.18); color: #fff;
+        font: 800 15px system-ui, -apple-system, "Hiragino Sans", sans-serif; white-space: nowrap;
+    }
+    body.bl-resume #qm-bar { z-index: 47; }
+    #qm-bar.show { display: flex; }
+    #qm-bar-icon { width: 40px; height: 40px; filter: none; transition: none; }
+    #qm-bar-time { color: #b8ff4a; font-variant-numeric: tabular-nums; }
+    #qm-bar-ppl { font-size: 13px; opacity: 0.7; }
+    #qm-bar-cancel { padding: 6px 13px; border-radius: 999px; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.3); color: #fff; font: 800 13px system-ui, sans-serif; cursor: pointer; }
+
+    @media (max-height: 500px) {
+        #play-menu { padding: 12px 22px 14px; }
+        #play-menu .pm-head { margin-bottom: 8px; }
+        #play-menu .pm-title { font-size: 22px; }
+        #play-menu .pm-close { width: 38px; height: 38px; font-size: 22px; }
+        #play-menu .pm-section { margin: 4px 2px 6px; }
+        #play-menu .pm-section2 { margin-top: 8px; }
+        #play-menu .pm-grid { gap: 10px; }
+        .pm-card { border-radius: 12px; }
+        .pm-card .pm-name { font-size: 22px; bottom: 28px; left: 12px; }
+        .pm-offline .pm-card .pm-name { font-size: 19px; }
+        .pm-card .pm-desc { font-size: 11px; bottom: 10px; left: 12px; }
+        .pm-card.matching .pm-state { display: none; }
+        .pm-card.matching .pm-count { display: none; }
+        #play-btn { width: 190px; height: 66px; border-radius: 16px; }
+        #play-btn .play-label { font-size: 22px; }
+        #play-btn .play-tri { border-left-width: 16px; border-top-width: 9px; border-bottom-width: 9px; }
+        #lobby-loadout-btn { width: 56px; height: 56px; }
+        #lobby-loadout-btn svg { width: 22px; height: 22px; }
+        #lobby-loadout-btn .lobby-loadout-label { font-size: 8px; }
+        .lobby-bar-spacer { width: 56px; }
+        #lobby-bar { bottom: 12px; gap: 12px; }
+        #qm-bar { bottom: 88px; font-size: 13px; gap: 9px; }
+        #qm-bar-icon { width: 32px; height: 32px; }
+    }
+    @media (max-width: 700px) and (orientation: portrait) {
+        #play-menu .pm-online { grid-template-columns: repeat(2, 1fr); flex: 3 1 0; }
+        #play-menu .pm-title small { display: none; }
+    }
+    body.spectating #lobby-bar, body.duel-result-active #lobby-bar, body.spectating #qm-bar, body.duel-result-active #qm-bar { display: none !important; }

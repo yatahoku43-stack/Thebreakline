@@ -897,40 +897,80 @@ function fistInspectHandPoseFor(phase, progress, mirror) {
     }
 }
 
-const RUN_POSE_PISTOL = {
+// 走りの持ち方。走り出したらすぐ(RUN_POSE_DELAY)切り替える。武器の種類で3通り:
+// ・セカンダリ(拳銃など): 片手で持って銃口を上に向け、空いた手は脚と逆に振る
+// ・プライマリ(ARなど): 胸の前で両手で斜めに抱える。銃口は左上。右手でグリップ、左手で銃身
+// ・ダガー: 構えたまま、両腕を脚と逆に振る
+// 値は左手持ち(既定)用。右手持ちの武器はヨーだけ反転して使う(mirrorYawPose)。
+// 腕の角度は射撃場の自機で、手の位置と銃の向きを数値で合わせて決めた。
+
+// セカンダリ。持つ手は肩の高さ・肩のほぼ真上(頭と重ならない位置)、0.24前。
+// 前腕はほぼ縦で、肘は手の0.22下(位置の誤差0.0002、向きの誤差0.2°)。
+const RUN_CARRY_POSE = {
     poseSpeed: 12,
 
-    shoulderYaw: 0.40,
-    shoulderAngle: -1.82,
-    elbowYaw: 1.70,
-    elbowAngle: 2.20,
-    wristYaw: -0.60,
-    wristAngle: -0.80,
+    shoulderYaw: 0.089,
+    shoulderAngle: -0.706,
+    elbowYaw: 0.016,
+    elbowAngle: -2.531,
+    wristYaw: 0.103,
+    wristAngle: 1.991,
 
-    offShoulderYaw: 0.40,
-    offShoulderAngle: -1.81,
-    offElbowYaw: -1.55,
-    offElbowAngle: 1.39,
-    offWristYaw: 0.23,
-    offWristAngle: -0.66
+    offShoulderYaw: 0.10,
+    offShoulderAngle: -0.25,
+    offElbowYaw: 0.0,
+    offElbowAngle: -1.25,
+    offWristYaw: 0.0,
+    offWristAngle: 0.10
 };
-const RUN_POSE_RIFLE = {
-    poseSpeed: 10,
+const RUN_CARRY_POSE_MIRROR = mirrorYawPose(RUN_CARRY_POSE);
+// セカンダリの銃口の上向きの角度(水平から、ラジアン)。1.25で約72°
+const RUN_CARRY_GUN_PITCH = 1.25;
 
-    shoulderYaw: 0.7655,
-    shoulderAngle: -1.334,
-    elbowYaw: 0.96,
-    elbowAngle: 2.00,
-    wristYaw: -0.4125,
-    wristAngle: -0.475,
+// プライマリ。胸の前で斜めに抱える。銃の向きは左へ1.30・上へ0.60(前から見ると、縦から左へ約55°傾く)。
+// 右手(グリップ)はベルトの少し上・体の中心のやや右(-0.06, -0.31, 0.18。胸の前面から2cm)、
+// 左手はそこから銃の向きへ0.18先の銃身。肘は胴体にめり込まない位置。左手は銃身を下から支える向き。
+// 銃は左手に付いたままなので、走りの間は毎フレーム銃の元(グリップ)を右手の位置へ動かす。
+// これで武器ごとに形や長さが違っても、右手は必ずグリップを握る。
+const RUN_CARRY_PRIMARY_POSE = {
+    poseSpeed: 12,
 
-    offShoulderYaw: 0.74,
-    offShoulderAngle: -1.5206,
-    offElbowYaw: -1.024,
-    offElbowAngle: 0.70,
-    offWristYaw: -0.075,
-    offWristAngle: -0.40
+    shoulderYaw: 0.400,
+    shoulderAngle: -0.292,
+    elbowYaw: -1.369,
+    elbowAngle: -1.842,
+    wristYaw: 0.581,
+    wristAngle: 0.488,
+
+    offShoulderYaw: -0.196,
+    offShoulderAngle: -0.418,
+    offElbowYaw: 1.500,
+    offElbowAngle: -1.603,
+    offWristYaw: -0.504,
+    offWristAngle: 0.925
 };
+const RUN_CARRY_PRIMARY_POSE_MIRROR = mirrorYawPose(RUN_CARRY_PRIMARY_POSE);
+const RUN_CARRY_PRIMARY_GUN_YAW = 1.30;
+const RUN_CARRY_PRIMARY_GUN_PITCH = 0.60;
+
+// 空いた手(セカンダリ)の振り。肩の前後の振れ幅と、肘の曲げ(前腕が前を向く)
+const RUN_CARRY_SWING = { base: -0.15, shoulder: 0.6, elbow: -1.25, elbowBack: 0.35 };
+// ダガーの両腕の振れ幅(構えに足す)
+const RUN_CARRY_DAGGER_SWING = 0.45;
+
+// 走りの持ち方になる武器(プライマリ・セカンダリは全部)
+const RUN_CARRY_KIND = {
+    glock: 'secondary', revolver: 'secondary', flaregun: 'secondary', uzi: 'secondary', exogun: 'secondary', epistol: 'secondary', orbital: 'secondary',
+    ar: 'primary', burst: 'primary', wildcat: 'primary', sniper: 'primary', shotgun: 'primary', crossbow: 'primary', erifle: 'primary',
+    rpg: 'primary', launcher: 'primary', gunblade: 'primary',
+    dagger: 'dagger'
+};
+// プライマリの移り変わりで、右手がグリップを掴み終わるまでの割合(進み具合0〜1のうち)
+const RUN_CARRY_GRIP_FIRST = 0.3;
+// リロードが終わってから走りの持ち方へ移り始めるまでの秒数
+const RUN_CARRY_AFTER_RELOAD = 0.3;
+// 撃った後、この秒数は走りの持ち方に戻らない(runHoldTimeを RUN_POSE_DELAY - この秒数 にして数え直す)
+const RUN_CARRY_FIRE_HOLD = 0.5;
 
 const RELOAD_LEFT_HAND_POSES = {
 
@@ -1317,6 +1357,19 @@ function applyStepLagToArms(mesh) {
     d.stepLagArmOfs = cameraStepLag;
     mesh.updateMatrixWorld(true);
 }
+// 走りの持ち方を止めるためのリロード判定(武器ごとにリロードの状態の持ち方が違うので全部見る)
+function runCarryIsReloading(mesh, entry) {
+    const on = (o) => !!(o && (o.active === true || (o.active === undefined && o.t !== undefined && o.t >= 0)));
+    if (mesh === player) {
+        if (isWeaponReloading() || rpgReloadAnim.active || crossbowReload.active || exoState.rel.t >= 0) return true;
+        const g = mesh.userData.heldGun && mesh.userData.heldGun.userData.gun;
+        return !!(g && g.reloading);
+    }
+    if (!entry) return false;
+    return on(entry.reloadAnim) || on(entry.glReload) || on(entry.crossbowReload) || on(entry.revolverReload)
+        || on(entry.uziReload) || on(entry.flareReload) || on(entry.wildcatReload) || on(entry.rpgReload) || on(entry.exoReload);
+}
+
 function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
     const data = mesh.userData;
     if (!data || !data.legHips) return;
@@ -1361,10 +1414,47 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
     const acfg = weaponAimPoseConfig(wKey, poseSeenFromOutside);
 
     if (data.runPoseBlend === undefined) data.runPoseBlend = 0;
-    const runPoseTarget = 0;
-    data.runPoseBlend += (runPoseTarget - data.runPoseBlend) * smoothK(delta, RUN_POSE_BLEND_SPEED);
-    const runPoseCfg = isRifleEquipped ? RUN_POSE_RIFLE : RUN_POSE_PISTOL;
-    const acfgBlended = data.runPoseBlend > 0.001 ? blendEquipPose(acfg, runPoseCfg, data.runPoseBlend) : acfg;
+    // 走りの持ち方(RUN_CARRY_KIND)。撃つ・リロード・ADS・構え直し中はすぐ通常の構えへ戻す
+    const runCarryKind = RUN_CARRY_KIND[wKey] || null;
+    let runCarryOk = !!(runCarryKind && data.isAiming && airState && airState.isRunning && airState.onGround && !airState.sliding
+        && (airState.runHoldTime || 0) >= RUN_POSE_DELAY
+        && !(meshEquipAnim && meshEquipAnim.blend < 0.999));
+    // 撃つ・ADSなどで解く時は素早く戻す(走るのをやめただけならゆっくり)
+    // 走ったまま撃った直後(runHoldTimeが戻されてRUN_POSE_DELAY未満)・スライディングは素早く戻す。走るのをやめた時はゆっくり
+    let runCarryCut = !!(airState && ((airState.isRunning && airState.runHoldTime < RUN_POSE_DELAY) || airState.sliding));
+    // リロード(コッキング・ポンプ含む)が最優先: その間は走りの持ち方を即座に解いて干渉しない。
+    // 終わってからRUN_CARRY_AFTER_RELOAD秒たってから移り始める
+    let runReloading = false;
+    if (runCarryKind) {
+        const da = (runCarryKind === 'dagger') ? daggerAnimOf(mesh) : null;
+        runReloading = runCarryIsReloading(mesh, meshRemoteEntry)
+            || getRifleBoltProgressFor(mesh, isSniperEquipped) !== null
+            || !!getShotgunActionFor(mesh, isShotgunEquipped)
+            || !!(da && da.rel >= 0);
+    }
+    if (runReloading) { data.runPoseBlend = 0; data.runPoseEase = 0; data.runCarryWait = RUN_CARRY_AFTER_RELOAD; runCarryOk = false; }
+    else if (data.runCarryWait > 0) { data.runCarryWait -= delta; runCarryOk = false; }
+    if (runCarryOk) {
+        if ((mesh === player && adsBlend > 0.01) || getGlockInspectStateFor(mesh)) { runCarryOk = false; runCarryCut = true; }
+        if (runCarryKind === 'dagger') { const da = daggerAnimOf(mesh); if (da && (da.h[0] >= 0 || da.h[1] >= 0)) { runCarryOk = false; runCarryCut = true; } }
+    }
+    // 持ち方が切り替わったら(武器を替えた等)いったん0から
+    if (data.runCarryKind !== runCarryKind) { data.runCarryKind = runCarryKind; data.runPoseBlend = 0; data.runPoseEase = 0; }
+    // 進み具合(0→1)は時間に比例して進め、なめらかに(smoothstep)したrunPoseEaseで腕・手・銃・腕の伸びを全部決める。
+    // 移り変わりの間は腕の「追いかけ」(poseSpeed)を使わず直接その角度にするので、銃と手が同時に動いて同時に終わる
+    const runDur = runCarryOk ? RUN_POSE_ENTER_SEC : (runCarryCut ? RUN_POSE_CUT_SEC : RUN_POSE_RELEASE_SEC);
+    data.runPoseBlend = Math.max(0, Math.min(1, data.runPoseBlend + (runCarryOk ? 1 : -1) * delta / runDur));
+    { const b = data.runPoseBlend; data.runPoseEase = b * b * (3 - 2 * b); }
+    const runEase = data.runPoseEase;
+    const runSnap = !!(runCarryKind && runCarryKind !== 'dagger' && data.runPoseBlend > 0 && data.runPoseBlend < 1);
+    const runMirror = (mainHandIdx === HAND_IDX_RIGHT);
+    const runPoseCfg = (runCarryKind === 'primary')
+        ? (runMirror ? RUN_CARRY_PRIMARY_POSE_MIRROR : RUN_CARRY_PRIMARY_POSE)
+        : (runMirror ? RUN_CARRY_POSE_MIRROR : RUN_CARRY_POSE);
+    const acfgBlended = (runEase > 0.001 && runCarryKind !== 'dagger') ? blendEquipPose(acfg, runPoseCfg, runEase) : acfg;
+    // 脚と逆に振るための値。sin>0で右脚(legHips[0])が後ろ。runSwingOf(i)>0でその腕が前
+    const runLegSw = Math.sin(data.walkPhase || 0);
+    const runSwingOf = (i) => (i === 0 ? 1 : -1) * runLegSw;
 
     const equipBlend = meshEquipAnim ? meshEquipAnim.blend : 1;
     const drawCfg = weaponDrawPoseConfig(wKey);
@@ -1373,9 +1463,11 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
     {
 
         const armStretchTarget = !data.isAiming ? 1.0 : (isShotgunEquipped ? SHOTGUN_ARM_STRETCH : (isWildcatEquipped ? WILDCAT_ARM_STRETCH : (isAREquipped ? AR_ARM_STRETCH : (isSniperEquipped ? RIFLE_ARM_STRETCH : ((wKey === 'medkit' || wKey === 'briefcase') ? MEDKIT_ARM_STRETCH : (wKey === 'crossbow' ? CROSSBOW_ARM_STRETCH : ((wKey === 'uzi' || wKey === 'gunblade' || wKey === 'cooler' || wKey === 'exogun') ? UZI_ARM_STRETCH : (wKey === 'launcher' ? GL_ARM_STRETCH : (wKey === 'chainsaw' ? CHAINSAW_ARM_STRETCH : ((wKey === 'lance' ? LANCE_ARM_STRETCH : 1.0)))))))))));
-        const stretchT = smoothK(delta, (acfg && acfg.poseSpeed) || 12);
+        const stretchT = runSnap ? 1 : smoothK(delta, (acfg && acfg.poseSpeed) || 12);
         const cur = (data.armStretch === undefined) ? 1.0 : data.armStretch;
-        applyArmStretch(data, cur + (armStretchTarget - cur) * stretchT);
+        // 走りの持ち方の腕の角度は元の腕の長さで決めてあるので、その間は伸びを戻す
+        const stretchGoal = armStretchTarget + (1.0 - armStretchTarget) * (runCarryKind === 'dagger' ? 0 : runEase);
+        applyArmStretch(data, cur + (stretchGoal - cur) * stretchT);
     }
 
     let sickleSwingActive = false;
@@ -1761,7 +1853,11 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
             shieldTilt = tilt;
         }
 
-        const rT = (knifeTossActive || sickleSpinActive || sickleSwingActive || katanaSwingActive || medkitActive || csPose) ? 1 : ((rifleBoltPr !== null || knifeSwingActive || satchelDetonateActive || throwActive || sickleSwingActive || sickleDashActive || katanaSwingActive || flareSpinActive || fistPunchActive) ? smoothK(delta, acfg.poseSpeed * 1.8) : t);
+        if (runCarryKind === 'dagger' && runEase > 0.001) {
+            rShoulderAngle -= runSwingOf(mainHandIdx) * RUN_CARRY_DAGGER_SWING * runEase;
+        }
+
+        const rT = (runSnap || knifeTossActive || sickleSpinActive || sickleSwingActive || katanaSwingActive || medkitActive || csPose) ? 1 : ((rifleBoltPr !== null || knifeSwingActive || satchelDetonateActive || throwActive || sickleSwingActive || sickleDashActive || katanaSwingActive || flareSpinActive || fistPunchActive) ? smoothK(delta, acfg.poseSpeed * 1.8) : t);
 
         data.armPivots[mainHandIdx].rotation.x += (rShoulderAngle - data.armPivots[mainHandIdx].rotation.x) * rT;
         data.armPivots[mainHandIdx].rotation.y += (rShoulderYaw - data.armPivots[mainHandIdx].rotation.y) * rT;
@@ -2079,7 +2175,32 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
             offWristYaw = pcfg.offWristYaw;
         }
 
-        const offT = (isKatanaEquipped && katanaSwingActive) ? smoothK(delta, acfg.poseSpeed * 0.5)
+        if (runCarryKind === 'dagger' && runEase > 0.001) {
+            offShoulderAngle -= runSwingOf(offHandIdx) * RUN_CARRY_DAGGER_SWING * runEase;
+        } else if (runCarryKind === 'secondary' && runEase > 0.001) {
+            // 脚と逆に振る(同じ側の脚が後ろへ行く時に前へ)。sw>0で前、後ろへ振った時は肘を少し深く曲げる
+            const sw = runSwingOf(offHandIdx);
+            const k = runEase;
+            const yawSign = (offHandIdx === HAND_IDX_RIGHT) ? 1 : -1;
+            const back = Math.max(0, -sw);
+            const swing = {
+                shoulderAngle: RUN_CARRY_SWING.base - sw * RUN_CARRY_SWING.shoulder,
+                shoulderYaw: 0.10 * yawSign,
+                elbowAngle: RUN_CARRY_SWING.elbow - back * RUN_CARRY_SWING.elbowBack,
+                elbowYaw: 0,
+                wristAngle: 0.10,
+                wristYaw: 0
+            };
+            offShoulderAngle += (swing.shoulderAngle - offShoulderAngle) * k;
+            offShoulderYaw += (swing.shoulderYaw - offShoulderYaw) * k;
+            offElbowAngle += (swing.elbowAngle - offElbowAngle) * k;
+            offElbowYaw += (swing.elbowYaw - offElbowYaw) * k;
+            offWristAngle += (swing.wristAngle - offWristAngle) * k;
+            offWristYaw += (swing.wristYaw - offWristYaw) * k;
+        }
+
+        const offT = runSnap ? 1
+            : (isKatanaEquipped && katanaSwingActive) ? smoothK(delta, acfg.poseSpeed * 0.5)
             : (fistPunchActive) ? smoothK(delta, acfg.poseSpeed * 1.8)
             : (sickleSwingActive) ? 1
 
@@ -2105,6 +2226,14 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
                 data.gunAimPitch || 0,
                 _poseQ.desired
             );
+            // 走りの持ち方: セカンダリは銃口を上、プライマリは左上(右手持ちの武器は右上)へ
+            const runGunK = (runCarryKind === 'secondary' || runCarryKind === 'primary') ? runEase : 0;
+            if (runGunK > 0.001) {
+                const prim = (runCarryKind === 'primary');
+                const yawOfs = prim ? RUN_CARRY_PRIMARY_GUN_YAW * (runMirror ? -1 : 1) : 0;
+                const runQ = computeGunForwardWorldQuat(mesh.rotation.y + yawOfs, prim ? RUN_CARRY_PRIMARY_GUN_PITCH : RUN_CARRY_GUN_PITCH, _poseQ.tmp);
+                desiredWorldQuat.slerp(runQ, runGunK);
+            }
             const targetLocalQuat = _poseQ.target.copy(attachWorldQuat).invert().multiply(desiredWorldQuat);
 
             if (katanaBlade) {
@@ -2179,6 +2308,14 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
                 const anchorWorld = data.aimPitchPivot.localToWorld(_poseV.copy(RIFLE_GRIP_BODY_ANCHOR));
                 const anchorLocal = gunAttach.worldToLocal(anchorWorld);
                 gunLocalX = anchorLocal.x; gunLocalY = anchorLocal.y; gunLocalZ = anchorLocal.z;
+            }
+            if (runCarryKind === 'primary' && runEase > 0.001) {
+                // 銃の元(グリップ)を右手(空いている手)の位置へ。持つ手の中での位置に直してから寄せる。
+                // 両手が銃の上で前後を入れ替わるので、先に右手がグリップを掴み(進み具合の最初の3割)、
+                // あとは右手に付いたまま左手が銃身へ移る。戻る時は逆に、最後の3割で左手へ戻す
+                const rh = gunAttach.worldToLocal(data.gunAttachPoints[offHandIdx].getWorldPosition(_poseV));
+                const kb = Math.min(1, data.runPoseBlend / RUN_CARRY_GRIP_FIRST), k = kb * kb * (3 - 2 * kb);
+                gunLocalX += (rh.x - gunLocalX) * k; gunLocalY += (rh.y - gunLocalY) * k; gunLocalZ += (rh.z - gunLocalZ) * k;
             }
             data.heldGun.position.set(gunLocalX + fpGunBob.x, gunLocalY + fpGunBob.y, gunLocalZ + fpGunBob.z);
         }
@@ -11991,15 +12128,17 @@ function setGameMode(mode) {
         requestAnimationFrame(layoutUnderSlotBar);
     }
 
+    // 射撃場・ボット対戦・ロードアウトはロビー下のプレイボタンの横/プレイ画面に移した
     const arenaShortcutEl = document.getElementById('arena-shortcut-btn');
-    if (arenaShortcutEl) arenaShortcutEl.style.display = inLobby ? 'flex' : 'none';
+    if (arenaShortcutEl) arenaShortcutEl.style.display = 'none';
 
     const botsShortcutEl = document.getElementById('bots-shortcut-btn');
-    if (botsShortcutEl) botsShortcutEl.style.display = inLobby ? 'flex' : 'none';
+    if (botsShortcutEl) botsShortcutEl.style.display = 'none';
+    if (typeof qmSetLobbyBarVisible === 'function') qmSetLobbyBarVisible(inLobby && !duel.active);
     if (!inLobby && typeof botPodState !== 'undefined' && botPodState.shown) hideBotPodPanel();
 
     const loadoutBtnEl2 = document.getElementById('loadout-btn');
-    if (loadoutBtnEl2) loadoutBtnEl2.style.display = inLobby ? 'flex' : 'none';
+    if (loadoutBtnEl2) loadoutBtnEl2.style.display = 'none';
 
     const updateLogBtnEl2 = document.getElementById('update-log-btn');
     if (updateLogBtnEl2) updateLogBtnEl2.style.display = inLobby ? 'flex' : 'none';
@@ -18113,17 +18252,20 @@ function updateCrosshairVisual(delta, movedDist) {
     shotgunCrosshairEl.classList.toggle('locked', isLockedOn);
 }
 
+// 弾の速さ(m/秒)。基本的な銃(爆発系・クロスボウ・投げ物以外)は旧値の約1.6倍
+// (旧: glock95 ar125 burst140 sniper300 shotgun72 uzi90 gunblade300)。
+// revolver・wildcat はここに無いので glock の値を使う
 const BULLET_CONFIG = {
-    glock:   { speed: 95,  gravity: -3.6, range: 110, tracerLen: 1.5, tracerRadius: 0.022, color: 0xffa62b },
-    ar:      { speed: 125, gravity: -3.0, range: 150, tracerLen: 2.1, tracerRadius: 0.024, color: 0xffb733 },
-    burst:   { speed: 140, gravity: -2.6, range: 170, tracerLen: 2.2, tracerRadius: 0.024, color: 0xff7a33 },
-    sniper:  { speed: 300, gravity: -1.8, range: 320, tracerLen: 4.2, tracerRadius: 0.030, color: 0xffd24a },
-    shotgun: { speed: 72,  gravity: -5.2, range: 55,  tracerLen: 0.9, tracerRadius: 0.018, color: 0xff8c1f },
+    glock:   { speed: 150,  gravity: -3.6, range: 110, tracerLen: 1.5, tracerRadius: 0.022, color: 0xffa62b },
+    ar:      { speed: 200, gravity: -3.0, range: 150, tracerLen: 2.1, tracerRadius: 0.024, color: 0xffb733 },
+    burst:   { speed: 225, gravity: -2.6, range: 170, tracerLen: 2.2, tracerRadius: 0.024, color: 0xff7a33 },
+    sniper:  { speed: 480, gravity: -1.8, range: 320, tracerLen: 4.2, tracerRadius: 0.030, color: 0xffd24a },
+    shotgun: { speed: 115, gravity: -5.2, range: 55,  tracerLen: 0.9, tracerRadius: 0.018, color: 0xff8c1f },
     crossbow: { speed: 42, gravity: -4.5, range: 220, tracerLen: 0.9, tracerRadius: 0.03, color: 0x9fe23a, boltModel: true },
-    uzi:     { speed: 90,  gravity: -3.6, range: 100, tracerLen: 1.3, tracerRadius: 0.02, color: 0xffa62b },
+    uzi:     { speed: 145, gravity: -3.6, range: 100, tracerLen: 1.3, tracerRadius: 0.02, color: 0xffa62b },
 
-    gunblade:     { speed: 300, gravity: -1.8, range: 320, tracerLen: 4.2, tracerRadius: 0.030, color: 0xffd24a },
-    gunbladeShot: { speed: 300, gravity: -1.8, range: 320, tracerLen: 4.2, tracerRadius: 0.030, color: 0xffd24a },
+    gunblade:     { speed: 480, gravity: -1.8, range: 320, tracerLen: 4.2, tracerRadius: 0.030, color: 0xffd24a },
+    gunbladeShot: { speed: 480, gravity: -1.8, range: 320, tracerLen: 4.2, tracerRadius: 0.030, color: 0xffd24a },
     lanceThrow: { speed: 34, gravity: -8, range: 70, tracerLen: 1.76, tracerRadius: 0.02, color: 0xc58a52, lanceModel: true },
     dagger:  { speed: 24,  gravity: -7.5, range: 70,  tracerLen: 0.46, tracerRadius: 0.02, color: 0xc9d0de, daggerModel: true }
 };
@@ -28642,11 +28784,12 @@ function updateIceChunks(delta) {
     }
 }
 
+// エクソガン: 追尾はなし。その代わり弾がとても速く(旧34)、炸裂範囲が広い(旧1.76)。
+// maxLife は弾が飛ぶ距離が前と同じくらい(約100m)になるように縮めた(旧3.0)
 const EXO = {
-    speed: 34, maxLife: 3.0, fireInterval: 0.28, reloadSec: 0.65, magSize: 6, reserve: 28,
+    speed: 140, maxLife: 0.75, fireInterval: 0.28, reloadSec: 0.65, magSize: 6, reserve: 28,
     spreadDeg: 0.628, dmgBody: 15, dmgHead: 25, falloffStart: 17, falloffEnd: 78, minMult: 0.2,
-    splashRadius: 1.76, splashMult: 0.6, directRadius: 0.9, equipDuration: 0.7,
-    homingTurn: 0.55, homingCone: 9, homingRange: 45,
+    splashRadius: 3.5, splashMult: 0.6, directRadius: 0.9, equipDuration: 0.7,
 
     sling: { yaw: 0.75, roll: 1.25, pitch: 0.1, inEnd: 0.36, holdEnd: 0.46 }
 };
@@ -28881,54 +29024,7 @@ function updateExoModelFx(model, st, delta) {
     ud.glowMats[0].emissiveIntensity = glow; ud.glowMats[1].emissiveIntensity = 0.9 + 1.2 * kk;
 }
 
-function exoHomingSteer(p, delta) {
-    const speed = p.vel.length();
-    if (speed < 1e-3) return;
-    const dir = p.vel.clone().divideScalar(speed);
-    const cosMin = Math.cos(EXO.homingCone * Math.PI / 180);
-    let bestPt = null, bestCos = cosMin;
-    const consider = (pt) => {
-        const to = pt.clone().sub(p.pos), d = to.length();
-        if (d < 0.5 || d > EXO.homingRange) return;
-        const c = to.divideScalar(d).dot(dir);
-        if (c > bestCos) {
-            raycaster.set(p.pos, to); raycaster.far = d;
-            const blocked = raycaster.intersectObjects(collidableMeshes, false).length > 0;
-            raycaster.far = Infinity;
-            if (!blocked) { bestCos = c; bestPt = pt; }
-        }
-    };
-    if (p.isLocalOwner) {
-        for (const dummy of dummyTargets) {
-            if (dummy.userData.respawnTimer > 0) continue;
-            consider(dummy.userData.bodyHit.getWorldPosition(new THREE.Vector3()));
-        }
-        for (const rid in remotePlayers) {
-            const entry = remotePlayers[rid];
-            if (!entry || entry.isDown || entry.remoteGameMode !== gameMode || !isEnemyTarget(rid)) continue;
-            consider(entry.mesh.userData.torso.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3, 0)));
-        }
-    } else {
-
-        const ot = duel.active ? duel.teams[p.ownerId] : null;
-        const isFoeOfOwner = (id) => !duel.active || !ot || duel.teams[id] !== ot;
-        if (!pvp.isDown && isFoeOfOwner(localPlayerId)) consider(player.position.clone().add(new THREE.Vector3(0, 1.0, 0.0)));
-        for (const rid in remotePlayers) {
-            if (rid === p.ownerId) continue;
-            const entry = remotePlayers[rid];
-            if (!entry || entry.isDown || entry.remoteGameMode !== gameMode || !isFoeOfOwner(rid)) continue;
-            consider(entry.mesh.userData.torso.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3, 0)));
-        }
-    }
-    if (!bestPt) return;
-    const want = bestPt.sub(p.pos).normalize();
-    const ang = Math.acos(Math.min(1, Math.max(-1, dir.dot(want))));
-    if (ang < 1e-4) return;
-    const t = Math.min(1, EXO.homingTurn * delta / ang);
-    p.vel.copy(dir.lerp(want, t).normalize().multiplyScalar(speed));
-}
 function updateExoOrb(p, stepResult, delta) {
-    if (!isDuelBotId(p.ownerId)) exoHomingSteer(p, delta);
     const inner = p.mesh.userData.inner;
     if (inner) { inner.rotation.x += delta * 7; inner.rotation.y += delta * 5; }
     if (Math.random() < 0.7) fxSpawn('spark', p.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3)),
@@ -36517,8 +36613,13 @@ const SCOPE_FOV_LERP_SPEED = 14;
 
 const RUN_INPUT_THRESHOLD = 0.65;
 
-const RUN_POSE_DELAY = 1.5;
-const RUN_POSE_BLEND_SPEED = 6.0;
+// 走り出してから走りの持ち方へ移り始めるまでの秒数
+const RUN_POSE_DELAY = 0.5;
+// 走りの持ち方への移り変わりにかかる秒数。入る / 走るのをやめて戻る / 撃つ・ADS・スライディングで戻る。
+// どれもsmoothstepで動き始めと終わりをなめらかにする。撃つ・ADS・スライディングは素早く、でも一瞬では終わらない長さ
+const RUN_POSE_ENTER_SEC = 0.6;
+const RUN_POSE_RELEASE_SEC = 0.6;
+const RUN_POSE_CUT_SEC = 0.35;
 
 const SLIDE_START_SPEED = 14.0;
 
@@ -38596,6 +38697,7 @@ function connectToRoom(roomId) {
         presenceRef.on('value', (snap) => {
             const val = snap.val() || {};
             presenceCount = Object.keys(val).length;
+            qmLobbyIds = new Set(Object.keys(val));
             applyPresenceMeta(val);
             if (presenceCount >= 2 && !fullSyncActive) {
 
@@ -38857,7 +38959,8 @@ function publishPresenceMeta() {
     if (!myPresenceRef) return;
     const intel = localIntelMeta();
     lastIntelSent = intel.lo + '|' + intel.am + '|' + intel.hp;
-    myPresenceRef.set({ u: fbAuthUid || null, nm: String(localPlayerName || '').slice(0, PLAYER_NAME_MAX_LENGTH), g: gameMode, aa: AIM_ASSIST_ENABLED ? 1 : 0, lo: intel.lo, am: intel.am, hp: intel.hp, ad: localIsAdmin ? 1 : 0, os: (localIsAdmin && adminState.oneshot) ? 1 : 0, fn: localFinisherCode() });
+    myPresenceRef.set({ u: fbAuthUid || null, nm: String(localPlayerName || '').slice(0, PLAYER_NAME_MAX_LENGTH), g: gameMode, aa: AIM_ASSIST_ENABLED ? 1 : 0, lo: intel.lo, am: intel.am, hp: intel.hp, ad: localIsAdmin ? 1 : 0, os: (localIsAdmin && adminState.oneshot) ? 1 : 0, fn: localFinisherCode(),
+        qm: (typeof qm !== 'undefined' && qm.mode) ? qm.mode : null, qt: (typeof qm !== 'undefined' && qm.mode) ? qm.since : null });
 }
 
 function localIntelMeta() {
@@ -38885,6 +38988,8 @@ function applyPresenceMeta(presenceVal) {
         if (v.nm) meta.name = v.nm;
         meta.gameMode = v.g || 'lobby';
         meta.aimAssistOn = !!v.aa;
+        meta.qm = (typeof v.qm === 'string') ? v.qm : null;
+        meta.qt = (typeof v.qt === 'number') ? v.qt : 0;
 
         meta.lo = (typeof v.lo === 'string') ? v.lo : '';
         meta.am = (typeof v.am === 'string') ? v.am : '';
@@ -39268,6 +39373,11 @@ function despawnRemotePlayer(id) {
         if (entry.nametag.parent) entry.nametag.parent.remove(entry.nametag);
         entry.nametag.material.dispose();
         entry.nametag = null;
+    }
+    if (entry.qmIcon) {
+        if (entry.qmIcon.parent) entry.qmIcon.parent.remove(entry.qmIcon);
+        entry.qmIcon.material.dispose();
+        entry.qmIcon = null;
     }
 
     if (entry.aimAssistIcon) {
@@ -46602,6 +46712,351 @@ function hideBotPodPanel() {
     botPodState.shown = false; botPodState.countdownAt = 0;
     botPodState.el.classList.remove('show');
 }
+
+// ===== クイックマッチ(ロビー下のプレイボタン → プレイ画面 → モードを押すとマッチング) =====
+// 待っているモードは在室情報(presence)の qm / qt に載せる。同じモードで待ってる人が揃ったら
+// 待ち始めが早い順に人数分を選び、その中でIDが一番小さい人がホストになって今までの招待(duelInvites)で全員を呼ぶ
+const QM_MODES = [
+    { id: '1v1', name: '1v1', desc: 'タイマンのデュエル', need: 2, fb: 'classic' },
+    { id: '2v2', name: '2v2', desc: '2人チームで対戦', need: 4, fb: 'station' },
+    { id: '3v3', name: '3v3', desc: '3人チームで対戦', need: 6, fb: 'dock' },
+    { id: '2v2v2', name: '2v2v2', desc: '3チームの乱戦', need: 6, fb: 'construction' },
+    { id: 'ffa', name: 'FFA', desc: 'フリーフォーオール・全員が敵', min: 2, max: FFA_MAX_PLAYERS, fb: 'ground' },
+    { id: '2v1', name: '2v1', desc: '2人 対 1人', need: 3, fb: 'forest' }
+];
+const QM_OFFLINE = [
+    { id: 'range', name: '射撃場', desc: '的当てと武器の試し撃ち', fb: 'bridge' },
+    { id: 'bot', name: 'ボット対戦', desc: 'ボットとデュエル', fb: 'forest' }
+];
+const QM_MODE_BY_ID = {};
+for (const m of QM_MODES) QM_MODE_BY_ID[m.id] = m;
+const QM_SETTLE_MS = 600;          // 顔ぶれがこの時間変わらなかったらホストが呼ぶ(すれ違い防止)
+const QM_ICON_HEIGHT = 0.62;       // 名前タグよりさらに上
+const QM_ICON_SIZE = 0.62;
+const QM_ICON_SELF_HEIGHT = 0.5;
+const BL_STATIC_MODE_DIR = 'modeimg/';
+var qm = { mode: null, since: 0, rosterKey: null, rosterAt: 0, ffaAt: 0, firedKey: null, t: 0, globeRot: 0, cards: {}, shownTxt: null };
+var qmLobbyIds = null;             // 今いるルームの在室ID(いなくなった人の待ち情報を数えないため)
+
+function qmCountLabel(m) { return m.id === 'ffa' ? (m.min + '〜' + m.max + '人') : (m.need + '人'); }
+function qmModeName(id) { const m = QM_MODE_BY_ID[id]; return m ? m.name : id; }
+
+function qmBuildMenu() {
+    const mk = (m, online) => {
+        const el = document.createElement('div');
+        el.className = 'pm-card';
+        const bg = document.createElement('div');
+        bg.className = 'pm-bg';
+        // 撮り下ろしの絵。読めなかった時はマップの写真が見える
+        bg.style.backgroundImage = 'url("' + blStaticUrl(BL_STATIC_MODE_DIR, m.id, 'jpg') + '"), url("' + blStaticUrl(BL_STATIC_MAP_DIR, m.fb, 'jpg') + '")';
+        el.appendChild(bg);
+        el.insertAdjacentHTML('beforeend', (online ? '<div class="pm-count">' + qmCountLabel(m) + '</div><div class="pm-state">押すとキャンセル</div>' : '')
+            + '<div class="pm-name">' + m.name + '</div><div class="pm-desc">' + m.desc + '</div>');
+        const go = (e) => { e.preventDefault(); e.stopPropagation(); qmOnCard(m.id); };
+        el.addEventListener('click', go);
+        qm.cards[m.id] = el;
+        return el;
+    };
+    const on = document.getElementById('pm-online'), off = document.getElementById('pm-offline');
+    if (!on || !off) return;
+    for (const m of QM_MODES) on.appendChild(mk(m, true));
+    for (const m of QM_OFFLINE) off.appendChild(mk(m, false));
+}
+
+function isPlayMenuOpen() { const el = document.getElementById('play-menu'); return !!(el && el.classList.contains('show')); }
+function openPlayMenu() {
+    if (duel.active || gameMode !== 'lobby') return;
+    if (typeof hideBotPodPanel === 'function') hideBotPodPanel();
+    const el = document.getElementById('play-menu');
+    if (!el) return;
+    el.classList.add('show');
+    document.body.classList.add('play-menu-open');
+    blExitLock();
+    for (const k in keys) keys[k] = false;
+    qmRefreshUi(true);
+}
+function closePlayMenu() {
+    const el = document.getElementById('play-menu');
+    if (el) el.classList.remove('show');
+    document.body.classList.remove('play-menu-open');
+    qmRefreshUi(true);
+}
+
+function qmOnCard(id) {
+    if (id === 'range') { qmCancel(); closePlayMenu(); goToArenaShortcut(); return; }
+    if (id === 'bot') { qmCancel(); closePlayMenu(); showBotPodPanel(); return; }
+    if (qm.mode === id) { qmCancel(); return; }
+    qmStart(id);
+}
+
+function qmStart(id) {
+    if (!QM_MODE_BY_ID[id] || duel.active || gameMode !== 'lobby') return;
+    if (!onlineEnabled || !myPresenceRef) { lobbyDrinkToast('オンラインにつながってへんからマッチングできへん'); return; }
+    qm.mode = id; qm.since = Date.now();
+    qm.rosterKey = null; qm.rosterAt = 0; qm.ffaAt = 0; qm.firedKey = null; qm.shownTxt = null;
+    publishPresenceMeta();
+    qmRefreshUi(true);
+}
+function qmCancel() {
+    if (!qm.mode) return;
+    qm.mode = null; qm.since = 0; qm.rosterKey = null; qm.ffaAt = 0; qm.firedKey = null; qm.shownTxt = null;
+    publishPresenceMeta();
+    qmRefreshUi(true);
+}
+
+function qmQueuedList() {
+    const list = [{ id: localPlayerId, t: qm.since }];
+    for (const id in remoteMeta) {
+        if (id === localPlayerId) continue;
+        if (qmLobbyIds && !qmLobbyIds.has(id)) continue;
+        const m = remoteMeta[id];
+        if (m && m.qm === qm.mode && m.gameMode === 'lobby') list.push({ id, t: +m.qt || 0 });
+    }
+    list.sort((a, b) => (a.t - b.t) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    return list;
+}
+// 自分が入る組(待ち順に人数ずつ区切った組)に今何人いるか
+function qmGroupCount(list, need) {
+    const idx = Math.max(0, list.findIndex((e) => e.id === localPlayerId));
+    const start = Math.floor(idx / need) * need;
+    return Math.min(need, list.length - start);
+}
+function qmComputeRoster(list) {
+    const def = QM_MODE_BY_ID[qm.mode];
+    if (!def) return null;
+    const isFfa = def.id === 'ffa';
+    if (list.length < (isFfa ? def.min : def.need)) return null;
+    const take = list.slice(0, isFfa ? def.max : def.need);
+    if (!take.some((e) => e.id === localPlayerId)) return null;
+    const teams = {};
+    take.forEach((e, i) => {
+        teams[e.id] = isFfa ? e.id : def.id === '2v2v2' ? 'ABC'[i % 3] : def.id === '2v1' ? (i < 2 ? 'A' : 'B') : (i % 2 ? 'B' : 'A');
+    });
+    const participants = take.map((e) => e.id).sort();
+    return { teams, participants, key: participants.join('|'), full: !isFfa || take.length >= def.max };
+}
+function qmLaunch(roster) {
+    if (qm.mode === '1v1') {
+        const opp = roster.participants.find((id) => id !== localPlayerId);
+        if (opp) startDuelMatchAsHost(opp);
+        return;
+    }
+    startDuelMatchAsHost2v2(roster, qm.mode);
+}
+
+function updateQuickMatch(delta) {
+    qm.t += delta;
+    { const el = document.getElementById('lobby-bar'); const want = (gameMode === 'lobby' && !duel.active) ? 'flex' : 'none'; if (el && el.style.display !== want) qmSetLobbyBarVisible(want === 'flex'); }
+    if (qm.mode && (duel.active || gameMode !== 'lobby' || !onlineEnabled)) qmCancel();
+    let status = null, count = 0, need = 0;
+    if (qm.mode) {
+        const def = QM_MODE_BY_ID[qm.mode];
+        const list = qmQueuedList();
+        const roster = qmComputeRoster(list);
+        const now = Date.now();
+        need = def.id === 'ffa' ? def.max : def.need;
+        count = qmGroupCount(list, need);
+        if (roster) {
+            if (roster.key !== qm.rosterKey) { qm.rosterKey = roster.key; qm.rosterAt = now; }
+            if (!qm.ffaAt) qm.ffaAt = now;
+            let ready;
+            if (def.id === 'ffa' && !roster.full) {
+                const left = FFA_GATHER_MS - (now - qm.ffaAt);
+                ready = left <= 0 && now - qm.rosterAt >= QM_SETTLE_MS;
+                status = '開始まで ' + Math.max(0, Math.ceil(left / 1000));
+            } else {
+                ready = now - qm.rosterAt >= QM_SETTLE_MS;
+                status = 'マッチ成立!';
+            }
+            if (ready && roster.participants[0] === localPlayerId && qm.firedKey !== roster.key) {
+                qm.firedKey = roster.key;
+                qmLaunch(roster);
+            }
+        } else {
+            qm.rosterKey = null; qm.ffaAt = 0;
+        }
+    }
+    qmUpdateIcons(delta);
+    if (qm.mode) {
+        const sec = Math.floor((Date.now() - qm.since) / 1000);
+        const txt = qm.mode + '|' + sec + '|' + count + '|' + (status || '');
+        if (txt !== qm.shownTxt) { qm.shownTxt = txt; qmRefreshUi(false, sec, count, need, status); }
+    }
+}
+
+function qmRefreshUi(force, sec, count, need, status) {
+    if (!qm) return;
+    const def = qm.mode ? QM_MODE_BY_ID[qm.mode] : null;
+    if (sec === undefined) {
+        sec = qm.mode ? Math.floor((Date.now() - qm.since) / 1000) : 0;
+        need = def ? (def.id === 'ffa' ? def.max : def.need) : 0;
+        count = qm.mode ? qmGroupCount(qmQueuedList(), need) : 0;
+        status = null;
+    }
+    const tm = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+    const ppl = count + ' / ' + need + '人';
+    for (const id in qm.cards) {
+        const el = qm.cards[id];
+        const on = qm.mode === id;
+        el.classList.toggle('matching', on);
+        const d = el.querySelector('.pm-desc');
+        const m = QM_MODE_BY_ID[id] || QM_OFFLINE.find((x) => x.id === id);
+        if (d && m) d.textContent = on ? ((status || 'マッチング中') + ' ' + tm + ' ・ ' + ppl) : m.desc;
+    }
+    const bar = document.getElementById('qm-bar');
+    if (bar) {
+        bar.classList.toggle('show', !!qm.mode && !isPlayMenuOpen() && gameMode === 'lobby' && !duel.active);
+        if (qm.mode) {
+            document.getElementById('qm-bar-mode').textContent = qmModeName(qm.mode) + ' ' + (status || 'マッチング中');
+            document.getElementById('qm-bar-time').textContent = tm;
+            document.getElementById('qm-bar-ppl').textContent = ppl;
+        }
+    }
+}
+
+// ----- 虫眼鏡の絵(白い虫眼鏡のレンズの中で地球が回る)。全員で1枚の絵を使い回す -----
+const QM_LANDS = [
+    [[-160, 65], [-140, 70], [-100, 72], [-80, 66], [-60, 55], [-75, 40], [-80, 28], [-97, 20], [-88, 14], [-105, 20], [-117, 32], [-125, 45], [-140, 58]],
+    [[-80, 10], [-60, 8], [-35, -6], [-40, -22], [-55, -35], [-68, -55], [-75, -45], [-72, -20], [-81, -5]],
+    [[-10, 36], [-9, 44], [0, 50], [10, 58], [25, 70], [60, 72], [100, 77], [140, 72], [170, 66], [160, 58], [140, 45], [122, 30], [110, 20], [100, 8], [90, 22], [78, 8], [70, 20], [57, 25], [50, 30], [35, 36], [28, 41], [15, 38], [5, 43]],
+    [[-17, 15], [-10, 30], [10, 37], [32, 31], [43, 12], [51, 11], [40, -15], [33, -27], [20, -35], [12, -18], [9, 4], [-8, 5]],
+    [[114, -22], [130, -12], [143, -11], [153, -27], [146, -39], [135, -35], [116, -35]],
+    [[-50, 60], [-20, 70], [-25, 82], [-60, 80], [-70, 76]]
+];
+let qmIconCanvas = null, qmIconCtx = null, qmIconTexture = null;
+function qmEnsureIcon() {
+    if (qmIconCanvas) return;
+    qmIconCanvas = document.createElement('canvas');
+    qmIconCanvas.width = qmIconCanvas.height = 128;
+    qmIconCtx = qmIconCanvas.getContext('2d');
+    qmIconTexture = new THREE.CanvasTexture(qmIconCanvas);
+    qmIconTexture.minFilter = THREE.LinearFilter;
+    qmIconTexture.generateMipmaps = false;
+}
+function qmDrawIcon(rot) {
+    qmEnsureIcon();
+    const c = qmIconCtx, cx = 52, cy = 52, R = 37, G = 28;
+    c.clearRect(0, 0, 128, 128);
+    c.lineCap = 'round';
+    // 持ち手(右下)。白い床でも見えるように薄い影の縁取り
+    const hx0 = cx + Math.cos(Math.PI / 4) * (R + 4), hy0 = cy + Math.sin(Math.PI / 4) * (R + 4);
+    c.strokeStyle = 'rgba(0,0,0,0.45)'; c.lineWidth = 19;
+    c.beginPath(); c.moveTo(hx0, hy0); c.lineTo(114, 114); c.stroke();
+    c.strokeStyle = '#ffffff'; c.lineWidth = 14;
+    c.beginPath(); c.moveTo(hx0, hy0); c.lineTo(114, 114); c.stroke();
+    // レンズの枠
+    c.strokeStyle = 'rgba(0,0,0,0.45)'; c.lineWidth = 15;
+    c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.stroke();
+    c.fillStyle = 'rgba(20,24,30,0.55)';
+    c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#ffffff'; c.lineWidth = 10;
+    c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.stroke();
+    // 地球
+    c.save();
+    c.beginPath(); c.arc(cx, cy, G, 0, Math.PI * 2); c.clip();
+    c.fillStyle = '#16191e'; c.fillRect(cx - G, cy - G, G * 2, G * 2);
+    const tilt = 0.38, ct = Math.cos(tilt), st = Math.sin(tilt), D = Math.PI / 180;
+    c.fillStyle = '#ffffff';
+    for (const poly of QM_LANDS) {
+        let front = 0;
+        const pts = poly.map(([lo, la]) => {
+            const l = lo * D + rot, p = la * D;
+            const x = Math.cos(p) * Math.sin(l), y = Math.sin(p), z = Math.cos(p) * Math.cos(l);
+            const y2 = y * ct - z * st, z2 = y * st + z * ct;
+            if (z2 > 0) front++;
+            let px = x, py = y2;
+            if (z2 <= 0) { const n = Math.hypot(px, py) || 1; px /= n; py /= n; }
+            return [cx + px * G, cy - py * G];
+        });
+        if (!front) continue;
+        c.beginPath();
+        pts.forEach(([x, y], i) => { if (i) c.lineTo(x, y); else c.moveTo(x, y); });
+        c.closePath(); c.fill();
+    }
+    // 丸く見せる陰
+    const g = c.createRadialGradient(cx - G * 0.35, cy - G * 0.35, G * 0.2, cx, cy, G);
+    g.addColorStop(0, 'rgba(255,255,255,0.10)'); g.addColorStop(0.7, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.45)');
+    c.fillStyle = g; c.fillRect(cx - G, cy - G, G * 2, G * 2);
+    c.restore();
+    c.strokeStyle = '#ffffff'; c.lineWidth = 2.5;
+    c.beginPath(); c.arc(cx, cy, G, 0, Math.PI * 2); c.stroke();
+    qmIconTexture.needsUpdate = true;
+}
+function qmMakeIconSprite() {
+    qmEnsureIcon();
+    const mat = new THREE.SpriteMaterial({ map: qmIconTexture, transparent: true, depthWrite: false });
+    const sp = new THREE.Sprite(mat);
+    sp.scale.set(QM_ICON_SIZE, QM_ICON_SIZE, 1);
+    sp.renderOrder = 999;
+    sp.userData.qmPhase = Math.random() * Math.PI * 2;
+    sp.visible = false;
+    return sp;
+}
+function qmPlaceIcon(sp, noTag) {
+    const ph = sp.userData.qmPhase;
+    // 他の人は名前タグの上、自分(名前タグが出ない)は頭のすぐ上
+    const base = DEFAULT_PLAYER_MODEL_CONFIG.bodyHeight + (noTag ? QM_ICON_SELF_HEIGHT : NAMETAG_HEIGHT_OFFSET + QM_ICON_HEIGHT);
+    sp.position.set(0, base + Math.sin(qm.t * 3.2 + ph) * 0.05, 0);
+    sp.material.rotation = Math.sin(qm.t * 2.4 + ph) * 0.09;
+}
+let qmLocalIcon = null;
+function qmUpdateIcons(delta) {
+    let any = false;
+    const inLobby = gameMode === 'lobby' && !duel.active;
+    // 自分(三人称の時だけ見える)
+    if (!qmLocalIcon) { qmLocalIcon = qmMakeIconSprite(); player.add(qmLocalIcon); }
+    qmLocalIcon.visible = inLobby && !!qm.mode && !!state.thirdPerson && player.visible;
+    if (qmLocalIcon.visible) { qmPlaceIcon(qmLocalIcon, true); any = true; }
+    // 他の人
+    for (const id in remotePlayers) {
+        const entry = remotePlayers[id];
+        const meta = remoteMeta[id];
+        const on = inLobby && !!(meta && meta.qm && meta.gameMode === 'lobby') && entry.mesh.visible;
+        if (!on && !entry.qmIcon) continue;
+        if (!entry.qmIcon) { entry.qmIcon = qmMakeIconSprite(); entry.mesh.add(entry.qmIcon); }
+        entry.qmIcon.visible = on;
+        if (on) { qmPlaceIcon(entry.qmIcon); any = true; }
+    }
+    const bar = document.getElementById('qm-bar');
+    const barOn = !!(bar && bar.classList.contains('show'));
+    if (!any && !barOn) return;
+    qm.globeRot += delta * 1.5;
+    qmDrawIcon(qm.globeRot);
+    if (barOn) {
+        const bc = document.getElementById('qm-bar-icon');
+        const bctx = bc && bc.getContext('2d');
+        if (bctx) { bctx.clearRect(0, 0, bc.width, bc.height); bctx.drawImage(qmIconCanvas, 0, 0, bc.width, bc.height); }
+    }
+}
+
+function qmSetLobbyBarVisible(show) {
+    const el = document.getElementById('lobby-bar');
+    const want = show ? 'flex' : 'none';
+    if (el && el.style.display !== want) el.style.display = want;
+    if (!show && isPlayMenuOpen()) closePlayMenu();
+    if (qm) qmRefreshUi(true);
+}
+
+(function qmInit() {
+    qmBuildMenu();
+    const bind = (id, fn) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); fn(); }, { passive: false });
+        el.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); fn(); });
+    };
+    bind('play-btn', openPlayMenu);
+    bind('play-menu-close', closePlayMenu);
+    bind('lobby-loadout-btn', () => { closePlayMenu(); openLoadoutScreen(); });
+    bind('qm-bar-cancel', qmCancel);
+    // スマホはタッチでカードを押す(clickだけだと遅れる時がある)
+    for (const id in qm.cards) {
+        qm.cards[id].addEventListener('touchend', (e) => { e.preventDefault(); e.stopPropagation(); qmOnCard(id); }, { passive: false });
+    }
+    window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && isPlayMenuOpen()) { closePlayMenu(); e.stopPropagation(); }
+    });
+})();
 function updateRemoteThrowAnims(delta) {
     for (const rid in remotePlayers) {
         const ta = remotePlayers[rid].throwAnim;
@@ -47084,7 +47539,7 @@ function broadcastEvent(type, weaponKind, extra) {
 
     eventsRef.child(localPlayerId).set(packet);
 }
-function broadcastFireEvent(weaponKind, extra) { broadcastEvent('fire', weaponKind, extra); }
+function broadcastFireEvent(weaponKind, extra) { if (state.isRunning) state.runHoldTime = Math.min(state.runHoldTime, RUN_POSE_DELAY - RUN_CARRY_FIRE_HOLD); broadcastEvent('fire', weaponKind, extra); }
 
 function broadcastReloadEvent(weaponKind, chamberWasLive) { broadcastEvent('reload', weaponKind, { chamberWasLive: !!chamberWasLive }); }
 function broadcastBoltEvent() { broadcastEvent('bolt', 'sniper'); }
@@ -47114,6 +47569,7 @@ function handleRemoteEvent(data) {
     if (data.weaponKind && entry.weaponKey && data.weaponKind !== entry.weaponKey) return;
     const gunData = entry.weaponModel.userData;
 
+    if (data.type === 'fire' && entry.localState && entry.localState.isRunning) entry.localState.runHoldTime = Math.min(entry.localState.runHoldTime, RUN_POSE_DELAY - RUN_CARRY_FIRE_HOLD);
     const handler = REMOTE_WEAPON_EVENT_HANDLERS[data.weaponKind] || handleRemoteGunEvent;
     handler(entry, gunData, data);
 }
@@ -51355,6 +51811,7 @@ function animateFrame() {
     updateAdminGhostPublish(delta);
     updateRemoteAdminGhosts(delta);
     updateIntelPublish(delta);
+    updateQuickMatch(delta);
     updateRemoteCrossbowReloads(delta);
     updateRevolverReloadAnimation(delta);
     updateRevolverInspect(delta);
