@@ -18250,6 +18250,12 @@ function updateCrosshairVisual(delta, movedDist) {
     const isLockedOn = !!findAimTarget(undefined, gunKindNow);
     crosshairEl.classList.toggle('locked', isLockedOn);
     shotgunCrosshairEl.classList.toggle('locked', isLockedOn);
+    if (isShotgunEquippedNow) {
+        // 粒が散る範囲そのものを四角で出す(枠の内側に収まるよう、線の太さ分だけ外に広げる)
+        const halfFov = THREE.MathUtils.degToRad(camera.fov) * 0.5;
+        const halfPx = currentShotgunBoxHalfTan() / Math.tan(halfFov) * (renderer.domElement.clientHeight * 0.5);
+        shotgunCrosshairEl.style.setProperty('--sqch-size', (Math.max(6, halfPx * 2) + 6).toFixed(1) + 'px');
+    }
 }
 
 // 弾の速さ(m/秒)。基本的な銃(爆発系・クロスボウ・投げ物以外)は旧値の約1.6倍
@@ -19028,8 +19034,12 @@ const SHOTGUN_PELLET_COUNT = 6;
 const SHOTGUN_SPREAD_ANGLE = 0.22;
 
 const SHOTGUN_ADS_SPREAD_MULT = 0.55;
-function currentShotgunPelletSpread() {
-    return SHOTGUN_SPREAD_ANGLE * (1 + (SHOTGUN_ADS_SPREAD_MULT - 1) * adsBlend);
+// 自分のショットガンの粒は、画面の四角いレティクルの中に必ず収まる(SHOTGUN_SPREAD_ANGLE はボット用に残している)
+//   止まっている時の四角の半分の幅(tanの値。0.045 ≒ 2.6度)。歩く・跳ぶ・撃ち続けるとその分だけ四角が広がり、粒もその中に広がる
+const SHOTGUN_RETICLE_HALF_TAN = 0.045;
+function currentShotgunBoxHalfTan() {
+    const t = SHOTGUN_RETICLE_HALF_TAN * (1 + (SHOTGUN_ADS_SPREAD_MULT - 1) * adsBlend) + Math.tan(currentSpreadAngle('shotgun'));
+    return adminState.nospread ? 0 : t;
 }
 
 let shotgunPelletGroupSeq = 0;
@@ -19074,6 +19084,8 @@ function applyPelletDamageImmediate(entry, pelletCount) {
 
 function fireShotgunPellets(gunData) {
     crosshairKick = 20;
+    // 撃つ直前に画面に出ていた四角の大きさで散らす(撃った後の広がりは次の弾から)
+    const half = currentShotgunBoxHalfTan();
     addWeaponBloom('shotgun');
 
     const eye = player.position.clone().add(new THREE.Vector3(0, EYE_HEIGHT, 0));
@@ -19089,11 +19101,21 @@ function fireShotgunPellets(gunData) {
     }
 
     const pelletGroupId = ++shotgunPelletGroupSeq;
-    const center = applySpreadToDir(aimPoint.sub(origin).normalize(), currentSpreadAngle('shotgun'));
-    const pelletSpread = currentShotgunPelletSpread();
+    const center = aimPoint.sub(origin).normalize();
+    // 四角の中に散らす。偏らないよう 3x2 のマスに1粒ずつ置いて、マスの中でずらす(縦横はランダムに入れ替え)
+    const worldUp = Math.abs(center.y) > 0.99 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+    const right = new THREE.Vector3().crossVectors(center, worldUp).normalize();
+    const up = new THREE.Vector3().crossVectors(right, center).normalize();
+    const cols = Math.random() < 0.5 ? 3 : 2, rows = Math.ceil(SHOTGUN_PELLET_COUNT / cols);
+    const cells = [];
+    for (let i = 0; i < cols * rows; i++) cells.push(i);
+    for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = cells[i]; cells[i] = cells[j]; cells[j] = t; }
     const dirs = [];
     for (let i = 0; i < SHOTGUN_PELLET_COUNT; i++) {
-        const d = applySpreadToDir(center, pelletSpread);
+        const c = cells[i] % cols, r = Math.floor(cells[i] / cols);
+        const tx = (-1 + 2 * (c + Math.random()) / cols) * half;
+        const ty = (-1 + 2 * (r + Math.random()) / rows) * half;
+        const d = center.clone().addScaledVector(right, tx).addScaledVector(up, ty).normalize();
         dirs.push(d);
         spawnBullet(origin, d, 'shotgun', true, localPlayerId, 1, pelletGroupId);
     }
@@ -51624,7 +51646,7 @@ function animateFrame() {
     updateSlideCrouchBtnIcon();
 
     updateAimAssist(delta);
-    updateSniperAirMagnet(delta);
+    // スナイパーで空中にいると照準が頭に強く吸い付く(感度が上がったように感じる)処理は、なくした
     updateSniperScopeUi(delta);
 
     updateCrosshairVisual(delta, movedDist);
