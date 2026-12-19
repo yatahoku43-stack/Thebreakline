@@ -38341,6 +38341,7 @@ function ensureFirebaseAuth() {
             if (user) {
                 unsub();
                 fbAuthUid = user.uid;
+                startOnlineMark();
                 try { onFirebaseSignedIn(user.uid); } catch (e) { console.warn(e); }
                 // 名前の取り合いを先に片付けてから、部屋に入れるようにする
                 Promise.resolve().then(() => nameClaimInitial()).catch(() => {}).then(() => resolve(user.uid));
@@ -38420,17 +38421,23 @@ let localPlayerName = (() => {
 //   名前を使っている間だけ置いて、切断したら onDisconnect で消える。大文字小文字・全角半角・空白の違いは同じ名前として扱う
 const NAME_CLAIM_PATH = 'names';
 const NAME_HEARTBEAT_MS = 40000;
-// 使っている間は40秒ごとに ts を更新している。3分止まっている名前は、持ち主がもういない(切断の後片付けが漏れた・スマホで裏に回って止まった)とみなして取ってよい
-//   ルール側も同じ3分で上書きを許している(names/$key)
-const NAME_STALE_MS = 180000;
 let nameClaimedKey = null;
-let nameServerOffset = 0, nameServerOffsetOn = false;
-function nameServerNow() {
-    if (!nameServerOffsetOn) {
-        nameServerOffsetOn = true;
-        try { firebase.database().ref('.info/serverTimeOffset').on('value', (s) => { const o = Number(s.val()); nameServerOffset = isFinite(o) ? o : 0; }); } catch (e) {}
-    }
-    return Date.now() + nameServerOffset;
+// online/<UID>/<つながりID> = つながっている間だけある印(切断するとサーバーが消す)。つなぎ直すたびに置き直す
+//   名前の持ち主の印が無ければ、その人はもういないので、名前が残っていても取ってよい(ルール側も同じ判定)
+const ONLINE_PATH = 'online';
+let onlineMarkOn = false;
+function startOnlineMark() {
+    if (onlineMarkOn || !fbAuthUid || fullyOffline || typeof firebase === 'undefined' || typeof firebase.database !== 'function') return;
+    onlineMarkOn = true;
+    try {
+        const db = firebase.database();
+        // 同じ人がタブを2つ開いていても、片方を閉じた時にもう片方の印まで消えないよう、つながりごとに別の印を置く
+        db.ref('.info/connected').on('value', (snap) => {
+            if (snap.val() !== true) return;
+            const ref = db.ref(ONLINE_PATH + '/' + fbAuthUid).push();
+            ref.onDisconnect().remove().then(() => ref.set(firebase.database.ServerValue.TIMESTAMP)).catch(() => {});
+        });
+    } catch (e) { onlineMarkOn = false; }
 }
 function nameKeyOf(name) {
     let k = String(name || '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -38444,17 +38451,20 @@ function nameClaim(name) {
     let ref;
     try { ref = firebase.database().ref(NAME_CLAIM_PATH + '/' + key); } catch (e) { return Promise.resolve('unknown'); }
     const uid = fbAuthUid;
-    nameServerNow();
-    // ほかの人が使っている。ただし ts が3分以上止まっているのは、もういない人の残りなので空いている扱い(少し余裕を見て判定)
-    const other = (v) => !!(v && v.u && v.u !== uid && !(typeof v.ts === 'number' && v.ts < nameServerNow() - NAME_STALE_MS - 5000));
-    return ref.once('value').then((snap) => {
-        if (other(snap.val())) return 'taken';
+    startOnlineMark();
+    // ほかの人が使っている(その人がまだつながっている)か。持ち主がもういなければ空いている扱い
+    const other = (v) => {
+        if (!(v && v.u && v.u !== uid)) return Promise.resolve(false);
+        return firebase.database().ref(ONLINE_PATH + '/' + v.u).once('value').then((o) => o.exists(), () => true);
+    };
+    return ref.once('value').then((snap) => other(snap.val()).then((taken) => {
+        if (taken) return 'taken';
         return ref.set({ u: uid, n: String(name).slice(0, PLAYER_NAME_MAX_LENGTH), ts: firebase.database.ServerValue.TIMESTAMP }).then(() => {
             ref.onDisconnect().remove();
             nameClaimedKey = key;
             return 'ok';
-        }, () => ref.once('value').then((s2) => (other(s2.val()) ? 'taken' : 'unknown'), () => 'unknown'));
-    }, () => 'unknown').catch(() => 'unknown');
+        }, () => ref.once('value').then((s2) => other(s2.val()).then((t2) => (t2 ? 'taken' : 'unknown')), () => 'unknown'));
+    }), () => 'unknown').catch(() => 'unknown');
 }
 function nameRelease(key) {
     if (!key || !fbAuthUid || typeof firebase === 'undefined' || typeof firebase.database !== 'function') return;
@@ -38482,12 +38492,12 @@ let nameRetakePending = false;
 setInterval(() => {
     if (!fbAuthUid || fullyOffline || !localPlayerName) return;
     nameClaim(localPlayerName).then((r) => {
-        // 長く止まっていた間に、ほかの人に名前を取られていた。試合中は終わってから、名前を入れ直してもらう
+        // 切れていた間に、ほかの人に名前を取られていた。試合中は終わってから、名前を入れ直してもらう
         if (r !== 'taken' || nameRetakePending) return;
         nameRetakePending = true;
         const ask = () => {
             if (typeof duel !== 'undefined' && duel.active) { setTimeout(ask, 5000); return; }
-            try { appendChatLine('', '「' + localPlayerName + '」は、通信が止まっている間に別の人が使い始めました。別の名前にしてください', 'system'); } catch (e) {}
+            try { appendChatLine('', '「' + localPlayerName + '」は、通信が切れている間に別の人が使い始めました。別の名前にしてください', 'system'); } catch (e) {}
             nameClaimInitial().catch(() => {}).then(() => {
                 nameRetakePending = false;
                 if (typeof publishPresenceMeta === 'function') publishPresenceMeta();
