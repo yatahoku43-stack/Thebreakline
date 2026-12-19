@@ -47393,11 +47393,15 @@ function subscribeRoomChat(roomId) {
     chatLogEl.innerHTML = '';
     chatPanelEl.classList.add('shown');
     setChatCollapsed(chatCollapsed);
+    const shownKeys = new Set();
     chatRef.limitToLast(30).on('child_added', (snap) => {
         const v = snap.val();
         if (!v || typeof v.m !== 'string') return;
-
-        if (v.ts && v.ts < chatJoinTime - CHAT_MESSAGE_TTL_MS) return;
+        // 最新30件の窓から誰かの発言が消えると、窓の外にあった古い発言がchild_addedでもう一回届く。
+        // 送った人が3分以内に抜けると発言が消されずに残るので、昔の発言が「今の発言」として何度も出てしまっていた
+        if (shownKeys.has(snap.key)) return;
+        if (!v.ts || v.ts < Math.max(chatJoinTime, Date.now()) - CHAT_MESSAGE_TTL_MS) return;
+        shownKeys.add(snap.key);
         appendChatLine(String(v.n || '名無し').slice(0, 20), v.m, (v.f === localPlayerId) ? 'me' : null);
     });
 }
