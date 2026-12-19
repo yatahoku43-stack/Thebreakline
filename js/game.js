@@ -38692,6 +38692,7 @@ function connectToRoom(roomId) {
 
         publishPresenceMeta();
         myPresenceRef.onDisconnect().remove();
+        if (!botRoom) startPresenceKeeper(roomId);
 
         presenceRef = fbDb.ref('rooms/' + roomId + '/presence');
         presenceRef.on('value', (snap) => {
@@ -38714,6 +38715,60 @@ function connectToRoom(roomId) {
         console.error('Firebase接続エラー:', err);
         onlineEnabled = false;
     }
+}
+
+// 在室情報の見張り。通信が一瞬切れるとサーバーが onDisconnect で在室情報(と位置)を消すが、
+// Firebaseは裏でつなぎ直すだけなので、そのままだと「チャットは届くのに誰からも見えない」人になる。
+// つなぎ直した時と、つながっているのに自分の在室情報が消された時(管理者の掃除など)に書き直す
+let presenceKeep = null;
+function startPresenceKeeper(roomId) {
+    stopPresenceKeeper();
+    if (typeof firebase === 'undefined' || typeof firebase.database !== 'function') return;
+    let db;
+    try { db = firebase.database(); } catch (e) { return; }
+    const k = { roomId, connected: null, lastAt: 0, retryTimer: null, tries: 0 };
+    k.connRef = db.ref('.info/connected');
+    k.onConn = (snap) => {
+        const on = snap.val() === true;
+        if (on && k.connected === false) { k.tries = 0; presenceReassert(k); }
+        k.connected = on;
+    };
+    k.connRef.on('value', k.onConn);
+    k.selfRef = db.ref('rooms/' + roomId + '/presence/' + localPlayerId);
+    k.onSelf = (snap) => {
+        if (snap.exists()) { k.tries = 0; return; }
+        if (k.connected) presenceReassert(k);
+    };
+    k.selfRef.on('value', k.onSelf);
+    presenceKeep = k;
+}
+function stopPresenceKeeper() {
+    const k = presenceKeep;
+    if (!k) return;
+    presenceKeep = null;
+    try { k.connRef.off('value', k.onConn); k.selfRef.off('value', k.onSelf); } catch (e) {}
+    if (k.retryTimer) clearTimeout(k.retryTimer);
+}
+function presenceReassert(k) {
+    if (!k || presenceKeep !== k || currentRoomId !== k.roomId || !myPresenceRef) return;
+    const now = Date.now();
+    // 書けない時(BANなど)に連打しないよう、3秒に1回まで
+    if (now - k.lastAt < 3000) {
+        if (!k.retryTimer) k.retryTimer = setTimeout(() => { k.retryTimer = null; presenceReassert(k); }, 3000 - (now - k.lastAt));
+        return;
+    }
+    // BANなどでずっと書けない時は5回で諦める(次につなぎ直した時にまた試す)
+    if (++k.tries > 5) return;
+    k.lastAt = now;
+    publishPresenceMeta();
+    myPresenceRef.onDisconnect().remove();
+    if (fullSyncActive && myRoomRef) {
+        myRoomRef.onDisconnect().remove();
+        lastSentPacket = null; lastNetSentAt = 0;   // 次のフレームで位置を送り直す
+    }
+    if (eventsRef) eventsRef.child(localPlayerId).onDisconnect().remove();
+    if (fbAuthUid && localPlayerName) nameClaim(localPlayerName);
+    console.log('在室情報を書き直しました(' + k.roomId + ')');
 }
 
 function activateFullSync(roomId) {
@@ -39510,6 +39565,7 @@ function joinDuelRoom(duelRoomId, opponentId, isHost, matchInfo) {
 
 function leaveCurrentRoom() {
     if (!fbDb || !currentRoomId) return;
+    stopPresenceKeeper();
 
     if (myPresenceRef) { myPresenceRef.onDisconnect().cancel(); myPresenceRef.remove(); myPresenceRef = null; }
     if (presenceRef) { presenceRef.off(); presenceRef = null; }
@@ -47372,6 +47428,7 @@ function sendChatMessage() {
     chatLastSentAt = now; chatLastText = text;
     const node = chatRef.push();
     const msg = { n: String(localPlayerName || '名無し').slice(0, PLAYER_NAME_MAX_LENGTH), m: text, ts: now, f: localPlayerId };
+    msg.k = nameKeyOf(msg.n);   // ルール側で「この名前を今使っている本人か」を names/<k> と照らす
     if (fbDb && fbDb.isBotLocalDb) {
         node.set(msg);
     } else {
@@ -47379,7 +47436,12 @@ function sendChatMessage() {
         const upd = {};
         upd['rooms/' + chatRoomIdNow + '/chat/' + node.key] = msg;
         upd['rl/chat/' + fbAuthUid] = firebase.database.ServerValue.TIMESTAMP;
-        firebase.database().ref().update(upd).catch(() => appendChatLine('', '送信できませんでした(連投の制限か、接続が切れています)', 'system'));
+        firebase.database().ref().update(upd).catch(() => {
+            appendChatLine('', '送信できませんでした(連投の制限か、接続が切れています)', 'system');
+            // 在室情報か名前の登録が消えていると送れないので、書き直しておく
+            if (presenceKeep) presenceReassert(presenceKeep);
+            else if (fbAuthUid && localPlayerName) nameClaim(localPlayerName);
+        });
     }
     setTimeout(() => { try { node.remove().catch(() => {}); } catch (e) {} }, CHAT_MESSAGE_TTL_MS);
 }
