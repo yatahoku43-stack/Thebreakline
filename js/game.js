@@ -1317,7 +1317,7 @@ function applyArmStretch(data, k) {
 // オンラインでは受信した位置から作られた歩きがそのまま足音になる(通信量は増えない)。
 const FOOTSTEP = {
     maxDist: 26, minVolDist: 2.5,
-    walkVol: 0.5, runVol: 0.75, crouchVol: 0.16, landVol: 0.9, selfScale: 0.85
+    walkVol: 0.5, runVol: 0.75, crouchVol: 0, landVol: 0.9, selfScale: 0.85
 };
 const _fsRay = new THREE.Raycaster();
 const _fsDown = new THREE.Vector3(0, -1, 0);
@@ -1491,7 +1491,13 @@ const SLIDE_SCRAPE = {
     wood: { f: 900, q: 1.1, hi: 2400, g: 1.0 }, metal: { f: 3000, q: 1.6, hi: 6500, g: 1.0 },
     grass: { f: 3800, q: 0.45, hi: 7500, g: 0.7 }, glass: { f: 3200, q: 1.4, hi: 6500, g: 0.7 }
 };
-function playSlideScrape(surface, vol, pos, first) {
+function slideThumpOnly(ctx, now, v, out) {
+    const bo = ctx.createOscillator(); bo.type = 'sine';
+    bo.frequency.setValueAtTime(115, now); bo.frequency.exponentialRampToValueAtTime(55, now + 0.06);
+    const bg = ctx.createGain(); bg.gain.setValueAtTime(v * 1.1, now); bg.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+    bo.connect(bg); bg.connect(out); bo.start(now); bo.stop(now + 0.08);
+}
+function playSlideScrape(surface, vol, pos, first, thumpOnly) {
     const sc = SLIDE_SCRAPE[surface] || SLIDE_SCRAPE.concrete;
     let ctx;
     try { gunAudio.init(); ctx = gunAudio.ctx; } catch (e) { return; }
@@ -1512,7 +1518,8 @@ function playSlideScrape(surface, vol, pos, first) {
     if (ctx.createStereoPanner && pan !== 0) { const sp = ctx.createStereoPanner(); sp.pan.value = pan; out.connect(sp); tail = sp; }
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900 + 12000 * Math.pow(dv, 0.8);
     tail.connect(lp); lp.connect(gunAudio.destination);
-    const len = first ? 0.2 : 0.16;
+    const len = first ? 0.11 : 0.16;
+    if (thumpOnly) { slideThumpOnly(ctx, now, v, out); return; }
     const nz = ctx.createBufferSource(); nz.buffer = getSfxNoise(ctx, 'slideScrape', 0.3, sfxFlat);
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass';
     const jit = 0.9 + Math.random() * 0.25;
@@ -1533,9 +1540,9 @@ function playSlideScrape(surface, vol, pos, first) {
     hn.connect(hp); hp.connect(hg); hg.connect(out); hn.start(now, Math.random() * 0.1); hn.stop(now + len);
     if (first) {
         const bo = ctx.createOscillator(); bo.type = 'sine';
-        bo.frequency.setValueAtTime(120, now); bo.frequency.exponentialRampToValueAtTime(55, now + 0.12);
-        const bg = ctx.createGain(); bg.gain.setValueAtTime(v * 0.9, now); bg.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
-        bo.connect(bg); bg.connect(out); bo.start(now); bo.stop(now + 0.15);
+        bo.frequency.setValueAtTime(120, now); bo.frequency.exponentialRampToValueAtTime(55, now + 0.07);
+        const bg = ctx.createGain(); bg.gain.setValueAtTime(v * 0.9, now); bg.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+        bo.connect(bg); bg.connect(out); bo.start(now); bo.stop(now + 0.09);
     }
 }
 // 用意した擦れ音(sfx/slide_loop.wav)。読めた時だけそれをループで鳴らし、読めなければ合成音のまま
@@ -1619,7 +1626,7 @@ function slideScrapeTick(mesh, data, delta) {
         data._fsSlideT = useSample ? 0.3 : 0.11;
         data._fsSlideSurf = footstepSurfaceAt(mesh.position);
         // 用意した音を使う時も、滑り始めの踏み込み(ドッ)だけは合成で足す
-        if (first && useSample) playSlideScrape(data._fsSlideSurf, 0.25, isSelf ? null : mesh.position, true);
+        if (first && useSample) playSlideScrape(data._fsSlideSurf, 0.2, isSelf ? null : mesh.position, true, true);
         else if (!useSample) playSlideScrape(data._fsSlideSurf, 0.4, isSelf ? null : mesh.position, first);
     }
     if (useSample) slideVoiceUpdate(data, mesh, isSelf, data._fsSlideSurf || 'concrete');
@@ -1627,6 +1634,7 @@ function slideScrapeTick(mesh, data, delta) {
 
 // mesh=プレイヤー(自分 or 他人)。entry=他人なら remotePlayers の要素
 function footstepFor(mesh, kind) {
+    if (kind === 'crouch' && !(FOOTSTEP.crouchVol > 0)) return; // しゃがみ歩きは無音(忍び足)
     if (typeof gameMode === 'undefined') return;
     if (gameMode !== 'lobby' && gameMode !== 'duelArena' && gameMode !== 'arena') return;
     const isSelf = (mesh === player);
