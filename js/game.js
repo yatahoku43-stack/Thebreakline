@@ -1485,6 +1485,75 @@ function playFootstepSound(surface, vol, pos, opts) {
     }
 }
 
+// スライディングの擦れ音。短い擦れを細かく連続で鳴らす(常駐のノードを持たないので消し忘れが起きない)
+const SLIDE_SCRAPE = {
+    concrete: { f: 1900, q: 0.8, hi: 4200, g: 1.0 }, tile: { f: 2600, q: 1.0, hi: 5600, g: 0.9 },
+    wood: { f: 900, q: 1.1, hi: 2400, g: 1.0 }, metal: { f: 3000, q: 1.6, hi: 6500, g: 1.0 },
+    grass: { f: 3800, q: 0.45, hi: 7500, g: 0.7 }, glass: { f: 3200, q: 1.4, hi: 6500, g: 0.7 }
+};
+function playSlideScrape(surface, vol, pos, first) {
+    const sc = SLIDE_SCRAPE[surface] || SLIDE_SCRAPE.concrete;
+    let ctx;
+    try { gunAudio.init(); ctx = gunAudio.ctx; } catch (e) { return; }
+    if (!ctx || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    let pan = 0, dv = 1;
+    if (pos) {
+        _fsTmp.copy(pos).sub(camera.position);
+        const d = _fsTmp.length();
+        if (d > FOOTSTEP.maxDist) return;
+        dv = d <= FOOTSTEP.minVolDist ? 1 : Math.pow(1 - (d - FOOTSTEP.minVolDist) / (FOOTSTEP.maxDist - FOOTSTEP.minVolDist), 1.6);
+        if (d > 0.6) { const e = camera.matrixWorld.elements; pan = Math.max(-1, Math.min(1, (_fsTmp.x * e[0] + _fsTmp.z * e[2]) / d)) * 0.85; }
+    } else dv = FOOTSTEP.selfScale;
+    const v = vol * dv * sc.g * (first ? 1.5 : 1) * (0.85 + Math.random() * 0.3);
+    if (v < 0.004) return;
+    const out = ctx.createGain(); out.gain.value = 1;
+    let tail = out;
+    if (ctx.createStereoPanner && pan !== 0) { const sp = ctx.createStereoPanner(); sp.pan.value = pan; out.connect(sp); tail = sp; }
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900 + 12000 * Math.pow(dv, 0.8);
+    tail.connect(lp); lp.connect(gunAudio.destination);
+    const len = first ? 0.2 : 0.16;
+    const nz = ctx.createBufferSource(); nz.buffer = getSfxNoise(ctx, 'slideScrape', 0.3, sfxFlat);
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass';
+    const jit = 0.9 + Math.random() * 0.25;
+    bp.frequency.setValueAtTime(sc.f * jit * 1.15, now);
+    bp.frequency.linearRampToValueAtTime(sc.f * jit * 0.7, now + len);
+    bp.Q.value = sc.q;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(v * 1.5, now + 0.035);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + len);
+    nz.connect(bp); bp.connect(g); g.connect(out); nz.start(now, Math.random() * 0.1); nz.stop(now + len + 0.02);
+    const hn = ctx.createBufferSource(); hn.buffer = getSfxNoise(ctx, 'slideScrape', 0.3, sfxFlat);
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = sc.hi * jit;
+    const hg = ctx.createGain();
+    hg.gain.setValueAtTime(0.0001, now);
+    hg.gain.linearRampToValueAtTime(v * 0.45, now + 0.03);
+    hg.gain.exponentialRampToValueAtTime(0.0001, now + len * 0.8);
+    hn.connect(hp); hp.connect(hg); hg.connect(out); hn.start(now, Math.random() * 0.1); hn.stop(now + len);
+    if (first) {
+        const bo = ctx.createOscillator(); bo.type = 'sine';
+        bo.frequency.setValueAtTime(120, now); bo.frequency.exponentialRampToValueAtTime(55, now + 0.12);
+        const bg = ctx.createGain(); bg.gain.setValueAtTime(v * 0.9, now); bg.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
+        bo.connect(bg); bg.connect(out); bo.start(now); bo.stop(now + 0.15);
+    }
+}
+function slideScrapeTick(mesh, data, delta) {
+    const isSelf = (mesh === player);
+    const entry = isSelf ? null : findRemoteEntryByMesh(mesh);
+    if (!isSelf && !entry) return;
+    if (!isSelf && (!mesh.visible || entry.isDown || entry.remoteGameMode !== gameMode)) return;
+    if (isSelf && pvp.isDown) return;
+    if (gameMode !== 'lobby' && gameMode !== 'duelArena' && gameMode !== 'arena') return;
+    const first = !data._fsSliding;
+    data._fsSliding = true;
+    data._fsSlideT = (data._fsSlideT || 0) - delta;
+    if (!first && data._fsSlideT > 0) return;
+    data._fsSlideT = 0.11;
+    data._fsSlideSurf = footstepSurfaceAt(mesh.position);
+    playSlideScrape(data._fsSlideSurf, 0.4, isSelf ? null : mesh.position, first);
+}
+
 // mesh=プレイヤー(自分 or 他人)。entry=他人なら remotePlayers の要素
 function footstepFor(mesh, kind) {
     if (typeof gameMode === 'undefined') return;
@@ -2640,6 +2709,8 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
         ? Math.sin(landPhase * Math.PI) * jcfg.landSquatDepth * (1 - landPhase * 0.3)
         : 0;
 
+    if (!airState.sliding) data._fsSliding = false;
+
     if (airState.sitting) {
 
         data.walkPhase = 0;
@@ -2660,6 +2731,7 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
     }
 
     if (airState.sliding) {
+        slideScrapeTick(mesh, data, delta);
 
         data.walkPhase = 0;
         data.walkMoving = false; data.walkWeight = 0;
