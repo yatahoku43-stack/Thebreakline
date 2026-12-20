@@ -53535,6 +53535,13 @@ function pnRenderArticle(id) {
     if (patchTitleEl) patchTitleEl.textContent = a.title || a.version || '';
     if (patchBackBtnEl) patchBackBtnEl.style.display = '';
     patchBodyEl.innerHTML = '';
+    if (a.cover) {
+        const cv = document.createElement('img');
+        cv.alt = ''; cv.src = pnAsset(a.cover);
+        cv.style.cssText = 'display:block;width:100%;height:auto;border-radius:10px;margin:0 0 12px;background:#000';
+        cv.addEventListener('error', () => { cv.style.display = 'none'; });
+        patchBodyEl.appendChild(cv);
+    }
     const ARROW = { up: '▲', down: '▼', flat: '●' };
     for (const b of (a.blocks || [])) {
         if (b.type === 'heading') {
