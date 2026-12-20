@@ -208,6 +208,7 @@ function createPlayerModel(playerConfig, colorHex) {
         aimPitchPivot,
 
         head, torso,
+        skinDims: { headY, headR: headRadius, torsoY, tw: torsoWidth, th: torsoHeight, td: torsoDepth, lowerLegLen },
 
         upperArmMeshes, lowerArmMeshes, upperArmLen, lowerArmLen,
         armStretch: 1.0,
@@ -1110,19 +1111,6 @@ const AR_RELOAD_LEFT_HAND_POSES = {
     }
 };
 
-// 一人称の自分用(銃を引き寄せて、マガジンに手が届く位置に合わせた値)。三人称・他の人の画面は上の元の値を使う
-// (銃を RELOAD_FP_SHIFT だけ引き寄せ、マガジンを RELOAD_FP_PULL_K だけ抜いた状態で、手の位置がマガジンの真ん中に合うように計算した値)
-const AR_FP_RELOAD_LEFT_HAND_POSES = Object.assign({}, AR_RELOAD_LEFT_HAND_POSES, {
-    mag_grab: { shoulderAngle: -1.768, shoulderYaw: 0.534, elbowAngle: 0.984, elbowYaw: 1.364, wristAngle: 0.410, wristYaw: -0.073 },
-    mag_pulled: { shoulderAngle: -1.695, shoulderYaw: -0.200, elbowAngle: 0.800, elbowYaw: -0.564, wristAngle: 0.515, wristYaw: -0.074 },
-    mag_insert: { shoulderAngle: -1.768, shoulderYaw: 0.534, elbowAngle: 0.984, elbowYaw: 1.364, wristAngle: 0.410, wristYaw: -0.073 }
-});
-const RIFLE_FP_RELOAD_LEFT_HAND_POSES = Object.assign({}, RIFLE_RELOAD_LEFT_HAND_POSES, {
-    mag_grab: { shoulderAngle: -1.725, shoulderYaw: 0.468, elbowAngle: 0.907, elbowYaw: 1.622, wristAngle: 0.401, wristYaw: -0.130 },
-    mag_pulled: { shoulderAngle: -2.005, shoulderYaw: -0.200, elbowAngle: 0.864, elbowYaw: -0.402, wristAngle: 0.637, wristYaw: -0.067 },
-    mag_align: { shoulderAngle: -2.019, shoulderYaw: 0.363, elbowAngle: 0.913, elbowYaw: 0.905, wristAngle: 0.463, wristYaw: -0.105 },
-    mag_insert: { shoulderAngle: -1.725, shoulderYaw: 0.468, elbowAngle: 0.907, elbowYaw: 1.622, wristAngle: 0.401, wristYaw: -0.130 }
-});
 const BURST_RELOAD_LEFT_HAND_POSES = Object.assign({}, AR_RELOAD_LEFT_HAND_POSES, {
     mag_pulled: Object.assign({}, AR_RELOAD_LEFT_HAND_POSES.mag_pulled, { shoulderAngle: -1.0, shoulderYaw: 0.25 })
 });
@@ -1307,7 +1295,6 @@ function computeGunForwardWorldQuat(playerYaw, aimPitch, out) {
 const _poseQ = { attach: new THREE.Quaternion(), desired: new THREE.Quaternion(), target: new THREE.Quaternion(), tmp: new THREE.Quaternion() };
 const _poseE = new THREE.Euler();
 const _poseV = new THREE.Vector3();
-const _poseV2 = new THREE.Vector3();
 const _AXIS_X = new THREE.Vector3(1, 0, 0);
 const _AXIS_Z = new THREE.Vector3(0, 0, 1);
 
@@ -1896,8 +1883,7 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
         let offShoulderAngle, offShoulderYaw, offElbowAngle, offElbowYaw, offWristAngle, offWristYaw;
         if (isReloadingThisMesh || glockInspectSt) {
 
-            const fpLocalReload = (mesh === player && !state.thirdPerson);
-            const P = isAREquipped ? (fpLocalReload ? AR_FP_RELOAD_LEFT_HAND_POSES : (wKey === 'burst' ? BURST_RELOAD_LEFT_HAND_POSES : AR_RELOAD_LEFT_HAND_POSES)) : (isSniperEquipped ? (fpLocalReload ? RIFLE_FP_RELOAD_LEFT_HAND_POSES : RIFLE_RELOAD_LEFT_HAND_POSES) : RELOAD_LEFT_HAND_POSES);
+            const P = isAREquipped ? (wKey === 'burst' ? BURST_RELOAD_LEFT_HAND_POSES : AR_RELOAD_LEFT_HAND_POSES) : (isSniperEquipped ? RIFLE_RELOAD_LEFT_HAND_POSES : RELOAD_LEFT_HAND_POSES);
             const pr = glockInspectSt ? glockInspectSt.progress : (activeReloadAnim.progress || 0);
             let poseA, poseB, mix;
             if (glockInspectSt) {
@@ -2334,15 +2320,6 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
                 const rh = gunAttach.worldToLocal(data.gunAttachPoints[offHandIdx].getWorldPosition(_poseV));
                 const kb = Math.min(1, data.runPoseBlend / RUN_CARRY_GRIP_FIRST), k = kb * kb * (3 - 2 * kb);
                 gunLocalX += (rh.x - gunLocalX) * k; gunLocalY += (rh.y - gunLocalY) * k; gunLocalZ += (rh.z - gunLocalZ) * k;
-            }
-            if (mesh === player && !state.thirdPerson && reloadFpK > 0.001 && (isAREquipped || isSniperEquipped)) {
-                const sh = isAREquipped ? RELOAD_FP_SHIFT.ar : RELOAD_FP_SHIFT.rifle;
-                _poseV.set(1, 0, 0).applyQuaternion(camera.quaternion).multiplyScalar(sh.x * reloadFpK);
-                _poseV2.set(0, 1, 0).applyQuaternion(camera.quaternion).multiplyScalar(sh.y * reloadFpK);
-                _poseV.add(_poseV2);
-                _poseV2.set(0, 0, -1).applyQuaternion(camera.quaternion).multiplyScalar(sh.z * reloadFpK);
-                _poseV.add(_poseV2).applyQuaternion(_poseQ.tmp.copy(attachWorldQuat).invert());
-                gunLocalX += _poseV.x; gunLocalY += _poseV.y; gunLocalZ += _poseV.z;
             }
             data.heldGun.position.set(gunLocalX + fpGunBob.x, gunLocalY + fpGunBob.y, gunLocalZ + fpGunBob.z);
         }
@@ -12175,6 +12152,10 @@ function setGameMode(mode) {
     if (settingsBtnEl2) settingsBtnEl2.style.display = inLobby ? 'flex' : 'none';
     if (!inLobby && typeof closeSettingsOverlay === 'function') closeSettingsOverlay();
 
+    const patchBtnEl2 = document.getElementById('patch-btn');
+    if (patchBtnEl2) patchBtnEl2.style.display = inLobby ? 'flex' : 'none';
+    if (!inLobby && typeof closePatchOverlay === 'function') closePatchOverlay();
+
     const qaBtnEl2 = document.getElementById('qa-btn');
     if (qaBtnEl2) qaBtnEl2.style.display = inLobby ? 'flex' : 'none';
     if (!inLobby && typeof closeQaOverlay === 'function') closeQaOverlay();
@@ -17583,6 +17564,7 @@ const DUEL_LOADOUT_ALL_READY_MS = 2000;
 
 const DUEL_FIRST_ROUND_JOIN_GRACE_MS = 3000;
 const DUEL_ROUND_END_DELAY_MS = 4500;
+const DUEL_TRADE_WINDOW_MS = 500;  // 相打ち判定の猶予(この間に全滅したら引き分け→もう一戦)
 const DUEL_WIN_SCORE = 5;
 const DUEL_MATCH_POINT_SCORE = 4;
 
@@ -17713,6 +17695,7 @@ function applyIncomingHit(amount, isHeadshot, fromId, weaponKind, sourcePos) {
     if (pvp.isDown) return;
     if (adminState.god) return;
     if (isDuelSpawnProtected()) return;
+    if (Date.now() < warpIframeUntil) return;
     if (tryKatanaReflectBeam(amount, !!isHeadshot, fromId, weaponKind)) return;
 
     let src = sourcePos || null;
@@ -18320,7 +18303,7 @@ const WEAPON_SPREAD = {
 
     revolver: { base: 0.00873, move: 0.020, run: 0.030, air: 0.055, crouch: 0.70, ads: 1.0, bloom: 0, bloomMax: 0, recover: 1 },
 
-    wildcat: { base: 0.03491, move: 0.018, run: 0.028, air: 0.050, crouch: 0.75, ads: 0.50, bloom: 0.004, bloomMax: 0.020, recover: 0.20 },
+    wildcat: { base: 0.0300, move: 0.018, run: 0.028, air: 0.050, crouch: 0.75, ads: 0.50, bloom: 0.004, bloomMax: 0.020, recover: 0.20 },
 
     crossbow: { base: 0.004, move: 0.030, run: 0.050, air: 0.090, crouch: 0.60, ads: 0.15, bloom: 0, bloomMax: 0, recover: 1 },
 
@@ -19563,8 +19546,8 @@ function applyUziTransforms(gd) {
 const GL = {
     directDamage: 80,
     splashDamage: 30,
-    splashMin: 6,
-    splashRadius: 2.0,
+    splashMin: 15,
+    splashRadius: 2.8,
     fireCooldown: 0.60,
     moveSpeedMul: 0.55,
     equipDuration: 1.1,
@@ -22305,23 +22288,17 @@ function getRifleMagSeatY(p) {
 }
 
 let reloadGunTilt = 0;
-// 一人称で、ARとスナイパーのリロード中は銃を体の中央寄りに引き寄せる(0〜1)。
-// 普通に構えたままだとマガジン穴が遠すぎて(肩から約0.8m、腕は約0.7mしか届かない)、手がマガジンに触れなかった
-let reloadFpK = 0;
-const RELOAD_FP_SHIFT = { ar: { x: 0.55, y: 0.33, z: 0.04 }, rifle: { x: 0.52, y: 0.13, z: 0.17 } };
-function reloadFpKTarget() {
-    if (!reloadAnim.active || !(reloadAnim.isRifle || reloadAnim.isAR)) return 0;
+// 一人称のリロード中は、少し下を向く(見た目だけ)。銃が画面の下にはみ出して、マガジンも手も見えなくなるので
+let reloadViewDip = 0;
+function reloadViewDipTarget() {
+    if (!reloadAnim.active) return 0;
+    const full = (reloadAnim.isRifle || reloadAnim.isAR) ? 0.42 : 0.30;
     switch (reloadAnim.phase) {
-        case 'tilt_in': return reloadAnim.progress || 0;
-        case 'mag_reach': case 'mag_release': case 'mag_out': case 'mag_swap': case 'mag_in': case 'mag_seat': return 1;
+        case 'tilt_in': return full * (reloadAnim.progress || 0);
+        case 'mag_reach': case 'mag_release': case 'mag_out': case 'mag_swap': case 'mag_in': case 'mag_seat': return full;
+        case 'slide_rack': return full * 0.4;
         default: return 0;
     }
-}
-// 一人称の自分のリロードでは、手が届くようにマガジンを抜く距離を短くする
-const RELOAD_FP_PULL_K = 0.45;
-function reloadPullDistLocal(isAR, isSniper) {
-    const base = isAR ? MAG_PULL_DISTANCE.ar : (isSniper ? MAG_PULL_DISTANCE.rifle : MAG_PULL_DISTANCE.glock);
-    return (!state.thirdPerson && (isAR || isSniper)) ? base * RELOAD_FP_PULL_K : base;
 }
 const RELOAD_GUN_TILT_MAX = 0.75;
 
@@ -24125,8 +24102,10 @@ const heldMolotovModel = buildMolotovModel();
 const heldSmokeModel = buildSmokeGrenadeModel();
 const heldFlashModel = buildFlashbangModel();
 
+const WARP_IFRAME_MS = 300;  // ワープ着地後の無敵時間
+let warpIframeUntil = 0;
 const WARP = {
-    throwSpeed: 12.0, throwUp: 2.2, gravityScale: 0.5,
+    throwSpeed: 24.0, throwUp: 2.2, gravityScale: 0.4,
     cooldown: 30, maxLife: 7, trailHold: 2.5, trailStep: 0.012, ghostStep: 0.06,
     noiseSec: 2.0, equipDuration: 0.25
 };
@@ -24415,6 +24394,7 @@ function warpOwnerArrive(p) {
     if (!feet || pvp.isDown || p.mode !== gameMode) return;
     const from = player.position.clone();
     player.position.set(feet.x, feet.y, feet.z);
+    warpIframeUntil = Date.now() + WARP_IFRAME_MS;
     state.velocityY = 0; state.sliding = false; state.onGround = false;
     if (typeof rpgBlast !== 'undefined') { rpgBlast.active = false; rpgBlast.vel.set(0, 0, 0); }
     spawnWarpNoise(from);
@@ -28921,7 +28901,7 @@ function updateIceChunks(delta) {
 const EXO = {
     speed: 140, maxLife: 0.75, fireInterval: 0.28, reloadSec: 0.65, magSize: 6, reserve: 28,
     spreadDeg: 0.628, dmgBody: 15, dmgHead: 25, falloffStart: 17, falloffEnd: 78, minMult: 0.2,
-    splashRadius: 3.5, splashMult: 0.6, directRadius: 0.9, equipDuration: 0.7,
+    splashRadius: 2.625, splashMult: 0.6, directRadius: 0.9, equipDuration: 0.7,
 
     sling: { yaw: 0.75, roll: 1.25, pitch: 0.1, inEnd: 0.36, holdEnd: 0.46 }
 };
@@ -34059,7 +34039,20 @@ function playXbowLockSound() {
     });
 }
 const _xlProj = new THREE.Vector3();
+let _xbPrewarm = false, _xbRangeAt = 0, _xbRangeVal = null, _xbBlockAt = 0, _xbBlockVal = false, _xbBlockKey = null;
+const _xbHudCache = { lock: '', range: '', locks: '' };
+// ADSした瞬間のカクつき対策: クロスボウを持っている間、スコープ画面を(ほぼ透明・アニメ停止で)先に用意しておく
+function xbowPrewarmScope() {
+    if (!scopeOverlayEl) return;
+    const hold = !state.adsActive && !pvp.isDown && isHolding('crossbow');
+    if (hold === _xbPrewarm) return;
+    _xbPrewarm = hold;
+    scopeOverlayEl.classList.toggle('xb-prewarm', hold);
+    if (hold) scopeOverlayEl.classList.add('wide');
+    else if (!state.adsActive) scopeOverlayEl.classList.remove('wide');
+}
 function updateXbowLock(delta) {
+    xbowPrewarmScope();
     const list = xbowLockCandidates();
 
     for (const k of Array.from(xbowLock.locked.keys())) if (!xbowFindCandidate(k, list)) xbowUnlock(k);
@@ -34088,7 +34081,13 @@ function updateXbowLock(delta) {
             if (ang > allow || ang >= bestAng) continue;
             best = c; bestAng = ang;
         }
-        if (best && !xbowBlocked(_xlCam, xbowAimPointOf(best, _xlP))) {
+        let blocked = true;
+        if (best) {
+            const nowB = performance.now();
+            if (_xbBlockKey !== best.key || nowB - _xbBlockAt >= 50) { _xbBlockKey = best.key; _xbBlockAt = nowB; _xbBlockVal = xbowBlocked(_xlCam, xbowAimPointOf(best, _xlP)); }
+            blocked = _xbBlockVal;
+        }
+        if (best && !blocked) {
             xbowLock.currentKey = best.key;
             if (!xbowLock.locked.has(best.key)) {
                 const t = (xbowLock.progress.get(best.key) || 0) + delta;
@@ -34101,10 +34100,15 @@ function updateXbowLock(delta) {
             }
         }
 
-        raycaster.set(_xlCam, _xlFwd); raycaster.far = 300;
-        const hits = raycaster.intersectObjects(collidableMeshes, false);
-        raycaster.far = Infinity;
-        range = hits.length ? hits[0].distance : null;
+        const nowR = performance.now();
+        if (nowR - _xbRangeAt >= 50) {
+            _xbRangeAt = nowR;
+            raycaster.set(_xlCam, _xlFwd); raycaster.far = 300;
+            const hits = raycaster.intersectObjects(collidableMeshes, false);
+            raycaster.far = Infinity;
+            _xbRangeVal = hits.length ? hits[0].distance : null;
+        }
+        range = _xbRangeVal;
     }
     updateXbowHud(delta, scoping, range);
     updateXbowLockMarks(list);
@@ -34115,15 +34119,19 @@ function updateXbowHud(delta, scoping, range) {
     const key = xbowLock.currentKey;
     const locked = key && xbowLock.locked.has(key);
     const p = key ? (locked ? 1 : Math.min(1, (xbowLock.progress.get(key) || 0) / XBOW_LOCK.lockTime)) : 0;
-    xbowHudEl.style.setProperty('--lock-p', p.toFixed(3));
+    const lpTxt = p.toFixed(3);
+    if (xbowHudEl._lp !== lpTxt) { xbowHudEl._lp = lpTxt; xbowHudEl.style.setProperty('--lock-p', lpTxt); }
     xbowHudEl.classList.toggle('tracking', !!key && !locked);
     xbowHudEl.classList.toggle('locked', !!locked);
     const st = document.getElementById('xbow-hud-lock');
-    if (st) st.textContent = locked ? 'LOCKED' : (key ? 'ACQUIRING ' + Math.round(p * 100) + '%' : 'SCANNING');
+    const lockTxt = locked ? 'LOCKED' : (key ? 'ACQUIRING ' + Math.round(p * 100) + '%' : 'SCANNING');
+    if (st && _xbHudCache.lock !== lockTxt) { _xbHudCache.lock = lockTxt; st.textContent = lockTxt; }
     const rg = document.getElementById('xbow-hud-range');
-    if (rg) rg.textContent = range === null ? '---.-m' : range.toFixed(1).padStart(5, '0') + 'm';
+    const rgTxt = range === null ? '---.-m' : range.toFixed(1).padStart(5, '0') + 'm';
+    if (rg && _xbHudCache.range !== rgTxt) { _xbHudCache.range = rgTxt; rg.textContent = rgTxt; }
     const lc = document.getElementById('xbow-hud-locks');
-    if (lc) lc.textContent = String(xbowLock.locked.size).padStart(2, '0');
+    const lcTxt = String(xbowLock.locked.size).padStart(2, '0');
+    if (lc && _xbHudCache.locks !== lcTxt) { _xbHudCache.locks = lcTxt; lc.textContent = lcTxt; }
     xbowLock.hexT += delta;
     if (xbowLock.hexT > 0.12) {
         xbowLock.hexT = 0;
@@ -35753,7 +35761,7 @@ function updateReloadAnimation(delta) {
         const p = Math.min(1, reloadAnim.t / dur);
         reloadAnim.progress = p;
 
-        const pullDist = reloadPullDistLocal(isAR, isSniperRifle);
+        const pullDist = isAR ? MAG_PULL_DISTANCE.ar : (isSniperRifle ? MAG_PULL_DISTANCE.rifle : MAG_PULL_DISTANCE.glock);
         const startDrop = isSniperRifle ? RIFLE_MAG_RELEASE_DROP : 0;
         magGroupRef.position.y = -(startDrop + easeInOutQuad(p) * (pullDist - startDrop));
         syncFpMagazinePosition(gunData);
@@ -35771,7 +35779,7 @@ function updateReloadAnimation(delta) {
         reloadAnim.progress = p;
         // 手が戻ってくる頃に、新しいマガジンが手元に出てくる
         {
-            const pullDistS = reloadPullDistLocal(isAR, isSniperRifle);
+            const pullDistS = isAR ? MAG_PULL_DISTANCE.ar : (isSniperRifle ? MAG_PULL_DISTANCE.rifle : MAG_PULL_DISTANCE.glock);
             if (p >= 0.62) {
                 magGroupRef.visible = true;
                 magGroupRef.position.y = -pullDistS;
@@ -35788,7 +35796,7 @@ function updateReloadAnimation(delta) {
         const p = Math.min(1, reloadAnim.t / dur);
         reloadAnim.progress = p;
         {
-            const pullDistI = reloadPullDistLocal(isAR, isSniperRifle);
+            const pullDistI = isAR ? MAG_PULL_DISTANCE.ar : (isSniperRifle ? MAG_PULL_DISTANCE.rifle : MAG_PULL_DISTANCE.glock);
             magGroupRef.visible = true;
             setMagScaleK(magGroupRef, 1);
             magGroupRef.position.y = -(pullDistI * (1 - reloadMagInFraction(p, isSniperRifle)));
@@ -39220,7 +39228,7 @@ function sendLocalStateIfDue(delta) {
     if (isEpistolFiringNow()) s |= NET_FLAG_EPISTOL_FIRING;
     if (isChainsawRevving()) s |= NET_FLAG_CHAINSAW_REV;
     if (localIsAdmin && adminState.invis) s |= NET_FLAG_ADMIN_INVIS;
-    if (isDuelSpawnProtected()) s |= NET_FLAG_SPAWN_PROT;
+    if (isDuelSpawnProtected() || Date.now() < warpIframeUntil) s |= NET_FLAG_SPAWN_PROT;
     if (isFrozenSelf()) s |= NET_FLAG_FROZEN;
     if (lanceState.spinning && isLanceHeldNow()) s |= NET_FLAG_LANCE_SPIN;
     s |= (localReactKind() & 3) << NET_REACT_SHIFT;
@@ -39249,7 +39257,7 @@ function publishPresenceMeta() {
     if (!myPresenceRef) return;
     const intel = localIntelMeta();
     lastIntelSent = intel.lo + '|' + intel.am + '|' + intel.hp;
-    myPresenceRef.set({ u: fbAuthUid || null, nm: String(localPlayerName || '').slice(0, PLAYER_NAME_MAX_LENGTH), g: gameMode, aa: AIM_ASSIST_ENABLED ? 1 : 0, lo: intel.lo, am: intel.am, hp: intel.hp, ad: localIsAdmin ? 1 : 0, os: (localIsAdmin && adminState.oneshot) ? 1 : 0, fn: localFinisherCode(),
+    myPresenceRef.set({ u: fbAuthUid || null, nm: String(localPlayerName || '').slice(0, PLAYER_NAME_MAX_LENGTH), g: gameMode, aa: AIM_ASSIST_ENABLED ? 1 : 0, lo: intel.lo, am: intel.am, hp: intel.hp, ad: localIsAdmin ? 1 : 0, os: (localIsAdmin && adminState.oneshot) ? 1 : 0, fn: localFinisherCode(), sk: localSkinPack(),
         qm: (typeof qm !== 'undefined' && qm.mode) ? qm.mode : null, qt: (typeof qm !== 'undefined' && qm.mode) ? qm.since : null });
 }
 
@@ -39287,6 +39295,7 @@ function applyPresenceMeta(presenceVal) {
         meta.ad = v.ad === 1;
         meta.u = (typeof v.u === 'string') ? v.u : null;
         meta.fn = (v.fn | 0) & 15;
+        meta.sk = (v.sk | 0) & 0x7FFF;
         meta.os = v.os === 1;
 
         const entry = remotePlayers[id];
@@ -39295,6 +39304,7 @@ function applyPresenceMeta(presenceVal) {
             if (meta.name) entry.name = meta.name;
             entry.remoteGameMode = meta.gameMode;
             entry.aimAssistOn = meta.aimAssistOn;
+            if (entry.mesh) applySkinToModel(entry.mesh, meta.sk | 0);
         }
     }
 
@@ -39314,6 +39324,7 @@ function spawnRemotePlayer(id, data) {
 
     mesh.visible = ((meta.gameMode || 'lobby') === gameMode);
     setModelAdminBadge(mesh, !!meta.ad);
+    applySkinToModel(mesh, meta.sk | 0);
     scene.add(mesh);
 
     const headMesh = mesh.userData.head;
@@ -40461,6 +40472,7 @@ function watchDuelDeathReportsAsHost(duelRoomId, takeover) {
     duelDeathReportRef = fbDb.ref('rooms/' + duelRoomId + '/deathReport');
     const handled = {};
     let roundResolved = false;
+    let tradePending = false;
     let lastRoundStartAt = 0;
     // 引き継ぎ時は処理済みの分をやり直さない
     if (takeover && p2pSession && p2pSession.roomId === duelRoomId) {
@@ -40489,30 +40501,38 @@ function watchDuelDeathReportsAsHost(duelRoomId, takeover) {
             duel.downed = {};
         }
         if (isDuelRespawnMode()) { if (!data.left) hostScoreRespawnDeath(data); return; }
+        if (tradePending) { duel.downed[data.victim] = true; return; }
         if (roundResolved) return;
         duel.downed[data.victim] = true;
 
         const victimTeam = duel.teams[data.victim];
-        const aliveTeams = duelTeamIds().filter((t) => duelTeamMembers(t).some((id) => !duel.downed[id]));
-        if (aliveTeams.length > 1) return;
-        roundResolved = true;
+        const aliveNow = () => duelTeamIds().filter((t) => duelTeamMembers(t).some((id) => !duel.downed[id]));
+        if (aliveNow().length > 1) return;
 
-        const teamIds = duelTeamIds();
-        const winnerTeam = aliveTeams.length ? aliveTeams[0]
-            : (teamIds.length > 2 ? victimTeam : (victimTeam === 'A' ? 'B' : 'A'));
+        const finalize = () => {
+            tradePending = false;
+            const aliveTeams = aliveNow();
+            roundResolved = true;
+            const teamIds = duelTeamIds();
+            // 相打ち(全滅): 勝者なし。スコアは動かさず、もう一戦やり直す
+            const draw = aliveTeams.length === 0;
+            const winnerTeam = draw ? '' : aliveTeams[0];
 
-        if (duelRoundRef) {
-            duelRoundRef.once('value', (rs) => {
-                const rd = rs.val();
-                if (!rd || rd.phase === 'matchEnd') return;
-                const roundNumber = (rd.scoreA || 0) + (rd.scoreB || 0) + (rd.scoreC || 0) + 1;
-                fbDb.ref('rooms/' + duelRoomId + '/roundResult').set({
-                    roundNumber, winnerTeam, roundStartAt: lastRoundStartAt, ts: Date.now(), to: data.timeout ? 1 : 0
+            if (duelRoundRef) {
+                duelRoundRef.once('value', (rs) => {
+                    const rd = rs.val();
+                    if (!rd || rd.phase === 'matchEnd') return;
+                    const roundNumber = (rd.scoreA || 0) + (rd.scoreB || 0) + (rd.scoreC || 0) + 1;
+                    fbDb.ref('rooms/' + duelRoomId + '/roundResult').set({
+                        roundNumber, winnerTeam, roundStartAt: lastRoundStartAt, ts: Date.now(), to: data.timeout ? 1 : 0, draw: draw ? 1 : 0
+                    });
                 });
-            });
-        }
-
-        setTimeout(() => { reportDuelRoundResult(winnerTeam); }, DUEL_ROUND_END_DELAY_MS);
+            }
+            setTimeout(() => { reportDuelRoundResult(winnerTeam); }, DUEL_ROUND_END_DELAY_MS);
+        };
+        // ほぼ同時のキルを拾うため、決着の確定を少しだけ待つ(タイムアップは即時)
+        if (data.timeout) finalize();
+        else { tradePending = true; setTimeout(finalize, DUEL_TRADE_WINDOW_MS); }
     });
 }
 
@@ -40604,9 +40624,9 @@ function reportDuelRoundResult(winnerTeam) {
         const data = snap.val();
         if (!data || data.phase === 'matchEnd') return;
         const sc = duelScoresOf(data);
-        sc[winnerTeam] = (sc[winnerTeam] || 0) + 1;
+        if (winnerTeam) sc[winnerTeam] = (sc[winnerTeam] || 0) + 1;
 
-        const reachedWin = sc[winnerTeam] >= DUEL_WIN_SCORE;
+        const reachedWin = !!winnerTeam && sc[winnerTeam] >= DUEL_WIN_SCORE;
         if (reachedWin) {
             duelRoundRef.set(buildDuelRoundData({
                 scoreA: sc.A, scoreB: sc.B, scoreC: sc.C, phase: 'matchEnd',
@@ -41566,7 +41586,395 @@ window.addEventListener('keydown', (e) => {
     else if (e.code === 'Escape' && finUi.open) closeFinisherPanel();
 });
 
+const SKIN_SHOP_Z = -29.3;
+// ===== スキン(見た目だけ。性能は一切変わらない。他の人にも見える) =====
+const SKIN_STORAGE_KEY = 'breakline_skin_v1';
+const SKIN_SLOT_IDS = ['head', 'torso', 'shoes'];
+function skBox(g, w, h, d, mat, x, y, z, rx, ry, rz) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x || 0, y || 0, z || 0); if (rx || ry || rz) m.rotation.set(rx || 0, ry || 0, rz || 0); m.castShadow = true; m.raycast = () => {}; g.add(m); return m; }
+function skCyl(g, rt, rb, h, seg, mat, x, y, z, rx, ry, rz) { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg || 10), mat); m.position.set(x || 0, y || 0, z || 0); if (rx || ry || rz) m.rotation.set(rx || 0, ry || 0, rz || 0); m.castShadow = true; m.raycast = () => {}; g.add(m); return m; }
+function skCone(g, r, h, mat, x, y, z, rx, ry, rz) { const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 8), mat); m.position.set(x || 0, y || 0, z || 0); if (rx || ry || rz) m.rotation.set(rx || 0, ry || 0, rz || 0); m.castShadow = true; m.raycast = () => {}; g.add(m); return m; }
+function skSph(g, r, mat, x, y, z, sx, sy, sz) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), mat); m.position.set(x || 0, y || 0, z || 0); m.scale.set(sx || 1, sy || 1, sz || 1); m.castShadow = true; m.raycast = () => {}; g.add(m); return m; }
+function skTorus(g, r, t, mat, x, y, z, rx, ry, rz, arc) { const m = new THREE.Mesh(new THREE.TorusGeometry(r, t, 8, 24, arc || Math.PI * 2), mat); m.position.set(x || 0, y || 0, z || 0); m.rotation.set(rx || 0, ry || 0, rz || 0); m.raycast = () => {}; g.add(m); return m; }
+function skCanvasTex(w, h, draw, nearest) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    draw(c.getContext('2d'), w, h);
+    const t = new THREE.CanvasTexture(c);
+    if (nearest) { t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; }
+    return t;
+}
+function skFeathers(g, mat, side, x, y, z, n, len) {
+    for (let i = 0; i < n; i++) {
+        const l = len - i * len * 0.14, a = 0.35 + i * 0.28;
+        const f = skBox(g, 0.09, l, 0.02, mat, x + side * Math.sin(a) * l / 2, y + Math.cos(a) * l / 2, z, 0, 0, -side * a);
+        f.rotation.y = side * 0.25;
+    }
+}
+
+const SKINS = {
+    head: [
+        { id: 'none', name: 'なし', icon: '🚫' },
+        { id: 'cap', name: 'キャップ', icon: '🧢', build(D, mk) { const g = new THREE.Group(); const c = mk(0xd83a3a);
+            const dome = new THREE.Mesh(new THREE.SphereGeometry(0.43, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.42), c); dome.position.y = 0.04; dome.raycast = () => {}; g.add(dome);
+            skBox(g, 0.5, 0.04, 0.3, mk(0xa82727), 0, 0.12, 0.5, 0.15, 0, 0); skSph(g, 0.04, mk(0xf2f2f2), 0, 0.46, 0); return g; } },
+        { id: 'neko', name: 'ネコ耳', icon: '🐱', build(D, mk) { const g = new THREE.Group(); const o = mk(0x22252c), p = mk(0xff8fb8);
+            for (const s of [-1, 1]) { skCone(g, 0.11, 0.24, o, s * 0.21, 0.4, 0.02, 0, 0, -s * 0.35); skCone(g, 0.07, 0.17, p, s * 0.21, 0.39, 0.06, 0, 0, -s * 0.35); } return g; } },
+        { id: 'usagi', name: 'ウサ耳', icon: '🐰', build(D, mk) { const g = new THREE.Group(); const w = mk(0xf6f6f8), p = mk(0xffb3c8);
+            for (const s of [-1, 1]) { skCyl(g, 0.065, 0.07, 0.5, 10, w, s * 0.14, 0.63, 0, 0, 0, -s * 0.16); skSph(g, 0.068, w, s * 0.14 + s * 0.04, 0.88, 0); skBox(g, 0.05, 0.38, 0.015, p, s * 0.14, 0.62, 0.06, 0, 0, -s * 0.16); } return g; } },
+        { id: 'headphone', name: 'ヘッドホン', icon: '🎧', build(D, mk) { const g = new THREE.Group(); const b = mk(0x20232a), c = mk(0xe03a3a);
+            skTorus(g, 0.44, 0.035, b, 0, 0, 0, 0, 0, 0, Math.PI);
+            for (const s of [-1, 1]) { skCyl(g, 0.13, 0.13, 0.09, 14, c, s * 0.44, 0, 0, 0, 0, Math.PI / 2); skCyl(g, 0.1, 0.1, 0.03, 14, mk(0x111318), s * 0.495, 0, 0, 0, 0, Math.PI / 2); } return g; } },
+        { id: 'crown', name: '王冠', icon: '👑', build(D, mk) { const g = new THREE.Group(); const gold = mk(0xffc928, { metalness: 0.7, roughness: 0.3, emissive: 0x4a3200 });
+            skCyl(g, 0.3, 0.27, 0.14, 12, gold, 0, 0.42, 0);
+            for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; skCone(g, 0.06, 0.18, gold, Math.sin(a) * 0.29, 0.58, Math.cos(a) * 0.29); skSph(g, 0.025, mk(0xff3a5a, { emissive: 0x500010 }), Math.sin(a) * 0.29, 0.69, Math.cos(a) * 0.29); }
+            skSph(g, 0.045, mk(0x3ac8ff, { emissive: 0x0a3a50 }), 0, 0.43, 0.29); return g; } },
+        { id: 'owl', name: 'フクロウハット', icon: '🦉', build(D, mk) { const g = new THREE.Group(); const br = mk(0x7a5232), w = mk(0xf6f2e6), k = mk(0x111111);
+            const dome = new THREE.Mesh(new THREE.SphereGeometry(0.44, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), br); dome.position.y = 0.06; dome.raycast = () => {}; g.add(dome);
+            for (const s of [-1, 1]) { skSph(g, 0.11, w, s * 0.13, 0.24, 0.38, 1, 1, 0.45); skSph(g, 0.055, k, s * 0.13, 0.24, 0.425); skSph(g, 0.018, w, s * 0.15, 0.26, 0.45); skCone(g, 0.07, 0.2, br, s * 0.27, 0.5, 0.02, 0, 0, -s * 0.3); }
+            skCone(g, 0.04, 0.1, mk(0xff9a1a), 0, 0.12, 0.45, Math.PI / 2, 0, 0); return g; } },
+        { id: 'sunglass', name: 'サングラス', icon: '🕶️', build(D, mk) { const g = new THREE.Group(); const l = mk(0x0b0b10, { roughness: 0.2, metalness: 0.4 }), f = mk(0x1b1b22);
+            for (const s of [-1, 1]) { skBox(g, 0.2, 0.12, 0.035, l, s * 0.15, 0.04, 0.365, 0, -s * 0.4, 0); skBox(g, 0.02, 0.02, 0.28, f, s * 0.355, 0.07, 0.14, 0, -s * 0.15, 0); }
+            skBox(g, 0.1, 0.025, 0.03, f, 0, 0.07, 0.395); return g; } },
+        { id: 'pixelglass', name: 'ピクセルサングラス', icon: '😎', build(D, mk) { const g = new THREE.Group();
+            const PIX = ['########################', '#######w#w#########w#w##', '.#####w#w##..#####w#w##.', '..###w#w##....###w#w##..', '...######......######...'];
+            const tex = skCanvasTex(24 * 8, 5 * 8, (c) => {
+                c.clearRect(0, 0, 24 * 8, 5 * 8);
+                PIX.forEach((row, y) => { for (let x = 0; x < 24; x++) { const ch = row[x]; if (ch === '.') continue; c.fillStyle = ch === 'w' ? '#fff' : '#000'; c.fillRect(x * 8, y * 8, 8, 8); } });
+            }, true);
+            const m = new THREE.Mesh(new THREE.CylinderGeometry(0.425, 0.425, 0.2, 24, 1, true, -1.1, 2.2), new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide }));
+            m.position.y = 0.06; m.raycast = () => {}; g.add(m); g.userData.mats = [m.material]; return g; } },
+        { id: 'mohawk', name: 'モヒカン', icon: '🤘', build(D, mk) { const g = new THREE.Group(); const c = mk(0xff3fa8, { emissive: 0x4a0a30 });
+            for (let i = -3; i <= 3; i++) { const z = i * 0.11, h = 0.3 - Math.abs(i) * 0.03; skBox(g, 0.06, h, 0.09, c, 0, Math.sqrt(Math.max(0.0001, 0.16 - z * z)) + h / 2 - 0.02, z, i * 0.12, 0, 0); } return g; } },
+        { id: 'oni', name: '鬼の角', icon: '👹', build(D, mk) { const g = new THREE.Group(); const c = mk(0xff4a1f), t = mk(0xffe0b0);
+            for (const s of [-1, 1]) { skCone(g, 0.075, 0.28, c, s * 0.15, 0.4, 0.2, 0.55, 0, -s * 0.2); skCone(g, 0.03, 0.08, t, s * 0.17, 0.53, 0.29, 0.55, 0, -s * 0.2); } return g; } },
+        { id: 'halo', name: '天使の輪', icon: '😇', build(D, mk) { const g = new THREE.Group(); skTorus(g, 0.24, 0.03, mk(0xffe36a, { emissive: 0xaa8a10 }), 0, 0.68, 0, Math.PI / 2, 0, 0); return g; } }
+    ],
+    torso: [
+        { id: 'none', name: 'なし', icon: '🚫' },
+        { id: 'parka', name: 'パーカー', icon: '🧥', build(D, mk) { const g = new THREE.Group(); const c = mk(0x2f6fd6), d = mk(0x2458ad);
+            skBox(g, D.tw * 1.1, D.th * 1.08, D.td * 1.2, c, 0, 0, 0); skSph(g, 0.14, d, 0, D.th * 0.5, -D.td * 0.62, 1.5, 0.9, 0.8);
+            skBox(g, D.tw * 0.5, 0.1, 0.02, d, 0, -0.1, D.td * 0.6 + 0.01); for (const s of [-1, 1]) skBox(g, 0.015, 0.1, 0.015, mk(0xf2f2f2), s * 0.05, D.th * 0.35, D.td * 0.6 + 0.01); return g; } },
+        { id: 'armor', name: 'アーマーベスト', icon: '🛡️', build(D, mk) { const g = new THREE.Group(); const c = mk(0x4a5260, { metalness: 0.4 }), d = mk(0x2b3038, { metalness: 0.4 }), a = mk(0xffb02e);
+            skBox(g, D.tw * 1.12, D.th * 0.92, D.td * 1.25, c, 0, 0, 0);
+            for (const z of [D.td * 0.62 + 0.02, -D.td * 0.62 - 0.02]) { skBox(g, D.tw * 0.8, D.th * 0.7, 0.05, d, 0, 0, z); skBox(g, D.tw * 0.8, 0.04, 0.055, a, 0, 0.02, z); }
+            for (const s of [-1, 1]) skBox(g, 0.2, 0.06, 0.26, d, s * (D.tw * 0.5 + 0.04), D.th * 0.42, 0, 0, 0, s * 0.2); return g; } },
+        { id: 'sukajan', name: 'スカジャン', icon: '🐉', build(D, mk) { const g = new THREE.Group(); const gold = mk(0xffc83a);
+            skBox(g, D.tw * 1.1, D.th * 1.05, D.td * 1.2, mk(0x15151a), 0, 0, 0); skBox(g, D.tw * 1.12, 0.05, D.td * 1.22, gold, 0, -D.th * 0.5 + 0.03, 0); skBox(g, D.tw * 1.0, 0.05, D.td * 1.2, mk(0xd8222a), 0, D.th * 0.5, 0);
+            const tex = skCanvasTex(128, 128, (c) => { c.clearRect(0, 0, 128, 128); c.fillStyle = '#ffc83a'; c.font = 'bold 110px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('龍', 64, 70); });
+            const p = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide })); p.position.set(0, 0, -D.td * 0.6 - 0.011); p.rotation.y = Math.PI; p.raycast = () => {}; g.add(p); g.userData.mats = [p.material]; return g; } },
+        { id: 'cape', name: 'マント', icon: '🦸', build(D, mk) { const g = new THREE.Group(); const r = mk(0xb01c2e, { side: THREE.DoubleSide });
+            skBox(g, D.tw * 1.05, 0.95, 0.03, r, 0, D.th * 0.5 - 0.47, -D.td * 0.62, 0.1, 0, 0); skBox(g, D.tw * 1.1, 0.06, D.td * 1.2, mk(0x8a1020), 0, D.th * 0.5, 0);
+            for (const s of [-1, 1]) skSph(g, 0.04, mk(0xffc928, { metalness: 0.6 }), s * D.tw * 0.38, D.th * 0.5, D.td * 0.55); return g; } },
+        { id: 'space', name: '宇宙服風', icon: '👨‍🚀', build(D, mk) { const g = new THREE.Group(); const w = mk(0xf2f4f8);
+            skBox(g, D.tw * 1.15, D.th * 1.05, D.td * 1.3, w, 0, 0, 0); skBox(g, D.tw * 0.5, 0.16, 0.03, mk(0x303844), 0, 0.03, D.td * 0.66 + 0.01);
+            [[-0.1, 0x39ff7a], [0, 0xff4a4a], [0.1, 0x39e8ff]].forEach(([x, col]) => skBox(g, 0.045, 0.045, 0.02, mk(col, { emissive: col }), x, 0.03, D.td * 0.66 + 0.03));
+            skBox(g, D.tw * 0.7, D.th * 0.9, 0.18, mk(0xd6dae2), 0, 0, -D.td * 0.65 - 0.09); return g; } },
+        { id: 'happi', name: 'お祭り服(法被)', icon: '🏮', build(D, mk) { const g = new THREE.Group(); const w = mk(0xf6f6f6);
+            skBox(g, D.tw * 1.12, D.th * 1.1, D.td * 1.25, mk(0x1b3a8a), 0, 0, 0); skBox(g, D.tw * 1.14, 0.05, D.td * 1.27, w, 0, -D.th * 0.5 + 0.03, 0);
+            skBox(g, D.tw * 1.14, 0.07, D.td * 1.27, mk(0xd8222a), 0, -0.07, 0);
+            for (const s of [-1, 1]) skBox(g, 0.06, D.th * 1.08, 0.02, w, s * 0.12, 0, D.td * 0.63 + 0.01, 0, 0, s * 0.18);
+            const tex = skCanvasTex(128, 128, (c) => { c.clearRect(0, 0, 128, 128); c.fillStyle = '#fff'; c.beginPath(); c.arc(64, 64, 58, 0, 7); c.fill(); c.fillStyle = '#1b3a8a'; c.font = 'bold 84px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('祭', 64, 68); });
+            const p = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.32), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide })); p.position.set(0, 0.02, -D.td * 0.625 - 0.011); p.rotation.y = Math.PI; p.raycast = () => {}; g.add(p); g.userData.mats = [p.material]; return g; } },
+        { id: 'jet', name: 'ジェットパック', icon: '🚀', build(D, mk) { const g = new THREE.Group(); const gr = mk(0x6b7380, { metalness: 0.5 }), fl = mk(0xff8a1a, { emissive: 0xff6a00 }), fl2 = mk(0xffe27a, { emissive: 0xffc84a });
+            skBox(g, D.tw * 1.02, 0.05, D.td * 1.1, mk(0x2b3038), 0, 0.05, 0);
+            for (const s of [-1, 1]) { skCyl(g, 0.075, 0.085, 0.44, 10, gr, s * 0.13, 0, -D.td * 0.5 - 0.1); skCone(g, 0.06, 0.1, mk(0xff7a1a), s * 0.13, -0.27, -D.td * 0.5 - 0.1, Math.PI, 0, 0); skCone(g, 0.05, 0.26, fl, s * 0.13, -0.43, -D.td * 0.5 - 0.1, Math.PI, 0, 0); skCone(g, 0.03, 0.16, fl2, s * 0.13, -0.39, -D.td * 0.5 - 0.1, Math.PI, 0, 0); } return g; } },
+        { id: 'spike', name: 'とげとげ肩パッド', icon: '⛓️', build(D, mk) { const g = new THREE.Group(); const m = mk(0x2a2d35, { metalness: 0.6, roughness: 0.4 }), sp = mk(0xcfd4dc, { metalness: 0.7 });
+            for (const s of [-1, 1]) { const x = s * (D.tw * 0.5 + 0.07), y = D.th * 0.45; skSph(g, 0.13, m, x, y, 0);
+                [[0, 1, 0], [s, 0.6, 0], [0, 0.6, 1], [0, 0.6, -1], [s * 0.5, 0.9, 0.6], [s * 0.5, 0.9, -0.6]].forEach(([dx, dy, dz]) => { const v = new THREE.Vector3(dx, dy, dz).normalize(); const c = skCone(g, 0.04, 0.18, sp, x + v.x * 0.17, y + v.y * 0.17, v.z * 0.17); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v); }); }
+            skBox(g, 0.05, 0.55, 0.02, m, 0.05, 0, D.td * 0.58, 0, 0, 0.6); skBox(g, 0.05, 0.55, 0.02, m, -0.05, 0, D.td * 0.58, 0, 0, -0.6); return g; } },
+        { id: 'wings', name: '羽', icon: '🪽', build(D, mk) { const g = new THREE.Group(); const w = mk(0xffffff, { side: THREE.DoubleSide, emissive: 0x303030 });
+            for (const s of [-1, 1]) skFeathers(g, w, s, s * 0.1, D.th * 0.2, -D.td * 0.6, 4, 0.62); return g; } }
+    ],
+    shoes: [
+        { id: 'none', name: 'なし', icon: '🚫' },
+        { id: 'sneaker', name: 'スニーカー', icon: '👟', build(D, mk) { const g = new THREE.Group(); skBox(g, 0.15, 0.08, 0.3, mk(0xf4f4f6), 0, 0.065, 0.06); skBox(g, 0.16, 0.026, 0.31, mk(0xd8222a), 0, 0.013, 0.06); skBox(g, 0.1, 0.03, 0.1, mk(0xd8222a), 0, 0.11, 0.0); return g; } },
+        { id: 'boot', name: 'ブーツ', icon: '🥾', build(D, mk) { const g = new THREE.Group(); const b = mk(0x6b4423); skCyl(g, 0.08, 0.088, 0.24, 10, b, 0, 0.14, 0); skCyl(g, 0.09, 0.09, 0.04, 10, mk(0x8d5c33), 0, 0.27, 0); skBox(g, 0.15, 0.08, 0.3, b, 0, 0.04, 0.06); skBox(g, 0.16, 0.025, 0.31, mk(0x241a12), 0, 0.012, 0.06); return g; } },
+        { id: 'glow', name: '光るソール', icon: '✨', build(D, mk) { const g = new THREE.Group(); skBox(g, 0.15, 0.08, 0.3, mk(0x20232b), 0, 0.07, 0.06); skBox(g, 0.17, 0.03, 0.32, mk(0x39e8ff, { emissive: 0x39e8ff }), 0, 0.015, 0.06); return g; } },
+        { id: 'rocket', name: 'ロケットブーツ風', icon: '🔥', build(D, mk) { const g = new THREE.Group(); skBox(g, 0.16, 0.1, 0.3, mk(0x8a929e, { metalness: 0.5 }), 0, 0.075, 0.05); skBox(g, 0.165, 0.03, 0.12, mk(0xd8222a), 0, 0.11, 0.1);
+            skCone(g, 0.055, 0.1, mk(0xff7a1a, { emissive: 0xff5a00 }), 0, 0.06, -0.14, -Math.PI / 2, 0, 0); skCone(g, 0.03, 0.14, mk(0xffe27a, { emissive: 0xffc84a }), 0, 0.04, -0.23, -Math.PI / 2, 0, 0); return g; } },
+        { id: 'geta', name: '下駄', icon: '🩴', build(D, mk) { const g = new THREE.Group(); const w = mk(0xb67a3e); skBox(g, 0.15, 0.025, 0.3, w, 0, 0.08, 0.06); skBox(g, 0.15, 0.065, 0.04, w, 0, 0.035, 0.0); skBox(g, 0.15, 0.065, 0.04, w, 0, 0.035, 0.17); skBox(g, 0.16, 0.025, 0.035, mk(0xd8222a), 0, 0.11, 0.06); return g; } },
+        { id: 'platform', name: '鉄の厚底', icon: '⚙️', build(D, mk) { const g = new THREE.Group(); skBox(g, 0.17, 0.14, 0.32, mk(0x3d424c, { metalness: 0.5 }), 0, 0.07, 0.05); skBox(g, 0.18, 0.02, 0.33, mk(0x8e96a3, { metalness: 0.6 }), 0, 0.15, 0.05); skBox(g, 0.13, 0.05, 0.22, mk(0x20232b), 0, 0.18, 0.02); return g; } },
+        { id: 'winged', name: '羽つきシューズ', icon: '🕊️', build(D, mk, side) { const g = new THREE.Group(); const w = mk(0xffffff, { side: THREE.DoubleSide, emissive: 0x303030 });
+            skBox(g, 0.15, 0.08, 0.3, mk(0xf4f4f6), 0, 0.065, 0.06); skBox(g, 0.16, 0.026, 0.31, mk(0x59b8ff), 0, 0.013, 0.06);
+            skFeathers(g, w, side || 1, (side || 1) * 0.09, 0.16, -0.02, 3, 0.2); return g; } },
+        { id: 'flame', name: '炎のブーツ', icon: '👺', build(D, mk, side) { const g = new THREE.Group(); const b = mk(0x1b1b20);
+            skCyl(g, 0.078, 0.085, 0.22, 10, b, 0, 0.13, 0); skBox(g, 0.15, 0.08, 0.3, b, 0, 0.04, 0.06); skBox(g, 0.16, 0.026, 0.31, mk(0xff3a1a, { emissive: 0xff2a00 }), 0, 0.013, 0.06);
+            for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; skCone(g, 0.035, 0.17 + (i % 2) * 0.06, mk(i % 2 ? 0xffd34a : 0xff7a1a, { emissive: i % 2 ? 0xffb020 : 0xff5a00 }), Math.sin(a) * 0.085, 0.2 + (i % 2) * 0.03, Math.cos(a) * 0.085); } return g; } }
+    ]
+};
+// カジュアル系(後ろに足す。番号がずれないように)
+SKINS.head.push(
+    { id: 'knit', name: 'ニット帽', icon: '🧶', build(D, mk) { const g = new THREE.Group();
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.43, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.45), mk(0x3a7a5a)); dome.position.y = 0.04; dome.raycast = () => {}; g.add(dome);
+        skCyl(g, 0.44, 0.44, 0.1, 18, mk(0x2a5a42), 0, 0.12, 0); skSph(g, 0.075, mk(0xf6f6f6), 0, 0.47, 0); return g; } },
+    { id: 'bucket', name: 'バケットハット', icon: '🪣', build(D, mk) { const g = new THREE.Group(); const c = mk(0xd9c9a0);
+        skCyl(g, 0.37, 0.43, 0.22, 16, c, 0, 0.26, 0); skCyl(g, 0.62, 0.62, 0.03, 20, c, 0, 0.15, 0, 0.06, 0, 0); skCyl(g, 0.435, 0.435, 0.05, 16, mk(0x6b4a2a), 0, 0.2, 0); return g; } },
+    { id: 'hachimaki', name: 'はちまき', icon: '🎌', build(D, mk) { const g = new THREE.Group();
+        const b = new THREE.Mesh(new THREE.CylinderGeometry(0.41, 0.41, 0.1, 20, 1, true), mk(0xf6f6f6, { side: THREE.DoubleSide })); b.position.y = 0.14; b.raycast = () => {}; g.add(b);
+        skSph(g, 0.06, mk(0xd8222a), 0, 0.14, 0.4, 1, 1, 0.25);
+        for (const s of [-1, 1]) skBox(g, 0.045, 0.26, 0.01, mk(0xf6f6f6), s * 0.05, 0.02, -0.42, 0.2, 0, s * 0.2); return g; } }
+);
+SKINS.torso.push(
+    { id: 'tshirt', name: 'Tシャツ', icon: '👕', build(D, mk) { const g = new THREE.Group(); const w = mk(0xf4f4f6);
+        skBox(g, D.tw * 1.06, D.th * 1.04, D.td * 1.14, w, 0, 0, 0);
+        for (const s of [-1, 1]) skBox(g, 0.13, 0.15, 0.2, w, s * (D.tw * 0.5 + 0.03), D.th * 0.34, 0);
+        const tex = skCanvasTex(128, 128, (c) => { c.clearRect(0, 0, 128, 128); c.fillStyle = '#e03a3a'; c.beginPath(); c.arc(64, 64, 52, 0, 7); c.fill(); c.fillStyle = '#fff'; c.font = 'bold 54px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('BL', 64, 68); });
+        const p = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.22), new THREE.MeshBasicMaterial({ map: tex, transparent: true })); p.position.set(0, 0.02, D.td * 0.57 + 0.012); p.raycast = () => {}; g.add(p); g.userData.mats = [p.material]; return g; } },
+    { id: 'border', name: 'ボーダーシャツ', icon: '🎽', build(D, mk) { const g = new THREE.Group(); const a = mk(0xf4f4f6), b = mk(0x1d2f6b);
+        for (let i = 0; i < 5; i++) skBox(g, D.tw * 1.07, D.th * 1.04 / 5, D.td * 1.15, i % 2 ? a : b, 0, D.th * 0.52 - D.th * 1.04 / 5 * (i + 0.5), 0);
+        for (const s of [-1, 1]) skBox(g, 0.12, 0.12, 0.17, b, s * (D.tw * 0.5 + 0.03), D.th * 0.36, 0); return g; } },
+    { id: 'uniform', name: 'ユニフォーム(10番)', icon: '⚽', build(D, mk) { const g = new THREE.Group();
+        skBox(g, D.tw * 1.08, D.th * 1.06, D.td * 1.16, mk(0xf2c500), 0, 0, 0); skBox(g, D.tw * 1.0, 0.05, D.td * 1.1, mk(0x1f6fd0), 0, D.th * 0.5, 0);
+        for (const s of [-1, 1]) skBox(g, 0.03, D.th * 0.9, D.td * 1.17, mk(0x1f6fd0), s * D.tw * 0.5, 0, 0);
+        const mkNum = (size) => skCanvasTex(128, 128, (c) => { c.clearRect(0, 0, 128, 128); c.fillStyle = '#1f3a8a'; c.font = 'bold ' + size + 'px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('10', 64, 68); });
+        const tb = mkNum(96), tf = mkNum(46);
+        const pb = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3), new THREE.MeshBasicMaterial({ map: tb, transparent: true, side: THREE.DoubleSide })); pb.position.set(0, 0.0, -D.td * 0.58 - 0.011); pb.rotation.y = Math.PI; pb.raycast = () => {}; g.add(pb);
+        const pf = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.16), new THREE.MeshBasicMaterial({ map: tf, transparent: true })); pf.position.set(0, 0.05, D.td * 0.58 + 0.011); pf.raycast = () => {}; g.add(pf);
+        g.userData.mats = [pb.material, pf.material]; return g; } },
+    { id: 'overall', name: 'オーバーオール', icon: '👖', build(D, mk) { const g = new THREE.Group(); const d = mk(0x3a5f9a);
+        skBox(g, D.tw * 1.04, D.th * 1.04, D.td * 1.14, mk(0xf4f4f6), 0, 0, 0); skBox(g, D.tw * 0.72, D.th * 0.98, 0.03, d, 0, -0.02, D.td * 0.57 + 0.015); skBox(g, D.tw * 0.72, D.th * 0.98, 0.03, d, 0, -0.02, -D.td * 0.57 - 0.015);
+        for (const s of [-1, 1]) skBox(g, 0.06, D.th * 0.95, 0.04, d, s * 0.2, 0.02, D.td * 0.57 + 0.015); skBox(g, 0.2, 0.1, 0.02, mk(0xf2c500), 0, 0.0, D.td * 0.57 + 0.04);
+        for (const s of [-1, 1]) skSph(g, 0.022, mk(0xffc928, { metalness: 0.6 }), s * 0.2, D.th * 0.28, D.td * 0.57 + 0.04); return g; } },
+    { id: 'aloha', name: 'アロハシャツ', icon: '🌺', build(D, mk) { const g = new THREE.Group();
+        const tex = skCanvasTex(128, 128, (c) => { c.fillStyle = '#17b5a6'; c.fillRect(0, 0, 128, 128); const f = ['#ff4a6a', '#ffd34a', '#ffffff']; for (let i = 0; i < 16; i++) { c.fillStyle = f[i % 3]; const x = (i * 37) % 120 + 4, y = (i * 53) % 120 + 4; for (let k = 0; k < 5; k++) { c.beginPath(); c.arc(x + Math.cos(k * 1.256) * 7, y + Math.sin(k * 1.256) * 7, 5, 0, 7); c.fill(); } c.fillStyle = '#ffb000'; c.beginPath(); c.arc(x, y, 4, 0, 7); c.fill(); } });
+        const m = mk(0xffffff, { map: tex });
+        skBox(g, D.tw * 1.07, D.th * 1.05, D.td * 1.15, m, 0, 0, 0); for (const s of [-1, 1]) skBox(g, 0.13, 0.15, 0.2, m, s * (D.tw * 0.5 + 0.03), D.th * 0.34, 0); skBox(g, D.tw * 0.3, 0.05, D.td * 1.17, mk(0xf4f4f6), 0, D.th * 0.5, 0); return g; } },
+    { id: 'track', name: 'ジャージ', icon: '🏃', build(D, mk) { const g = new THREE.Group(); const w = mk(0xf4f4f6);
+        skBox(g, D.tw * 1.1, D.th * 1.06, D.td * 1.2, mk(0x1a2a5a), 0, 0, 0); skBox(g, D.tw * 0.9, 0.06, D.td * 1.15, w, 0, D.th * 0.5, 0);
+        for (const s of [-1, 1]) { skBox(g, 0.03, D.th * 1.0, 0.02, w, s * 0.17, 0, D.td * 0.6 + 0.011); skBox(g, 0.03, D.th * 1.0, 0.02, w, s * 0.2, 0, D.td * 0.6 + 0.011); }
+        skBox(g, 0.012, D.th * 0.95, 0.02, mk(0x9aa4b8), 0, 0, D.td * 0.6 + 0.011); return g; } },
+    { id: 'apron', name: 'エプロン', icon: '🍳', build(D, mk) { const g = new THREE.Group(); const a = mk(0xe8dcc0);
+        skBox(g, D.tw * 1.04, D.th * 1.04, D.td * 1.14, mk(0x4a4f5a), 0, 0, 0); skBox(g, D.tw * 0.74, D.th * 1.0, 0.03, a, 0, -0.03, D.td * 0.57 + 0.015); skBox(g, D.tw * 0.5, 0.11, 0.03, mk(0xc9b98f), 0, -0.1, D.td * 0.57 + 0.04);
+        for (const s of [-1, 1]) skBox(g, 0.045, D.th * 0.55, 0.03, a, s * 0.2, D.th * 0.28, D.td * 0.57 + 0.015); skBox(g, D.tw * 1.05, 0.04, D.td * 1.15, a, 0, -0.04, 0); return g; } },
+    { id: 'tank', name: 'タンクトップ', icon: '🏝️', build(D, mk) { const g = new THREE.Group();
+        skBox(g, D.tw * 0.92, D.th * 1.04, D.td * 1.12, mk(0x20232b), 0, 0, 0); skBox(g, D.tw * 0.93, 0.07, D.td * 1.13, mk(0xff8a1a), 0, -0.05, 0);
+        for (const s of [-1, 1]) skBox(g, 0.07, 0.1, D.td * 1.0, mk(0x20232b), s * 0.17, D.th * 0.5, 0); return g; } }
+);
+SKINS.shoes.push(
+    { id: 'sandal', name: 'サンダル', icon: '🩴', build(D, mk) { const g = new THREE.Group(); skBox(g, 0.15, 0.025, 0.3, mk(0x8d6b3f), 0, 0.013, 0.06); const st = mk(0x2b2b2b);
+        skBox(g, 0.16, 0.02, 0.04, st, 0, 0.05, 0.02, 0.15, 0, 0); skBox(g, 0.16, 0.02, 0.04, st, 0, 0.05, 0.13, -0.15, 0, 0); return g; } },
+    { id: 'slipper', name: 'もこもこスリッパ', icon: '🧸', build(D, mk) { const g = new THREE.Group(); skBox(g, 0.15, 0.025, 0.3, mk(0xf4f4f6), 0, 0.013, 0.06); skSph(g, 0.1, mk(0xffb6d0), 0, 0.075, 0.07, 1, 0.65, 1.5); skSph(g, 0.06, mk(0xffd0e0), 0, 0.1, 0.0, 1, 0.8, 1); return g; } },
+    { id: 'hightop', name: 'ハイカット', icon: '⭐', build(D, mk) { const g = new THREE.Group(); const w = mk(0xf4f4f6);
+        skBox(g, 0.15, 0.08, 0.3, w, 0, 0.065, 0.06); skCyl(g, 0.075, 0.08, 0.17, 10, w, 0, 0.16, -0.02); skBox(g, 0.152, 0.05, 0.1, mk(0x20232b), 0, 0.07, 0.17); skBox(g, 0.16, 0.026, 0.31, mk(0xd8222a), 0, 0.013, 0.06);
+        skCyl(g, 0.045, 0.045, 0.012, 10, mk(0xd8222a), (D ? 0 : 0) + 0.077, 0.17, -0.02, 0, 0, Math.PI / 2); return g; } }
+);
+const SKIN_PRESENCE_MAX = { head: SKINS.head.length - 1, torso: SKINS.torso.length - 1, shoes: SKINS.shoes.length - 1 };
+function skinClamp(s) {
+    s = s || {};
+    const c = (v, mx) => { v = v | 0; return v < 0 || v > mx ? 0 : v; };
+    return { head: c(s.head, SKIN_PRESENCE_MAX.head), torso: c(s.torso, SKIN_PRESENCE_MAX.torso), shoes: c(s.shoes, SKIN_PRESENCE_MAX.shoes) };
+}
+function skinPack(s) { s = skinClamp(s); return s.head | (s.torso << 5) | (s.shoes << 10); }
+function skinUnpack(n) { n = n | 0; return skinClamp({ head: n & 31, torso: (n >> 5) & 31, shoes: (n >> 10) & 31 }); }
+function skinToCode(s) { s = skinClamp(s); const p = (v) => String(v).padStart(2, '0'); return 'SKIN-' + p(s.head) + '-' + p(s.torso) + '-' + p(s.shoes); }
+function skinFromCode(str) {
+    const m = /^\s*SKIN-(\d{1,2})-(\d{1,2})-(\d{1,2})\s*$/i.exec(String(str || ''));
+    if (!m) return null;
+    const s = { head: +m[1], torso: +m[2], shoes: +m[3] };
+    if (s.head > SKIN_PRESENCE_MAX.head || s.torso > SKIN_PRESENCE_MAX.torso || s.shoes > SKIN_PRESENCE_MAX.shoes) return null;
+    return s;
+}
+let skinChoice = (() => { try { const v = JSON.parse(localStorage.getItem(SKIN_STORAGE_KEY) || 'null'); return skinClamp(v); } catch (e) { return skinClamp(null); } })();
+function localSkinPack() { return skinPack(skinChoice); }
+
+function skinEnsureSlots(model) {
+    const u = model.userData;
+    if (u.skin) return u.skin;
+    const D = u.skinDims;
+    const mkSlot = (parent, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
+    const sk = { pack: -1, head: mkSlot(u.upperBody, 0, D.headY, 0), torso: mkSlot(u.upperBody, 0, D.torsoY, 0), shoes: [mkSlot(u.legKnees[0], 0, -D.lowerLegLen, 0), mkSlot(u.legKnees[1], 0, -D.lowerLegLen, 0)], mats: [] };
+    u.firstPersonHiddenParts.push(sk.head, sk.torso);
+    u.skin = sk;
+    return sk;
+}
+function skinClearGroup(g, sk) {
+    while (g.children.length) {
+        const c = g.children[0]; g.remove(c);
+        c.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+    }
+}
+function applySkinToModel(model, pack) {
+    if (!model || !model.userData || !model.userData.skinDims) return;
+    pack = pack | 0;
+    const sk = skinEnsureSlots(model);
+    if (sk.pack === pack) return;
+    sk.pack = pack;
+    const s = skinUnpack(pack), D = model.userData.skinDims;
+    sk.mats.forEach((m) => { if (m.map) m.map.dispose(); m.dispose(); });
+    sk.mats = [];
+    const mk = (color, o) => { const m = new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.6, metalness: 0.1 }, o || {})); sk.mats.push(m); return m; };
+    const fill = (slotG, def, side) => {
+        skinClearGroup(slotG);
+        if (!def || !def.build) return;
+        const g = def.build(D, mk, side);
+        if (g.userData && g.userData.mats) g.userData.mats.forEach((m) => sk.mats.push(m));
+        slotG.add(g);
+    };
+    fill(sk.head, SKINS.head[s.head]);
+    fill(sk.torso, SKINS.torso[s.torso]);
+    fill(sk.shoes[0], SKINS.shoes[s.shoes], -1);
+    fill(sk.shoes[1], SKINS.shoes[s.shoes], 1);
+}
+function setSkinChoice(slot, idx) {
+    if (SKIN_SLOT_IDS.indexOf(slot) < 0) return;
+    const next = Object.assign({}, skinChoice); next[slot] = idx; skinChoice = skinClamp(next);
+    skinSaveAndApply();
+}
+function setSkinAll(s) { skinChoice = skinClamp(s); skinSaveAndApply(); }
+function skinSaveAndApply() {
+    try { localStorage.setItem(SKIN_STORAGE_KEY, JSON.stringify(skinChoice)); } catch (e) {}
+    applySkinToModel(player, localSkinPack());
+    if (skinShop.mannequin) applySkinToModel(skinShop.mannequin, localSkinPack());
+    if (typeof publishPresenceMeta === 'function') publishPresenceMeta();
+    skinRenderPanel(); skinRenderSettings();
+}
+applySkinToModel(player, localSkinPack());
+
+// --- スキンショップの画面 ---
+const skinShop = { built: false, x: 0, z: 0, group: null, mannequin: null, mannequinG: null, panelEl: null, promptEl: null, open: false, near: false, tab: 'head', t: 0 };
+function ensureSkinUi() {
+    if (skinShop.panelEl) return;
+    const p = document.createElement('div');
+    p.id = 'skin-panel';
+    p.innerHTML = '<div class="sp-head"><span class="sp-title">SKIN SHOP</span><span class="sp-sub">スキン — 全部無料・見た目だけ(性能は変わらない)</span></div>' +
+        '<div class="sp-desc">選んだスキンは他のプレイヤーにも見える。頭・胴・靴を1つずつ着られる。</div>' +
+        '<div class="sp-tabs">' + [['head', '頭'], ['torso', '胴'], ['shoes', '靴']].map((t) => '<button class="sp-tab" data-tab="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' +
+        '<div class="sp-cards"></div><button class="sp-close">閉じる</button>';
+    const tap = (target, fn) => {
+        target.addEventListener('click', (e) => { e.stopPropagation(); fn(e); });
+        target.addEventListener('touchend', (e) => { e.preventDefault(); e.stopPropagation(); fn(e); }, { passive: false });
+    };
+    p.querySelectorAll('.sp-tab').forEach((b) => tap(b, () => { skinShop.tab = b.dataset.tab; skinRenderPanel(); }));
+    tap(p.querySelector('.sp-close'), () => closeSkinPanel());
+    ['mousedown', 'touchstart', 'pointerdown'].forEach((t) => p.addEventListener(t, (e) => e.stopPropagation(), { passive: true }));
+    document.body.appendChild(p);
+    skinShop.panelEl = p;
+    const pr = document.createElement('div');
+    pr.id = 'skin-prompt';
+    pr.innerHTML = '<b>E</b> スキンショップを開く';
+    tap(pr, () => openSkinPanel());
+    document.body.appendChild(pr);
+    skinShop.promptEl = pr;
+}
+function skinRenderPanel() {
+    const p = skinShop.panelEl; if (!p) return;
+    p.querySelectorAll('.sp-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === skinShop.tab));
+    const box = p.querySelector('.sp-cards'); box.innerHTML = '';
+    const cur = skinChoice[skinShop.tab];
+    SKINS[skinShop.tab].forEach((def, i) => {
+        const b = document.createElement('button'); b.className = 'sp-card' + (i === cur ? ' active' : '');
+        b.innerHTML = '<span class="sp-ico">' + def.icon + '</span><b>' + def.name + '</b><i class="sp-tag">着用中</i>';
+        const fire = (e) => { e.preventDefault(); e.stopPropagation(); setSkinChoice(skinShop.tab, i); };
+        b.addEventListener('click', fire);
+        box.appendChild(b);
+    });
+}
+function openSkinPanel() {
+    if (gameMode !== 'lobby') return;
+    ensureSkinUi();
+    skinShop.open = true;
+    skinRenderPanel();
+    skinShop.panelEl.classList.add('show');
+    blExitLock();
+}
+function closeSkinPanel() {
+    if (!skinShop.panelEl) return;
+    skinShop.open = false;
+    skinShop.panelEl.classList.remove('show');
+}
+window.addEventListener('keydown', (e) => {
+    if (e.repeat || isChatTyping()) return;
+    if (e.code === 'KeyE' && gameMode === 'lobby' && !skinShop.open && skinShop.near && !finUi.open && !isLoadoutScreenOpen()) { e.preventDefault(); openSkinPanel(); }
+    else if (e.code === 'Escape' && skinShop.open) closeSkinPanel();
+});
+
+// --- 設定: スキンデータ(コード)の発行と読み込み ---
+function skinRenderSettings() {
+    const el = document.getElementById('settings-skin-code');
+    if (el) el.textContent = skinToCode(skinChoice);
+}
+{
+    const msg = (t) => { const m = document.getElementById('settings-skin-msg'); if (m) m.textContent = t || ''; };
+    const copyBtn = document.getElementById('settings-skin-copy-btn');
+    const loadBtn = document.getElementById('settings-skin-load-btn');
+    const inp = document.getElementById('settings-skin-input');
+    if (copyBtn) copyBtn.addEventListener('click', () => {
+        const code = skinToCode(skinChoice);
+        const done = () => msg('コピーした: ' + code);
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, () => msg(code));
+        else msg(code);
+    });
+    if (loadBtn) loadBtn.addEventListener('click', () => {
+        const s = skinFromCode(inp ? inp.value : '');
+        if (!s) { msg('コードが違う(例: SKIN-01-02-03)'); return; }
+        setSkinAll(s); msg('読み込んだ'); if (inp) inp.value = '';
+    });
+    skinRenderSettings();
+}
+
+// --- 屋台(3D) ---
+function lobbyBuildSkinShop(cx, cz) {
+    if (skinShop.built) return;
+    skinShop.built = true; skinShop.x = cx; skinShop.z = cz;
+    const g = new THREE.Group(); g.position.set(cx, 0, cz); lobbyGroup.add(g); skinShop.group = g;
+    const metal = new THREE.MeshStandardMaterial({ color: 0x1b2230, roughness: 0.45, metalness: 0.7 });
+    const wood = new THREE.MeshStandardMaterial({ color: 0x2a1c2a, roughness: 0.6, metalness: 0.2 });
+    const neon = new THREE.MeshBasicMaterial({ color: 0xff5ad0 });
+    const W = 4.6;
+    const add = (geo, mat, x, y, z, nm) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (nm) m.userData.noMerge = true; g.add(m); return m; };
+    add(new THREE.BoxGeometry(W, 1.05, 1.1), wood, 0, 0.525, 0);
+    add(new THREE.BoxGeometry(W + 0.2, 0.08, 1.3), metal, 0, 1.09, 0);
+    add(new THREE.BoxGeometry(W + 0.02, 0.05, 0.05), neon, 0, 0.9, -0.56, true);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(new THREE.CylinderGeometry(0.06, 0.06, 3.4, 8), metal, sx * (W / 2 + 0.05), 1.7, sz * 0.8);
+    add(new THREE.BoxGeometry(W + 0.2, 3.2, 0.12), metal, 0, 1.7, 0.86);
+    const strips = 12, sw = (W + 0.6) / strips;
+    for (let i = 0; i < strips; i++) {
+        const m = add(new THREE.BoxGeometry(sw, 0.06, 2.2), new THREE.MeshStandardMaterial({ color: i % 2 ? 0xffffff : 0xff5ad0, roughness: 0.7 }), -W / 2 - 0.3 + sw * (i + 0.5), 3.5, -0.0);
+        m.rotation.x = 0.16;
+    }
+    const sign = skCanvasTex(1024, 256, (c, w, h) => {
+        c.fillStyle = '#05060a'; c.fillRect(0, 0, w, h); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+        c.font = 'bold 140px Arial, sans-serif';
+        c.strokeStyle = 'rgba(255,90,208,0.6)'; c.lineWidth = 26; c.strokeText('SKIN SHOP', w / 2, h / 2);
+        c.strokeStyle = '#ff5ad0'; c.lineWidth = 9; c.strokeText('SKIN SHOP', w / 2, h / 2);
+        c.fillStyle = '#ffe6f7'; c.fillText('SKIN SHOP', w / 2, h / 2);
+    });
+    const sp = add(new THREE.PlaneGeometry(4.2, 1.05), new THREE.MeshBasicMaterial({ map: sign, toneMapped: false, fog: false }), 0, 4.35, -0.02, true);
+    sp.rotation.y = Math.PI; sp.position.z = -0.9; sp.raycast = () => {};
+    const sp2 = sp.clone(); sp2.rotation.y = 0; sp2.position.z = 0.9; g.add(sp2);
+    for (let i = 0; i < 5; i++) { const col = [0xff5ad0, 0x6fe6ff, 0xffd21a, 0x7dff9a, 0xff8a3a][i]; add(new THREE.BoxGeometry(0.42, 0.42, 0.42), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.35 }), -1.7 + i * 0.85, 1.36, 0.0).rotation.set(0.3 + i * 0.2, i * 0.7, 0.2);
+    }
+    lobbyColliders.push({ minX: cx - W / 2 - 0.1, maxX: cx + W / 2 + 0.1, minY: 0, maxY: 1.3, minZ: cz - 0.7, maxZ: cz + 0.7 });
+    const dx = 4.6;
+    add(new THREE.CylinderGeometry(1.1, 1.2, 0.14, 32), metal, dx, 0.07, -0.6);
+    add(new THREE.TorusGeometry(1.0, 0.035, 8, 48), neon, dx, 0.15, -0.6, true).rotation.x = Math.PI / 2;
+    skinShop.mannequinG = new THREE.Group(); skinShop.mannequinG.position.set(cx + dx, 0.14, cz - 0.6); scene.add(skinShop.mannequinG);
+    const m = createPlayerModel(DEFAULT_PLAYER_MODEL_CONFIG, 0xdfe4ee);
+    m.traverse((o) => { o.raycast = () => {}; });
+    skinShop.mannequinG.add(m); skinShop.mannequin = m;
+    applySkinToModel(m, localSkinPack());
+    lobbyColliders.push({ minX: cx + dx - 1.2, maxX: cx + dx + 1.2, minY: 0, maxY: 0.3, minZ: cz - 1.8, maxZ: cz + 0.6 });
+}
+function updateSkinShop(delta) {
+    const lobby = gameMode === 'lobby';
+    if (lobby && !skinShop.built && finHolo.built) lobbyBuildSkinShop(finHolo.x, SKIN_SHOP_Z);
+    if (skinShop.mannequinG) skinShop.mannequinG.visible = lobby;
+    if (!lobby || !skinShop.built) {
+        skinShop.near = false;
+        if (skinShop.promptEl) skinShop.promptEl.style.display = 'none';
+        if (skinShop.open) closeSkinPanel();
+        return;
+    }
+    const dx = player.position.x - skinShop.x, dz = player.position.z - skinShop.z;
+    const d2 = dx * dx + dz * dz;
+    skinShop.near = d2 < 5.2 * 5.2;
+    ensureSkinUi();
+    skinShop.promptEl.style.display = (skinShop.near && !skinShop.open && !finUi.open && !isLoadoutScreenOpen()) ? 'block' : 'none';
+    if (skinShop.open && d2 > 12 * 12) closeSkinPanel();
+    if (skinShop.mannequinG && d2 < 45 * 45) { skinShop.t += delta; skinShop.mannequinG.rotation.y = skinShop.t * 0.7; }
+}
+
 const finHolo = { built: false, x: 0, z: 0, group: null, panel: null, panelMat: null, tex: null, canvas: null, ctx: null, beams: [], stripes: null, motes: null, motePh: null, ring: null, t: 0, drawT: 0, lastDraw: '', yaw: 0 };
+const FIN_HOLO_Z = -38.6;
 const FIN_PANEL_Y = 6.6, FIN_PANEL_W = 7.2, FIN_PANEL_H = 4.05;
 function lobbyBuildFinisherHolo(cx, cz) {
     if (finHolo.built) return;
@@ -41734,7 +42142,7 @@ function finPreviewClear() {
 }
 function finPreviewRestart() { finPreviewClear(); finPreview.t = 0; if (finPreview.stand) finPreview.stand.visible = false; }
 function updateFinisherHolo(delta) {
-    if (gameMode === 'lobby' && !finHolo.built) lobbyBuildFinisherHolo((MARKET.xNear + MARKET.xFar) / 2, (MARKET.zMin + MARKET.zMax) / 2);
+    if (gameMode === 'lobby' && !finHolo.built) lobbyBuildFinisherHolo((MARKET.xNear + MARKET.xFar) / 2, FIN_HOLO_Z);
     const lobby = gameMode === 'lobby' && finHolo.built;
     if (!lobby) {
         if (finPreview.stand) finPreview.stand.visible = false;
@@ -41747,7 +42155,7 @@ function updateFinisherHolo(delta) {
     const dx = player.position.x - finHolo.x, dz = player.position.z - finHolo.z;
     const d2 = dx * dx + dz * dz;
 
-    finUi.near = d2 < 7.5 * 7.5;
+    finUi.near = d2 < 6.5 * 6.5 && !skinShop.near;
     ensureFinisherUi();
     finUi.promptEl.style.display = (finUi.near && !finUi.open && !isLoadoutScreenOpen()) ? 'block' : 'none';
     if (finUi.open && d2 > 12 * 12) closeFinisherPanel();
@@ -41799,7 +42207,8 @@ function showDuelRoundResult(data) {
     const roundEl = document.getElementById('duel-rr-round');
     const resultEl = document.getElementById('duel-rr-result');
     if (!el || !roundEl || !resultEl) return;
-    const iWon = (data.winnerTeam === duel.myTeam);
+    const isDraw = !!data.draw || !data.winnerTeam;
+    const iWon = !isDraw && (data.winnerTeam === duel.myTeam);
     duel.roundDecided = true;
     roundEl.textContent = data.to ? `ラウンド ${data.roundNumber}・TIME UP(体力判定)` : `ラウンド ${data.roundNumber}`;
     if (data.to) {
@@ -41807,10 +42216,10 @@ function showDuelRoundResult(data) {
         const te = document.getElementById('duel-timer');
         if (te) { te.textContent = 'TIME UP'; te.className = 'up'; te.style.display = 'block'; }
     }
-    resultEl.textContent = iWon ? '勝利' : '敗北';
+    resultEl.textContent = isDraw ? '相打ち・再戦' : (iWon ? '勝利' : '敗北');
     el.classList.remove('win', 'lose', 'show');
     void el.offsetWidth;
-    el.classList.add(iWon ? 'win' : 'lose', 'show');
+    el.classList.add(isDraw ? 'lose' : (iWon ? 'win' : 'lose'), 'show');
     el.style.display = 'block';
     if (duelRoundResultHideTimer) clearTimeout(duelRoundResultHideTimer);
     duelRoundResultHideTimer = setTimeout(hideDuelRoundResult, DUEL_ROUND_END_DELAY_MS + 200);
@@ -52090,7 +52499,6 @@ function animateFrame() {
         );
         const renderEye = _camTmp.b.copy(eyeBase).add(backOffset);
         camera.position.copy(renderEye);
-        reloadFpK += (reloadFpKTarget() - reloadFpK) * smoothK(delta, 10);
         const viewPitch = state.pitch;
         const lookDir = _camTmp.a.set(
             Math.sin(state.yaw) * Math.cos(viewPitch),
@@ -52220,6 +52628,7 @@ function animateFrame() {
     updateLobbyTv(delta);
     renderLobbyTv(delta);
     updateFinisherHolo(delta);
+    updateSkinShop(delta);
 
     if (lobbyShadowBakePending && gameMode === 'lobby') bakeLobbyShadows();
     updateRangeLayers();
@@ -53071,6 +53480,115 @@ function qaUnsubscribePub() {
     if (qa.pubRef) { qa.pubRef.off(); qa.pubRef = null; }
     qa.pub = {}; qa.pubReady = false;
 }
+// パッチノート(縦長パネル。記事データは patchnotes/articles.json、画像・動画は patchnotes/ 以下)
+const patchNotes = { loaded: false, loading: false, articles: [], openId: null };
+const patchOverlayEl = document.getElementById('patch-overlay');
+const patchBodyEl = document.getElementById('patch-body');
+const patchTitleEl = document.getElementById('patch-title');
+const patchBackBtnEl = document.getElementById('patch-back-btn');
+function pnBase() { return (typeof window !== 'undefined' && window.BL_BASE ? window.BL_BASE : './') + 'patchnotes/'; }
+function pnEsc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+// 本文は <b> と <br> だけ使える
+function pnRich(t) { return pnEsc(t).replace(/&lt;(\/?)b&gt;/g, '<$1b>').replace(/&lt;br\s*\/?&gt;/g, '<br>'); }
+function pnAsset(path) { return /^(https?:)?\/\//.test(path) ? path : pnBase() + String(path || '').split('/').map(encodeURIComponent).join('/'); }
+function pnLoad(cb) {
+    if (patchNotes.loaded) { cb(); return; }
+    const done = (list) => { patchNotes.articles = Array.isArray(list) ? list : []; patchNotes.loaded = true; patchNotes.loading = false; cb(); };
+    if (window.BL_PATCHNOTES && window.BL_PATCHNOTES.articles) { done(window.BL_PATCHNOTES.articles); return; }
+    if (patchNotes.loading) return;
+    patchNotes.loading = true;
+    fetch(pnBase() + 'articles.json?t=' + Date.now(), { cache: 'no-store' })
+        .then((r) => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+        .then((j) => done(j && j.articles))
+        .catch(() => { patchNotes.loading = false; if (patchBodyEl) patchBodyEl.innerHTML = '<div class="patch-empty">パッチノートを読み込めませんでした</div>'; });
+}
+function pnMissing(el, label) {
+    const d = document.createElement('div');
+    d.className = 'pn-missing';
+    d.textContent = label;
+    el.replaceWith(d);
+}
+function pnRenderList() {
+    patchNotes.openId = null;
+    if (patchTitleEl) patchTitleEl.textContent = 'パッチノート';
+    if (patchBackBtnEl) patchBackBtnEl.style.display = 'none';
+    if (!patchBodyEl) return;
+    patchBodyEl.innerHTML = '';
+    if (!patchNotes.articles.length) { patchBodyEl.innerHTML = '<div class="patch-empty">まだ記事がありません</div>'; return; }
+    for (const a of patchNotes.articles) {
+        const card = document.createElement('button');
+        card.type = 'button'; card.className = 'patch-card';
+        const cover = a.cover ? '<img class="patch-card-cover" alt="" src="' + pnEsc(pnAsset(a.cover)) + '">' : '';
+        card.innerHTML = cover + '<div class="patch-card-info"><span class="patch-card-ver">' + pnEsc(a.version || '') + '</span>'
+            + '<div class="patch-card-title">' + pnEsc(a.title || '') + '</div><div class="patch-card-date">' + pnEsc(a.date || '') + '</div></div>';
+        const im = card.querySelector('img');
+        if (im) im.addEventListener('error', () => { im.style.display = 'none'; });
+        card.addEventListener('click', () => pnRenderArticle(a.id));
+        patchBodyEl.appendChild(card);
+    }
+    patchBodyEl.scrollTop = 0;
+}
+function pnRenderArticle(id) {
+    const a = patchNotes.articles.find((x) => x.id === id);
+    if (!a || !patchBodyEl) return;
+    patchNotes.openId = id;
+    if (patchTitleEl) patchTitleEl.textContent = a.title || a.version || '';
+    if (patchBackBtnEl) patchBackBtnEl.style.display = '';
+    patchBodyEl.innerHTML = '';
+    const ARROW = { up: '▲', down: '▼', flat: '●' };
+    for (const b of (a.blocks || [])) {
+        if (b.type === 'heading') {
+            const h = document.createElement('div'); h.className = 'pn-h'; h.textContent = b.text || ''; patchBodyEl.appendChild(h);
+        } else if (b.type === 'text') {
+            const p = document.createElement('div'); p.className = 'pn-p'; p.innerHTML = pnRich(b.text); patchBodyEl.appendChild(p);
+        } else if (b.type === 'image' || b.type === 'video') {
+            const fig = document.createElement('figure'); fig.className = 'pn-fig'; fig.style.margin = '10px 0';
+            let m;
+            if (b.type === 'image') {
+                m = document.createElement('img'); m.alt = b.caption || ''; m.loading = 'lazy'; m.src = pnAsset(b.src);
+                m.addEventListener('error', () => pnMissing(m, '画像を準備中'));
+            } else {
+                m = document.createElement('video');
+                m.controls = true; m.playsInline = true; m.setAttribute('playsinline', ''); m.preload = 'metadata';
+                if (b.poster) m.poster = pnAsset(b.poster);
+                m.src = pnAsset(b.src);
+                m.addEventListener('error', () => pnMissing(m, '動画を準備中'));
+            }
+            fig.appendChild(m);
+            if (b.caption) { const c = document.createElement('figcaption'); c.textContent = b.caption; fig.appendChild(c); }
+            patchBodyEl.appendChild(fig);
+        } else if (b.type === 'changes') {
+            const ul = document.createElement('ul'); ul.className = 'pn-list';
+            for (const it of (b.items || [])) {
+                const dir = it.dir === 'up' ? 'up' : it.dir === 'down' ? 'down' : 'flat';
+                const li = document.createElement('li'); li.className = 'pn-item ' + dir;
+                li.innerHTML = '<span class="pn-arrow">' + ARROW[dir] + '</span><div class="pn-item-main"><div class="pn-item-name">' + pnEsc(it.name) + '</div><div class="pn-item-text">' + pnRich(it.text) + '</div></div>';
+                ul.appendChild(li);
+            }
+            patchBodyEl.appendChild(ul);
+        }
+    }
+    patchBodyEl.scrollTop = 0;
+}
+function openPatchOverlay() {
+    if (!patchOverlayEl) return;
+    patchOverlayEl.classList.add('active');
+    if (typeof blExitLock === 'function') blExitLock();
+    if (patchBodyEl && !patchNotes.loaded) patchBodyEl.innerHTML = '<div class="patch-empty">読み込み中…</div>';
+    pnLoad(() => { if (patchNotes.openId) pnRenderArticle(patchNotes.openId); else if (patchNotes.articles.length === 1) pnRenderArticle(patchNotes.articles[0].id); else pnRenderList(); });
+}
+function closePatchOverlay() { if (patchOverlayEl) patchOverlayEl.classList.remove('active'); }
+{
+    const bind = (el, fn) => {
+        if (!el) return;
+        el.addEventListener('click', (e) => { e.preventDefault(); fn(); });
+    };
+    bind(document.getElementById('patch-btn'), openPatchOverlay);
+    bind(document.getElementById('patch-close-btn'), closePatchOverlay);
+    bind(patchBackBtnEl, pnRenderList);
+    if (patchOverlayEl) patchOverlayEl.addEventListener('click', (e) => { if (e.target === patchOverlayEl) closePatchOverlay(); });
+}
+
 function openQaOverlay() {
     if (!qaOverlayEl) return;
     if (typeof closeSettingsOverlay === 'function') closeSettingsOverlay();

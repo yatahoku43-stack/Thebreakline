@@ -518,6 +518,14 @@ REVEAL 4.0m/2.0s</div>
         <span class="qa-btn-label">Q&amp;A</span>
     </div>
 
+    <div id="patch-btn" title="パッチノート">
+        <svg class="patch-btn-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect x="5" y="3.5" width="14" height="17" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8" />
+            <path d="M8.5 8.5 H15.5 M8.5 12 H15.5 M8.5 15.5 H12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+        </svg>
+        <span class="patch-btn-label">パッチノート</span>
+    </div>
+
     <div id="settings-btn" title="設定">
         <svg class="settings-btn-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
             <circle cx="12" cy="12" r="3.1" fill="none" stroke="currentColor" stroke-width="1.8" />
@@ -554,6 +562,23 @@ REVEAL 4.0m/2.0s</div>
                 <code id="settings-uid-value" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;opacity:.85;user-select:all">(まだログインしていません)</code>
                 <button class="settings-action-btn" id="settings-uid-copy-btn" type="button">コピー</button>
             </div>
+        </div>
+        <div class="settings-row settings-row-slider" id="settings-skin-row">
+            <div class="settings-slider-head">
+                <div>
+                    <div class="settings-row-label">スキンデータ</div>
+                    <div class="settings-row-desc">いまの着こなしをコードにして発行できる。他の人に渡したり、貼り付けて同じ着こなしにできる(見た目だけで性能は変わらない)。</div>
+                </div>
+            </div>
+            <div class="settings-slider-line">
+                <code id="settings-skin-code" style="flex:1;min-width:0;font-size:13px;opacity:.9;user-select:all">SKIN-00-00-00</code>
+                <button class="settings-action-btn" id="settings-skin-copy-btn" type="button">コピー</button>
+            </div>
+            <div class="settings-slider-line">
+                <input type="text" id="settings-skin-input" maxlength="20" placeholder="コードを貼り付け(例: SKIN-01-02-03)" aria-label="スキンコード" />
+                <button class="settings-action-btn" id="settings-skin-load-btn" type="button">読み込む</button>
+            </div>
+            <div class="settings-row-desc" id="settings-skin-msg"></div>
         </div>
         <div class="settings-row" id="settings-qa-row">
             <div>
@@ -663,6 +688,17 @@ REVEAL 4.0m/2.0s</div>
             <button class="settings-action-btn" id="settings-hud-layout-btn" type="button">編集する</button>
         </div>
         <button id="settings-close-btn" type="button">閉じる</button>
+    </div>
+</div>
+
+<div id="patch-overlay">
+    <div id="patch-window">
+        <div id="patch-head">
+            <button id="patch-back-btn" type="button" style="display:none">‹ 一覧</button>
+            <h2 id="patch-title">パッチノート</h2>
+            <button id="patch-close-btn" type="button" aria-label="閉じる">✕</button>
+        </div>
+        <div id="patch-body"></div>
     </div>
 </div>
 
