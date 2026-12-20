@@ -38688,7 +38688,7 @@ let presenceCount = 0;
 let eventsRef = null;
 
 let stalePlayerCleanupTimer = null;
-const STALE_PLAYER_CHECK_INTERVAL_MS = 30000;
+const STALE_PLAYER_CHECK_INTERVAL_MS = 10000;
 const STALE_PLAYER_TIMEOUT_MS = 15000;
 const remotePlayers = {};
 
@@ -38830,6 +38830,31 @@ function presenceReassert(k) {
     console.log('在室情報を書き直しました(' + k.roomId + ')');
 }
 
+// ページを閉じる・リロードする時は、サーバーの onDisconnect を待たずに自分の在室・位置・イベントを先に消す
+// (特にスマホは接続が生きたまま残って、分身が動かないまま居座ることがある)。
+// 戻るボタンなどで同じページが復活した時(pageshow persisted)は書き直す
+let pageHiddenCleaned = false;
+window.addEventListener('pagehide', () => {
+    try {
+        if (!fbDb || fbDb.isBotLocalDb || fbDb.isP2pDb || !currentRoomId || !myPresenceRef) return;
+        pageHiddenCleaned = true;
+        stopPresenceKeeper();
+        const base = 'rooms/' + currentRoomId;
+        fbDb.ref(base + '/presence/' + localPlayerId).remove();
+        fbDb.ref(base + '/players/' + localPlayerId).remove();
+        fbDb.ref(base + '/events/' + localPlayerId).remove();
+    } catch (e) {}
+});
+window.addEventListener('pageshow', (e) => {
+    if (!e.persisted || !pageHiddenCleaned) return;
+    pageHiddenCleaned = false;
+    try {
+        if (!fbDb || fbDb.isBotLocalDb || fbDb.isP2pDb || !currentRoomId || !myPresenceRef) return;
+        startPresenceKeeper(currentRoomId);
+        if (presenceKeep) presenceReassert(presenceKeep);
+    } catch (err) {}
+});
+
 function activateFullSync(roomId) {
     if (fullSyncActive) return;
     fullSyncActive = true;
@@ -38843,18 +38868,45 @@ function activateFullSync(roomId) {
     myRoomRef.onDisconnect().remove();
 
     const playersRef = fbDb.ref('rooms/' + roomId + '/players');
+    // 入った時にもう居た人は、すぐには出さない。生きている人は4秒ごとに必ず位置(n)を送ってくるので、
+    // 1回でも更新が来てから出す。持ち主が消えたのにサーバーに残ったままの位置(スマホをバックグラウンドに
+    // 置きっぱなしなど)は更新が来ないので、出ない(今までは毎回出てきて、動かないまま数十秒後に消えていた)
+    const pendingPlayers = {};
+    // (ボット戦・P2Pの擬似DBは対象外。本物のFirebaseの時だけ)
+    let playersInitialLoaded = !!(fbDb.isBotLocalDb || fbDb.isP2pDb);
+    if (!playersInitialLoaded) playersRef.once('value', () => { playersInitialLoaded = true; }, () => { playersInitialLoaded = true; });
     playersRef.on('child_added', (snap) => {
         if (snap.key === localPlayerId) return;
+        if (!playersInitialLoaded) { const v = snap.val() || {}; pendingPlayers[snap.key] = v.n === undefined ? -1 : v.n; return; }
         spawnRemotePlayer(snap.key, snap.val());
     });
     playersRef.on('child_changed', (snap) => {
         if (snap.key === localPlayerId) return;
+        const v = snap.val() || {};
+        if (snap.key in pendingPlayers) {
+            if (v.n === pendingPlayers[snap.key]) return;
+            delete pendingPlayers[snap.key];
+            spawnRemotePlayer(snap.key, v);
+            return;
+        }
         // 通信が止まって消した人が戻ってきたら出し直す(child_addedはもう来ない)
-        if (!remotePlayers[snap.key]) { spawnRemotePlayer(snap.key, snap.val() || {}); return; }
+        if (!remotePlayers[snap.key]) { spawnRemotePlayer(snap.key, v); return; }
         updateRemotePlayerTarget(snap.key, snap.val());
     });
+    // 管理者の画面では、入ってから12秒たっても一度も更新が来ない人(持ち主が消えて残っただけの位置)を
+    // サーバーからも消す。生きている人が間違って消されても、次の送信で自分で書き直す
+    setTimeout(() => {
+        if (!fullSyncActive || currentRoomId !== roomId || !localIsAdmin || isP2pDuelRoomId(roomId) || !fbDb || fbDb.isBotLocalDb) return;
+        for (const id in pendingPlayers) {
+            console.log('残りっぱなしの位置を消します: ' + id);
+            fbDb.ref('rooms/' + roomId + '/players/' + id).remove().catch(() => {});
+            fbDb.ref('rooms/' + roomId + '/presence/' + id).remove().catch(() => {});
+            delete pendingPlayers[id];
+        }
+    }, 12000);
     playersRef.on('child_removed', (snap) => {
         if (snap.key === localPlayerId) return;
+        delete pendingPlayers[snap.key];
         despawnRemotePlayer(snap.key);
     });
 
