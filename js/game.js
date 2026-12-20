@@ -1110,6 +1110,19 @@ const AR_RELOAD_LEFT_HAND_POSES = {
     }
 };
 
+// 一人称の自分用(銃を引き寄せて、マガジンに手が届く位置に合わせた値)。三人称・他の人の画面は上の元の値を使う
+// (銃を RELOAD_FP_SHIFT だけ引き寄せ、マガジンを RELOAD_FP_PULL_K だけ抜いた状態で、手の位置がマガジンの真ん中に合うように計算した値)
+const AR_FP_RELOAD_LEFT_HAND_POSES = Object.assign({}, AR_RELOAD_LEFT_HAND_POSES, {
+    mag_grab: { shoulderAngle: -1.768, shoulderYaw: 0.534, elbowAngle: 0.984, elbowYaw: 1.364, wristAngle: 0.410, wristYaw: -0.073 },
+    mag_pulled: { shoulderAngle: -1.695, shoulderYaw: -0.200, elbowAngle: 0.800, elbowYaw: -0.564, wristAngle: 0.515, wristYaw: -0.074 },
+    mag_insert: { shoulderAngle: -1.768, shoulderYaw: 0.534, elbowAngle: 0.984, elbowYaw: 1.364, wristAngle: 0.410, wristYaw: -0.073 }
+});
+const RIFLE_FP_RELOAD_LEFT_HAND_POSES = Object.assign({}, RIFLE_RELOAD_LEFT_HAND_POSES, {
+    mag_grab: { shoulderAngle: -1.725, shoulderYaw: 0.468, elbowAngle: 0.907, elbowYaw: 1.622, wristAngle: 0.401, wristYaw: -0.130 },
+    mag_pulled: { shoulderAngle: -2.005, shoulderYaw: -0.200, elbowAngle: 0.864, elbowYaw: -0.402, wristAngle: 0.637, wristYaw: -0.067 },
+    mag_align: { shoulderAngle: -2.019, shoulderYaw: 0.363, elbowAngle: 0.913, elbowYaw: 0.905, wristAngle: 0.463, wristYaw: -0.105 },
+    mag_insert: { shoulderAngle: -1.725, shoulderYaw: 0.468, elbowAngle: 0.907, elbowYaw: 1.622, wristAngle: 0.401, wristYaw: -0.130 }
+});
 const BURST_RELOAD_LEFT_HAND_POSES = Object.assign({}, AR_RELOAD_LEFT_HAND_POSES, {
     mag_pulled: Object.assign({}, AR_RELOAD_LEFT_HAND_POSES.mag_pulled, { shoulderAngle: -1.0, shoulderYaw: 0.25 })
 });
@@ -1294,6 +1307,7 @@ function computeGunForwardWorldQuat(playerYaw, aimPitch, out) {
 const _poseQ = { attach: new THREE.Quaternion(), desired: new THREE.Quaternion(), target: new THREE.Quaternion(), tmp: new THREE.Quaternion() };
 const _poseE = new THREE.Euler();
 const _poseV = new THREE.Vector3();
+const _poseV2 = new THREE.Vector3();
 const _AXIS_X = new THREE.Vector3(1, 0, 0);
 const _AXIS_Z = new THREE.Vector3(0, 0, 1);
 
@@ -1882,7 +1896,8 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
         let offShoulderAngle, offShoulderYaw, offElbowAngle, offElbowYaw, offWristAngle, offWristYaw;
         if (isReloadingThisMesh || glockInspectSt) {
 
-            const P = isAREquipped ? (wKey === 'burst' ? BURST_RELOAD_LEFT_HAND_POSES : AR_RELOAD_LEFT_HAND_POSES) : (isSniperEquipped ? RIFLE_RELOAD_LEFT_HAND_POSES : RELOAD_LEFT_HAND_POSES);
+            const fpLocalReload = (mesh === player && !state.thirdPerson);
+            const P = isAREquipped ? (fpLocalReload ? AR_FP_RELOAD_LEFT_HAND_POSES : (wKey === 'burst' ? BURST_RELOAD_LEFT_HAND_POSES : AR_RELOAD_LEFT_HAND_POSES)) : (isSniperEquipped ? (fpLocalReload ? RIFLE_FP_RELOAD_LEFT_HAND_POSES : RIFLE_RELOAD_LEFT_HAND_POSES) : RELOAD_LEFT_HAND_POSES);
             const pr = glockInspectSt ? glockInspectSt.progress : (activeReloadAnim.progress || 0);
             let poseA, poseB, mix;
             if (glockInspectSt) {
@@ -2319,6 +2334,15 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
                 const rh = gunAttach.worldToLocal(data.gunAttachPoints[offHandIdx].getWorldPosition(_poseV));
                 const kb = Math.min(1, data.runPoseBlend / RUN_CARRY_GRIP_FIRST), k = kb * kb * (3 - 2 * kb);
                 gunLocalX += (rh.x - gunLocalX) * k; gunLocalY += (rh.y - gunLocalY) * k; gunLocalZ += (rh.z - gunLocalZ) * k;
+            }
+            if (mesh === player && !state.thirdPerson && reloadFpK > 0.001 && (isAREquipped || isSniperEquipped)) {
+                const sh = isAREquipped ? RELOAD_FP_SHIFT.ar : RELOAD_FP_SHIFT.rifle;
+                _poseV.set(1, 0, 0).applyQuaternion(camera.quaternion).multiplyScalar(sh.x * reloadFpK);
+                _poseV2.set(0, 1, 0).applyQuaternion(camera.quaternion).multiplyScalar(sh.y * reloadFpK);
+                _poseV.add(_poseV2);
+                _poseV2.set(0, 0, -1).applyQuaternion(camera.quaternion).multiplyScalar(sh.z * reloadFpK);
+                _poseV.add(_poseV2).applyQuaternion(_poseQ.tmp.copy(attachWorldQuat).invert());
+                gunLocalX += _poseV.x; gunLocalY += _poseV.y; gunLocalZ += _poseV.z;
             }
             data.heldGun.position.set(gunLocalX + fpGunBob.x, gunLocalY + fpGunBob.y, gunLocalZ + fpGunBob.z);
         }
@@ -22281,17 +22305,23 @@ function getRifleMagSeatY(p) {
 }
 
 let reloadGunTilt = 0;
-// 一人称のリロード中は、少し下を向く(見た目だけ)。銃が画面の下にはみ出して、マガジンも手も見えなくなるので
-let reloadViewDip = 0;
-function reloadViewDipTarget() {
-    if (!reloadAnim.active) return 0;
-    const full = (reloadAnim.isRifle || reloadAnim.isAR) ? 0.42 : 0.30;
+// 一人称で、ARとスナイパーのリロード中は銃を体の中央寄りに引き寄せる(0〜1)。
+// 普通に構えたままだとマガジン穴が遠すぎて(肩から約0.8m、腕は約0.7mしか届かない)、手がマガジンに触れなかった
+let reloadFpK = 0;
+const RELOAD_FP_SHIFT = { ar: { x: 0.55, y: 0.33, z: 0.04 }, rifle: { x: 0.52, y: 0.13, z: 0.17 } };
+function reloadFpKTarget() {
+    if (!reloadAnim.active || !(reloadAnim.isRifle || reloadAnim.isAR)) return 0;
     switch (reloadAnim.phase) {
-        case 'tilt_in': return full * (reloadAnim.progress || 0);
-        case 'mag_reach': case 'mag_release': case 'mag_out': case 'mag_swap': case 'mag_in': case 'mag_seat': return full;
-        case 'slide_rack': return full * 0.4;
+        case 'tilt_in': return reloadAnim.progress || 0;
+        case 'mag_reach': case 'mag_release': case 'mag_out': case 'mag_swap': case 'mag_in': case 'mag_seat': return 1;
         default: return 0;
     }
+}
+// 一人称の自分のリロードでは、手が届くようにマガジンを抜く距離を短くする
+const RELOAD_FP_PULL_K = 0.45;
+function reloadPullDistLocal(isAR, isSniper) {
+    const base = isAR ? MAG_PULL_DISTANCE.ar : (isSniper ? MAG_PULL_DISTANCE.rifle : MAG_PULL_DISTANCE.glock);
+    return (!state.thirdPerson && (isAR || isSniper)) ? base * RELOAD_FP_PULL_K : base;
 }
 const RELOAD_GUN_TILT_MAX = 0.75;
 
@@ -32174,8 +32204,9 @@ function applyARTransforms(gunData) {
     const g = gunData.gun;
 
     gunData.boltGroup.position.z = -g.slidePos * 0.22;
-    gunData.barrelGroup.rotation.x = g.barrelTilt;
-    gunData.barrelGroup.position.y = -g.barrelTilt * 0.25;
+    // 銃身は動かさない(撃つたびに銃身だけが傾いてブレて見えていた)。動くのはボルト(スライド)だけ
+    gunData.barrelGroup.rotation.x = 0;
+    gunData.barrelGroup.position.y = 0;
 }
 
 function ejectARCasing(gunData) {
@@ -35461,7 +35492,8 @@ function runRifleFireRecoil(gunData) {
         let p = (now - start) / duration;
         if (p < 1.0) {
             const kick = Math.sin(Math.min(1, p) * Math.PI);
-            gunData.barrelGroup.rotation.x = -kick * 0.05;
+            // 銃身は動かさない(撃つたびにブレて見えていた)
+            gunData.barrelGroup.rotation.x = 0;
             requestAnimationFrame(step);
         } else {
             gunData.barrelGroup.rotation.x = 0;
@@ -35721,7 +35753,7 @@ function updateReloadAnimation(delta) {
         const p = Math.min(1, reloadAnim.t / dur);
         reloadAnim.progress = p;
 
-        const pullDist = isAR ? MAG_PULL_DISTANCE.ar : (isSniperRifle ? MAG_PULL_DISTANCE.rifle : MAG_PULL_DISTANCE.glock);
+        const pullDist = reloadPullDistLocal(isAR, isSniperRifle);
         const startDrop = isSniperRifle ? RIFLE_MAG_RELEASE_DROP : 0;
         magGroupRef.position.y = -(startDrop + easeInOutQuad(p) * (pullDist - startDrop));
         syncFpMagazinePosition(gunData);
@@ -35739,7 +35771,7 @@ function updateReloadAnimation(delta) {
         reloadAnim.progress = p;
         // 手が戻ってくる頃に、新しいマガジンが手元に出てくる
         {
-            const pullDistS = isAR ? MAG_PULL_DISTANCE.ar : (isSniperRifle ? MAG_PULL_DISTANCE.rifle : MAG_PULL_DISTANCE.glock);
+            const pullDistS = reloadPullDistLocal(isAR, isSniperRifle);
             if (p >= 0.62) {
                 magGroupRef.visible = true;
                 magGroupRef.position.y = -pullDistS;
@@ -35756,7 +35788,7 @@ function updateReloadAnimation(delta) {
         const p = Math.min(1, reloadAnim.t / dur);
         reloadAnim.progress = p;
         {
-            const pullDistI = isAR ? MAG_PULL_DISTANCE.ar : (isSniperRifle ? MAG_PULL_DISTANCE.rifle : MAG_PULL_DISTANCE.glock);
+            const pullDistI = reloadPullDistLocal(isAR, isSniperRifle);
             magGroupRef.visible = true;
             setMagScaleK(magGroupRef, 1);
             magGroupRef.position.y = -(pullDistI * (1 - reloadMagInFraction(p, isSniperRifle)));
@@ -52058,8 +52090,8 @@ function animateFrame() {
         );
         const renderEye = _camTmp.b.copy(eyeBase).add(backOffset);
         camera.position.copy(renderEye);
-        reloadViewDip += (reloadViewDipTarget() - reloadViewDip) * smoothK(delta, 9);
-        const viewPitch = state.pitch - reloadViewDip;
+        reloadFpK += (reloadFpKTarget() - reloadFpK) * smoothK(delta, 10);
+        const viewPitch = state.pitch;
         const lookDir = _camTmp.a.set(
             Math.sin(state.yaw) * Math.cos(viewPitch),
             Math.sin(viewPitch),
