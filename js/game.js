@@ -12045,12 +12045,13 @@ const LOBBY_TV_WATCH_DIST = 45;
 const LOBBY_TV_FPS = 20;
 const LIVE_DUEL_HEARTBEAT_MS = 15000;
 const LIVE_DUEL_STALE_MS = 45000;
+const LOBBY_TV_ENDED_RETRY_MS = 20000;   // 終わった試合(matchEnd/vote)の部屋は、この間は映さずに候補から外す。リマッチで動き出したら映せるよう、あとで見直す
 const LOBBY_TV_TEAM_COLORS = { A: 0x3d8bff, B: 0xff4d4d, C: 0xa9b1bd };
 const lobbyTv = {
     built: false, group: null, screenMat: null, overlayCanvas: null, overlayCtx: null, overlayTex: null,
     rt: null, cam: null, proxyGroup: null, proxies: {},
     listRef: null, list: {}, seen: {},
-    feedId: null, feedRefs: [], players: {}, names: {}, round: null,
+    feedId: null, feedRefs: [], players: {}, names: {}, round: null, roundReady: false, ended: {},
     renderAcc: 0, noiseAcc: 0, overlayKey: '', camTarget: null, camInit: false, live: false
 };
 function lobbyBuildDuelTv() {
@@ -12220,7 +12221,7 @@ function lobbyTvUnsubscribeFeed() {
     for (const r of lobbyTv.feedRefs) { try { r[0].off(r[1], r[2]); } catch (e) {   } }
     lobbyTv.feedRefs = [];
     lobbyTv.feedId = null;
-    lobbyTv.players = {}; lobbyTv.names = {}; lobbyTv.round = null;
+    lobbyTv.players = {}; lobbyTv.names = {}; lobbyTv.round = null; lobbyTv.roundReady = false;
     for (const id in lobbyTv.proxies) lobbyTvDespawn(id);
     lobbyTv.proxies = {};
     lobbyTv.camInit = false;
@@ -12240,7 +12241,13 @@ function lobbyTvSubscribeFeed(roomId) {
         lobbyTv.names = names;
     });
     const roundRef = db.ref(base + 'round');
-    const onRound = roundRef.on('value', (snap) => { if (lobbyTv.feedId === roomId) lobbyTv.round = snap.val(); });
+    const onRound = roundRef.on('value', (snap) => {
+        if (lobbyTv.feedId !== roomId) return;
+        lobbyTv.round = snap.val();
+        lobbyTv.roundReady = true;
+        // 試合が終わった部屋(結果画面・リマッチ投票中)は、プレイヤーの最後の位置が残っているだけの静止画になる。映さない
+        if (lobbyTvRoundEnded()) lobbyTv.ended[roomId] = Date.now(); else delete lobbyTv.ended[roomId];
+    });
     lobbyTv.feedRefs = [[playersRef, 'value', onPlayers], [presenceRef2, 'value', onPresence], [roundRef, 'value', onRound]];
 }
 function lobbyTvUnsubscribeList() {
@@ -12249,12 +12256,18 @@ function lobbyTvUnsubscribeList() {
     lobbyTv.list = {}; lobbyTv.seen = {};
 }
 
+function lobbyTvRoundEnded() {
+    const ph = lobbyTv.round && lobbyTv.round.phase;
+    return ph === 'matchEnd' || ph === 'vote';
+}
 function lobbyTvPickLiveDuel() {
     const now = Date.now();
     let best = null, bestTs = -1;
+    for (const id in lobbyTv.ended) if (!(id in lobbyTv.list)) delete lobbyTv.ended[id];
     for (const id in lobbyTv.list) {
         const e = lobbyTv.list[id];
         if (!e) continue;
+        if (lobbyTv.ended[id] && now - lobbyTv.ended[id] < LOBBY_TV_ENDED_RETRY_MS) continue;
         const seen = lobbyTv.seen[id];
         if (!seen || now - seen.at > LIVE_DUEL_STALE_MS) continue;
         if ((e.ts || 0) > bestTs) { bestTs = e.ts || 0; best = id; }
@@ -12333,7 +12346,8 @@ function updateLobbyTv(delta) {
         if (!(id in lobbyTv.players)) { lobbyTvDespawn(id); delete lobbyTv.proxies[id]; }
     }
     if (Object.keys(lobbyTvRp).length) tvRemotesRun(() => updateRemotePlayers(delta));
-    lobbyTv.live = !!lobbyTv.feedId && Object.keys(lobbyTv.proxies).length > 0;
+    // round が届くまで・試合が終わっている間は映さない(最後の位置が残っているだけで、ずっと同じ絵になる)
+    lobbyTv.live = !!lobbyTv.feedId && lobbyTv.roundReady && !lobbyTvRoundEnded() && Object.keys(lobbyTv.proxies).length > 0;
 
     if (lobbyTv.live) {
         const text = lobbyTvMatchText();
