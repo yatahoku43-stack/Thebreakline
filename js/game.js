@@ -1538,6 +1538,70 @@ function playSlideScrape(surface, vol, pos, first) {
         bo.connect(bg); bg.connect(out); bo.start(now); bo.stop(now + 0.15);
     }
 }
+// 用意した擦れ音(sfx/slide_loop.wav)。読めた時だけそれをループで鳴らし、読めなければ合成音のまま
+const slideSample = { buf: null, state: 0 };
+function slideSampleLoad() {
+    if (slideSample.state) return;
+    slideSample.state = 1;
+    try {
+        gunAudio.init();
+        const url = (typeof window !== 'undefined' && window.BL_BASE ? window.BL_BASE : './') + 'sfx/slide_loop.wav';
+        const emb = (typeof window !== 'undefined') ? window.BL_SLIDE_WAV : null;
+        const getAb = emb
+            ? Promise.resolve().then(() => { const bin = atob(emb), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; })
+            : fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+        getAb
+            .then(ab => new Promise((res, rej) => { const p = gunAudio.ctx.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); }))
+            .then(b => { slideSample.buf = b; slideSample.state = 2; })
+            .catch(() => { slideSample.state = 3; });
+    } catch (e) { slideSample.state = 3; }
+}
+const SLIDE_LOOP_TONE = { concrete: 1, tile: 1.08, wood: 0.9, metal: 1.12, grass: 0.88, glass: 1.1 };
+function slideVoiceStop(v, fast) {
+    if (!v || v.dead) return;
+    v.dead = true;
+    try {
+        const t = v.ctx.currentTime;
+        v.gain.gain.cancelScheduledValues(t);
+        v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+        v.gain.gain.linearRampToValueAtTime(0.0001, t + (fast ? 0.05 : 0.14));
+        v.src.stop(t + (fast ? 0.07 : 0.17));
+    } catch (e) {}
+    clearInterval(v.timer);
+}
+function slideVoiceUpdate(data, mesh, isSelf, surface) {
+    let v = data._slideVoice;
+    const ctx = gunAudio.ctx;
+    if (!ctx || ctx.state !== 'running') return false;
+    let dv = 1, pan = 0;
+    if (!isSelf) {
+        _fsTmp.copy(mesh.position).sub(camera.position);
+        const d = _fsTmp.length();
+        if (d > FOOTSTEP.maxDist) { if (v) slideVoiceStop(v, true); data._slideVoice = null; return true; }
+        dv = d <= FOOTSTEP.minVolDist ? 1 : Math.pow(1 - (d - FOOTSTEP.minVolDist) / (FOOTSTEP.maxDist - FOOTSTEP.minVolDist), 1.6);
+        if (d > 0.6) { const e = camera.matrixWorld.elements; pan = Math.max(-1, Math.min(1, (_fsTmp.x * e[0] + _fsTmp.z * e[2]) / d)) * 0.85; }
+    } else dv = FOOTSTEP.selfScale;
+    if (!v || v.dead) {
+        const src = ctx.createBufferSource(); src.buffer = slideSample.buf; src.loop = true;
+        src.playbackRate.value = SLIDE_LOOP_TONE[surface] || 1;
+        const gain = ctx.createGain(); gain.gain.value = 0.0001;
+        const lp = ctx.createBiquadFilter(); lp.type = 'lowpass';
+        let tail = gain; let sp = null;
+        src.connect(gain);
+        if (ctx.createStereoPanner) { sp = ctx.createStereoPanner(); gain.connect(sp); tail = sp; }
+        tail.connect(lp); lp.connect(gunAudio.destination);
+        src.start(0, Math.random() * (slideSample.buf.duration - 0.1));
+        v = data._slideVoice = { ctx, src, gain, sp, lp, last: performance.now(), dead: false, timer: 0 };
+        // 呼ばれなくなったら(滑り終わり・相手が抜けた等)自動で止める
+        v.timer = setInterval(() => { if (v.dead || performance.now() - v.last > 220) { slideVoiceStop(v); clearInterval(v.timer); if (data._slideVoice === v) data._slideVoice = null; } }, 120);
+    }
+    v.last = performance.now();
+    const t = ctx.currentTime;
+    v.gain.gain.setTargetAtTime(Math.max(0.0001, 1.1 * dv), t, 0.04);
+    v.lp.frequency.setTargetAtTime(900 + 14000 * Math.pow(dv, 0.8), t, 0.05);
+    if (v.sp) v.sp.pan.setTargetAtTime(pan, t, 0.05);
+    return true;
+}
 function slideScrapeTick(mesh, data, delta) {
     const isSelf = (mesh === player);
     const entry = isSelf ? null : findRemoteEntryByMesh(mesh);
@@ -1548,10 +1612,17 @@ function slideScrapeTick(mesh, data, delta) {
     const first = !data._fsSliding;
     data._fsSliding = true;
     data._fsSlideT = (data._fsSlideT || 0) - delta;
-    if (!first && data._fsSlideT > 0) return;
-    data._fsSlideT = 0.11;
-    data._fsSlideSurf = footstepSurfaceAt(mesh.position);
-    playSlideScrape(data._fsSlideSurf, 0.4, isSelf ? null : mesh.position, first);
+    if (slideSample.state === 0) slideSampleLoad();
+    const useSample = slideSample.state === 2 && slideSample.buf;
+    if (!first && data._fsSlideT > 0 && !useSample) return;
+    if (first || data._fsSlideT <= 0) {
+        data._fsSlideT = useSample ? 0.3 : 0.11;
+        data._fsSlideSurf = footstepSurfaceAt(mesh.position);
+        // 用意した音を使う時も、滑り始めの踏み込み(ドッ)だけは合成で足す
+        if (first && useSample) playSlideScrape(data._fsSlideSurf, 0.25, isSelf ? null : mesh.position, true);
+        else if (!useSample) playSlideScrape(data._fsSlideSurf, 0.4, isSelf ? null : mesh.position, first);
+    }
+    if (useSample) slideVoiceUpdate(data, mesh, isSelf, data._fsSlideSurf || 'concrete');
 }
 
 // mesh=プレイヤー(自分 or 他人)。entry=他人なら remotePlayers の要素
@@ -2709,7 +2780,7 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
         ? Math.sin(landPhase * Math.PI) * jcfg.landSquatDepth * (1 - landPhase * 0.3)
         : 0;
 
-    if (!airState.sliding) data._fsSliding = false;
+    if (!airState.sliding) { data._fsSliding = false; if (data._slideVoice) { slideVoiceStop(data._slideVoice); data._slideVoice = null; } }
 
     if (airState.sitting) {
 
