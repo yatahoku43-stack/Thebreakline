@@ -1546,7 +1546,9 @@ function playSlideScrape(surface, vol, pos, first, thumpOnly) {
     }
 }
 // ヘッドショット音(sfx/headshot.wav)。撃った側が頭に当てた時に鳴らす。読めなかった時は何も鳴らさない
-const headshotSfx = { buf: null, state: 0, last: 0 };
+const headshotSfx = { buf: null, state: 0, last: 0, streak: 0 };
+// 連続ヘッドショットで音が少しずつ高くなる。胴体に当てる・3秒空く・マップが変わるとリセット
+const HEADSHOT_PITCH = { stepSemi: 0.7, maxSteps: 8, resetMs: 3000 };
 function headshotSfxLoad() {
     if (headshotSfx.state) return;
     headshotSfx.state = 1;
@@ -1567,12 +1569,16 @@ function playHeadshotSound() {
     if (!headshotSfx.buf) return;
     const nowMs = performance.now();
     if (nowMs - headshotSfx.last < 60) return; // ショットガンの全ペレットで重ならないように
+    if (nowMs - headshotSfx.last > HEADSHOT_PITCH.resetMs) headshotSfx.streak = 0;
+    const pitchSteps = headshotSfx.streak; // これまでに続けて当てた回数(1発目は0=元の高さ)
+    headshotSfx.streak = Math.min(HEADSHOT_PITCH.maxSteps, headshotSfx.streak + 1);
     headshotSfx.last = nowMs;
     try {
         gunAudio.init();
         const ctx = gunAudio.ctx;
         if (!ctx || ctx.state !== 'running') return;
         const src = ctx.createBufferSource(); src.buffer = headshotSfx.buf;
+        src.playbackRate.value = Math.pow(2, pitchSteps * HEADSHOT_PITCH.stepSemi / 12);
         const g = ctx.createGain(); g.gain.value = 1;
         src.connect(g); g.connect(gunAudio.destination);
         src.start(ctx.currentTime);
@@ -1600,7 +1606,9 @@ function playBodyHitSound() {
     if (bodyHitSfx.state === 0) { bodyHitSfxLoad(); return; }
     if (!bodyHitSfx.buf) return;
     const nowMs = performance.now();
-    if (nowMs - bodyHitSfx.last < 60 || nowMs - headshotSfx.last < 120) return;
+    if (nowMs - headshotSfx.last < 120) return; // 同じ弾幕で頭に当たっていれば頭を優先(連続も切らない)
+    headshotSfx.streak = 0;
+    if (nowMs - bodyHitSfx.last < 60) return;
     bodyHitSfx.last = nowMs;
     try {
         gunAudio.init();
@@ -17766,7 +17774,6 @@ function updateDamagePopups(delta) {
 const DUMMY_RESPAWN_DELAY = 2.0;
 
 function dummyDownFinisher(dummy) {
-    playKillSound();
     const code = (typeof localFinisherCode === 'function') ? localFinisherCode() : 0;
     if (!code) return;
     const wp = new THREE.Vector3(); dummy.getWorldPosition(wp);
@@ -38119,13 +38126,12 @@ function waitForInitialAssets(done) {
     };
     const poll = () => {
         if (finished) return;
-        if (!miscOk && (!document.fonts || document.fontsReady) && (killSfx.buf || killSfx.failed >= 3)) miscOk = true;
+        if (!miscOk && (!document.fonts || document.fontsReady)) miscOk = true;
         check();
         if (!finished) setTimeout(poll, 100);
     };
 
     try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { document.fontsReady = true; }, () => { document.fontsReady = true; }); else document.fontsReady = true; } catch (e) { document.fontsReady = true; }
-    preloadKillSound();
     try { headshotSfxLoad(); bodyHitSfxLoad(); slideSampleLoad(); } catch (e) {}
 
     try { renderer.compile(scene, camera); } catch (e) {}
@@ -38175,7 +38181,6 @@ function skipHiddenMapMatrices() {
 function finishLoadingAndEnterGame() {
     skipHiddenMapMatrices();
     connectToRoom(MAIN_LOBBY_ID);
-    setTimeout(preloadKillSound, 1500);
 
     renderer.domElement.classList.add('loaded');
     startOverlay.style.opacity = '0';
@@ -42670,86 +42675,11 @@ function hideDuelRoundResult() {
 function showKillfeedEntry(victimName) {
     const feed = document.getElementById('duel-killfeed');
     if (!feed) return;
-    playKillSound();
     const entry = document.createElement('div');
     entry.className = 'duel-killfeed-entry';
     entry.textContent = `エリミネート: ${victimName}`;
     feed.appendChild(entry);
     setTimeout(() => { if (entry.parentNode) entry.parentNode.removeChild(entry); }, 3100);
-}
-
-const KILL_SFX_URL = 'https://res.cloudinary.com/ss9n4ssc/video/upload/v1791099489/kill_-_Sound_Effect_HD.mp3';
-const killSfx = { buf: null, loading: false, failed: 0 };
-
-function preloadKillSound() {
-    if (killSfx.buf || killSfx.loading || killSfx.failed >= 3) return;
-    try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        const ctx = playKillSound._ctx || (playKillSound._ctx = new AudioCtx());
-        killSfx.loading = true;
-        fetch(KILL_SFX_URL).then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); })
-            .then(ab => new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej)))
-            .then(buf => { killSfx.buf = buf; killSfx.loading = false; })
-            .catch(() => { killSfx.loading = false; killSfx.failed++; });
-    } catch (e) { killSfx.loading = false; killSfx.failed++; }
-}
-function playKillSound() {
-    try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        const ctx = playKillSound._ctx || (playKillSound._ctx = new AudioCtx());
-        if (ctx.state === 'suspended') ctx.resume();
-        let bus = playKillSound._bus;
-        if (!bus) {
-            const master = ctx.createGain();
-            master.gain.value = getSfxVolumeGain();
-            const comp = ctx.createDynamicsCompressor();
-            comp.threshold.value = -14; comp.knee.value = 8; comp.ratio.value = 6; comp.attack.value = 0.002; comp.release.value = 0.15;
-            const makeup = ctx.createGain(); makeup.gain.value = 1.9;
-            makeup.connect(comp); comp.connect(master); master.connect(ctx.destination);
-            registerSfxMasterGain(master);
-            playKillSound._master = master;
-            const nb = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.2), ctx.sampleRate);
-            const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1);
-            playKillSound._noise = nb;
-            bus = playKillSound._bus = makeup;
-        }
-        const t = ctx.currentTime + 0.005;
-
-        if (killSfx.buf) {
-            const src = ctx.createBufferSource(); src.buffer = killSfx.buf;
-            const g = ctx.createGain(); g.gain.value = 1;
-            src.connect(g); g.connect(bus); src.start(t);
-            return;
-        }
-        preloadKillSound();
-        const tone = (type, f0, f1, t0, dur, gain, attack) => {
-            const o = ctx.createOscillator(), g = ctx.createGain();
-            o.type = type; o.frequency.setValueAtTime(f0, t + t0);
-            if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + t0 + dur);
-            g.gain.setValueAtTime(0.0001, t + t0);
-            g.gain.linearRampToValueAtTime(gain, t + t0 + (attack || 0.004));
-            g.gain.exponentialRampToValueAtTime(0.0008, t + t0 + dur);
-            o.connect(g); g.connect(bus); o.start(t + t0); o.stop(t + t0 + dur + 0.03);
-        };
-
-        const click = (t0, gain, hpf) => {
-            const ns = ctx.createBufferSource(); ns.buffer = playKillSound._noise;
-            const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = hpf;
-            const ng = ctx.createGain(); ng.gain.setValueAtTime(gain, t + t0); ng.gain.exponentialRampToValueAtTime(0.001, t + t0 + 0.035);
-            ns.connect(hp); hp.connect(ng); ng.connect(bus); ns.start(t + t0); ns.stop(t + t0 + 0.04);
-        };
-        click(0, 0.9, 4500);
-
-        tone('sine', 140, 58, 0, 0.11, 1.0, 0.001);
-        tone('triangle', 260, 90, 0, 0.06, 0.4, 0.001);
-
-        [[2870, 0.34, 0.2], [4310, 0.26, 0.15], [6150, 0.16, 0.1], [8420, 0.08, 0.07]].forEach(([f, g, d]) => tone('sine', f, f * 0.995, 0.004, d, g, 0.001));
-
-        click(0.07, 0.45, 3000);
-        tone('sine', 1900, 1900, 0.07, 0.09, 0.2, 0.001);
-    } catch (e) {   }
 }
 
 function scoreboardSelfName() { return (duel.spectator && botMatch.bots[0]) ? botMatch.bots[0].name : localPlayerName; }
