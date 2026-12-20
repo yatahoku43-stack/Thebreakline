@@ -7037,16 +7037,19 @@ function refreshLobbyBgmVolume() {
 
 let lobbyBgmLoaded = false;
 let lobbyBgmUnlocked = false;
-new THREE.AudioLoader().load(
-    'https://res.cloudinary.com/fz4rag2y/video/upload/v1789632462/RPReplay_Final1789632098_oktze8.mp3',
-    (buffer) => {
-        lobbyBgm.setBuffer(buffer);
-        lobbyBgmLoaded = true;
-        if (lobbyBgmUnlocked && gameMode === 'lobby' && !lobbyBgm.isPlaying) {
-            lobbyBgm.play();
-        }
+// テーマ曲(ロビーBGM)は GitHub の sfx/theme.mp3 から読む。読めなければ従来の Cloudinary を予備に使う
+const LOBBY_BGM_URL = (typeof window !== 'undefined' && window.BL_BASE ? window.BL_BASE : './') + 'sfx/theme.mp3';
+const LOBBY_BGM_FALLBACK_URL = 'https://res.cloudinary.com/fz4rag2y/video/upload/v1789632462/RPReplay_Final1789632098_oktze8.mp3';
+function onLobbyBgmBuffer(buffer) {
+    lobbyBgm.setBuffer(buffer);
+    lobbyBgmLoaded = true;
+    if (lobbyBgmUnlocked && gameMode === 'lobby' && !lobbyBgm.isPlaying) {
+        lobbyBgm.play();
     }
-);
+}
+new THREE.AudioLoader().load(LOBBY_BGM_URL, onLobbyBgmBuffer, undefined, () => {
+    new THREE.AudioLoader().load(LOBBY_BGM_FALLBACK_URL, onLobbyBgmBuffer);
+});
 
 function updateLobbyBgmPosition() {
     lobbyBgmEmitter.position.set(player.position.x, LOBBY_BGM_CEILING_Y, player.position.z);
