@@ -1900,8 +1900,10 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
 
                 poseA = P.mag_grab; poseB = P.mag_grab; mix = 0;
             } else if (activeReloadAnim.phase === 'mag_swap') {
-
-                poseA = P.mag_pulled; poseB = P.mag_pulled; mix = pr;
+                // いったん腰のほうへ下がって、新しいマガジンを取って戻ってくる
+                const dip = reloadSwapDipPose(P);
+                if (pr < 0.5) { poseA = P.mag_pulled; poseB = dip; mix = pr / 0.5; }
+                else { poseA = dip; poseB = P.mag_pulled; mix = (pr - 0.5) / 0.5; }
             } else if (activeReloadAnim.phase === 'mag_in') {
                 if (isSniperEquipped) {
 
@@ -1917,7 +1919,7 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
                 } else {
 
                     poseA = P.mag_pulled;
-                    poseB = P.mag_insert; mix = pr;
+                    poseB = P.mag_insert; mix = reloadMagInTime(pr);
                 }
             } else if (activeReloadAnim.phase === 'mag_seat') {
 
@@ -1947,7 +1949,8 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
             function lerpKey(key) {
                 const a = poseA ? poseA[key] : pcfg['off' + key.charAt(0).toUpperCase() + key.slice(1)];
                 const b = poseB ? poseB[key] : pcfg['off' + key.charAt(0).toUpperCase() + key.slice(1)];
-                return a + (b - a) * poseMixEase(mix);
+                // マガジンを差し込む間は、手とマガジンの進み具合を合わせるため、ここでは滑らかにせずそのまま使う
+                return a + (b - a) * ((activeReloadAnim.phase === 'mag_in' && !isSniperEquipped) ? Math.min(1, Math.max(0, mix)) : poseMixEase(mix));
             }
             offShoulderAngle = lerpKey('shoulderAngle');
             offShoulderYaw = lerpKey('shoulderYaw');
@@ -18267,7 +18270,7 @@ const BULLET_CONFIG = {
     burst:   { speed: 225, gravity: -2.6, range: 170, tracerLen: 2.2, tracerRadius: 0.024, color: 0xff7a33 },
     sniper:  { speed: 480, gravity: -1.8, range: 320, tracerLen: 4.2, tracerRadius: 0.030, color: 0xffd24a },
     shotgun: { speed: 115, gravity: -5.2, range: 55,  tracerLen: 0.9, tracerRadius: 0.018, color: 0xff8c1f },
-    crossbow: { speed: 42, gravity: -4.5, range: 220, tracerLen: 0.9, tracerRadius: 0.03, color: 0x9fe23a, boltModel: true },
+    crossbow: { speed: 84, gravity: -4.5, range: 220, tracerLen: 0.9, tracerRadius: 0.03, color: 0x9fe23a, boltModel: true },
     uzi:     { speed: 145, gravity: -3.6, range: 100, tracerLen: 1.3, tracerRadius: 0.02, color: 0xffa62b },
 
     gunblade:     { speed: 480, gravity: -1.8, range: 320, tracerLen: 4.2, tracerRadius: 0.030, color: 0xffd24a },
@@ -21512,6 +21515,7 @@ function unequipCurrent() {
             const magRef = reloadAnim.isRifle ? (reloadAnim.gunData.magGroup || reloadAnim.gunData.magazineGroup) : reloadAnim.gunData.magazineGroup;
             if (magRef) {
                 magRef.visible = true;
+                setMagScaleK(magRef, 1);
 
                 magRef.position.y = 0;
             }
@@ -22159,8 +22163,8 @@ const RELOAD_PHASE_DURATIONS = {
     tilt_in: 0.15,
     mag_reach: 0.30,
     mag_out: 0.30,
-    mag_swap: 0.22,
-    mag_in: 0.38,
+    mag_swap: 0.30,
+    mag_in: 0.50,
     slide_rack: 0.55,
     tilt_out: 0.18
 };
@@ -22184,13 +22188,77 @@ const AR_RELOAD_PHASE_DURATIONS = {
     tilt_in: 0.08,
     mag_reach: 0.10,
     mag_out: 0.55,
-    mag_swap: 0.12,
-    mag_in: 0.65,
+    mag_swap: 0.26,
+    mag_in: 0.70,
     slide_rack: 1.30,
     tilt_out: 0.20
 };
 
 const MAG_PULL_DISTANCE = { rifle: 0.52, glock: 1.1, ar: 0.95 };
+
+// ---- マガジン交換の動き ----
+// 外したマガジンは手から落とし、手がいったん腰のほうへ下がって新しいマガジンを出し、
+// 銃のマガジン穴の真下で位置を合わせてから、ぐっと押し込む。
+// (前は予備マガジンを手に持ったまま穴から離れた所で揺らして、最後に銃のマガジンが一瞬で現れてくっついて見えていた。
+//  今は外した時と同じ銃のマガジンを、外した時の道筋を逆にたどって差し込むので、手とマガジンがずっと一緒に動く)
+function reloadMagInTime(pr) {
+    if (pr < 0.58) return 0.86 * easeInOutQuad(pr / 0.58);                 // 穴の下まで運ぶ
+    if (pr < 0.72) return 0.86 + 0.02 * ((pr - 0.58) / 0.14);              // 位置を合わせる(ちょっと止まる)
+    const q = (pr - 0.72) / 0.28; return 0.88 + 0.12 * q * q * q;          // 一気に押し込む
+}
+function reloadMagInFraction(pr, isSniper) {
+    // 0 = 外した位置 / 1 = 差し込み終わり(手の動きと同じ割合)
+    if (!isSniper) return reloadMagInTime(pr);
+    if (pr < RIFLE_MAG_IN_ALIGN_END) return 0.7 * poseMixEase(pr / RIFLE_MAG_IN_ALIGN_END);
+    const q = (pr - RIFLE_MAG_IN_ALIGN_END) / (1 - RIFLE_MAG_IN_ALIGN_END);
+    return 0.7 + 0.3 * poseMixEase(q * q);
+}
+const _reloadSwapDipCache = new WeakMap();
+function reloadSwapDipPose(P) {
+    let d = _reloadSwapDipCache.get(P);
+    if (!d) {
+        const m = P.mag_pulled;
+        d = Object.assign({}, m, { shoulderAngle: m.shoulderAngle + 0.32, elbowAngle: m.elbowAngle + 0.30, wristAngle: m.wristAngle - 0.15 });
+        _reloadSwapDipCache.set(P, d);
+    }
+    return d;
+}
+function setMagScaleK(mag, k) {
+    if (!mag) return;
+    if (!mag.userData._origScale) mag.userData._origScale = mag.scale.clone();
+    mag.scale.copy(mag.userData._origScale).multiplyScalar(k);
+}
+// 外した古いマガジンを手から離して落とす(見た目だけ。しばらくして消える)
+const _droppedMags = [];
+const _dmP = new THREE.Vector3(), _dmQ = new THREE.Quaternion(), _dmS = new THREE.Vector3();
+function spawnDroppedMag(src) {
+    if (!src) return;
+    try {
+        src.updateWorldMatrix(true, false);
+        const c = src.clone(true);
+        c.userData = {}; c.visible = true;
+        c.traverse((o) => { o.raycast = () => {}; o.frustumCulled = false; if (o.userData) o.userData.noMerge = true; });
+        src.matrixWorld.decompose(_dmP, _dmQ, _dmS);
+        c.position.copy(_dmP); c.quaternion.copy(_dmQ); c.scale.copy(_dmS);
+        scene.add(c);
+        _droppedMags.push({ m: c, v: new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.5, (Math.random() - 0.5) * 0.4), w: new THREE.Vector3(Math.random() * 6 - 3, Math.random() * 4 - 2, Math.random() * 6 - 3), t: 0, rest: 0, floor: player.position.y + 0.03 });
+        if (_droppedMags.length === 1) requestAnimationFrame(tickDroppedMags);
+    } catch (e) {}
+}
+let _dmLast = 0;
+function tickDroppedMags(now) {
+    const dt = Math.min(0.05, _dmLast ? (now - _dmLast) / 1000 : 0.016); _dmLast = now;
+    for (let i = _droppedMags.length - 1; i >= 0; i--) {
+        const d = _droppedMags[i]; d.t += dt;
+        if (d.t < 0.9 && d.rest === 0) {
+            d.v.y -= 9.8 * dt; d.m.position.addScaledVector(d.v, dt);
+            d.m.rotation.x += d.w.x * dt; d.m.rotation.y += d.w.y * dt; d.m.rotation.z += d.w.z * dt;
+            if (d.m.position.y <= d.floor) { d.m.position.y = d.floor; d.rest = d.t; }
+        } else if (d.rest === 0) d.rest = d.t;
+        if (d.t > 1.6) { scene.remove(d.m); _droppedMags.splice(i, 1); }
+    }
+    if (_droppedMags.length) requestAnimationFrame(tickDroppedMags); else _dmLast = 0;
+}
 
 const RIFLE_MAG_RELEASE_CLICK_P = 0.55;
 const RIFLE_MAG_RELEASE_DROP = 0.07;
@@ -22213,6 +22281,18 @@ function getRifleMagSeatY(p) {
 }
 
 let reloadGunTilt = 0;
+// 一人称のリロード中は、少し下を向く(見た目だけ)。銃が画面の下にはみ出して、マガジンも手も見えなくなるので
+let reloadViewDip = 0;
+function reloadViewDipTarget() {
+    if (!reloadAnim.active) return 0;
+    const full = (reloadAnim.isRifle || reloadAnim.isAR) ? 0.42 : 0.30;
+    switch (reloadAnim.phase) {
+        case 'tilt_in': return full * (reloadAnim.progress || 0);
+        case 'mag_reach': case 'mag_release': case 'mag_out': case 'mag_swap': case 'mag_in': case 'mag_seat': return full;
+        case 'slide_rack': return full * 0.4;
+        default: return 0;
+    }
+}
 const RELOAD_GUN_TILT_MAX = 0.75;
 
 const RELOAD_GUN_TILT_MAX_RIFLE = 0.22;
@@ -35649,21 +35729,25 @@ function updateReloadAnimation(delta) {
             reloadAnim.phase = 'mag_swap';
             reloadAnim.t = 0;
 
+            spawnDroppedMag(magGroupRef);   // 古いマガジンは手から落とす
+            gunAudio.playMechanicalSnap(false);
             magGroupRef.visible = false;
         }
     } else if (reloadAnim.phase === 'mag_swap') {
         const dur = DUR.mag_swap;
         const p = Math.min(1, reloadAnim.t / dur);
         reloadAnim.progress = p;
-
-        const leftHandAttach = player.userData.gunAttachPoints[0];
-        if (leftHandAttach && activeSpareMag.parent !== leftHandAttach) {
-            leftHandAttach.add(activeSpareMag);
-            activeSpareMag.position.set(0, -0.18, 0.02);
-            activeSpareMag.rotation.set(0, Math.PI, 0);
+        // 手が戻ってくる頃に、新しいマガジンが手元に出てくる
+        {
+            const pullDistS = isAR ? MAG_PULL_DISTANCE.ar : (isSniperRifle ? MAG_PULL_DISTANCE.rifle : MAG_PULL_DISTANCE.glock);
+            if (p >= 0.62) {
+                magGroupRef.visible = true;
+                magGroupRef.position.y = -pullDistS;
+                setMagScaleK(magGroupRef, 0.25 + 0.75 * poseMixEase((p - 0.62) / 0.3));
+            } else magGroupRef.visible = false;
         }
         if (p >= 1) {
-
+            setMagScaleK(magGroupRef, 1);
             reloadAnim.phase = 'mag_in';
             reloadAnim.t = 0;
         }
@@ -35671,6 +35755,12 @@ function updateReloadAnimation(delta) {
         const dur = DUR.mag_in;
         const p = Math.min(1, reloadAnim.t / dur);
         reloadAnim.progress = p;
+        {
+            const pullDistI = isAR ? MAG_PULL_DISTANCE.ar : (isSniperRifle ? MAG_PULL_DISTANCE.rifle : MAG_PULL_DISTANCE.glock);
+            magGroupRef.visible = true;
+            setMagScaleK(magGroupRef, 1);
+            magGroupRef.position.y = -(pullDistI * (1 - reloadMagInFraction(p, isSniperRifle)));
+        }
         if (p >= 1) {
             if (isSniperRifle) {
 
@@ -51406,24 +51496,33 @@ function updateRemoteReloadAnimation(entry, delta) {
         if (magGroupRef) magGroupRef.position.y = -(startDrop + easeInOutQuad(p) * (pullDist - startDrop));
         if (p >= 1) {
             ra.phase = 'mag_swap'; ra.t = 0;
-            if (magGroupRef) magGroupRef.visible = false;
+            if (magGroupRef) { spawnDroppedMag(magGroupRef); magGroupRef.visible = false; }
         }
     } else if (ra.phase === 'mag_swap') {
         const p = Math.min(1, ra.t / DUR.mag_swap);
         ra.progress = p;
-        const leftHandAttach = entry.mesh.userData.gunAttachPoints[0];
-        if (leftHandAttach && activeSpareMag.parent !== leftHandAttach) {
-            leftHandAttach.add(activeSpareMag);
-            activeSpareMag.position.set(0, -0.18, 0.02);
-            activeSpareMag.rotation.set(0, Math.PI, 0);
+        if (magGroupRef) {
+            const pullDistS = isAR ? MAG_PULL_DISTANCE.ar : (isSniperRifle ? MAG_PULL_DISTANCE.rifle : MAG_PULL_DISTANCE.glock);
+            if (p >= 0.62) {
+                magGroupRef.visible = true;
+                magGroupRef.position.y = -pullDistS;
+                setMagScaleK(magGroupRef, 0.25 + 0.75 * poseMixEase((p - 0.62) / 0.3));
+            } else magGroupRef.visible = false;
         }
         if (p >= 1) {
+            if (magGroupRef) setMagScaleK(magGroupRef, 1);
             ra.phase = 'mag_in';
             ra.t = 0;
         }
     } else if (ra.phase === 'mag_in') {
         const p = Math.min(1, ra.t / DUR.mag_in);
         ra.progress = p;
+        if (magGroupRef) {
+            const pullDistI = isAR ? MAG_PULL_DISTANCE.ar : (isSniperRifle ? MAG_PULL_DISTANCE.rifle : MAG_PULL_DISTANCE.glock);
+            magGroupRef.visible = true;
+            setMagScaleK(magGroupRef, 1);
+            magGroupRef.position.y = -(pullDistI * (1 - reloadMagInFraction(p, isSniperRifle)));
+        }
         if (p >= 1) {
             if (activeSpareMag.parent) activeSpareMag.parent.remove(activeSpareMag);
             if (isSniperRifle) {
@@ -51959,10 +52058,12 @@ function animateFrame() {
         );
         const renderEye = _camTmp.b.copy(eyeBase).add(backOffset);
         camera.position.copy(renderEye);
+        reloadViewDip += (reloadViewDipTarget() - reloadViewDip) * smoothK(delta, 9);
+        const viewPitch = state.pitch - reloadViewDip;
         const lookDir = _camTmp.a.set(
-            Math.sin(state.yaw) * Math.cos(state.pitch),
-            Math.sin(state.pitch),
-            Math.cos(state.yaw) * Math.cos(state.pitch)
+            Math.sin(state.yaw) * Math.cos(viewPitch),
+            Math.sin(viewPitch),
+            Math.cos(state.yaw) * Math.cos(viewPitch)
         );
         camera.lookAt(renderEye.add(lookDir));
     }
