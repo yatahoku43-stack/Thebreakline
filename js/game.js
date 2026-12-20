@@ -39018,6 +39018,8 @@ let localPlayerName = (() => {
 //   名前を使っている間だけ置いて、切断したら onDisconnect で消える。大文字小文字・全角半角・空白の違いは同じ名前として扱う
 const NAME_CLAIM_PATH = 'names';
 const NAME_HEARTBEAT_MS = 40000;
+const NAME_STALE_MS = 180000;   // 持ち主の心拍(40秒ごとに ts を更新)が3分止まっていたら、もういない扱い(ルール側も同じ)
+let nameServerOffset = 0;       // サーバー時刻との差(ts の古さを測るのに使う)
 let nameClaimedKey = null;
 // online/<UID>/<つながりID> = つながっている間だけある印(切断するとサーバーが消す)。つなぎ直すたびに置き直す
 //   名前の持ち主の印が無ければ、その人はもういないので、名前が残っていても取ってよい(ルール側も同じ判定)
@@ -39029,6 +39031,7 @@ function startOnlineMark() {
     try {
         const db = firebase.database();
         // 同じ人がタブを2つ開いていても、片方を閉じた時にもう片方の印まで消えないよう、つながりごとに別の印を置く
+        db.ref('.info/serverTimeOffset').on('value', (snap) => { nameServerOffset = +snap.val() || 0; });
         db.ref('.info/connected').on('value', (snap) => {
             if (snap.val() !== true) return;
             const ref = db.ref(ONLINE_PATH + '/' + fbAuthUid).push();
@@ -39050,9 +39053,12 @@ function nameClaim(name) {
     const uid = fbAuthUid;
     startOnlineMark();
     // ほかの人が使っている(その人がまだつながっている)か。持ち主がもういなければ空いている扱い
+    //   ・心拍(ts)が3分止まっていれば、つながりの印が残っていても空き(画面ロックや回線落ちで、サーバーが切断に気づくまで印が残る)
+    //   ・印を読めなかった時は「使われている」にしない(ここで止めると、本当は誰もいないのに弾き続ける)。取れるかはルールが決める
     const other = (v) => {
         if (!(v && v.u && v.u !== uid)) return Promise.resolve(false);
-        return firebase.database().ref(ONLINE_PATH + '/' + v.u).once('value').then((o) => o.exists(), () => true);
+        if (typeof v.ts === 'number' && Date.now() + nameServerOffset - v.ts > NAME_STALE_MS) return Promise.resolve(false);
+        return firebase.database().ref(ONLINE_PATH + '/' + v.u).once('value').then((o) => o.exists(), () => false);
     };
     return ref.once('value').then((snap) => other(snap.val()).then((taken) => {
         if (taken) return 'taken';
