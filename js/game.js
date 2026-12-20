@@ -1545,6 +1545,74 @@ function playSlideScrape(surface, vol, pos, first, thumpOnly) {
         bo.connect(bg); bg.connect(out); bo.start(now); bo.stop(now + 0.09);
     }
 }
+// ヘッドショット音(sfx/headshot.wav)。撃った側が頭に当てた時に鳴らす。読めなかった時は何も鳴らさない
+const headshotSfx = { buf: null, state: 0, last: 0 };
+function headshotSfxLoad() {
+    if (headshotSfx.state) return;
+    headshotSfx.state = 1;
+    try {
+        gunAudio.init();
+        const url = (typeof window !== 'undefined' && window.BL_BASE ? window.BL_BASE : './') + 'sfx/headshot.wav';
+        const emb = (typeof window !== 'undefined') ? window.BL_HEADSHOT_WAV : null;
+        const getAb = emb
+            ? Promise.resolve().then(() => { const bin = atob(emb), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; })
+            : fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+        getAb.then(ab => new Promise((res, rej) => { const p = gunAudio.ctx.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); }))
+            .then(b => { headshotSfx.buf = b; headshotSfx.state = 2; })
+            .catch(() => { headshotSfx.state = 3; });
+    } catch (e) { headshotSfx.state = 3; }
+}
+function playHeadshotSound() {
+    if (headshotSfx.state === 0) { headshotSfxLoad(); return; }
+    if (!headshotSfx.buf) return;
+    const nowMs = performance.now();
+    if (nowMs - headshotSfx.last < 60) return; // ショットガンの全ペレットで重ならないように
+    headshotSfx.last = nowMs;
+    try {
+        gunAudio.init();
+        const ctx = gunAudio.ctx;
+        if (!ctx || ctx.state !== 'running') return;
+        const src = ctx.createBufferSource(); src.buffer = headshotSfx.buf;
+        const g = ctx.createGain(); g.gain.value = 1;
+        src.connect(g); g.connect(gunAudio.destination);
+        src.start(ctx.currentTime);
+    } catch (e) {}
+}
+
+// 胴体ヒット音(sfx/hit_body.wav)。撃った側が胴体に当てた時に鳴らす。頭に当てた直後(ペレットが混ざる時)は鳴らさない
+const bodyHitSfx = { buf: null, state: 0, last: 0 };
+function bodyHitSfxLoad() {
+    if (bodyHitSfx.state) return;
+    bodyHitSfx.state = 1;
+    try {
+        gunAudio.init();
+        const url = (typeof window !== 'undefined' && window.BL_BASE ? window.BL_BASE : './') + 'sfx/hit_body.wav';
+        const emb = (typeof window !== 'undefined') ? window.BL_HITBODY_WAV : null;
+        const getAb = emb
+            ? Promise.resolve().then(() => { const bin = atob(emb), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; })
+            : fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+        getAb.then(ab => new Promise((res, rej) => { const p = gunAudio.ctx.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); }))
+            .then(b => { bodyHitSfx.buf = b; bodyHitSfx.state = 2; })
+            .catch(() => { bodyHitSfx.state = 3; });
+    } catch (e) { bodyHitSfx.state = 3; }
+}
+function playBodyHitSound() {
+    if (bodyHitSfx.state === 0) { bodyHitSfxLoad(); return; }
+    if (!bodyHitSfx.buf) return;
+    const nowMs = performance.now();
+    if (nowMs - bodyHitSfx.last < 60 || nowMs - headshotSfx.last < 120) return;
+    bodyHitSfx.last = nowMs;
+    try {
+        gunAudio.init();
+        const ctx = gunAudio.ctx;
+        if (!ctx || ctx.state !== 'running') return;
+        const src = ctx.createBufferSource(); src.buffer = bodyHitSfx.buf;
+        const g = ctx.createGain(); g.gain.value = 1;
+        src.connect(g); g.connect(gunAudio.destination);
+        src.start(ctx.currentTime);
+    } catch (e) {}
+}
+
 // 用意した擦れ音(sfx/slide_loop.wav)。読めた時だけそれをループで鳴らし、読めなければ合成音のまま
 const slideSample = { buf: null, state: 0 };
 function slideSampleLoad() {
@@ -17718,6 +17786,7 @@ function applyDamageToDummy(dummy, part, weaponKind, distance, pellets) {
     const isHeadshot = (part === 'head');
 
     const rawAmount = computeWeaponDamage(weaponKind, part, distance) * (pellets || 1) * (adminState.oneshot ? 100 : 1);
+    if (isHeadshot) playHeadshotSound(); else playBodyHitSound();
 
     const amount = (weaponKind === 'epistol') ? Math.round(rawAmount * 1000) / 1000 : ((weaponKind === 'dagger') ? Math.round(rawAmount * 10) / 10 : Math.round(rawAmount));
 
@@ -17750,6 +17819,7 @@ function applyDamageToRemotePlayer(remoteId, part, weaponKind, distance, pellets
 
     const isHeadshot = (part === 'head');
     const rawRemote = computeWeaponDamage(weaponKind, part, distance) * (pellets || 1);
+    if (isHeadshot) playHeadshotSound(); else playBodyHitSound();
     const amount = (weaponKind === 'dagger' || weaponKind === 'epistol') ? Math.round(rawRemote * 10) / 10 : Math.round(rawRemote);
 
     const hitMesh = (part === 'head') ? entry.mesh.userData.head : entry.mesh.userData.torso;
@@ -38056,6 +38126,7 @@ function waitForInitialAssets(done) {
 
     try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { document.fontsReady = true; }, () => { document.fontsReady = true; }); else document.fontsReady = true; } catch (e) { document.fontsReady = true; }
     preloadKillSound();
+    try { headshotSfxLoad(); bodyHitSfxLoad(); slideSampleLoad(); } catch (e) {}
 
     try { renderer.compile(scene, camera); } catch (e) {}
     let frames = 0;
