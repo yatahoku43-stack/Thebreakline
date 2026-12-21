@@ -18181,7 +18181,9 @@ function tryKatanaReflectBeam(amount, isHeadshot, fromId, weaponKind) {
     applyDamageToRemotePlayer(fromId, isHeadshot ? 'head' : 'body', weaponKind, dist);
     return true;
 }
+let netRawIn = 0;   // 受け取ったダメージの合計(盾・回復・受け流しの前の値)。ホストの強制死亡の判定に使うので、他の人にも伝える
 function applyIncomingHit(amount, isHeadshot, fromId, weaponKind, sourcePos) {
+    if (amount > 0) netRawIn += amount;
     if (pvp.isDown) return;
     if (adminState.god) return;
     if (isDuelSpawnProtected()) return;
@@ -39761,10 +39763,17 @@ function activateFullSync(roomId) {
     const myHitsRef = fbDb.ref('rooms/' + roomId + '/hits/' + localPlayerId);
 
     myHitsRef.remove();
+    const seenHitKeys = new Set();
     myHitsRef.on('child_added', (snap) => {
         const data = snap.val();
         snap.ref.remove();
         if (!data) return;
+        // 再接続などで同じ当たりが2回届いても、1回しか受けない
+        if (snap.key) {
+            if (seenHitKeys.has(snap.key)) return;
+            seenHitKeys.add(snap.key);
+            if (seenHitKeys.size > 400) seenHitKeys.delete(seenHitKeys.values().next().value);
+        }
 
         if (data.weaponKind === 'grappler') { startGrappledByEnemy(data); return; }
         applyIncomingHit(data.amount, data.part === 'head', data.from, data.weaponKind);
@@ -39855,6 +39864,10 @@ function deactivateFullSync() {
     console.log('ルーム「' + currentRoomId + '」で本格同期を停止しました(1人に戻った)');
 }
 
+// 他人の動きの補間(表示を少し遅らせてゆらぎを吸収する)
+const NET_DELAY_MIN = 0.07, NET_DELAY_MAX = 0.2;   // 秒
+const NET_EXTRAP_MAX = 0.03;                          // 最新の点より先を見せる最大の秒数
+const NET_WARP_DIST = 8;                               // これ以上の飛びは補間せず移す(m)
 const NET_SEND_INTERVAL_ACTIVE = 1 / 30;
 const NET_SEND_INTERVAL_DUEL   = 1 / 40;
 const NET_SEND_INTERVAL_DUEL_P2P = 1 / 60;   // 60Hz
@@ -39977,8 +39990,8 @@ function sendLocalStateIfDue(delta) {
 function publishPresenceMeta() {
     if (!myPresenceRef) return;
     const intel = localIntelMeta();
-    lastIntelSent = intel.lo + '|' + intel.am + '|' + intel.hp;
-    myPresenceRef.set({ u: fbAuthUid || null, nm: String(localPlayerName || '').slice(0, PLAYER_NAME_MAX_LENGTH), g: gameMode, aa: AIM_ASSIST_ENABLED ? 1 : 0, lo: intel.lo, am: intel.am, hp: intel.hp, ad: localIsAdmin ? 1 : 0, os: (localIsAdmin && adminState.oneshot) ? 1 : 0, fn: localFinisherCode(), sk: localSkinPack(),
+    lastIntelSent = intel.lo + '|' + intel.am + '|' + intel.hp + '|' + intel.ri;
+    myPresenceRef.set({ u: fbAuthUid || null, nm: String(localPlayerName || '').slice(0, PLAYER_NAME_MAX_LENGTH), g: gameMode, aa: AIM_ASSIST_ENABLED ? 1 : 0, lo: intel.lo, am: intel.am, hp: intel.hp, ri: intel.ri, ad: localIsAdmin ? 1 : 0, os: (localIsAdmin && adminState.oneshot) ? 1 : 0, fn: localFinisherCode(), sk: localSkinPack(),
         qm: (typeof qm !== 'undefined' && qm.mode) ? qm.mode : null, qt: (typeof qm !== 'undefined' && qm.mode) ? qm.since : null });
 }
 
@@ -39986,7 +39999,7 @@ function localIntelMeta() {
     const lo = LOADOUT_CATEGORIES.map((c) => encodeWeaponKey(currentLoadout[c.id] || null)).join('.');
     const el = document.getElementById('ammo-counter');
     const am = (el && el.style.display !== 'none') ? el.textContent.slice(0, 24) : '';
-    return { lo, am, hp: Math.max(0, Math.round(pvp.hp)) };
+    return { lo, am, hp: Math.max(0, Math.round(pvp.hp)), ri: Math.round(netRawIn) };
 }
 let lastIntelSent = '';
 let intelPublishT = 0;
@@ -39996,7 +40009,7 @@ function updateIntelPublish(delta) {
     if (intelPublishT < 0.5) return;
     intelPublishT = 0;
     const i = localIntelMeta();
-    if (i.lo + '|' + i.am + '|' + i.hp !== lastIntelSent) publishPresenceMeta();
+    if (i.lo + '|' + i.am + '|' + i.hp + '|' + i.ri !== lastIntelSent) publishPresenceMeta();
 }
 
 function applyPresenceMeta(presenceVal) {
@@ -40013,6 +40026,7 @@ function applyPresenceMeta(presenceVal) {
         meta.lo = (typeof v.lo === 'string') ? v.lo : '';
         meta.am = (typeof v.am === 'string') ? v.am : '';
         meta.hp = (typeof v.hp === 'number') ? v.hp : null;
+        meta.ri = (typeof v.ri === 'number') ? v.ri : null;
         meta.ad = v.ad === 1;
         meta.u = (typeof v.u === 'string') ? v.u : null;
         meta.fn = (v.fn | 0) & 15;
@@ -40106,6 +40120,24 @@ function updateRemotePlayerTarget(id, data) {
     if (entry.snapFrom) entry.snapFrom.copy(entry.mesh.position);
     entry.snapFromYaw = entry.mesh.rotation.y;
     entry.snapT = 0;
+    // 補間バッファ: 届いた位置を時刻つきで貯めて、少し過去(netDelay)の位置を表示する。
+    // 届く間隔のゆらぎ(ジッタ)をこの遅れで吸収するので、パケットが1個遅れてもカクつかず、先読みの行き過ぎで戻されることも減る
+    {
+        const buf = entry.netBuf || (entry.netBuf = []);
+        const sx = data.x || 0, sy = data.y || 0, sz = data.z || 0;
+        const lastS = buf[buf.length - 1];
+        if (lastS) {
+            const ddx = sx - lastS.x, ddz = sz - lastS.z;
+            if (ddx * ddx + ddz * ddz > NET_WARP_DIST * NET_WARP_DIST || Math.abs(sy - lastS.y) > NET_WARP_DIST) buf.length = 0;   // 大きな飛び(リスポーンなど)は間を補間せず、その場へ移す
+        }
+        // 通常の間隔だけでゆらぎを測る(止まっている時の長い心拍の間隔は入れない)
+        if (gap < 0.12) {
+            entry.netGap = entry.netGap ? entry.netGap * 0.9 + gap * 0.1 : gap;
+            entry.netJit = (entry.netJit || 0) * 0.9 + Math.abs(gap - entry.netGap) * 0.1;
+        }
+        buf.push({ t: nowMs, x: sx, y: sy, z: sz, yaw: data.yaw || 0 });
+        if (buf.length > 24) buf.shift();
+    }
     // 予測用(xzのみ)
     if (p2pSession && gameMode === 'duelArena') {
         if (!entry.netVel) entry.netVel = new THREE.Vector3();
@@ -44133,7 +44165,7 @@ class P2pSession {
         this.myOnDisc = {};
         this.hostOnDisc = {};   // host
         this.relSeen = {};
-        this.tally = {}; this.lastHitBy = {}; this.forced = {}; this.bucket = {};
+        this.tally = {}; this.riBase = {}; this.lastHitBy = {}; this.forced = {}; this.bucket = {};
         this.tvLast = 0; this.tvPending = null; this.tvTimer = null; this.tvArmed = false;
         this.lostAt = 0; this.skipIds = {}; this.oldHostId = null;
     }
@@ -44499,8 +44531,8 @@ class P2pSession {
                 if (p.length !== 3 || p[2] !== from || (v !== null && v !== true)) return;
             } else return;
         }
-        if (key === 'deathReport' && v && v.victim) { this.tally[v.victim] = 0; if (!v.forced) delete this.forced[v.victim]; }
-        if (key === 'round') { this.tally = {}; this.forced = {}; }
+        if (key === 'deathReport' && v && v.victim) { this.tally[v.victim] = 0; delete this.riBase[v.victim]; if (!v.forced) delete this.forced[v.victim]; }
+        if (key === 'round') { this.tally = {}; this.riBase = {}; this.forced = {}; }
         this.mirror.apply(full, v);
         this.broadcast({ t: 's', p, v }, null);
         if (key === 'round') this.mirrorRoundToFb();
@@ -44544,7 +44576,18 @@ class P2pSession {
         if (remoteMeta[victim] && remoteMeta[victim].ad) return;
         this.tally[victim] = (this.tally[victim] || 0) + amt;
         this.lastHitBy[victim] = { from, wk };
-        if (this.tally[victim] >= (pvp.maxHp || 100) * P2P_FORCE_MULT && !this.forced[victim]) this.forceDeath(victim);
+        // 強制死亡は「本人がまだ受け取っていない分」だけで判定する。
+        // 盾で吸収した・回復した・受け流した分は、本人は受け取った(ri)ので数に入れない
+        // (これを入れていたせいで、本人は生きているのに合計ダメージ約450で死んでいた)
+        let pending = this.tally[victim];
+        const ri = remoteMeta[victim] ? remoteMeta[victim].ri : null;
+        if (typeof ri === 'number') {
+            if (this.riBase[victim] === undefined) this.riBase[victim] = ri;
+            let got = ri - this.riBase[victim];
+            if (got > this.tally[victim]) { this.riBase[victim] = ri - this.tally[victim]; got = this.tally[victim]; }   // 本人の方が多い(ホストが数えなかった分)なら合わせる
+            pending = this.tally[victim] - got;
+        }
+        if (pending >= (pvp.maxHp || 100) * P2P_FORCE_MULT && !this.forced[victim]) this.forceDeath(victim);
     }
     forceDeath(victim) {
         this.forced[victim] = Date.now();
@@ -44553,7 +44596,7 @@ class P2pSession {
         setTimeout(() => {
             if (this.closed || !this.isHost || !this.forced[victim]) return;
             if (!(this.tally[victim] > 0)) { delete this.forced[victim]; return; }
-            this.tally[victim] = 0;
+            this.tally[victim] = 0; delete this.riBase[victim];
             const ts = Date.now();
             this.hostApply(this.me, ['kills', this.mirror.pushKey()], {
                 killer: lh.from || victim, victim, victimName: (remoteMeta[victim] && remoteMeta[victim].name) || '',
@@ -48570,36 +48613,46 @@ function updateRemotePlayers(delta) {
             }
         }
 
-        const dist = entry.snapFrom.distanceTo(entry.targetPos);
-
         const snapNow = !!(entry.snapTo && entry.targetPos.distanceTo(entry.snapTo) < 1.0);
         if (snapNow) entry.snapTo = null;
-        if (dist > 8 || snapNow) {
-
+        const nbuf = entry.netBuf;
+        if (snapNow || !nbuf || nbuf.length === 0) {
+            // 復帰地点などへ即移動(バッファも捨てる)
             mesh.position.copy(entry.targetPos);
             mesh.rotation.y = entry.targetYaw;
-            entry.snapFrom.copy(entry.targetPos);
-            entry.snapFromYaw = entry.targetYaw;
-            entry.snapT = 1;
+            if (nbuf) { nbuf.length = 0; nbuf.push({ t: performance.now() - 1000, x: entry.targetPos.x, y: entry.targetPos.y, z: entry.targetPos.z, yaw: entry.targetYaw }); }
         } else {
-
-            const dur = Math.max(0.03, (entry.snapDuration || 0.05) * 1.15);
-            entry.snapT = Math.min(1, entry.snapT + delta / dur);
-            const k = entry.snapT;
-            mesh.position.lerpVectors(entry.snapFrom, entry.targetPos, k);
-
-            if (k >= 1) {
-                mesh.position.copy(entry.targetPos);
-                // 0.1sだけ外挿
-                if (entry.netVel && p2pSession && gameMode === 'duelArena' && !entry.isDown) {
-                    entry.netOver = Math.min(0.1, (entry.netOver || 0) + delta);
-                    mesh.position.addScaledVector(entry.netVel, entry.netOver);
+            const nowMs2 = performance.now();
+            // 表示を遅らせる秒数: 平均の間隔の1.5倍+ゆらぎの3倍(0.07〜0.2秒)
+            const delaySec = Math.min(NET_DELAY_MAX, Math.max(NET_DELAY_MIN, (entry.netGap || 0.05) * 1.5 + (entry.netJit || 0) * 3));
+            entry.netDelay = entry.netDelay ? entry.netDelay + (delaySec - entry.netDelay) * Math.min(1, delta * 2) : delaySec;   // 遅れ自体はゆっくり変えて、急に伸び縮みさせない
+            const rt = nowMs2 - entry.netDelay * 1000;
+            // rtより前で一番新しい点を探す
+            let i1 = nbuf.length - 1;
+            while (i1 > 0 && nbuf[i1 - 1].t > rt) i1--;     // nbuf[i1-1].t <= rt < nbuf[i1].t になる位置
+            let px, py, pz, pyaw;
+            if (nbuf[0].t >= rt) {                          // まだ最初の点より前: そこに置く
+                const f = nbuf[0]; px = f.x; py = f.y; pz = f.z; pyaw = f.yaw;
+            } else if (i1 < nbuf.length && nbuf[i1].t > rt) { // 2点の間: 補間
+                const A = nbuf[i1 - 1], B = nbuf[i1], k = (rt - A.t) / Math.max(1, B.t - A.t);
+                px = A.x + (B.x - A.x) * k; py = A.y + (B.y - A.y) * k; pz = A.z + (B.z - A.z) * k;
+                let yd = B.yaw - A.yaw; yd = Math.atan2(Math.sin(yd), Math.cos(yd)); pyaw = A.yaw + yd * k;
+            } else {                                         // 最新の点より先: 少しだけ先読み(止まる・曲がる時に行き過ぎないよう短く)
+                const L = nbuf[nbuf.length - 1];
+                px = L.x; py = L.y; pz = L.z; pyaw = L.yaw;
+                const P = nbuf.length > 1 ? nbuf[nbuf.length - 2] : null;
+                if (P && !entry.isDown && L.t - P.t > 8) {
+                    const over = Math.min(NET_EXTRAP_MAX, Math.max(0, (rt - L.t) / 1000));
+                    const vx = (L.x - P.x) / ((L.t - P.t) / 1000), vz = (L.z - P.z) / ((L.t - P.t) / 1000);
+                    if (vx * vx + vz * vz < 30 * 30) { px += vx * over; pz += vz * over; }
                 }
             }
-
-            let yd = entry.targetYaw - entry.snapFromYaw;
-            yd = Math.atan2(Math.sin(yd), Math.cos(yd));
-            mesh.rotation.y = entry.snapFromYaw + yd * k;
+            // 古い点を捨てる(rtの手前の1点は残す)
+            let drop = 0; while (drop < nbuf.length - 2 && nbuf[drop + 1].t < rt - 300) drop++;
+            if (drop > 0) nbuf.splice(0, drop);
+            mesh.position.set(px, py, pz);
+            let yd2 = pyaw - mesh.rotation.y; yd2 = Math.atan2(Math.sin(yd2), Math.cos(yd2));
+            mesh.rotation.y += yd2 * Math.min(1, delta * 30);
         }
 
         const movedDist = mesh.position.distanceTo(entry.prevPos);
