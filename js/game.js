@@ -962,7 +962,7 @@ const RUN_CARRY_DAGGER_SWING = 0.45;
 // 走りの持ち方になる武器(プライマリ・セカンダリは全部)
 const RUN_CARRY_KIND = {
     glock: 'secondary', revolver: 'secondary', flaregun: 'secondary', uzi: 'secondary', exogun: 'secondary', epistol: 'secondary', orbital: 'secondary',
-    ar: 'primary', burst: 'primary', wildcat: 'primary', sniper: 'primary', shotgun: 'primary', crossbow: 'primary', erifle: 'primary',
+    ar: 'primary', burst: 'primary', dmr: 'primary', wildcat: 'primary', sniper: 'primary', shotgun: 'primary', crossbow: 'primary', erifle: 'primary',
     rpg: 'primary', launcher: 'primary', gunblade: 'primary',
     dagger: 'dagger'
 };
@@ -1218,6 +1218,7 @@ const EQUIP_DRAW_DURATION_BY_ITEM = {
     sniper: 1.0,
     ar: 1.0,
     burst: 0.9,
+    dmr: 0.9,   // DMR.equipDuration と同じ
     shotgun: 1.0,
     glock: 0.3,
     flaregun: 1.5,
@@ -13055,7 +13056,8 @@ function rangeBlock(x, y, z, w, h, d, collide) {
 const DUEL_ARENA_HALF_X = 11;
 const DUEL_ARENA_HALF_Z = 8;
 
-const SKY_ARENA = { halfX: 12, halfZ: 16.5, wallH: 7, wallT: 1, padH: 1.8 };
+// アリーナ(classic)の寸法。Robloxで作った配置(1スタッド=0.28m)に合わせた: 床100×140スタッド、外壁の厚み5・高さ30
+const SKY_ARENA = { halfX: 12.6, halfZ: 18.2, wallH: 8.4, wallT: 1.4, padH: 1.8 };
 const skyArenaPads = [];
 function skyArenaMesh(geo, x, y, z, ry) {
     const m = new THREE.Mesh(geo, rangeTileMat);
@@ -13083,6 +13085,24 @@ function skyBlockRot(x, y, z, L, H, W, ry) {
     for (let i = 0; i < nL; i++) for (let j = 0; j < nW; j++) {
         const u = -L / 2 + (i + 0.5) * sl, v = -W / 2 + (j + 0.5) * sw;
         registerColliderInto(duelColliders, x + ax * u + bx * v, y, z + az * u + bz * v, ex, H, ez);
+    }
+}
+
+// 坂(ウェッジ)。dx,dz=高い側の向き(±1)。見た目は箱の片側の上の頂点を落として作り、当たり判定は1スタッド(0.28m)ずつの階段で近似する
+function skyWedge(x, y, z, w, h, d, dx, dz) {
+    const geo = dx !== 0 ? makeRangeBlockGeometry(d, h, w) : makeRangeBlockGeometry(w, h, d);   // 幅×高さ×坂の長さ(坂は局所+Z向きに高くなる)
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) if (pos.getY(i) > 0 && pos.getZ(i) < 0) pos.setY(i, -h / 2);
+    pos.needsUpdate = true; geo.computeVertexNormals();
+    skyArenaMesh(geo, x, y + h / 2, z, Math.atan2(dx, dz));
+    const n = Math.max(1, Math.round(h / 0.28));
+    const L = dx !== 0 ? w : d;                       // 坂が伸びる向きの長さ
+    for (let i = 0; i < n; i++) {
+        const sh = h * (i + 1) / n;                    // この段の高さ
+        const lo = -L / 2 + L * i / n, hi = L / 2;     // 低い端からの位置(高い側へ向かって)
+        const mid = (lo + hi) / 2 * (dx !== 0 ? dx : dz), len = hi - lo;
+        if (dx !== 0) registerColliderInto(duelColliders, x + mid, y, z, len, sh, d);
+        else registerColliderInto(duelColliders, x, y, z + mid, w, sh, len);
     }
 }
 
@@ -13116,39 +13136,40 @@ function skyStairsDown(x0, z0, dx, dz, top, width, run, rise) {
     registerColliderInto(duelColliders, -HX - WT / 2, WH, 0, WT, 40, HZ * 2);
     registerColliderInto(duelColliders, HX + WT / 2, WH, 0, WT, 40, HZ * 2);
 
-    skySym((s) => {
-        const P = SKY_ARENA.padH;
-
-        const px0 = -HX, px1 = -6.6, pz0 = -HZ, pz1 = -10.6;
-        skyBlock(s * (px0 + px1) / 2, 0, s * (pz0 + pz1) / 2, px1 - px0, P, pz1 - pz0);
-        skyArenaPads.push({ minX: Math.min(s * px0, s * px1), maxX: Math.max(s * px0, s * px1), minZ: Math.min(s * pz0, s * pz1), maxZ: Math.max(s * pz0, s * pz1), top: P });
-        skyStairsDown(s * px1, s * -13.0, s * 1, 0, P, 2.6, 0.5, 0.3);
-        skyStairsDown(s * -9.0, s * pz1, 0, s * 1, P, 2.4, 0.5, 0.3);
-
-        skyBlock(s * -7.2, P, s * -15.2, 1.0, 1.0, 2.2);
-
-        skyBlock(s * 1.6, 0, s * -14.0, 8.0, 2.4, 3.6);
-
-        {
-            const cx = s * 9.0, cz = s * -11.4, W = 5.0, D = 1.0;
-            skyBlock(cx - s * (W / 2 - 0.7), 0, cz, 1.4, 3.2, D);
-            skyBlock(cx + s * (W / 2 - 0.7), 0, cz, 1.4, 3.2, D);
-            skyBlock(cx, 0, cz, W - 2.8, 0.9, D);
-            skyBlock(cx, 2.4, cz, W - 2.8, 0.8, D);
-        }
-
-        skyBlockRot(s * -3.2, 0, s * -6.4, 7.6, 1.3, 1.2, 0.56);
-
-        skyBlockRot(s * 5.2, 0, s * -6.8, 6.4, 1.8, 3.0, -0.52);
-
-        skyBlock(s * -8.8, 0, s * 0.4, 4.4, 1.5, 3.8);
-        skyStairsDown(s * -6.6, s * 0.4, s * 1, 0, 1.5, 3.0, 0.45, 0.3);
-        skyArenaPads.push({ minX: Math.min(s * -11, s * -6.6), maxX: Math.max(s * -11, s * -6.6), minZ: Math.min(s * -1.5, s * 2.3), maxZ: Math.max(s * -1.5, s * 2.3), top: 1.5 });
-
-        skyBlock(s * 2.3, 0, 0, 1.2, 2.6, 4.2);
-    });
-
-    skyBlock(0, 2.6, 0, 5.8, 1.0, 4.2);
+    // ブロックの配置(Robloxで作ったアリーナをそのまま変換。x,zは床の中心が原点、yは床の上が0、単位はm)
+    {
+        skyBlock(11.9, 0.84, -11.9, 1.4, 3.36, 1.4);
+        skyBlock(9.8, 2.8, -11.9, 2.8, 1.4, 1.4);
+        skyBlock(7.7, 0.84, -11.9, 1.4, 3.36, 1.4);
+        skyBlock(9.8, 0.0, -11.9, 5.6, 0.84, 1.4);
+        skyBlock(9.8, 0.0, 10.5, 5.6, 4.2, 1.4);
+        skyWedge(9.8, 0.0, 13.3, 5.6, 4.2, 4.2, 0, -1);
+        skyBlock(7.7, 0, 0.0, 4.2, 5.6, 2.8);
+        skyBlockRot(4.2, 0, -7.14, 5.6, 5.6, 1.4, 2.62);
+        skyBlockRot(6.02, 0.84, 6.09, 1.4, 3.36, 1.4, -2.62);
+        skyBlockRot(4.2, 2.8, 7.14, 2.8, 1.4, 1.4, -2.62);
+        skyBlockRot(2.38, 0.84, 8.19, 1.4, 3.36, 1.4, -2.62);
+        skyBlockRot(4.2, 0.0, 7.14, 5.6, 0.84, 1.4, -2.62);
+        skyBlock(0.0, 0, -13.3, 5.6, 5.6, 1.4);
+        skyBlock(-2.1, 0.0, -2.1, 1.4, 4.2, 1.4);
+        skyBlock(-2.1, 0.0, 2.1, 1.4, 4.2, 1.4);
+        skyBlock(2.1, 0.0, -2.1, 1.4, 4.2, 1.4);
+        skyBlock(2.1, 0.0, 2.1, 1.4, 4.2, 1.4);
+        skyBlock(0.0, 4.2, 0.0, 5.6, 1.4, 5.6);
+        skyBlock(0.0, 0, 13.3, 5.6, 5.6, 1.4);
+        skyBlockRot(-2.38, 0.84, -8.19, 1.4, 3.36, 1.4, -2.62);
+        skyBlockRot(-4.2, 2.8, -7.14, 2.8, 1.4, 1.4, -2.62);
+        skyBlockRot(-6.02, 0.84, -6.09, 1.4, 3.36, 1.4, -2.62);
+        skyBlockRot(-4.2, 0.0, -7.14, 5.6, 0.84, 1.4, -2.62);
+        skyBlockRot(-4.2, 0, 7.14, 5.6, 5.6, 1.4, 2.62);
+        skyWedge(-9.8, 0.0, -13.3, 5.6, 4.2, 4.2, 0, 1);
+        skyBlock(-9.8, 0.0, -10.5, 5.6, 4.2, 1.4);
+        skyBlock(-7.7, 0, 0.0, 4.2, 5.6, 2.8);
+        skyBlock(-11.9, 0.84, 11.9, 1.4, 3.36, 1.4);
+        skyBlock(-9.8, 2.8, 11.9, 2.8, 1.4, 1.4);
+        skyBlock(-7.7, 0.84, 11.9, 1.4, 3.36, 1.4);
+        skyBlock(-9.8, 0.0, 11.9, 5.6, 0.84, 1.4);
+    }
 
     {
         const R = 320;
@@ -16510,6 +16531,7 @@ function duelSpawnTableOf(map) {
         : (map === 'dock') ? DOCK_TEAM_SPAWNS : (map === 'station') ? STATION_TEAM_SPAWNS : (map === 'ground') ? GROUND_TEAM_SPAWNS : (map === 'bridge') ? BRIDGE_TEAM_SPAWNS : DUEL_TEAM_SPAWNS;
 }
 function duelTeamSpawnsOf(map, mode) {
+    if (map === 'classic' && mode === '1v1') return DUEL_TEAM_SPAWNS_1V1;
     const t = duelSpawnTableOf(map);
     return (mode === '2v2v2' && t.tri) ? t.tri : t;
 }
@@ -17369,6 +17391,7 @@ const WEAPON_DAMAGE = {
     shotgun: { body: 12.5, head: 80 / 6 },
     ar: { body: 14, head: 17 },
     burst: { body: 16, head: 22 },
+    dmr: { body: 30, head: 40 },   // DMR.damageBody / damageHead と同じ
     knife: { body: KNIFE_CONFIG.damageBody, head: KNIFE_CONFIG.damageHead },
     sickle: { body: SICKLE_CONFIG.damageBody, head: SICKLE_CONFIG.damageHead },
     katana: { body: KATANA_CONFIG.damageBody, head: KATANA_CONFIG.damageHead },
@@ -17440,9 +17463,9 @@ function computeWeaponDamage(weaponKind, part, distance) {
     const wd = WEAPON_DAMAGE[weaponKind];
     const base = (part === 'head') ? wd.head : wd.body;
 
-    if (weaponKind === 'revolver' || weaponKind === 'wildcat' || weaponKind === 'uzi') {
+    if (weaponKind === 'revolver' || weaponKind === 'wildcat' || weaponKind === 'uzi' || weaponKind === 'dmr') {
         if (typeof distance !== 'number') return base;
-        const rf = (weaponKind === 'wildcat') ? WILDCAT_FALLOFF : (weaponKind === 'uzi' ? UZI_FALLOFF : REVOLVER_FALLOFF);
+        const rf = (weaponKind === 'wildcat') ? WILDCAT_FALLOFF : (weaponKind === 'uzi' ? UZI_FALLOFF : (weaponKind === 'dmr' ? DMR_FALLOFF : REVOLVER_FALLOFF));
         const minD = (part === 'head') ? rf.minHead : rf.minBody;
         if (distance <= rf.start) return base;
         if (distance >= rf.end) return minD;
@@ -17480,6 +17503,7 @@ const WEAPON_DISPLAY_NAME = {
     shotgun: 'ショットガン',
     ar: 'アサルトライフル',
     burst: 'バーストライフル',
+    dmr: 'DMR-34',
     knife: 'ナイフ',
     sickle: '鎌',
     katana: 'カタナ',
@@ -17979,10 +18003,16 @@ const DUEL_SPAWN_POINTS = [
 ];
 
 const DUEL_TEAM_SPAWNS = {
-    A: [{ x: -10.4, z: -14.4 }, { x: -8.4, z: -12.2 }],
-    B: [{ x: 10.4, z: 14.4 },   { x: 8.4, z: 12.2 }],
+    A: [{ x: -3.9, z: -15.9 }, { x: 4.2, z: -15.9 }],
+    B: [{ x: 3.9, z: 16.1 },   { x: -3.4, z: 16.1 }],
 
-    C: [{ x: -10.6, z: 7.0 }, { x: -10.6, z: 5.0 }]
+    C: [{ x: 11, z: 4.2 }, { x: -11.2, z: 4 }]
+};
+// アリーナの1v1だけ、真ん中の両端から始める(2v2・FFAは上の表)
+const DUEL_TEAM_SPAWNS_1V1 = {
+    A: [{ x: -0.1, z: -15.7 }],
+    B: [{ x: 0, z: 16 }],
+    C: [{ x: 11, z: 4.2 }, { x: -11.2, z: 4 }]
 };
 
 function buildDuelSpawnMap() {
@@ -18409,6 +18439,7 @@ function equippedGunKind() {
     if (g === heldWildcatModel) return 'wildcat';
     if (g === heldARModel) return 'ar';
     if (g === heldBurstModel) return 'burst';
+    if (g === heldDmrModel) return 'dmr';
     if (g === heldRifleModel) return 'sniper';
     if (g === heldShotgunModel) return 'shotgun';
     if (g === heldCrossbowModel) return 'crossbow';
@@ -18698,7 +18729,8 @@ function updateCrosshairVisual(delta, movedDist) {
 
     const isShotgunEquippedNow = isHolding('shotgun');
 
-    crosshairEl.style.display = (isShotgunEquippedNow || state.adsActive) ? 'none' : '';
+    // DMRはADS中もクロスヘアを出す(スコープの筒を隠して、画角のズームとクロスヘアで狙うため)
+    crosshairEl.style.display = (isShotgunEquippedNow || (state.adsActive && !isHolding('dmr'))) ? 'none' : '';
 
     shotgunCrosshairEl.style.display = (isShotgunEquippedNow && !state.adsActive) ? 'block' : 'none';
     crosshairEl.style.setProperty('--ch-scale', '1');
@@ -18735,6 +18767,7 @@ const BULLET_CONFIG = {
     glock:   { speed: 150,  gravity: -3.6, range: 110, tracerLen: 1.5, tracerRadius: 0.022, color: 0xffa62b },
     ar:      { speed: 200, gravity: -3.0, range: 150, tracerLen: 2.1, tracerRadius: 0.024, color: 0xffb733 },
     burst:   { speed: 225, gravity: -2.6, range: 170, tracerLen: 2.2, tracerRadius: 0.024, color: 0xff7a33 },
+    dmr:     { speed: 300, gravity: -2.2, range: 240, tracerLen: 3.0, tracerRadius: 0.026, color: 0xffc94d },
     sniper:  { speed: 480, gravity: -1.8, range: 320, tracerLen: 4.2, tracerRadius: 0.030, color: 0xffd24a },
     shotgun: { speed: 115, gravity: -5.2, range: 55,  tracerLen: 0.9, tracerRadius: 0.018, color: 0xff8c1f },
     crossbow: { speed: 84, gravity: -4.5, range: 220, tracerLen: 0.9, tracerRadius: 0.03, color: 0x9fe23a, boltModel: true },
@@ -18756,6 +18789,7 @@ const WEAPON_SPREAD = {
     ar:      { base: 0.004, move: 0.012, run: 0.018, air: 0.035, crouch: 0.60, ads: 0.20, bloom: 0.004, bloomMax: 0.040, recover: 0.25 },
 
     burst:   { base: 0.0065, move: 0.020, run: 0.032, air: 0.060, crouch: 0.60, ads: 0.154, bloom: 0.004, bloomMax: 0.012, recover: 0.25 },
+    dmr:     { base: 0.0025, move: 0.022, run: 0.036, air: 0.070, crouch: 0.50, ads: 0.12, bloom: 0.012, bloomMax: 0.040, recover: 0.35 },
 
     sniper:  { base: 0.004, move: 0.045, run: 0.070, air: 0.110, crouch: 0.45, ads: 0.15, bloom: 0.030, bloomMax: 0.090, recover: 0.55 },
 
@@ -18780,7 +18814,7 @@ const WEAPON_SPREAD = {
 const SPREAD_FALLBACK = WEAPON_SPREAD.glock;
 function spreadConfigOf(weaponKind) { return WEAPON_SPREAD[weaponKind] || SPREAD_FALLBACK; }
 
-const weaponBloom = { glock: 0, ar: 0, burst: 0, sniper: 0, shotgun: 0, revolver: 0, wildcat: 0, crossbow: 0, uzi: 0, exogun: 0, erifle: 0 };
+const weaponBloom = { glock: 0, ar: 0, burst: 0, dmr: 0, sniper: 0, shotgun: 0, revolver: 0, wildcat: 0, crossbow: 0, uzi: 0, exogun: 0, erifle: 0 };
 function updateWeaponBloom(delta) {
     for (const k in weaponBloom) {
         if (weaponBloom[k] <= 0) continue;
@@ -19600,7 +19634,7 @@ function setFirstPersonArmsOnly(enabled) {
 }
 
 const LOADOUT_CATEGORIES = [
-    { id: 'primary',   name: 'プライマリ',     weapons: ['ar', 'burst', 'wildcat', 'sniper', 'shotgun', 'rpg', 'crossbow', 'launcher', 'gunblade', 'erifle'] },
+    { id: 'primary',   name: 'プライマリ',     weapons: ['ar', 'burst', 'wildcat', 'sniper', 'shotgun', 'rpg', 'crossbow', 'launcher', 'gunblade', 'erifle', 'dmr'] },
     { id: 'secondary', name: 'セカンダリ',     weapons: ['glock', 'revolver', 'flaregun', 'uzi', 'epistol', 'dagger', 'exogun', 'orbital'] },
     { id: 'melee',     name: 'メレー',         weapons: ['knife', 'sickle', 'katana', 'shield', 'fist', 'chainsaw', 'lance', 'trowel'] },
     { id: 'utility',   name: 'ユーティリティ', weapons: ['grenade', 'molotov', 'smoke', 'flash', 'satchel', 'warhorn', 'medkit', 'grappler', 'cooler', 'warpstone', 'jumppad'] }
@@ -21253,7 +21287,7 @@ const BURST_GEO = {
 
 const BURST_MAG_SEG = { len: 0.13, angles: [0.05, 0.13, 0.21, 0.29, 0.37] };
 const BURST_COLORS = { body: 0x1c2436, panel: 0x131824, edge: 0x252e40, rivet: 0x7384a3, hole: 0x05070b };
-function isArFamilyKey(k) { return k === 'ar' || k === 'burst'; }
+function isArFamilyKey(k) { return k === 'ar' || k === 'burst' || k === 'dmr'; }
 
 function addBurstMagazineParts(group, bodyMat, grooveMat, edgeMat) {
     const L = BURST_MAG_SEG.len;
@@ -21440,6 +21474,163 @@ WEAPON_REGISTRY.burst = Object.assign({}, WEAPON_REGISTRY.ar, {
     buildModel: buildBurstRifleModel,
     drawPoseConfig: BURST_DRAW_POSE_CONFIG
 });
+
+// ===== DMR(セミオートのマークスマンライフル) =====
+//   ダメージ・間隔などの数字はここだけで調整できる(WEAPON_DAMAGE の dmr と BOT_ARMORY の dmr は同じ値を直接書いてあるので、変えたら揃える)
+const DMR = { magSize: 10, fireInterval: 0.33, equipDuration: 0.9, damageBody: 30, damageHead: 40, reloadEmpty: 2.6, reloadPart: 2.0 };
+const DMR_FALLOFF = { start: 20, end: 70, minBody: 18, minHead: 24 };   // 胴と頭で別の最小値(頭の優位を遠距離でも残す)
+// DMR(マークスマンライフル): ARを土台に、細身の長い銃身・固定ストック・中倍率スコープ・10発の細いマガジンへ作り替える
+//   バーストと同じやり方(ARの部品を消して作り直す)なので、ARのリロード・構えのアニメがそのまま使える
+const DMR_GEO = { boreY: 0.16, muzzleZ: 1.97, scopeY: 0.47 };
+const DMR_COLORS = { poly: 0x16181c, metal: 0x2c3037, accent: 0x4a505a, steel: 0x9aa3b0, glass: 0x0d6f8c, rubber: 0x0c0d0f };
+function buildDmrModel() {
+    const w = buildARModel();
+    const ud = w.userData;
+    const G = DMR_GEO, C = DMR_COLORS;
+    const polyMat = new THREE.MeshStandardMaterial({ color: C.poly, roughness: 0.7, metalness: 0.1 });
+    const metalMat = new THREE.MeshStandardMaterial({ color: C.metal, roughness: 0.4, metalness: 0.7 });
+    const accentMat = new THREE.MeshStandardMaterial({ color: C.accent, roughness: 0.5, metalness: 0.5 });
+    const steelMat = new THREE.MeshStandardMaterial({ color: C.steel, roughness: 0.25, metalness: 0.85 });
+    const rubberMat = new THREE.MeshStandardMaterial({ color: C.rubber, roughness: 0.9, metalness: 0.0 });
+    const holeMat = new THREE.MeshBasicMaterial({ color: 0x030405 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: C.glass, roughness: 0.05, metalness: 0.2, emissive: 0x06303d, emissiveIntensity: 0.5 });
+    const add = (parent, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
+    const box = (parent, mat, wx, hy, dz, x, y, z) => add(parent, new THREE.BoxGeometry(wx, hy, dz), mat, x, y, z);
+    // 銃口側(+Z)が radiusTop
+    const cyl = (parent, mat, rTop, rBot, len, x, y, z) => { const g = new THREE.CylinderGeometry(rTop, rBot, len, 16); g.rotateX(Math.PI / 2); return add(parent, g, mat, x, y, z); };
+
+    const keep = new Set([ud.muzzleFlashMesh, ...ud.smokeParticles]);
+    for (const grp of [ud.upperGroup, ud.barrelGroup, ud.sightsGroup]) {
+        for (const m of grp.children.slice()) if (!keep.has(m)) grp.remove(m);
+    }
+    for (const m of ud.magazineGroup.children.slice()) {
+        if (m.material !== ud.brassMat && m.material !== ud.tipMat) ud.magazineGroup.remove(m);
+    }
+    for (const m of ud.stockGroup.children.slice()) ud.stockGroup.remove(m);
+
+    ud.lowerGroup.traverse((m) => {
+        if (!m.isMesh) return;
+        m.material = (m === ud.selectorLever) ? accentMat : (m.geometry.type === 'CylinderGeometry' ? metalMat : polyMat);
+    });
+    ud.boltGroup.traverse((m) => { if (m.isMesh) m.material = metalMat; });
+
+    // レシーバー(細身)とトップレール
+    const U = ud.upperGroup;
+    box(U, metalMat, 0.17, 0.20, 0.98, 0, 0.22, 0.02);
+    box(U, polyMat, 0.18, 0.22, 0.10, 0, 0.22, -0.50);
+    box(U, accentMat, 0.085, 0.025, 1.50, 0, 0.3425, 0.20);
+    for (let z = -0.50; z <= 0.96; z += 0.06) box(U, accentMat, 0.095, 0.014, 0.03, 0, 0.362, z);
+    box(U, holeMat, 0.004, 0.07, 0.18, 0.087, 0.25, 0.08);
+    for (const sx of [-1, 1]) box(U, steelMat, 0.004, 0.012, 0.90, sx * 0.087, 0.30, 0.02);
+
+    // フリーフロートのハンドガード(M-lokの溝つき)
+    cyl(U, polyMat, 0.058, 0.058, 0.90, 0, 0.17, 0.95);
+    box(U, accentMat, 0.05, 0.015, 0.90, 0, 0.235, 0.95);
+    for (let z = 0.62; z <= 1.30; z += 0.10) {
+        for (const sx of [-1, 1]) box(U, holeMat, 0.006, 0.025, 0.06, sx * 0.058, 0.17, z);
+        box(U, holeMat, 0.025, 0.006, 0.06, 0, 0.112, z);
+    }
+    cyl(U, metalMat, 0.062, 0.062, 0.03, 0, 0.17, 1.415);
+
+    // 長い銃身とマズルブレーキ
+    const B = ud.barrelGroup;
+    cyl(B, accentMat, 0.022, 0.024, 0.50, 0, G.boreY, 1.675);
+    cyl(B, metalMat, 0.034, 0.034, 0.17, 0, G.boreY, 1.885);
+    for (let i = 0; i < 3; i++) {
+        box(B, holeMat, 0.09, 0.012, 0.025, 0, G.boreY, 1.83 + i * 0.05);
+        box(B, holeMat, 0.012, 0.09, 0.025, 0, G.boreY, 1.83 + i * 0.05);
+    }
+    cyl(B, holeMat, 0.016, 0.016, 0.01, 0, G.boreY, G.muzzleZ + 0.001);
+    ud.muzzleFlashMesh.position.set(0, G.boreY, G.muzzleZ + 0.16);
+    ud.muzzleLightLocalPos.set(0, G.boreY, G.muzzleZ + 0.16);
+
+    // 中倍率スコープ
+    const S = ud.sightsGroup, Y0 = G.scopeY;
+    // 本物の筒: 両端があいた中空にして、ADSで覗くと筒の内側ごしに向こうが見える(レンズの板は置かない)
+    const inMat = new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.8, metalness: 0.2, side: THREE.DoubleSide });
+    const tube = (parent, mat, rTop, rBot, len, x, y, z) => { const g = new THREE.CylinderGeometry(rTop, rBot, len, 20, 1, true); g.rotateX(Math.PI / 2); return add(parent, g, mat, x, y, z); };
+    const dbl = (m) => { const c = m.clone(); c.side = THREE.DoubleSide; return c; };
+    const metalD = dbl(metalMat), accentD = dbl(accentMat), polyD = dbl(polyMat);
+    for (const z of [-0.02, 0.38]) {
+        box(S, metalMat, 0.05, 0.05, 0.09, 0, 0.39, z);
+        tube(S, accentD, 0.064, 0.064, 0.07, 0, Y0, z);
+    }
+    tube(S, metalD, 0.044, 0.044, 0.62, 0, Y0, 0.18);
+    tube(S, metalD, 0.07, 0.046, 0.20, 0, Y0, 0.58);
+    tube(S, polyD, 0.046, 0.056, 0.14, 0, Y0, -0.19);
+    tube(S, inMat, 0.040, 0.040, 0.9, 0, Y0, 0.20);
+    tube(S, accentD, 0.05, 0.05, 0.05, 0, Y0, 0.46);
+    // 前後の縁のリング(筒の口がふちどられて見える)
+    for (const z of [-0.262, 0.682]) { const r = add(S, new THREE.TorusGeometry(z < 0 ? 0.046 : 0.068, 0.006, 8, 24), accentMat, 0, Y0, z); }
+    const scopeLens = add(S, new THREE.BoxGeometry(0.001, 0.001, 0.001), holeMat, 0, Y0, 0.682); scopeLens.visible = false;
+    add(S, new THREE.CylinderGeometry(0.02, 0.02, 0.05, 12), accentMat, 0, Y0 + 0.06, 0.20);
+    const windage = add(S, new THREE.CylinderGeometry(0.02, 0.02, 0.05, 12), accentMat, 0.06, Y0, 0.20);
+    windage.rotation.z = Math.PI / 2;
+    // ADSの狙い線用(見えない目印)
+    const rearSight = box(S, holeMat, 0.01, 0.01, 0.01, 0, Y0, -0.263); rearSight.visible = false;
+    const frontSight = box(S, holeMat, 0.01, 0.01, 0.01, 0, Y0, 0.682); frontSight.visible = false;
+
+    // 固定ストック(チークライザーつき)
+    const St = ud.stockGroup;
+    box(St, polyMat, 0.10, 0.14, 0.26, 0, 0.16, -0.62);
+    box(St, polyMat, 0.11, 0.20, 0.50, 0, 0.12, -0.85);
+    box(St, accentMat, 0.12, 0.06, 0.34, 0, 0.245, -0.82);
+    box(St, polyMat, 0.05, 0.18, 0.06, 0, -0.02, -1.04);
+    box(St, rubberMat, 0.12, 0.30, 0.05, 0, 0.10, -1.13);
+
+    // 10発の細いマガジン
+    const M = ud.magazineGroup;
+    const magBody = box(M, metalMat, 0.10, 0.46, 0.20, 0, -0.30, 0.23); magBody.rotation.x = 0.10;
+    for (let y = -0.14; y >= -0.48; y -= 0.09) { const rib = box(M, accentMat, 0.105, 0.012, 0.205, 0, y, 0.23); rib.rotation.x = 0.10; }
+    const plate = box(M, polyMat, 0.11, 0.03, 0.22, 0, -0.545, 0.255); plate.rotation.x = 0.10;
+
+    ud.adsRearSight = rearSight;
+    ud.adsFrontSight = frontSight;
+    ud.scopeLensFront = scopeLens;
+    ud.isDmr = true;
+    ud.gun.magAmmo = DMR.magSize;
+    ud.gun.maxAmmo = DMR.magSize;
+    ud.gun.fireSelector = 1;
+    return applyPlasticFinish(w);
+}
+
+function buildDmrSpareMagazineModel() {
+    const group = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({ color: DMR_COLORS.metal, roughness: 0.4, metalness: 0.7 });
+    const ridgeMat = new THREE.MeshStandardMaterial({ color: DMR_COLORS.accent, roughness: 0.5, metalness: 0.5 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.1, 0.42), bodyMat);
+    body.rotation.x = -0.1;
+    body.castShadow = true;
+    group.add(body);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 0.48), ridgeMat);
+    base.position.set(0, -0.54, -0.1);
+    group.add(base);
+    for (let y = -0.32; y <= 0.32; y += 0.2) {
+        const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.04, 0.44), ridgeMat);
+        ridge.position.set(0, y, 0);
+        ridge.rotation.x = -0.1;
+        group.add(ridge);
+    }
+    const roundGeo = new THREE.CylinderGeometry(0.04, 0.04, 0.36, 12);
+    roundGeo.rotateX(Math.PI / 2);
+    const round = new THREE.Mesh(roundGeo, AR_SPARE_MAG_BRASS_MAT);
+    round.position.set(0, 0.55, 0.12);
+    group.add(round);
+    const tipGeo = new THREE.ConeGeometry(0.038, 0.16, 12);
+    tipGeo.rotateX(Math.PI / 2);
+    const tip = new THREE.Mesh(tipGeo, AR_SPARE_MAG_TIP_MAT);
+    tip.position.set(0, 0.55, 0.3);
+    group.add(tip);
+    group.scale.setScalar(0.135);
+    return applyPlasticFinish(group);
+}
+
+const heldDmrModel = buildDmrModel();
+WEAPON_REGISTRY.dmr = Object.assign({}, WEAPON_REGISTRY.ar, {
+    key: 'dmr',
+    buildModel: buildDmrModel
+});
+
 
 WEAPON_REGISTRY.chainsaw = {
     key: 'chainsaw',
@@ -21996,6 +22187,7 @@ function unequipCurrent() {
         if (rifleSpareMagModel.parent) rifleSpareMagModel.parent.remove(rifleSpareMagModel);
         if (arSpareMagModel.parent) arSpareMagModel.parent.remove(arSpareMagModel);
         if (burstSpareMagModel.parent) burstSpareMagModel.parent.remove(burstSpareMagModel);
+        if (dmrSpareMagModel.parent) dmrSpareMagModel.parent.remove(dmrSpareMagModel);
     }
 
     if (rifleBoltAnim.active) {
@@ -22308,6 +22500,7 @@ const IRON_SIGHT_CONFIG = {
     glock:   { fov: 54, eyeDist: 0.55, speed: 13 },
     ar:      { fov: 50, eyeDist: 0.60, speed: 11 },
     burst:   { fov: 48, eyeDist: 0.60, speed: 11 },
+    dmr:     { fov: 32, eyeDist: 0.42, speed: 10 },   // 低倍率2.4倍(標準70)。スコープの筒をそのまま覗く(筒は中空で、HUDは出さない)
     shotgun: { fov: 58, eyeDist: 0.50, speed: 11 },
     wildcat: { fov: 52, eyeDist: 0.58, speed: 14 },
     exogun:  { fov: 54, eyeDist: 0.55, speed: 12 },
@@ -22777,6 +22970,8 @@ const rifleSpareMagModel = buildRifleSpareMagazineModel();
 const arSpareMagModel = buildARSpareMagazineModel();
 
 const burstSpareMagModel = buildBurstSpareMagazineModel();
+
+const dmrSpareMagModel = buildDmrSpareMagazineModel();
 
 let arAutoFireActive = null;
 const AR_RPM = 600;
@@ -31224,7 +31419,7 @@ function trowelSpeedMult() { return isTrowelHeldNow() ? TROWEL.speedMult : 1.0; 
 
 const HELD_WEAPON_MODELS = {
     glock: heldGunModel, revolver: heldRevolverModel, flaregun: heldFlareGunModel, uzi: heldUziModel, epistol: heldEpistolModel, dagger: heldDaggerModel, gunblade: heldGunbladeModel,
-    ar: heldARModel, burst: heldBurstModel, wildcat: heldWildcatModel, sniper: heldRifleModel, shotgun: heldShotgunModel, rpg: heldRpgModel, crossbow: heldCrossbowModel, launcher: heldGlModel,
+    ar: heldARModel, burst: heldBurstModel, dmr: heldDmrModel, wildcat: heldWildcatModel, sniper: heldRifleModel, shotgun: heldShotgunModel, rpg: heldRpgModel, crossbow: heldCrossbowModel, launcher: heldGlModel,
     knife: heldKnifeModel, sickle: heldSickleModel, katana: heldKatanaModel, shield: heldShieldModel, fist: heldFistModel, chainsaw: heldChainsawModel, lance: heldLanceModel,
     grenade: heldGrenadeModel, molotov: heldMolotovModel, smoke: heldSmokeModel, satchel: heldSatchelModel, warhorn: heldWarHornModel,
     medkit: heldMedkitModel, flash: heldFlashModel, grappler: heldGrapplerModel, briefcase: heldBriefcaseModel, cooler: heldCoolerModel, erifle: heldErifleModel, exogun: heldExoModel, orbital: heldOrbModel, warpstone: heldWarpStoneModel, jumppad: heldJumpPadModel, trowel: heldTrowelModel
@@ -32175,7 +32370,7 @@ function applySickleDamageToRemotePlayer(remoteId, part, distance) {
 
 }
 
-const SHIELD_BLOCKABLE_WEAPONS = ['glock', 'sniper', 'shotgun', 'ar', 'burst', 'flaregun', 'revolver', 'wildcat', 'crossbow', 'uzi', 'epistol', 'dagger', 'gunbladeShot', 'exogun', 'erifle'];
+const SHIELD_BLOCKABLE_WEAPONS = ['glock', 'sniper', 'shotgun', 'ar', 'burst', 'dmr', 'flaregun', 'revolver', 'wildcat', 'crossbow', 'uzi', 'epistol', 'dagger', 'gunbladeShot', 'exogun', 'erifle'];
 function isShieldBlockableWeapon(kind) { return SHIELD_BLOCKABLE_WEAPONS.indexOf(kind) >= 0; }
 
 function incomingAngleFromFront(sourcePos) {
@@ -32504,6 +32699,10 @@ function tryFireGun() {
         tryFireBurst();
         return;
     }
+    if (isHolding('dmr')) {
+        tryFireDmr();
+        return;
+    }
     if (!isHolding('glock')) return;
     const gunData = heldGunModel.userData;
     const g = gunData.gun;
@@ -32613,7 +32812,7 @@ function reloadGun() {
     if (isHolding('dagger')) { triggerDaggerReload(); return; }
     if (isHolding('gunblade')) return;
     if (isHolding('chainsaw')) return;
-    if (isHolding('ar') || isHolding('burst')) {
+    if (isHolding('ar') || isHolding('burst') || isHolding('dmr')) {
         reloadAR();
         return;
     }
@@ -32757,6 +32956,49 @@ function tryFireAR() {
     }
 }
 
+// DMR: セミオート。1回押すと1発(押しっぱなしでは連射しない)。連打しても DMR.fireInterval より速くは撃てない
+const dmrState = { lastFire: -10 };
+function tryFireDmr() {
+    if (pvp.isDown || duelFreezeMovement) return;
+    const gunData = heldDmrModel.userData;
+    const g = gunData.gun;
+
+    if (g.firing && g.firingStartedAt && performance.now() - g.firingStartedAt >= (g.firingDuration || 0)) {
+        g.firing = false;
+        g.slidePos = 0;
+        g.barrelTilt = 0;
+    }
+    if (g.slidePos > 0.05 || g.firing) return;
+    if (reloadAnim.active) return;
+    if (equipAnim.state !== 'idle') return;
+
+    if (!g.isMagIn || g.magAmmo <= 0) {
+        const nowS = performance.now() / 1000;
+        if (!(nowS - (g.lastDryClickAt || 0) < 0.25)) { gunAudio.playDryClick(); g.lastDryClickAt = nowS; }
+        return;
+    }
+    const now = performance.now() / 1000;
+    if (now - dmrState.lastFire < DMR.fireInterval - 0.005) return;
+    dmrState.lastFire = now;
+
+    g.magAmmo--;
+    gunAudio.playGunshot();
+    triggerMuzzleFlashFX(gunData);
+    crosshairKick = 16;
+    addWeaponBloom('dmr');
+    const shot = fireBulletShot(gunData, 'dmr');
+    broadcastFireEvent('dmr', bulletShotPayload(shot));
+    g.recoilKick = 1.0;
+    runARRecoilAnimation(gunData);
+    updateAmmoUI();
+
+    if (!state.thirdPerson) {
+        fpRecoilOffset.y += 0.045;
+        fpRecoilOffset.z += 0.07;
+        fpRecoilPitch -= 0.11;
+    }
+}
+
 function startAutoFireHold() {
     stopAutoFireHold();
 
@@ -32893,7 +33135,8 @@ function toggleARFireMode() {
 function reloadAR() {
     if (pvp.isDown || duelFreezeMovement) return;
     const isBurstNow = isHolding('burst');
-    const gunData = (isBurstNow ? heldBurstModel : heldARModel).userData;
+    const isDmrNow = isHolding('dmr');
+    const gunData = (isBurstNow ? heldBurstModel : (isDmrNow ? heldDmrModel : heldARModel)).userData;
     if (isBurstNow) burstState.remaining = 0;
     const g = gunData.gun;
     if (g.firing || reloadAnim.active) return;
@@ -32916,7 +33159,7 @@ function reloadAR() {
     gunAudio.playMechanicalSnap(false);
     startBarrelSmoke(gunData);
 
-    broadcastReloadEvent((isBurstNow ? 'burst' : 'ar'), !reloadAnim.arRack);
+    broadcastReloadEvent((isBurstNow ? 'burst' : (isDmrNow ? 'dmr' : 'ar')), !reloadAnim.arRack);
 }
 
 function applyShotgunTransforms(gunData) {
@@ -36166,6 +36409,14 @@ function completeReloadRackInstantly(gunData, isSniperRifle, isAR) {
     }
     updateAmmoUI();
 }
+// 銃ごとのリロードの速さ。アニメの時間は AR と共通なので、DMR だけ時間の進みを変えて 空 DMR.reloadEmpty 秒 / 残りあり DMR.reloadPart 秒 にする
+function reloadSpeedOf(gunData, rack) {
+    if (!gunData || !gunData.isDmr) return 1;
+    const D = AR_RELOAD_PHASE_DURATIONS;
+    const base = D.tilt_in + D.mag_reach + D.mag_out + D.mag_swap + D.mag_in + D.tilt_out + (rack ? D.slide_rack : 0);
+    return base / (rack ? DMR.reloadEmpty : DMR.reloadPart);
+}
+
 function updateReloadAnimation(delta) {
     if (!reloadAnim.active) return;
     const gunData = reloadAnim.gunData;
@@ -36178,8 +36429,8 @@ function updateReloadAnimation(delta) {
 
     const DUR = isAR ? AR_RELOAD_PHASE_DURATIONS : (isSniperRifle ? RIFLE_RELOAD_PHASE_DURATIONS : RELOAD_PHASE_DURATIONS);
 
-    const activeSpareMag = isAR ? (gunData.isBurst ? burstSpareMagModel : arSpareMagModel) : (isSniperRifle ? rifleSpareMagModel : spareMagModel);
-    reloadAnim.t += delta;
+    const activeSpareMag = isAR ? (gunData.isBurst ? burstSpareMagModel : (gunData.isDmr ? dmrSpareMagModel : arSpareMagModel)) : (isSniperRifle ? rifleSpareMagModel : spareMagModel);
+    reloadAnim.t += delta * reloadSpeedOf(gunData, reloadAnim.arRack);
 
     if (reloadAnim.phase === 'tilt_in') {
         const dur = DUR.tilt_in;
@@ -36431,6 +36682,7 @@ function updateAmmoUI() {
     const isShotgunEquippedNow = isHolding('shotgun');
     const isAREquippedNow = isHolding('ar');
     const isBurstEquippedNow = isHolding('burst');
+    const isDmrEquippedNow = isHolding('dmr');
     const isFlareEquippedNow = isHolding('flaregun');
     const isRpgEquippedNow = isHolding('rpg');
     const isCrossbowEquippedNow = isHolding('crossbow');
@@ -36450,7 +36702,7 @@ function updateAmmoUI() {
     const throwKindNow = heldThrowableKind();
     const isThrowableEquippedNow = !!throwKindNow;
 
-    const equipped = isGlockEquipped || isBurstEquippedNow || isRifleEquippedNow || isShotgunEquippedNow || isAREquippedNow || isFlareEquippedNow || isRevolverEquippedNow || isWildcatEquippedNow || isRpgEquippedNow || isCrossbowEquippedNow || isUziEquippedNow || isGlEquippedNow || isDaggerEquippedNow || isGunbladeEquippedNow || isExoHeldNow() || isErifleHeldNow();
+    const equipped = isGlockEquipped || isBurstEquippedNow || isDmrEquippedNow || isRifleEquippedNow || isShotgunEquippedNow || isAREquippedNow || isFlareEquippedNow || isRevolverEquippedNow || isWildcatEquippedNow || isRpgEquippedNow || isCrossbowEquippedNow || isUziEquippedNow || isGlEquippedNow || isDaggerEquippedNow || isGunbladeEquippedNow || isExoHeldNow() || isErifleHeldNow();
 
     const isWarHornEquippedNow = isWarHornHeldNow();
     const isMedkitEquippedNow = isMedkitHeldNow();
@@ -36646,9 +36898,9 @@ function updateAmmoUI() {
         g = heldShotgunModel.userData.gun;
         inChamber = g.chamber === 'LIVE' ? 1 : 0;
         capText = g.maxAmmo;
-    } else if (isAREquippedNow || isBurstEquippedNow || isWildcatEquippedNow || isUziEquippedNow) {
+    } else if (isAREquippedNow || isBurstEquippedNow || isDmrEquippedNow || isWildcatEquippedNow || isUziEquippedNow) {
         // フルオート系は残弾そのまま
-        g = (isAREquippedNow ? heldARModel : (isBurstEquippedNow ? heldBurstModel : (isUziEquippedNow ? heldUziModel : heldWildcatModel))).userData.gun;
+        g = (isAREquippedNow ? heldARModel : (isBurstEquippedNow ? heldBurstModel : (isDmrEquippedNow ? heldDmrModel : (isUziEquippedNow ? heldUziModel : heldWildcatModel)))).userData.gun;
         inChamber = 0;
         capText = g.maxAmmo;
     } else if (isRevolverEquippedNow) {
@@ -36760,6 +37012,7 @@ const WEAPON_SLOT_ICONS = {
     rpg: '<path d="M4 30 L40 30 L40 36 L4 36 Z" fill="currentColor" /><path d="M2 27 L9 29 L9 37 L2 39 Z" fill="currentColor" /><path d="M40 29 Q46 24 60 30 L60 36 Q46 42 40 37 Z" fill="#4f8a36" /><path d="M14 36 L20 36 L18 48 L12 48 Z" fill="currentColor" opacity="0.85" /><path d="M28 36 L33 36 L32 46 L27 46 Z" fill="currentColor" opacity="0.85" /><path d="M34 24 L36 24 L36 30 L34 30 Z" fill="currentColor" />',
     shotgun: '<path d="M10 27 L54 27 L58 25 L58 33 L54 33 L10 33 Z" fill="currentColor" /><path d="M16 29 L26 29 L26 25 L16 25 Z" fill="currentColor" opacity="0.7" /><path d="M4 40 L14 40 L18 33 L10 33 Z" fill="currentColor" /><path d="M6 46 L16 46 L14 40 L8 40 Z" fill="currentColor" />',
 
+    dmr: '<path d="M2 30 L10 27 L22 27 L22 35 L10 37 Z" fill="currentColor" opacity="0.8" /><path d="M22 27 L44 27 L44 35 L22 35 Z" fill="currentColor" /><path d="M25 27 L25 22 L40 22 L40 27 L37 27 L37 24 L28 24 L28 27 Z" fill="currentColor" opacity="0.9" /><path d="M44 29.5 L62 29.5 L62 32.5 L44 32.5 Z" fill="currentColor" opacity="0.85" /><path d="M58 28 L62 28 L62 34 L58 34 Z" fill="currentColor" /><path d="M28 35 L34 35 L33 46 L27 46 Z" fill="currentColor" /><path d="M16 36 L21 36 L20 45 L15 45 Z" fill="currentColor" />',
     burst: '<path d="M4 26 L10 26 L10 36 L4 36 Z" fill="currentColor" opacity="0.8" /><path d="M10 25 L30 25 L30 36 L10 36 Z" fill="currentColor" /><path d="M13 25 L13 19 L27 19 L27 25 L24 25 L24 22 L16 22 L16 25 Z" fill="currentColor" opacity="0.85" /><path d="M30 24 L46 24 L46 35 L30 35 Z" fill="currentColor" /><path d="M42 24 L42 16 L46 16 L46 24 Z M43 18 L43 22 L45 22 L45 18 Z" fill="currentColor" fill-rule="evenodd" /><path d="M46 27 L55 27 L55 32 L46 32 Z" fill="currentColor" opacity="0.85" /><path d="M55 25.5 L60 25.5 L60 33.5 L55 33.5 Z" fill="currentColor" /><path d="M12 36 L18 36 L19 43 L13 43 Z" fill="currentColor" /><path d="M22 36 L29 36 Q31 44 35 50 L28 52 Q24 45 22 36 Z" fill="currentColor" /><circle cx="30.5" cy="20" r="1.8" fill="#8fa6d0" /><circle cx="34.5" cy="20" r="1.8" fill="#8fa6d0" /><circle cx="38.5" cy="20" r="1.8" fill="#8fa6d0" />',
     ar: '<path d="M6 28 L52 28 L52 24 L58 24 L58 32 L52 32 L52 34 L6 34 Z" fill="currentColor" /><path d="M6 26 L14 26 L14 36 L6 36 Z" fill="currentColor" opacity="0.75" /><path d="M12 34 L20 34 L22 50 L14 50 Z" fill="currentColor" /><path d="M30 34 L36 34 L34 46 L28 46 Z" fill="currentColor" />',
 
@@ -39645,11 +39898,14 @@ function decodeMoveAxis(q) {
     return ((q & 0x0f) - 7) / 7;
 }
 
+// 後から足した武器は末尾に回す。番号は並び順で付くので、途中に入れると既存の武器の番号がずれて、更新前のクライアントと食い違う
+const WEAPON_NET_CODES_TAIL = ['dmr'];
 const WEAPON_NET_CODES = (() => {
     const list = [];
     for (const cat of LOADOUT_CATEGORIES) {
         for (const w of cat.weapons) { if (list.indexOf(w) < 0) list.push(w); }
     }
+    for (const w of WEAPON_NET_CODES_TAIL) { const i = list.indexOf(w); if (i >= 0) { list.splice(i, 1); list.push(w); } }
     return list;
 })();
 function encodeWeaponKey(key) {
@@ -39887,6 +40143,7 @@ function updateRemotePlayerTarget(id, data) {
 
     entry.shieldOnBack = !!(s & NET_FLAG_SHIELD_BACK);
     entry.epistolFiring = !!(s & NET_FLAG_EPISTOL_FIRING);
+    if (entry.epistolFiring && entry.localState && entry.localState.isRunning) entry.localState.runHoldTime = Math.min(entry.localState.runHoldTime, RUN_POSE_DELAY - RUN_CARRY_FIRE_HOLD);
     entry.chainsawRev = !!(s & NET_FLAG_CHAINSAW_REV);
     entry.adminInvis = !!(s & NET_FLAG_ADMIN_INVIS);
     entry.spawnProt = !!(s & NET_FLAG_SPAWN_PROT);
@@ -39994,6 +40251,7 @@ function applyRemoteWeapon(entry, weaponKey) {
     if (entry.rifleSpareMagModel && entry.rifleSpareMagModel.parent) entry.rifleSpareMagModel.parent.remove(entry.rifleSpareMagModel);
     if (entry.arSpareMagModel && entry.arSpareMagModel.parent) entry.arSpareMagModel.parent.remove(entry.arSpareMagModel);
     if (entry.burstSpareMagModel && entry.burstSpareMagModel.parent) entry.burstSpareMagModel.parent.remove(entry.burstSpareMagModel);
+    if (entry.dmrSpareMagModel && entry.dmrSpareMagModel.parent) entry.dmrSpareMagModel.parent.remove(entry.dmrSpareMagModel);
 
     if (entry.knifeTossState && entry.knifeTossState.airborne) {
         entry.knifeTossState.airborne = false;
@@ -40130,6 +40388,7 @@ function despawnRemotePlayer(id) {
     if (entry.rifleSpareMagModel && entry.rifleSpareMagModel.parent) entry.rifleSpareMagModel.parent.remove(entry.rifleSpareMagModel);
     if (entry.arSpareMagModel && entry.arSpareMagModel.parent) entry.arSpareMagModel.parent.remove(entry.arSpareMagModel);
     if (entry.burstSpareMagModel && entry.burstSpareMagModel.parent) entry.burstSpareMagModel.parent.remove(entry.burstSpareMagModel);
+    if (entry.dmrSpareMagModel && entry.dmrSpareMagModel.parent) entry.dmrSpareMagModel.parent.remove(entry.dmrSpareMagModel);
 
     if (entry.satchelDetonatorModel && entry.satchelDetonatorModel.parent) entry.satchelDetonatorModel.parent.remove(entry.satchelDetonatorModel);
 
@@ -43629,6 +43888,7 @@ const BOT_SLOT_ORDER = ['primary', 'secondary', 'melee', 'utility'];
 const BOT_ARMORY = {
 
     ar:      { slot: 'primary', kind: 'gun', fire: 'bullet', mag: 30, res: 120, interval: 0.1, auto: true, reloadEmpty: 3.0, reloadPart: 1.7, ideal: [7, 22], max: 70, burstFar: 16 },
+    dmr:     { slot: 'primary', kind: 'gun', fire: 'bullet', mag: 10, res: 40, interval: 0.33, reloadEmpty: 2.6, reloadPart: 2.0, ideal: [14, 50], max: 140, burstFar: 0, tr: [0.25, 0.35] },
     burst:   { slot: 'primary', kind: 'gun', fire: 'bullet', mag: 24, res: 96, interval: 0.065, burst: { n: 3, delay: 0.32 }, reloadEmpty: 2.6, reloadPart: 1.9, ideal: [9, 30], max: 90, burstFar: 22 },
     wildcat: { slot: 'primary', kind: 'gun', fire: 'bullet', mag: 30, res: 120, interval: 0.06, auto: true, reloadEmpty: 2.0, reloadPart: 1.0, ideal: [2, 9], max: 38, burstFar: 12, rush: true },
     sniper:  { slot: 'primary', kind: 'gun', fire: 'bullet', mag: 5, res: 20, interval: 1.25, bolt: 0.45, reloadEmpty: 3.2, reloadPart: 2.6, ideal: [22, 90], max: 200, burstFar: 0, tr: [0.20, 0.32] },
@@ -50979,6 +51239,8 @@ function tryFireEpistol() {
     const gd = ((epistolShotIdx++ & 1) && off) ? off : main;
     epistolShotFx(gd);
     epistolFiringUntil = now + EPISTOL.firingHold;
+    // 走ったまま撃った時は、他の銃と同じく走りの持ち方を解いて構えに戻す(これが無くて、走りの構えのまま撃てていた)
+    if (state.isRunning) state.runHoldTime = Math.min(state.runHoldTime, RUN_POSE_DELAY - RUN_CARRY_FIRE_HOLD);
     if ((epistolShotIdx & 1) === 0) gunAudio.playEnergyZap(0.55);
     crosshairKick = Math.max(crosshairKick, 3);
 
@@ -52236,7 +52498,11 @@ function playRemoteReloadVisual(gunData, isRifle) {
     }, MAG_SWAP_VISUAL_MS);
 }
 
-function getRemoteSpareMagModel(entry, isRifle, isAR, isBurst) {
+function getRemoteSpareMagModel(entry, isRifle, isAR, isBurst, isDmr) {
+    if (isAR && isDmr) {
+        if (!entry.dmrSpareMagModel) entry.dmrSpareMagModel = buildDmrSpareMagazineModel();
+        return entry.dmrSpareMagModel;
+    }
     if (isAR && isBurst) {
         if (!entry.burstSpareMagModel) entry.burstSpareMagModel = buildBurstSpareMagazineModel();
         return entry.burstSpareMagModel;
@@ -52297,8 +52563,8 @@ function updateRemoteReloadAnimation(entry, delta) {
     const g = gunData.gun;
     const magGroupRef = isAR ? gunData.magazineGroup : (isRifle ? gunData.magGroup : gunData.magazineGroup);
     const DUR = isAR ? AR_RELOAD_PHASE_DURATIONS : (isSniperRifle ? RIFLE_RELOAD_PHASE_DURATIONS : RELOAD_PHASE_DURATIONS);
-    const activeSpareMag = getRemoteSpareMagModel(entry, isSniperRifle, isAR, !!gunData.isBurst);
-    ra.t += delta;
+    const activeSpareMag = getRemoteSpareMagModel(entry, isSniperRifle, isAR, !!gunData.isBurst, !!gunData.isDmr);
+    ra.t += delta * reloadSpeedOf(gunData, !ra.chamberWasLive);
 
     if (ra.phase === 'tilt_in') {
         const p = Math.min(1, ra.t / DUR.tilt_in);
@@ -53595,7 +53861,7 @@ function isAdminOneShotFrom(fromId) {
     return !!(m && m.ad && m.os);
 }
 
-const ADMIN_MAG_ONLY = { glock: 1, ar: 1, burst: 1, wildcat: 1, uzi: 1, sniper: 1, shotgun: 1 };
+const ADMIN_MAG_ONLY = { glock: 1, ar: 1, burst: 1, dmr: 1, wildcat: 1, uzi: 1, sniper: 1, shotgun: 1 };
 let adminAmmoSig = '', adminAmmoIdle = 0;
 function updateAdminInfiniteAmmo(delta) {
     if (!adminState.infAmmo) return;
