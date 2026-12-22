@@ -7042,8 +7042,8 @@ function refreshLobbyBgmVolume() {
 
 let lobbyBgmLoaded = false;
 let lobbyBgmUnlocked = false;
-// テーマ曲(ロビーBGM)は GitHub の sfx/theme.mp3 から読む。読めなければ従来の Cloudinary を予備に使う
-const LOBBY_BGM_URL = (typeof window !== 'undefined' && window.BL_BASE ? window.BL_BASE : './') + 'sfx/theme.mp3';
+// テーマ曲(ロビーBGM)は GitHub の sfx/lobby_bgm.mp3 から読む。読めなければ前の曲を予備に使う(sfx/theme.mp3 は前の版が読むので消さない)
+const LOBBY_BGM_URL = (typeof window !== 'undefined' && window.BL_BASE ? window.BL_BASE : './') + 'sfx/lobby_bgm.mp3';
 const LOBBY_BGM_FALLBACK_URL = 'https://res.cloudinary.com/fz4rag2y/video/upload/v1789632462/RPReplay_Final1789632098_oktze8.mp3';
 function onLobbyBgmBuffer(buffer) {
     lobbyBgm.setBuffer(buffer);
@@ -7052,7 +7052,7 @@ function onLobbyBgmBuffer(buffer) {
         lobbyBgm.play();
     }
 }
-new THREE.AudioLoader().load(LOBBY_BGM_URL, onLobbyBgmBuffer, undefined, () => {
+new THREE.AudioLoader().load(window.BL_LOBBY_BGM || LOBBY_BGM_URL, onLobbyBgmBuffer, undefined, () => {
     new THREE.AudioLoader().load(LOBBY_BGM_FALLBACK_URL, onLobbyBgmBuffer);
 });
 
@@ -42277,7 +42277,26 @@ function nameClaim(name) {
     if (acc.aid !== key && acc.nameSkip !== key) return accNameTaken(key).then((t) => { if (t) { acc.regName = key; return 'taken'; } return nameClaimRaw(name, key); });
     return nameClaimRaw(name, key);
 }
-function nameClaimRaw(name, key) {
+// 自分の名前の登録を見張る。同じ名前で開き直すと、前の接続が切れた時の「切れたら消す」が今の登録まで消してしまい、
+//   次の心拍(最大40秒)までチャットがルールに断られていた。消えたらすぐ取り直す
+let nameWatch = null;
+function nameUnwatch() { const w = nameWatch; nameWatch = null; if (w) { try { w.ref.off('value', w.cb); } catch (e) {} clearTimeout(w.t); } }
+function nameWatchStart(key, ref) {
+    if (nameWatch && nameWatch.key === key && nameWatch.uid === fbAuthUid && nameWatch.srv === fsv.cur) return;
+    nameUnwatch();
+    const w = nameWatch = { key, ref, uid: fbAuthUid, srv: fsv.cur, t: 0, at: 0 };
+    w.cb = (snap) => {
+        const v = snap.val();
+        if (nameWatch !== w || (v && v.u === w.uid)) return;
+        clearTimeout(w.t);
+        w.t = setTimeout(() => {   // 書けない時に連打しないよう、3秒に1回まで
+            if (nameWatch !== w || nameClaimedKey !== key || nameKeyOf(localPlayerName) !== key) return;
+            w.at = Date.now(); nameKeep();
+        }, Math.max(150, 3000 - (Date.now() - w.at)));
+    };
+    ref.on('value', w.cb, () => {});
+}
+function nameClaimRaw(name, key, again) {
     let ref;
     try { ref = fbDatabase().ref(NAME_CLAIM_PATH + '/' + key); } catch (e) { return Promise.resolve('unknown'); }
     const uid = fbAuthUid;
@@ -42296,11 +42315,20 @@ function nameClaimRaw(name, key) {
         return ref.set({ u: uid, n: String(name).slice(0, PLAYER_NAME_MAX_LENGTH), ts: firebase.database.ServerValue.TIMESTAMP }).then(() => {
             ref.onDisconnect().remove();
             nameClaimedKey = key;
+            nameWatchStart(key, ref);
             return 'ok';
-        }, () => ref.once('value').then((s2) => other(s2.val()).then((t2) => (t2 ? 'taken' : 'unknown')), () => 'unknown'));
+        }, () => ref.once('value').then((s2) => other(s2.val())).then((t2) => {
+            if (t2) return 'taken';
+            if (again) return 'unknown';
+            // 誰も使っていないのに断られた: 登録済みの名前で、本人の印(accOf)が無い。本人なら結び直し、違えば使えない名前として扱う
+            if (acc.aid === key) return fsv.cur === 0 ? accLink().then(() => nameClaimRaw(name, key, true)) : 'unknown';
+            delete acc.nameCache[key];
+            return accNameTaken(key).then((t) => { if (t) acc.regName = key; return t ? 'taken' : 'unknown'; });
+        }).catch(() => 'unknown'));
     }), () => 'unknown').catch(() => 'unknown');
 }
 function nameRelease(key) {
+    if (nameWatch && nameWatch.key === key) nameUnwatch();
     if (!key || !fbAuthUid || typeof firebase === 'undefined' || typeof firebase.database !== 'function') return;
     try {
         const ref = fbDatabase().ref(NAME_CLAIM_PATH + '/' + key);
@@ -42328,22 +42356,27 @@ let nameRetakePending = false;
 setInterval(() => {
     if (!fbAuthUid || fullyOffline) return;
     onlineBeat();
-    if (!localPlayerName) return;
-    nameClaim(localPlayerName).then((r) => {
+    nameKeep();
+}, NAME_HEARTBEAT_MS);
+// 名前を取り直す。結果は nameClaim と同じ
+function nameKeep() {
+    if (!localPlayerName) return Promise.resolve('unknown');
+    return nameClaim(localPlayerName).then((r) => {
         // 切れていた間に、ほかの人に名前を取られていた。試合中は終わってから、名前を入れ直してもらう
-        if (r !== 'taken' || nameRetakePending || fsv.quiet || acc.aid) return;
+        if (r !== 'taken' || nameRetakePending || fsv.quiet || acc.aid) return r;
         nameRetakePending = true;
         const ask = () => {
             if (typeof duel !== 'undefined' && duel.active) { setTimeout(ask, 5000); return; }
-            try { appendChatLine('', '「' + localPlayerName + '」は、通信が切れている間に別の人が使い始めました。別の名前にしてください', 'system'); } catch (e) {}
+            try { appendChatLine('', '「' + localPlayerName + '」は、' + (acc.regName === nameKeyOf(localPlayerName) ? '登録された名前です。本人ならログインするか、別の名前にしてください' : '別の接続で使われています。別の名前にしてください'), 'system'); } catch (e) {}
             nameClaimInitial().catch(() => {}).then(() => {
                 nameRetakePending = false;
                 if (typeof publishPresenceMeta === 'function') publishPresenceMeta();
             });
         };
         ask();
+        return r;
     });
-}, NAME_HEARTBEAT_MS);
+}
 
 // 'ok' / 'empty' / 'taken'
 function changeLocalPlayerName(newName) {
@@ -52106,21 +52139,29 @@ function sendChatMessage() {
             upd['rl/chat/' + fbAuthUid] = firebase.database.ServerValue.TIMESTAMP;
             return fbDatabase().ref().update(upd);
         };
-        const giveUp = () => {
-            appendChatLine('', '送信できませんでした(連投の制限か、接続が切れています)', 'system');
+        const here = () => chatRef && chatRoomIdNow === roomId, wait = (ms) => new Promise((res) => setTimeout(res, ms));
+        const giveUp = (why) => {
+            appendChatLine('', '送信できませんでした(' + why + ')', 'system');
             if (!chatInputEl.value) chatInputEl.value = text;
             chatLastText = '';
-            // 在室情報か名前の登録が消えていると送れないので、書き直しておく
-            if (presenceKeep) presenceReassert(presenceKeep);
-            else if (fbAuthUid && localPlayerName) nameClaim(localPlayerName);
         };
-        // 入った直後などに1回目だけ弾かれることがあるので、少し待って1回だけ送り直す
-        write().catch(() => {
-            setTimeout(() => {
-                if (!chatRef || chatRoomIdNow !== roomId) { giveUp(); return; }
-                write().catch(giveUp);
-            }, 1400);
-        });
+        // 断られる理由はほとんどが「名前の登録」か「在室情報」が消えていること。両方を直してから、2回まで送り直す
+        const repair = (n) => {
+            const t0 = Date.now();
+            publishPresenceMeta();
+            return nameKeep().then((r) => {
+                if (r === 'taken') return giveUp(acc.aid ? 'あなたの名前が前の接続で使われたままです。最大3分で直ります' : '名前「' + localPlayerName + '」が別の接続で使われています');
+                return wait(Math.max(0, 1400 - (Date.now() - t0))).then(() => {
+                    if (!here()) return giveUp('部屋を移動しました');
+                    msg.n = String(localPlayerName || '名無し').slice(0, PLAYER_NAME_MAX_LENGTH); msg.k = nameKeyOf(msg.n); msg.u = fbAuthUid;
+                    return write().catch(() => (n < 2 ? repair(n + 1) : fbDatabase().ref('bans/' + fbAuthUid).once('value').then((b) => +b.val() || 0, () => 0).then((b) => {
+                        const left = Math.ceil((b - Date.now() - nameServerOffset) / 1000);
+                        giveUp(left > 0 ? 'キックされているため、あと' + left + '秒は送れません' : r === 'ok' ? 'サーバーに断られました。少し待ってからもう一度' : '名前の確認ができませんでした。少し待ってからもう一度');
+                    })));
+                });
+            });
+        };
+        write().catch(() => repair(1));
     }
     setTimeout(() => { try { node.remove().catch(() => {}); } catch (e) {} }, CHAT_MESSAGE_TTL_MS);
 }
