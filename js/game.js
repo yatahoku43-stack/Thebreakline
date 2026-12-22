@@ -6661,6 +6661,7 @@ function applySceneAtmosphere(inLobby) {
             scene.fog.color.setHex(STATION_SKY_COLOR);
             scene.fog.near = STATION_FOG_NEAR; scene.fog.far = STATION_FOG_FAR;
         }
+        if (typeof activeDuelMap !== 'undefined') mapSkyFog(mapSkyKey());
     }
 }
 
@@ -13248,10 +13249,10 @@ function renderLobbyTv(delta) {
     applySceneAtmosphere(false);
 
     const sunShadow = sun.castShadow, lightWas = mapLightingNow;
-    sun.castShadow = false; applyMapLighting(map === 'station' || 'map');
+    sun.castShadow = false; applyMapLighting(map); mapSkyFog(map);
     renderer.setRenderTarget(lobbyTv.rt);
     renderer.render(scene, lobbyTv.cam);
-    renderer.setRenderTarget(null); applyMapLighting(lightWas === 'dusk' || (lightWas === 'map' && 'map'));
+    renderer.setRenderTarget(null); applyMapLighting(lightWas);
     sun.castShadow = sunShadow;
     scene.background.setHex(bg); scene.fog.color.setHex(fogC); scene.fog.near = fogN; scene.fog.far = fogF;
     for (let i = restore.length - 1; i >= 0; i--) restore[i][0].visible = restore[i][1];
@@ -19325,13 +19326,25 @@ function isDockActive() {
 
 let dockSunAt = null, mapLightingNow = 'day';
 const DAY_LIGHTING = { hemiSky: 0xb9d8ea, hemiGround: 0x464b52, hemiI: 0.9, sunC: 0xffffff, sunI: 0.95 };
-// マップの光(ロビーの焼き込みの光に合わせる): 影の側も明るく、影は薄いラベンダー。日なたは白飛びしない強さ
-const MAP_LIGHTING = { hemiSky: 0xf3f0ff, hemiGround: 0xa09dbb, hemiI: 0.82, sunC: 0xfffaf0, sunI: 0.60 };
-const MAP_DUSK_LIGHTING = { hemiSky: 0xffd9cf, hemiGround: 0x8d6f98, hemiI: 0.88, sunC: 0xffb98c, sunI: 0.80 };
-function applyMapLighting(dusk) {   // true=夕方(ステーション) 'map'=ほかのマップ false=ロビー
+// マップごとの空・霧・光。top/mid/hor=空の上から地平線、lit/shd=雲の明るい所と影、cov=雲の量(0で標準)、rot=雲の向き、L=[空の光, 地面の光, 強さ, 日なたの色, 強さ]
+// 影の側も明るく、日なたは白飛びしない強さにそろえる(敵の見えやすさを変えない)
+const MAP_SKY = {
+    classic:      { hor: 0xcdecff, rot: 1.1, L: [0xf3f0ff, 0xa09dbb, 0.82, 0xfffaf0, 0.60] },   // ロビーの窓の外と同じ空
+    range:        { hor: 0xcdecff, rot: 1.1, L: [0xf3f0ff, 0xa09dbb, 0.82, 0xfffaf0, 0.60] },
+    forest:       { top: 0x3fa9dc, mid: 0x9fdcea, hor: 0xfff2c6, lit: 0xfffdf4, shd: 0xffe6b4, cov: -0.12, rot: 2.6, L: [0xfff7e6, 0x9aa88c, 0.82, 0xffefc4, 0.64] },   // 朝の光
+    construction: { top: 0x0f56cf, mid: 0x3f93f0, hor: 0xc2e4ff, lit: 0xffffff, shd: 0xd4e8ff, cov: -0.34, rot: 4.0, L: [0xeef4ff, 0x9aa3c0, 0.80, 0xfffdf6, 0.62] },   // 高い所の快晴
+    dock:         { top: 0x7d9fc2, mid: 0xa9c1d8, hor: 0xe6edf4, lit: 0xf6f8fb, shd: 0xbccbdc, cov: 0.30, rot: 0.2, L: [0xeff3fa, 0xa0a6b8, 0.90, 0xfff8ee, 0.46] },   // 朝もやの港
+    station:      { top: 0x7a60c4, mid: 0xb878ac, hor: 0xffb29a, lit: 0xffdcba, shd: 0xffc4ba, cov: 0, rot: 1.1, L: [0xffd9cf, 0x8d6f98, 0.88, 0xffb98c, 0.80] },   // 夕焼け
+    ground:       { top: 0x4a55d2, mid: 0x9a7fe6, hor: 0xffc8ea, lit: 0xfff0fa, shd: 0xd9b2f4, cov: 0.02, rot: 5.1, L: [0xf8eeff, 0xa595c4, 0.84, 0xfff2f6, 0.56] },   // 青紫から桃色
+    bridge:       { top: 0x2f86df, mid: 0x86bfe6, hor: 0xffd79a, lit: 0xfff4de, shd: 0xffc48e, cov: 0.04, rot: 3.3, L: [0xfff4e8, 0xa39bb4, 0.82, 0xffe6b8, 0.62] }   // 金色の朝焼け
+};
+function mapSkyKey() { return gameMode === 'lobby' ? 'day' : gameMode === 'arena' ? 'range' : MAP_SKY[activeDuelMap] ? activeDuelMap : 'classic'; }
+function mapSkyFog(key) { const q = LOBBY_HANGAR && MAP_SKY[key]; if (q) { scene.background.setHex(q.hor); scene.fog.color.setHex(q.hor); } }
+function applyMapLighting(dusk) {   // マップの名前。true=ステーション false/'day'=ロビー
+    if (dusk === 'day') dusk = false;
     if (LOBBY_HANGAR && dusk) {
-        const L = dusk === 'map' ? MAP_LIGHTING : MAP_DUSK_LIGHTING;
-        hemi.color.setHex(L.hemiSky); hemi.groundColor.setHex(L.hemiGround); hemi.intensity = L.hemiI; sun.color.setHex(L.sunC); sun.intensity = L.sunI;
+        const L = MAP_SKY[dusk === true ? 'station' : dusk].L;
+        hemi.color.setHex(L[0]); hemi.groundColor.setHex(L[1]); hemi.intensity = L[2]; sun.color.setHex(L[3]); sun.intensity = L[4];
     } else if (dusk === true) {
         hemi.color.setHex(0xffc4a2); hemi.groundColor.setHex(0x5a3a46); hemi.intensity = 0.82;
         sun.color.setHex(0xffb07c); sun.intensity = 1.1;
@@ -19339,12 +19352,12 @@ function applyMapLighting(dusk) {   // true=夕方(ステーション) 'map'=ほ
         hemi.color.setHex(DAY_LIGHTING.hemiSky); hemi.groundColor.setHex(DAY_LIGHTING.hemiGround); hemi.intensity = DAY_LIGHTING.hemiI;
         sun.color.setHex(DAY_LIGHTING.sunC); sun.intensity = DAY_LIGHTING.sunI;
     }
-    mapLightingNow = dusk === 'map' ? 'map' : dusk ? 'dusk' : 'day';
+    mapLightingNow = dusk === true ? 'station' : dusk || 'day';
 }
 function updateDockSun() {
     const station = isStationActive();
-    const want = station ? 'dusk' : gameMode === 'lobby' ? 'day' : 'map';
-    if (want !== mapLightingNow) applyMapLighting(station || (want === 'map' && 'map'));
+    const want = mapSkyKey();
+    if (want !== mapLightingNow) applyMapLighting(want);
     const on = isDockActive() || station || isGroundMapActive() || isBridgeActive() || (gameMode === 'arena' && activeArenaMap === 'range');
     const key = on ? (station ? 's' : 'd') + (Math.round(player.position.x / 8) * 8) + ',' + (Math.round(player.position.z / 8) * 8) : null;
     if (key === dockSunAt) return;
@@ -46790,7 +46803,7 @@ function getDuelMapThumbnail(map) {
             scene.fog.near = STATION_FOG_NEAR; scene.fog.far = STATION_FOG_FAR;
             scene.fog.color.setHex(STATION_SKY_COLOR); scene.background.setHex(STATION_SKY_COLOR);
             applyMapLighting(true);
-        } else applyMapLighting('map');
+        } else applyMapLighting(map);
         if (map === 'bridge') {
             scene.fog.near = BRIDGE_FOG_NEAR; scene.fog.far = BRIDGE_FOG_FAR;
             scene.fog.color.setHex(BRIDGE_SKY_COLOR); scene.background.setHex(BRIDGE_SKY_COLOR);
@@ -46800,6 +46813,7 @@ function getDuelMapThumbnail(map) {
             scene.fog.color.setHex(RANGE_SKY_COLOR); scene.background.setHex(RANGE_SKY_COLOR);
         }
 
+        mapSkyFog(map);
         const px = new Uint8Array(W * H * 4);
         let blank = true;
         for (let attempt = 0; attempt < 3 && blank; attempt++) {
@@ -46811,7 +46825,7 @@ function getDuelMapThumbnail(map) {
         }
         scene.fog.near = fogNear; scene.fog.far = fogFar;
         scene.fog.color.setHex(fogColor); scene.background.setHex(bgColor);
-        applyMapLighting(lightNow === 'dusk' || (lightNow === 'map' && 'map'));
+        applyMapLighting(lightNow);
         renderer.setRenderTarget(null);
         duelThumbBlank = blank;
         for (let i = restore.length - 1; i >= 0; i--) restore[i][0].visible = restore[i][1];
@@ -56865,7 +56879,7 @@ if (NEW_LOBBY && !LOBBY_HANGAR) { try { lobbyBuildNewNpcs(); } catch (e) { conso
 mergeStaticMeshes(lobbyGroup, { cell: 60, splitOf: hgrRoomOf, label: 'ロビー', bakeColors: true, splitMulti: true, quantize: true });
 
 // ---- マップの絵をロビーに合わせる ----
-const MAP_STYLE = [[duelArenaGroup, 0], [duelForestGroup, null, 0, 0.4], [duelConstructionGroup, 0], [duelDockGroup, 0, 0, 0.5], [duelStationGroup, null, 1, 0.5], [duelGroundMapGroup, 0], [duelBridgeGroup, 0], [arenaGroup, 0]];   // [まとまり, 床の高さ(平らな所だけ), 夕方, 色を寄せる強さ]
+const MAP_STYLE = [[duelArenaGroup, 0, 'classic'], [duelForestGroup, null, 'forest', 0.4], [duelConstructionGroup, 0, 'construction'], [duelDockGroup, 0, 'dock', 0.5], [duelStationGroup, null, 'station', 0.5], [duelGroundMapGroup, 0, 'ground'], [duelBridgeGroup, 0, 'bridge'], [arenaGroup, 0, 'range']];   // [まとまり, 床の高さ(平らな所だけ), 空, 色を寄せる強さ]
 // 灰色と黒を、ロビーの色(紺→青い鉄骨→ラベンダーの灰→白)へ寄せる。はっきり色の付いた物は変えない
 const MAP_RAMP = [[0, 0x1b2540], [0.22, 0x3b5486], [0.42, 0x6681ae], [0.62, 0xa3a7bb], [0.82, 0xcfcdd9], [1, 0xe6e4ec]].map((q) => [q[0], new THREE.Color(q[1])]);
 function mapStyleColor(c, amt) {
@@ -56903,31 +56917,39 @@ gl_FragColor.rgb = c; }
         m.onBeforeCompile = f; if (base === 0 && !m.isMeshLambertMaterial) m.defines = Object.assign({}, m.defines, { BL_FOOT: '' }); m.needsUpdate = true;
     } });
 }
-// 空: ロビーの窓の外と同じ、鮮やかなシアンに厚い雲。夕方は同じ雲を桃色とだいだいに塗り替える。カメラに付いて動く
-const mapSkyMats = [null, null];
-function mapSkyMat(dusk) {
-    if (mapSkyMats[dusk]) return mapSkyMats[dusk];
-    let tex = hgr.skyTex;
-    if (dusk) {
-        const src = hgr.skyTex.image, W = 512, H = 256, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'); x.drawImage(src, 0, 0, W, H); const im = x.getImageData(0, 0, W, H), D = im.data;
-        for (let j = 0; j < H; j++) { const el = 1 - j / (H * 0.5), e = Math.max(0, el), hz = Math.exp(-e / 0.3);
-            for (let i = 0; i < W; i++) { const k = (j * W + i) * 4, r0 = 110 * Math.exp(-e / 0.16), q = el < -0.12 ? 0 : Math.min(1, Math.max(0, (D[k] - r0) / (228 - r0)));
-                const r = 122 + 133 * hz, g = 96 + 82 * hz, b = 196 - 42 * hz; D[k] = r + (255 - r) * q; D[k + 1] = g + (196 + 24 * hz - g) * q; D[k + 2] = b + (186 - b) * q; } }
-        x.putImageData(im, 0, 0); tex = new THREE.CanvasTexture(cv);
+// 空: 雲の形はロビーの空から取り出して、マップごとの色・量・向きで塗り直す。カメラに付いて動く。塗るのは、そのマップを最初に映す時
+function mapSkyPaint(q, cv) {
+    const src = hgr.skyTex.image, W = cv.width, H = cv.height, x = cv.getContext('2d'); x.drawImage(src, 0, 0, W, H);
+    const im = x.getImageData(0, 0, W, H), D = im.data, rgb = (h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255], T = rgb(q.top), M = rgb(q.mid), O = rgb(q.hor), A = rgb(q.lit), S = rgb(q.shd);
+    for (let j = 0; j < H; j++) {
+        const el = 1 - j / (H * 0.5), e = Math.max(0, el), r0 = 110 * Math.exp(-e / 0.16), a = Math.min(1, e / 0.22), b = Math.min(1, Math.max(0, (e - 0.22) / 0.6)), sa = a * a * (3 - 2 * a);
+        const B = [0, 1, 2].map((k) => (O[k] * (1 - sa) + M[k] * sa) * (1 - b) + T[k] * b), low = q.cov < 0 ? Math.min(1, e / 0.12) : 1;
+        for (let i = 0; i < W; i++) {
+            const k = (j * W + i) * 4; if (el < -0.02) { D[k] = O[0]; D[k + 1] = O[1]; D[k + 2] = O[2]; continue; }
+            let c = Math.min(1, Math.max(0, (D[k] - r0) / (232 - r0))); const s = Math.min(1, Math.max(0, (D[k] - 205) / 38));   // c=雲の濃さ s=雲の中の明るさ
+            c = q.cov < 0 ? Math.max(0, c + q.cov) / (1 + q.cov) * (0.35 + 0.65 * low) : c + (1 - c) * q.cov * (0.4 + 0.6 * s); c *= Math.min(1, e / 0.03 + 0.25);
+            for (let n = 0; n < 3; n++) D[k + n] = B[n] * (1 - c) + (S[n] + (A[n] - S[n]) * s) * c;
+        }
     }
-    const m = mapSkyMats[dusk] = new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false });
+    x.putImageData(im, 0, 0);
+}
+function mapSkyMat(key) {
+    const q = MAP_SKY[key]; let tex = hgr.skyTex;
+    if (q.top !== undefined) { const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; tex = new THREE.CanvasTexture(cv); tex.userData = { paint: () => { mapSkyPaint(q, cv); tex.needsUpdate = true; } }; }
+    const m = new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false });
     // 不透明な物を全部描いた後に、残った所だけ塗る。奥行きは一番奥に固定(遠くの山より手前に来ない)
     m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z = gl_Position.w * 0.999999;'); };
     return m;
 }
-function mapStyleSky(root, dusk) {
+function mapStyleSky(root, key) {
     if (!hgr.skyTex) return;
     const old = []; root.traverse((o) => { if (o.isMesh && o.material && o.material.side === THREE.BackSide && o.material.vertexColors && o.material.fog === false) old.push(o); }); for (const o of old) { o.parent.remove(o); o.geometry.dispose(); }
-    const m = new THREE.Mesh(new THREE.SphereGeometry(330, 40, 24), mapSkyMat(dusk ? 1 : 0)); m.renderOrder = 2; m.frustumCulled = false; m.raycast = () => {}; m.userData.noMerge = true; m.userData.mapSky = true;
-    m.matrixAutoUpdate = false; m.onBeforeRender = (rd, sc, cam) => { m.matrixWorld.makeRotationY(1.1).setPosition(cam.matrixWorld.elements[12], cam.matrixWorld.elements[13], cam.matrixWorld.elements[14]); };
+    if (key === 'bridge') for (const o of bridgeDecorGroup.children.filter((o) => o.isSprite && o.scale.x >= 90)) bridgeDecorGroup.remove(o);   // 前の白い丸雲は、朝焼けの空と合わないので外す
+    const m = new THREE.Mesh(new THREE.SphereGeometry(330, 40, 24), mapSkyMat(key)), rot = MAP_SKY[key].rot; m.renderOrder = 2; m.frustumCulled = false; m.raycast = () => {}; m.userData.noMerge = true; m.userData.mapSky = true;
+    m.matrixAutoUpdate = false; m.onBeforeRender = (rd, sc, cam) => { const u = m.material.map.userData; if (u && u.paint) { const f = u.paint; u.paint = null; f(); } m.matrixWorld.makeRotationY(rot).setPosition(cam.matrixWorld.elements[12], cam.matrixWorld.elements[13], cam.matrixWorld.elements[14]); };
     root.add(m);
 }
-if (LOBBY_HANGAR) for (const [g, , dusk, amt] of MAP_STYLE) { mapStyleRecolor(g, amt || 0.8); mapStyleSky(g, dusk); }
+if (LOBBY_HANGAR) for (const [g, , key, amt] of MAP_STYLE) { mapStyleRecolor(g, amt || 0.8); mapStyleSky(g, key); }
 
 mergeStaticMeshes(duelForestGroup, { cell: 14, label: 'フォレスト', bakeColors: true, targetOf: (o) => (o.parent === forestDecorGroup ? forestDecorGroup : duelForestGroup) });
 
