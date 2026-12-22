@@ -6603,7 +6603,7 @@ function createShotgunShellMesh(redMat, brassMat) {
 
 const scene = new THREE.Scene();
 
-const SKY_COLOR = 0x87ceeb;
+const SKY_COLOR = 0xcdecff;   // 空の地平線の色(ロビーの窓の外と同じ)
 
 const LOBBY_FOG_COLOR = 0x05070b;
 const OUTDOOR_FOG_NEAR = 18, OUTDOOR_FOG_FAR = 65;
@@ -6612,11 +6612,11 @@ const DOCK_FOG_NEAR = 70, DOCK_FOG_FAR = 320;
 
 const STATION_FOG_NEAR = 28, STATION_FOG_FAR = 175, STATION_SKY_COLOR = 0xe9a27e;
 
-const RANGE_SKY_COLOR = 0xbfe1f8, RANGE_FOG_NEAR = 110, RANGE_FOG_FAR = 460;
+const RANGE_SKY_COLOR = 0xcdecff, RANGE_FOG_NEAR = 110, RANGE_FOG_FAR = 460;
 
 const GROUND_FOG_NEAR = 45, GROUND_FOG_FAR = 190;
 
-const BRIDGE_FOG_NEAR = 70, BRIDGE_FOG_FAR = 470, BRIDGE_SKY_COLOR = 0xc3d9ea;
+const BRIDGE_FOG_NEAR = 70, BRIDGE_FOG_FAR = 470, BRIDGE_SKY_COLOR = 0xcdecff;
 const STATION_SUN_OFFSET = { x: -40, y: 19, z: 27 };
 const LOBBY_FOG_NEAR = 30, LOBBY_FOG_FAR = 95;
 scene.background = new THREE.Color(SKY_COLOR);
@@ -13247,11 +13247,11 @@ function renderLobbyTv(delta) {
     const bg = scene.background.getHex(), fogC = scene.fog.color.getHex(), fogN = scene.fog.near, fogF = scene.fog.far;
     applySceneAtmosphere(false);
 
-    const sunShadow = sun.castShadow;
-    sun.castShadow = false;
+    const sunShadow = sun.castShadow, lightWas = mapLightingNow;
+    sun.castShadow = false; applyMapLighting(map === 'station' || 'map');
     renderer.setRenderTarget(lobbyTv.rt);
     renderer.render(scene, lobbyTv.cam);
-    renderer.setRenderTarget(null);
+    renderer.setRenderTarget(null); applyMapLighting(lightWas === 'dusk' || (lightWas === 'map' && 'map'));
     sun.castShadow = sunShadow;
     scene.background.setHex(bg); scene.fog.color.setHex(fogC); scene.fog.near = fogN; scene.fog.far = fogF;
     for (let i = restore.length - 1; i >= 0; i--) restore[i][0].visible = restore[i][1];
@@ -14043,8 +14043,119 @@ function hgrBuildCity() {
         D[i] = r0 + (cr - r0) * q; D[i + 1] = g0 + (cg - g0) * q; D[i + 2] = 255;
     }
     cx.putImageData(im, 0, 0);
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(330, 40, 24), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sv), side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false }));
-    sky.rotation.y = 1.1; sky.renderOrder = -10; sky.userData.noMerge = true; sky.raycast = () => {}; lobbyGroup.add(sky);
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(330, 40, 24), new THREE.MeshBasicMaterial({ map: (hgr.skyTex = new THREE.CanvasTexture(sv)), side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false }));
+    sky.rotation.y = 1.1; sky.renderOrder = 2; sky.userData.noMerge = true; sky.raycast = () => {}; lobbyGroup.add(sky);
+}
+
+// ---- 描かなくていい物を飛ばす(絵は変わらない) ----
+// 広間と通路から見る時、休憩所と武器庫は、入口の枠越しに見える分だけ描く。人は、視界の外なら体ごと飛ばす。
+// 部屋の中から外を見る時は、窓があるので部屋単位では飛ばさない(飛ばすと窓の外の街が消える)
+// 画面・監視カメラ・ポッドの背中の画面のどれを描く時も同じように働くよう、描く直前に隠して、描いた直後に戻す
+const HGR_ROOMS = [
+    { box: [-27, -0.5, -1.6, -11.74, 6, 21.6], port: [-11.6, -0.1, 3.3, -11.6, 2.7, 5.7] },
+    { box: [15.38, -0.5, -4.6, 30.6, 5.3, 14.6], port: [15.2, -0.1, 1.3, 15.2, 4.3, 7.9] }
+];
+function hgrRoomOfBox(b) { for (let i = 0; i < HGR_ROOMS.length; i++) { const q = HGR_ROOMS[i].box; if (b.min.x >= q[0] && b.max.x <= q[3] && b.min.y >= q[1] && b.max.y <= q[4] && b.min.z >= q[2] && b.max.z <= q[5]) return i; } return -1; }
+function hgrRoomOf(o) { if (!LOBBY_HANGAR) return ''; const i = hgrRoomOfBox(_hcB.setFromObject(o)); return i < 0 ? '' : 'r' + i; }
+const _hcB = new THREE.Box3(), _hcF = new THREE.Frustum(), _hcM = new THREE.Matrix4(), _hcP = new THREE.Vector3(), _hcA = new THREE.Vector3(), _hcC = new THREE.Vector3(), _hcN = new THREE.Vector3(), _hcS = new THREE.Sphere();
+const hgrCull = { list: null, kids: 0, off: [], runs: [], planes: [] };
+for (let i = 0; i < 8; i++) hgrCull.planes.push(new THREE.Plane());
+function hgrCullBox(o) {   // まとめ描き(InstancedMesh)は、並べた1つ1つまで入れる
+    const b = new THREE.Box3(), g = new THREE.Box3(); o.updateWorldMatrix(true, true);
+    o.traverse((q) => {
+        if (!q.geometry) return; if (!q.geometry.boundingBox) q.geometry.computeBoundingBox();
+        for (let i = 0, n = q.isInstancedMesh ? q.count : 1; i < n; i++) { g.copy(q.geometry.boundingBox); if (q.isInstancedMesh) { q.getMatrixAt(i, _hcM); g.applyMatrix4(_hcM); } b.union(g.applyMatrix4(q.matrixWorld)); }
+    });
+    return b;
+}
+function hgrCullScan() {   // ロビー直下の部品を部屋に振り分ける。灯りを含む物は、消すと明るさが変わるので触らない
+    const L = []; hgrCull.kids = lobbyGroup.children.length;
+    for (const o of lobbyGroup.children) {
+        let bad = false; o.traverse((q) => { if (q.isLight) bad = true; }); if (bad) continue;
+        const b = o.userData.cullBox || hgrCullBox(o); if (b.isEmpty()) continue;
+        const room = o.userData.cullRoom !== undefined ? o.userData.cullRoom : hgrRoomOfBox(b);
+        if (room < 0 && !o.userData.cullBox) continue;
+        L.push({ o, room, own: !!o.userData.cullBox, b: b.clone().expandByScalar(o.userData.cullBox ? 0.1 : o.userData.mergedStatic ? 0.05 : 1.0) });
+    }
+    hgrCull.list = L;
+}
+// 目と入口の枠4辺でできる四角すいの面を planes の at 番目から4枚書く。枠に近すぎる時は false(飛ばさない)
+function hgrPortPlanes(p, eye, at) {
+    if (Math.abs(eye.x - p[0]) < 0.7) return false;
+    const c = [[p[0], p[1], p[2]], [p[0], p[1], p[5]], [p[0], p[4], p[5]], [p[0], p[4], p[2]]];
+    const mx = (p[0] + p[3]) / 2, my = (p[1] + p[4]) / 2, mz = (p[2] + p[5]) / 2;
+    for (let i = 0; i < 4; i++) {
+        const a = c[i], b = c[(i + 1) % 4]; _hcA.set(a[0], a[1], a[2]).sub(eye); _hcC.set(b[0], b[1], b[2]).sub(eye); _hcN.crossVectors(_hcA, _hcC).normalize();
+        const pl = hgrCull.planes[at + i].setFromNormalAndCoplanarPoint(_hcN, eye); if (pl.distanceToPoint(_hcA.set(mx, my, mz)) < 0) pl.negate();
+    }
+    return true;
+}
+function hgrInPlanes(b, at) {
+    for (let i = at; i < at + 4; i++) { const pl = hgrCull.planes[i], n = pl.normal; if (n.x * (n.x > 0 ? b.max.x : b.min.x) + n.y * (n.y > 0 ? b.max.y : b.min.y) + n.z * (n.z > 0 ? b.max.z : b.min.z) + pl.constant < 0) return false; }
+    return true;
+}
+const _hcVis = [];   // 部屋ごとの 0=見えない 1=枠越し 2=全部。枠は [面の始まり, …]
+// 大きな塊を、並び順のまま短い区間に区切っておく。描く直前に、視界の外の区間を飛ばした範囲(groups)を作る。
+// 並びを変えないので、ぴったり重なった面のどちらが上に見えるかも変わらない(場所ごとに分け直すと、ここが変わってちらつきの出方が変わる)
+const HGR_RUN = 48, HGR_RUN_MAX = 14;   // 1区間の三角形の数、1つの塊で描く回数の上限
+function hgrRuns(m) {
+    const g = m.geometry, I = g.index.array, P = g.attributes.position.array, n = I.length, k = Math.ceil(n / 3 / HGR_RUN), B = new Float32Array(k * 6);
+    for (let r = 0; r < k; r++) {
+        let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
+        for (let i = r * HGR_RUN * 3, e = Math.min(n, i + HGR_RUN * 3); i < e; i++) { const v = I[i] * 3, x = P[v], y = P[v + 1], z = P[v + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+        B.set([x0 - 0.01, y0 - 0.01, z0 - 0.01, x1 + 0.01, y1 + 0.01, z1 + 0.01], r * 6);
+    }
+    m.material = [m.material]; g.clearGroups(); g.addGroup(0, n, 0); hgrCull.runs.push({ m, B, k, n, vis: new Uint8Array(k), arm: Uint8Array.from({ length: k }, (_, r) => +(B[r * 6] > 15.3 && B[r * 6 + 1] > -0.5 && B[r * 6 + 2] > -4.6 && B[r * 6 + 4] < 5.3 && B[r * 6 + 5] < 14.7)) });   // arm: 丸ごと武器庫の中にある区間
+}
+function hgrRunsPick(q, arm) {   // arm: 武器庫が 0=見えない 1=枠越し 2=全部
+    const pl = _hcF.planes, B = q.B, V = q.vis, G = q.m.geometry.groups; let c = 0;
+    for (let r = 0, o = 0; r < q.k; r++, o += 6) {
+        let ok = 1; for (let i = 0; i < 6; i++) { const p = pl[i], a = p.normal; if (a.x * B[a.x > 0 ? o + 3 : o] + a.y * B[a.y > 0 ? o + 4 : o + 1] + a.z * B[a.z > 0 ? o + 5 : o + 2] + p.constant < 0) { ok = 0; break; } }
+        if (ok && arm < 2 && q.arm[r]) { if (arm === 0) ok = 0; else { _hcB.min.set(B[o], B[o + 1], B[o + 2]); _hcB.max.set(B[o + 3], B[o + 4], B[o + 5]); if (!hgrInPlanes(_hcB, 4)) ok = 0; } }
+        V[r] = ok;
+    }
+    // 区間の切れ目が多すぎる時は、短いすき間から順に埋める(描く回数を増やさない)
+    for (let gap = 1; ; gap *= 2) {
+        c = 0; let last = -1; for (let r = 0; r < q.k; r++) if (V[r]) { if (last < 0 || r - last > 1) { if (last >= 0 && r - last - 1 <= gap) for (let i = last + 1; i < r; i++) V[i] = 1; else c++; } last = r; }
+        if (c <= HGR_RUN_MAX) break;
+    }
+    let w = 0; for (let r = 0; r < q.k; r++) { if (!V[r]) continue; let e = r; while (e + 1 < q.k && V[e + 1]) e++; const s = r * HGR_RUN * 3, z = G[w] || (G[w] = { start: 0, count: 0, materialIndex: 0 }); z.start = s; z.count = Math.min(q.n, (e + 1) * HGR_RUN * 3) - s; w++; r = e; }
+    G.length = w;
+}
+function hgrRunsAll() { for (const q of hgrCull.runs) { const G = q.m.geometry.groups; G.length = 1; G[0] = { start: 0, count: q.n, materialIndex: 0 }; } }
+function hgrCullRestore() { hgrRunsAll(); const a = hgrCull.off; for (let i = 0; i < a.length; i++) a[i].visible = true; a.length = 0; }
+function hgrCullHide(o) { if (o.visible) { o.visible = false; hgrCull.off.push(o); } }
+function hgrPortSeen(p) { _hcB.min.set(p[0] - 0.05, p[1], p[2] - 0.05); _hcB.max.set(p[3] + 0.05, p[4], p[5] + 0.05); return _hcF.intersectsBox(_hcB); }
+if (LOBBY_HANGAR) {
+    scene.onBeforeRender = (rd, sc, cam) => {
+        hgrCullRestore();
+        if (gameMode !== 'lobby' || !lobbyGroup.visible || !cam || !cam.isPerspectiveCamera || rd.shadowMap.autoUpdate || rd.shadowMap.needsUpdate || window.__noCull) return;
+        if (!hgrCull.list || hgrCull.kids !== lobbyGroup.children.length) hgrCullScan();
+        const eye = _hcP.setFromMatrixPosition(cam.matrixWorld); _hcF.setFromProjectionMatrix(_hcM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+        // 目が広間か通路の中にある時だけ、部屋で飛ばす(屋上・2階・部屋の中・壁の外では飛ばさない)
+        const inHall = eye.y > -1.3 && eye.y < 13.4 && ((eye.x > -11.55 && eye.x < 15 && eye.z > -11.9 && eye.z < 22.4) || (Math.abs(eye.x) < 9.9 && eye.z >= 22.4 && eye.z < 94));
+        if (inHall) for (let i = 0; i < 2; i++) { const p = HGR_ROOMS[i].port; _hcVis[i] = !hgrPortSeen(p) ? 0 : hgrPortPlanes(p, eye, i * 4) ? 1 : 2; }
+        for (const q of hgrCull.runs) if (q.m.visible) hgrRunsPick(q, inHall ? _hcVis[1] : 2);
+        for (const e of hgrCull.list) {
+            if (!e.o.visible) continue;
+            if (e.own && !_hcF.intersectsBox(e.b)) { hgrCullHide(e.o); continue; }
+            if (!inHall || e.room < 0) continue;
+            const v = _hcVis[e.room]; if (v === 0 || (v === 1 && !hgrInPlanes(e.b, e.room * 4))) hgrCullHide(e.o);
+        }
+        // 人(ほかのプレイヤー・開発者・置物): 頭上の名前や吹き出しまで入る大きめの球で見る
+        const man = (o) => {
+            if (!o || !o.visible || o.parent !== scene || o === player) return; const w = o.position; _hcS.center.set(w.x, w.y + 1.4, w.z); _hcS.radius = 4;
+            if (!_hcF.intersectsSphere(_hcS)) { hgrCullHide(o); return; }
+            if (!inHall) return; _hcB.min.set(w.x - 1.6, w.y - 0.5, w.z - 1.6); _hcB.max.set(w.x + 1.6, w.y + 3.6, w.z + 1.6);
+            for (let i = 0; i < 2; i++) {
+                const q = HGR_ROOMS[i].box; if (!(w.x > q[0] && w.x < q[3] - (i ? 0 : 1) && w.y > -0.5 && w.y < 4.6 && w.z > q[2] && w.z < q[5]) || (i && w.x < q[0] + 1)) continue;
+                const v = _hcVis[i]; if (v === 0 || (v === 1 && !hgrInPlanes(_hcB, i * 4))) hgrCullHide(o);
+            }
+        };
+        for (const id in remotePlayers) man(remotePlayers[id].mesh);
+        for (const d of devStaff.list) man(d.mesh || d.m || d);
+    };
+    scene.onAfterRender = hgrCullRestore;
 }
 
 // ---- ポッド: 1区画に2基ずつ。左=1v1の列+FFA、右=チーム戦の列 ----
@@ -14220,10 +14331,9 @@ function lobbyBuildHangar() {
             for (let k = 0; k < 3; k++) { const v = hgr.idx[t + k]; let n = b.map.get(v); if (n === undefined) { n = b.p.length / 3; b.map.set(v, n); b.p.push(hgr.pos[v * 3], hgr.pos[v * 3 + 1], hgr.pos[v * 3 + 2]); b.c.push(hgr.col[v * 3], hgr.col[v * 3 + 1], hgr.col[v * 3 + 2]); } b.i.push(n); }
         }
         const mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }); elv.mats.push(mat);   // 消灯・警報で明るさを変える(窓の外の街は別)
-        bins.forEach((b, k) => { if (!b.i.length) return; const m = mk(b.p, b.c, b.i, k ? mat : mat.clone()); m.frustumCulled = true; if (k > 2) elv.hall.push(m); });   // z48より奥は、屋上にいる間は隠す
+        bins.forEach((b, k) => { if (!b.i.length) return; const m = mk(b.p, b.c, b.i, k ? mat : mat.clone()); m.frustumCulled = true; hgrRuns(m); if (k > 2) elv.hall.push(m); });   // z48より奥は、屋上にいる間は隠す
     }
-    const gl = mk(hgr.gp, hgr.gc, hgr.gi, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); gl.renderOrder = 3; gl.raycast = () => {};
-    elv.mats.push(gl.material); for (const m of sec.group.children) if (m.material && m.material.vertexColors) elv.mats.push(m.material);
+    const gl = mk(hgr.gp, hgr.gc, hgr.gi, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); gl.renderOrder = 3; gl.raycast = () => {}; hgrRuns(gl); elv.mats.push(gl.material[0]); for (const m of sec.group.children) if (m.material && m.material.vertexColors) elv.mats.push(m.material);
     hgr.tris = hgr.idx.length / 3 + hgr.gi.length / 3;
     hgrFloorPaint(); hgrBuildXmasLive();
     hgr.pos = hgr.col = hgr.idx = hgr.gp = hgr.gc = hgr.gi = null;
@@ -14354,9 +14464,14 @@ function hgrBuildXmasLive() {
     if (!NL_XMAS) return;
     const geo = new THREE.OctahedronGeometry(0.085), m4 = new THREE.Matrix4();
     hgrXm.bulbs.forEach((list, c) => {
-        const mat = new THREE.MeshBasicMaterial({ color: NL_XMAS_COLS[c], toneMapped: false }), im = new THREE.InstancedMesh(geo, mat, list.length);
-        list.forEach((p, i) => { m4.makeTranslation(p[0], p[1], p[2]); im.setMatrixAt(i, m4); });
-        im.frustumCulled = false; im.raycast = () => {}; lobbyGroup.add(im); nlXmas.mats.push(mat);
+        const mat = new THREE.MeshBasicMaterial({ color: NL_XMAS_COLS[c], toneMapped: false }), bins = {};
+        for (const p of list) { const q = p[0] > 15.35 && p[2] < 14.6 && p[1] < 5.3 ? 'a' : p[2] < 5 ? 'n' : p[2] < 26 ? 'm' : 's'; (bins[q] = bins[q] || []).push(p); }
+        for (const q in bins) {
+            const im = new THREE.InstancedMesh(geo, mat, bins[q].length);
+            bins[q].forEach((p, i) => { m4.makeTranslation(p[0], p[1], p[2]); im.setMatrixAt(i, m4); });
+            im.frustumCulled = false; im.raycast = () => {}; if (q === 'a') im.userData.cullRoom = 1; im.userData.cullBox = new THREE.Box3().setFromPoints(bins[q].map((p) => new THREE.Vector3(p[0], p[1], p[2]))).expandByScalar(0.2); lobbyGroup.add(im);
+        }
+        nlXmas.mats.push(mat);
     });
     const N = 420, pos = new Float32Array(N * 3); for (let i = 0; i < N; i++) { pos[i * 3] = -2.5 + (Math.random() - 0.5) * 34; pos[i * 3 + 1] = Math.random() * 14; pos[i * 3 + 2] = -13.2 - Math.random() * 20; }
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -19210,20 +19325,26 @@ function isDockActive() {
 
 let dockSunAt = null, mapLightingNow = 'day';
 const DAY_LIGHTING = { hemiSky: 0xb9d8ea, hemiGround: 0x464b52, hemiI: 0.9, sunC: 0xffffff, sunI: 0.95 };
-function applyMapLighting(dusk) {
-    if (dusk) {
+// マップの光(ロビーの焼き込みの光に合わせる): 影の側も明るく、影は薄いラベンダー。日なたは白飛びしない強さ
+const MAP_LIGHTING = { hemiSky: 0xf3f0ff, hemiGround: 0xa09dbb, hemiI: 0.82, sunC: 0xfffaf0, sunI: 0.60 };
+const MAP_DUSK_LIGHTING = { hemiSky: 0xffd9cf, hemiGround: 0x8d6f98, hemiI: 0.88, sunC: 0xffb98c, sunI: 0.80 };
+function applyMapLighting(dusk) {   // true=夕方(ステーション) 'map'=ほかのマップ false=ロビー
+    if (LOBBY_HANGAR && dusk) {
+        const L = dusk === 'map' ? MAP_LIGHTING : MAP_DUSK_LIGHTING;
+        hemi.color.setHex(L.hemiSky); hemi.groundColor.setHex(L.hemiGround); hemi.intensity = L.hemiI; sun.color.setHex(L.sunC); sun.intensity = L.sunI;
+    } else if (dusk === true) {
         hemi.color.setHex(0xffc4a2); hemi.groundColor.setHex(0x5a3a46); hemi.intensity = 0.82;
         sun.color.setHex(0xffb07c); sun.intensity = 1.1;
     } else {
         hemi.color.setHex(DAY_LIGHTING.hemiSky); hemi.groundColor.setHex(DAY_LIGHTING.hemiGround); hemi.intensity = DAY_LIGHTING.hemiI;
         sun.color.setHex(DAY_LIGHTING.sunC); sun.intensity = DAY_LIGHTING.sunI;
     }
-    mapLightingNow = dusk ? 'dusk' : 'day';
+    mapLightingNow = dusk === 'map' ? 'map' : dusk ? 'dusk' : 'day';
 }
 function updateDockSun() {
     const station = isStationActive();
-    const want = station ? 'dusk' : 'day';
-    if (want !== mapLightingNow) applyMapLighting(station);
+    const want = station ? 'dusk' : gameMode === 'lobby' ? 'day' : 'map';
+    if (want !== mapLightingNow) applyMapLighting(station || (want === 'map' && 'map'));
     const on = isDockActive() || station || isGroundMapActive() || isBridgeActive() || (gameMode === 'arena' && activeArenaMap === 'range');
     const key = on ? (station ? 's' : 'd') + (Math.round(player.position.x / 8) * 8) + ',' + (Math.round(player.position.z / 8) * 8) : null;
     if (key === dockSunAt) return;
@@ -46634,7 +46755,7 @@ function getDuelMapThumbnail(map) {
     try {
         const W = 480, H = 300;
         const rt = new THREE.WebGLRenderTarget(W, H);
-        const cam = new THREE.PerspectiveCamera(48, W / H, 0.5, 400);
+        const cam = new THREE.PerspectiveCamera(48, W / H, 8, 400);
         if (map === 'forest') { cam.position.set(-6, 26, 40); cam.lookAt(0, 0, 0); }
         else if (map === 'construction') { cam.position.set(-26, 42, 52); cam.lookAt(0, -2, 0); }
         else if (map === 'dock') { cam.position.set(-62, 62, 92); cam.lookAt(4, 0, 0); }
@@ -46653,6 +46774,7 @@ function getDuelMapThumbnail(map) {
         if (typeof arenaGroup !== 'undefined') setVis(arenaGroup, false);
         setVis(player, false);
         for (const id in remotePlayers) setVis(remotePlayers[id].mesh, false);
+        for (const d of devStaff.list) setVis(d.mesh, false);
 
         const fogNear = scene.fog.near, fogFar = scene.fog.far;
         if (map === 'construction') { scene.fog.near = CONSTRUCTION_FOG_NEAR; scene.fog.far = CONSTRUCTION_FOG_FAR; }
@@ -46668,7 +46790,7 @@ function getDuelMapThumbnail(map) {
             scene.fog.near = STATION_FOG_NEAR; scene.fog.far = STATION_FOG_FAR;
             scene.fog.color.setHex(STATION_SKY_COLOR); scene.background.setHex(STATION_SKY_COLOR);
             applyMapLighting(true);
-        }
+        } else applyMapLighting('map');
         if (map === 'bridge') {
             scene.fog.near = BRIDGE_FOG_NEAR; scene.fog.far = BRIDGE_FOG_FAR;
             scene.fog.color.setHex(BRIDGE_SKY_COLOR); scene.background.setHex(BRIDGE_SKY_COLOR);
@@ -46689,7 +46811,7 @@ function getDuelMapThumbnail(map) {
         }
         scene.fog.near = fogNear; scene.fog.far = fogFar;
         scene.fog.color.setHex(fogColor); scene.background.setHex(bgColor);
-        if (map === 'station') applyMapLighting(lightNow === 'dusk');
+        applyMapLighting(lightNow === 'dusk' || (lightNow === 'map' && 'map'));
         renderer.setRenderTarget(null);
         duelThumbBlank = blank;
         for (let i = restore.length - 1; i >= 0; i--) restore[i][0].visible = restore[i][1];
@@ -56676,8 +56798,14 @@ function mergeStaticMeshesImpl(root, opts) {
         buckets.get(key).items.push({ mesh: o, matrix: m });
     });
     let before = 0, after = 0;
-    for (const b of buckets.values()) {
-        if (b.items.length < 2) continue;
+    let groups = [...buckets.values()];
+    if (opts.splitOf) groups = [].concat(...groups.map((b) => {
+        if (b.items.length < 2) return [b];
+        const by = new Map(); for (const it of b.items) { const k = opts.splitOf(it.mesh); if (!by.has(k)) by.set(k, []); by.get(k).push(it); }
+        return [...by.values()].map((items) => Object.assign({}, b, { items, force: true }));
+    }));
+    for (const b of groups) {
+        if (b.items.length < 2 && !b.force) continue;
         const names = b.names;
         const out = {}; for (const n of names) out[n] = [];
         const index = [];
@@ -56734,7 +56862,72 @@ function mergeStaticMeshesImpl(root, opts) {
 }
 
 if (NEW_LOBBY && !LOBBY_HANGAR) { try { lobbyBuildNewNpcs(); } catch (e) { console.error('[新ロビー] 人の置物', e); } }
-mergeStaticMeshes(lobbyGroup, { cell: 60, label: 'ロビー', bakeColors: true, splitMulti: true, quantize: true });
+mergeStaticMeshes(lobbyGroup, { cell: 60, splitOf: hgrRoomOf, label: 'ロビー', bakeColors: true, splitMulti: true, quantize: true });
+
+// ---- マップの絵をロビーに合わせる ----
+const MAP_STYLE = [[duelArenaGroup, 0], [duelForestGroup, null, 0, 0.4], [duelConstructionGroup, 0], [duelDockGroup, 0, 0, 0.5], [duelStationGroup, null, 1, 0.5], [duelGroundMapGroup, 0], [duelBridgeGroup, 0], [arenaGroup, 0]];   // [まとまり, 床の高さ(平らな所だけ), 夕方, 色を寄せる強さ]
+// 灰色と黒を、ロビーの色(紺→青い鉄骨→ラベンダーの灰→白)へ寄せる。はっきり色の付いた物は変えない
+const MAP_RAMP = [[0, 0x1b2540], [0.22, 0x3b5486], [0.42, 0x6681ae], [0.62, 0xa3a7bb], [0.82, 0xcfcdd9], [1, 0xe6e4ec]].map((q) => [q[0], new THREE.Color(q[1])]);
+function mapStyleColor(c, amt) {
+    const hi = Math.max(c.r, c.g, c.b), lo = Math.min(c.r, c.g, c.b), sat = Math.max(hi - lo, c.r > c.b ? (hi - lo) / Math.max(hi, 0.05) * 0.6 : 0), L = (hi + lo) / 2;   // 暗い茶色(木の幹)は色付きとして扱う
+    const k = 1 - Math.min(1, Math.max(0, (sat - 0.10) / 0.12)); if (k <= 0) return false;
+    let i = 0; while (i < MAP_RAMP.length - 2 && L > MAP_RAMP[i + 1][0]) i++;
+    const a = MAP_RAMP[i], b = MAP_RAMP[i + 1]; c.lerp(new THREE.Color().copy(a[1]).lerp(b[1], Math.min(1, (L - a[0]) / (b[0] - a[0]))), k * amt); return true;
+}
+function mapStyleRecolor(root, amt) {   // 材質はほかと共有している事があるので、写しを作って差し替える
+    const done = new Map(), one = (m) => {
+        if (!m || !m.color || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial) || m.transparent || m.vertexColors || m.map || (m.emissive && m.emissive.getHex())) return m;
+        if (!done.has(m)) { const c = m.color.clone(); if (!mapStyleColor(c, amt)) done.set(m, m); else { const n = m.clone(); n.color.copy(c); done.set(m, n); } } return done.get(m);
+    };
+    root.traverse((o) => { if (o.isMesh && o.material) o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); });
+}
+// 仕上げ: 壁の下をふわっと暗く、暗い所にラベンダーを足す(ロビーの頂点色の焼き込みと同じ見え方を、描く時に計算する)
+function mapStyleShade(root, base) {
+    const f = (sh) => {
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vBlY;')
+            .replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_INSTANCING\nvBlY = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).y;\n#else\nvBlY = (modelMatrix * vec4(transformed, 1.0)).y;\n#endif');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vBlY;').replace('#include <tonemapping_fragment>', `
+{ vec3 c = gl_FragColor.rgb; float L = dot(c, vec3(0.3, 0.59, 0.11));
+#ifdef BL_FOOT
+float up = dot(normal, viewMatrix[1].xyz);
+if (vBlY > -0.2 && abs(up) < 0.6) { float k = max(0.0, 1.0 - max(0.0, vBlY) * 0.42); c *= 1.0 - 0.24 * k * k * k + 0.05 * smoothstep(1.0, 4.0, vBlY); }
+#endif
+float s = 1.0 - smoothstep(0.1, 0.7, L); c = c * mix(vec3(1.0), vec3(0.97, 0.98, 1.06), s) + vec3(0.022, 0.024, 0.042) * s; c = max(vec3(0.0), mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.0 + 0.22 * smoothstep(0.12, 0.32, max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)))));
+c = min(c, 0.80 + (c - 0.80) * 0.45);   // 白い床が飛ばないように、明るい所だけなだらかに
+gl_FragColor.rgb = c; }
+#include <tonemapping_fragment>`);
+    };
+    const seen = new Set();
+    root.traverse((o) => { if (o.isMesh && o.material) for (const m of [].concat(o.material)) {
+        if (!m || seen.has(m) || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial) || m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) continue; seen.add(m);
+        m.onBeforeCompile = f; if (base === 0 && !m.isMeshLambertMaterial) m.defines = Object.assign({}, m.defines, { BL_FOOT: '' }); m.needsUpdate = true;
+    } });
+}
+// 空: ロビーの窓の外と同じ、鮮やかなシアンに厚い雲。夕方は同じ雲を桃色とだいだいに塗り替える。カメラに付いて動く
+const mapSkyMats = [null, null];
+function mapSkyMat(dusk) {
+    if (mapSkyMats[dusk]) return mapSkyMats[dusk];
+    let tex = hgr.skyTex;
+    if (dusk) {
+        const src = hgr.skyTex.image, W = 512, H = 256, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'); x.drawImage(src, 0, 0, W, H); const im = x.getImageData(0, 0, W, H), D = im.data;
+        for (let j = 0; j < H; j++) { const el = 1 - j / (H * 0.5), e = Math.max(0, el), hz = Math.exp(-e / 0.3);
+            for (let i = 0; i < W; i++) { const k = (j * W + i) * 4, r0 = 110 * Math.exp(-e / 0.16), q = el < -0.12 ? 0 : Math.min(1, Math.max(0, (D[k] - r0) / (228 - r0)));
+                const r = 122 + 133 * hz, g = 96 + 82 * hz, b = 196 - 42 * hz; D[k] = r + (255 - r) * q; D[k + 1] = g + (196 + 24 * hz - g) * q; D[k + 2] = b + (186 - b) * q; } }
+        x.putImageData(im, 0, 0); tex = new THREE.CanvasTexture(cv);
+    }
+    const m = mapSkyMats[dusk] = new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false });
+    // 不透明な物を全部描いた後に、残った所だけ塗る。奥行きは一番奥に固定(遠くの山より手前に来ない)
+    m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z = gl_Position.w * 0.999999;'); };
+    return m;
+}
+function mapStyleSky(root, dusk) {
+    if (!hgr.skyTex) return;
+    const old = []; root.traverse((o) => { if (o.isMesh && o.material && o.material.side === THREE.BackSide && o.material.vertexColors && o.material.fog === false) old.push(o); }); for (const o of old) { o.parent.remove(o); o.geometry.dispose(); }
+    const m = new THREE.Mesh(new THREE.SphereGeometry(330, 40, 24), mapSkyMat(dusk ? 1 : 0)); m.renderOrder = 2; m.frustumCulled = false; m.raycast = () => {}; m.userData.noMerge = true; m.userData.mapSky = true;
+    m.matrixAutoUpdate = false; m.onBeforeRender = (rd, sc, cam) => { m.matrixWorld.makeRotationY(1.1).setPosition(cam.matrixWorld.elements[12], cam.matrixWorld.elements[13], cam.matrixWorld.elements[14]); };
+    root.add(m);
+}
+if (LOBBY_HANGAR) for (const [g, , dusk, amt] of MAP_STYLE) { mapStyleRecolor(g, amt || 0.8); mapStyleSky(g, dusk); }
 
 mergeStaticMeshes(duelForestGroup, { cell: 14, label: 'フォレスト', bakeColors: true, targetOf: (o) => (o.parent === forestDecorGroup ? forestDecorGroup : duelForestGroup) });
 
@@ -56748,6 +56941,8 @@ mergeStaticMeshes(duelGroundMapGroup, { cell: 45, label: 'バトルグラウン�
 mergeStaticMeshes(duelStationGroup, { cell: 30, label: 'ステーション', bakeColors: true, targetOf: (o) => (o.parent === stationDecorGroup ? stationDecorGroup : duelStationGroup) });
 mergeStaticMeshes(duelDockGroup, { cell: 40, label: 'ドック', bakeColors: true, targetOf: (o) => (o.parent === dockDecorGroup ? dockDecorGroup : duelDockGroup),
     cellOf: (o) => (o.userData.farScenery ? 100000 : 0) });
+if (LOBBY_HANGAR) for (const [g, base] of MAP_STYLE) mapStyleShade(g, base);
+
 
 const adminState = {
     god: false, fly: false, aimbot: false, hitbox: false, open: false,
