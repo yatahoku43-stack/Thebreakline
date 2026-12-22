@@ -2536,3 +2536,14 @@ body.rank-match #duel-btn-rematch { display: none !important; }
 @media (max-width: 1100px) { .pm-online .pm-card .pm-name { font-size: 24px; } .pm-online .pm-card .pm-desc { font-size: 11px; } }
 @media (orientation: portrait) and (max-width: 700px) { #play-menu .pm-online { grid-template-columns: repeat(2, 1fr); flex: 4 1 0; } }
 @media (max-height: 500px) { .pm-online .pm-card .pm-name { font-size: 20px; } }
+
+/* カットシーン: ゲームの画面(canvas)以外を隠す */
+body.cs-on > *:not(canvas):not(#cs-layer):not(#start-overlay):not(script) { opacity: 0 !important; pointer-events: none !important; }
+#cs-layer { position: fixed; inset: 0; z-index: 99990; font-family: inherit; color: #fff; }
+#cs-layer .cs-bar { position: absolute; left: 0; right: 0; top: 0; height: 9vh; background: #000; z-index: 1; }
+#cs-layer .cs-low { top: auto; bottom: 0; }
+#cs-layer .cs-black { position: absolute; inset: 0; background: #000; opacity: 1; }
+#cs-layer .cs-title { position: absolute; left: 6vw; bottom: 13vh; z-index: 1; text-shadow: 0 2px 12px rgba(0,0,0,.6); }
+#cs-layer .cs-title b { display: block; font-size: clamp(28px, 6vw, 60px); letter-spacing: .06em; line-height: 1.1; }
+#cs-layer .cs-title span { font-size: clamp(14px, 2.4vw, 22px); }
+#cs-layer button { position: absolute; right: calc(16px + env(safe-area-inset-right)); top: calc(9vh + 14px); z-index: 2; padding: 10px 18px; border: 1px solid rgba(255,255,255,.5); border-radius: 8px; background: rgba(0,0,0,.45); color: #fff; font-size: 14px; }
