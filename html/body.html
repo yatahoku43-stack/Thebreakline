@@ -174,6 +174,7 @@ REVEAL 4.0m/2.0s</div>
         <div class="dr-banner">VICTORY</div>
         <div class="dr-side" id="duel-result-side">シアンサイド</div>
     </div>
+    <div id="rank-result"></div>
     <div id="duel-result-cards"></div>
     <div class="duel-victory-buttons" id="duel-result-buttons">
         <button id="duel-btn-lobby">ロビーに戻る</button>
@@ -526,6 +527,15 @@ REVEAL 4.0m/2.0s</div>
         <span class="patch-btn-label">パッチノート</span>
     </div>
 
+    <div id="acc-btn" title="アカウント">
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect x="2.5" y="5" width="19" height="14" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.8" />
+            <circle cx="8.4" cy="10.6" r="2.1" fill="none" stroke="currentColor" stroke-width="1.6" />
+            <path d="M5 16 C5.4 13.6 11.4 13.6 11.8 16 M14.4 9.6 H18.6 M14.4 13 H18.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+        </svg>
+        <span class="acc-btn-label">アカウント</span>
+    </div>
+
     <div id="settings-btn" title="設定">
         <svg class="settings-btn-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
             <circle cx="12" cy="12" r="3.1" fill="none" stroke="currentColor" stroke-width="1.8" />
@@ -587,6 +597,14 @@ REVEAL 4.0m/2.0s</div>
             </div>
             <button class="settings-action-btn" id="settings-qa-open-btn" type="button">開く</button>
         </div>
+        <div class="settings-row">
+            <div>
+                <div class="settings-row-label">サーバー</div>
+                <div class="settings-row-desc">人が多い方へ自動で入ります(1つ最大30人)。どちらにいても、マッチングは両方の人と組めます。</div>
+                <div class="settings-row-desc" id="settings-server-value">--</div>
+            </div>
+            <button class="settings-reset-btn" id="settings-server-btn" type="button" style="display:none">もう一方へ移る</button>
+        </div>
         <div class="settings-row settings-row-slider">
             <div class="settings-slider-head">
                 <div>
@@ -624,6 +642,32 @@ REVEAL 4.0m/2.0s</div>
             <div class="settings-slider-line">
                 <input type="range" id="settings-volume-bgm-slider" min="0" max="100" step="1" value="100" aria-label="BGM音量" />
                 <button class="settings-reset-btn" id="settings-volume-bgm-reset" type="button">100に戻す</button>
+            </div>
+        </div>
+        <div class="settings-row settings-row-slider">
+            <div class="settings-slider-head">
+                <div>
+                    <div class="settings-row-label">自分の足音</div>
+                    <div class="settings-row-desc">自分の足音だけの音量です。敵の足音は変わりません。</div>
+                </div>
+                <div class="settings-slider-value" id="settings-volume-step-value">100</div>
+            </div>
+            <div class="settings-slider-line">
+                <input type="range" id="settings-volume-step-slider" min="0" max="100" step="1" value="100" aria-label="自分の足音" />
+                <button class="settings-reset-btn" id="settings-volume-step-reset" type="button">100に戻す</button>
+            </div>
+        </div>
+        <div class="settings-row settings-row-slider">
+            <div class="settings-slider-head">
+                <div>
+                    <div class="settings-row-label">自分のスライディング音</div>
+                    <div class="settings-row-desc">自分が滑る音だけの音量です。敵のスライディング音は変わりません。</div>
+                </div>
+                <div class="settings-slider-value" id="settings-volume-slide-value">60</div>
+            </div>
+            <div class="settings-slider-line">
+                <input type="range" id="settings-volume-slide-slider" min="0" max="100" step="1" value="60" aria-label="自分のスライディング音" />
+                <button class="settings-reset-btn" id="settings-volume-slide-reset" type="button">60に戻す</button>
             </div>
         </div>
         <div class="settings-row settings-row-slider">
