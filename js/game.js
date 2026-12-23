@@ -6998,6 +6998,7 @@ function lobbyBgmTargets() {
     let vol = LOBBY_BGM_VOLUME_NORMAL, freq = LOBBY_BGM_LOWPASS_OPEN;
     if (lobbyBgmIsMuffled) { vol = Math.min(vol, LOBBY_BGM_VOLUME_MUFFLED); freq = Math.min(freq, LOBBY_BGM_LOWPASS_MUFFLED); }
     if (lobbyBgmInRoom) { vol = Math.min(vol, LOBBY_BGM_VOLUME_ROOM); freq = Math.min(freq, LOBBY_BGM_LOWPASS_ROOM); }
+    if (paBgmHush) vol = 0;
     return { vol: vol, freq: freq };
 }
 function applyLobbyBgmState() {
@@ -14949,27 +14950,77 @@ function secDecode(b64) {
     const s = atob(b64), n = s.length, c = gunAudio.ctx, b = c.createBuffer(1, n * 2, SEC.rate * 2), o = b.getChannelData(0), d = (i) => { const y = s.charCodeAt(Math.min(n - 1, i)) / 127.5 - 1; return Math.sign(y) * (Math.pow(256, Math.abs(y)) - 1) / 255; };
     for (let i = 0; i < n; i++) { const a = d(i); o[i * 2] = a; o[i * 2 + 1] = (a + d(i + 1)) / 2; } return b;
 }
-function secPlayPa(d) {
-    secStopPa(); if (!d || gameMode !== 'lobby') return;
+// ---- リンクの放送: 配るのはURLだけで、音は各自がその場所から直接流す。長さの制限は無い ----
+//   途中からロビーに来た人は、今流れている所から聞く。終わるか、管理者が止めるまで続く
+function secLinkFix(u) {   // 共有ページのURLを、音声そのもののURLに直す(分かる物だけ)
+    u = String(u || '').trim(); let x; try { x = new URL(u); } catch (e) { return { e: 'リンクの形が正しくありません' }; }
+    if (x.protocol !== 'https:') return { e: 'https:// で始まるリンクだけ使えます' }; if (u.length > 1000) return { e: 'リンクが長すぎます' };
+    const h = x.hostname.replace(/^www\./, '');
+    if (/(^|\.)(youtube\.com|youtu\.be|spotify\.com|soundcloud\.com|nicovideo\.jp|music\.apple\.com)$/.test(h)) return { e: 'このサイトのページは流せません。音声ファイルの直リンクを入れてください' };
+    if (h === 'dropbox.com') { x.searchParams.delete('dl'); x.searchParams.set('raw', '1'); }
+    if (h === 'github.com' && /^\/[^/]+\/[^/]+\/blob\//.test(x.pathname)) return { u: 'https://raw.githubusercontent.com' + x.pathname.replace('/blob/', '/') };
+    return { u: x.href };
+}
+function secLinkEl(url, cors) { const a = new Audio(); if (cors) a.crossOrigin = 'anonymous'; a.preload = 'auto'; a.src = url; return a; }
+// 流せるリンクか先に確かめて、長さ(秒。生放送のように終わりが無ければ0)を返す
+function secLinkProbe(url) {
+    const one = (cors) => new Promise((ok, ng) => { const a = secLinkEl(url, cors), end = (f, v) => { clearTimeout(t); a.onloadedmetadata = a.onerror = null; a.removeAttribute('src'); try { a.load(); } catch (e) {} f(v); }, t = setTimeout(() => end(ng, 'time'), 12000); a.preload = 'metadata'; a.onloadedmetadata = () => end(ok, isFinite(a.duration) ? a.duration : 0); a.onerror = () => end(ng, 'err'); a.load(); });
+    return one(true).catch((e) => { if (e === 'time') throw e; return one(false); });
+}
+function secLinkStart(P, cors) {
+    const a = P.el = secLinkEl(P.link, cors), mine = () => sec.pa === P && P.el === a; P.node = null; P.el.loop = false;
+    if (cors) { try { const c = gunAudio.ctx, g = c.createGain(); g.gain.value = 0.85; P.node = c.createMediaElementSource(a); P.node.connect(g); g.connect(secHornIn()); P.nodeG = g; } catch (e) { P.node = null; } }
+    a.onloadedmetadata = () => { if (mine() && isFinite(a.duration)) { P.dur = a.duration; const at = P.t0 + P.t - P.lead; if (at > 1.5) { if (at >= a.duration - 0.3) secStopPa(); else try { a.currentTime = at; } catch (e) {} } } };
+    a.onended = () => { if (mine()) { P.end = P.t; secLinkOver(P); } };
+    // 置き場所が他のサイトからの加工を許していない時は、スピーカーの響きを付けずにそのまま流す
+    a.onerror = () => { if (!mine()) return; if (cors) { secLinkFree(P); secLinkStart(P, false); if (P.started) secLinkGo(P); } else { secStopPa(); if (localIsAdmin) showAdminToast('リンクの音声を流せませんでした', '館内放送'); } };
+}
+function secLinkFree(P) { const a = P.el; P.el = null; if (a) { a.onended = a.onerror = a.onloadedmetadata = null; try { a.pause(); a.removeAttribute('src'); a.load(); } catch (e) {} } try { if (P.node) { P.node.disconnect(); P.nodeG.disconnect(); } } catch (e) {} P.node = null; }
+function secLinkGo(P) {   // 音の許可がまだの端末では失敗するので、次の操作でもう一度(その時は今の位置から)
+    const a = P.el; P.started = true; if (!a) return; a.volume = P.node ? 1 : Math.min(1, getSfxVolumeGain() * 0.8);
+    const p = a.play(); if (p && p.then) p.then(() => { P.block = false; }, (e) => { if (e && e.name === 'NotAllowedError' && sec.pa === P) P.block = true; });
+}
+function secLinkRetry() { const P = sec.pa; if (P && P.link && gunAudio.ctx && gunAudio.ctx.state !== 'running') gunAudio.init(); if (!P || !P.block || !P.el) return; P.block = false; gunAudio.init(); const at = P.t0 + P.t - P.lead; if (P.dur && at > 1.5 && at < P.dur - 0.3) try { P.el.currentTime = at; } catch (e) {} secLinkGo(P); }
+for (const n of ['touchend', 'pointerup', 'click', 'keydown']) window.addEventListener(n, secLinkRetry, { capture: true, passive: true });
+function secLinkOver(P) { if (!localIsAdmin || !P.ts) return; const db = secDb(); if (db) secDropPa(db.ref(SEC.path + '/pa'), P.ts); }   // 終わった記録は、その場にいる管理者の端末が片付ける
+function secDropPa(ref, ts) { ref.once('value', (s) => { const v = s.val(); if (v && v.ts === ts) ref.remove(); }); }
+function secPlayLink(d, from) {   // from: 始まってから何秒たっているか
+    const late = from > 4, P = { t: 0, s0: performance.now(), t0: late ? from : 0, lead: 2.3, end: Infinity, link: d.l, ts: d.ts, el: null, src: null, list: [], i: -2, out: false, dur: +d.s || 0 }; let at = late ? 0.2 : P.lead;
+    for (const s of (String(d.m || '').slice(0, 400).match(/[^。!?！？\n]+[。!?！？]*/g) || []).map((q) => q.trim()).filter(Boolean)) { P.list.push({ s: s, t: at }); at += Math.max(2.5, s.length * 0.17); } P.subEnd = at + (P.list.length ? 0.6 : 3);   // 字幕は読める長さだけ出して消す
+    sec.pa = P; try { gunAudio.init(); if (!late) secChime(gunAudio.ctx.currentTime + 0.05, false); } catch (e) {} secLinkStart(P, true); paHushBgm(true);
+}
+var paBgmHush = false;   // リンクの放送が流れている間は、ロビーBGMを止めておく(曲が重ならないように)
+function paHushBgm(on) { if (paBgmHush === on) return; paBgmHush = on; try { applyLobbyBgmState(); } catch (e) {} }
+function secStopAll() {   // 管理者: 全員の放送を止める(自分だけの試聴も止まる)
+    if (!localIsAdmin) return; secStopPa(); const db = secDb(); if (!db) return; const ref = db.ref(SEC.path + '/pa'); try { Promise.resolve(ref.remove()).catch(secFail); } catch (e) { secFail(e); }
+}
+function secPlayPa(d, from) {
+    secStopPa(); if (d && typeof d.l === 'string' && gameMode === 'lobby') { const f = secLinkFix(d.l); if (f.u) { secPlayLink(Object.assign({}, d, { l: f.u }), Math.max(0, from || 0)); return; } } if (!d || gameMode !== 'lobby') return;
     const text = String(d.m || '').slice(0, 400), has = typeof d.a === 'string' && d.a.length > 40 && d.a.length < 700000; let dur = Math.max(3.5, text.length * 0.17), src = null; const LEAD = 2.3;
     try { gunAudio.init(); const c = gunAudio.ctx, t = c.currentTime + 0.05; if (has) { const b = secDecode(d.a); dur = b.duration; src = c.createBufferSource(); src.buffer = b; const g = c.createGain(); g.gain.value = 0.85; src.connect(g); g.connect(secHornIn()); src.start(t + LEAD); } secChime(t, false); } catch (e) { src = null; }
     // 字幕: 文の切れ目で分けて、長さに合わせて順に出す
     const seg = (text.match(/[^。!?！？\n]+[。!?！？]*/g) || []).map((s) => s.trim()).filter(Boolean), tot = seg.reduce((a, s) => a + s.length, 0) || 1; let at = LEAD; const list = seg.map((s) => { const q = { s: s, t: at }; at += dur * s.length / tot; return q; });
-    sec.pa = { t: 0, end: LEAD + dur, src: src, list: list, i: -1, nm: String(d.nm || '').slice(0, 24), out: false };
+    sec.pa = { t: 0, end: LEAD + dur, src: src, list: list, i: -1, nm: String(d.nm || '').slice(0, 24), out: false, ts: d.ts, k: d.k };
 }
-function secStopPa() { if (sec.pa) { try { if (sec.pa.src) sec.pa.src.stop(); } catch (e) {} sec.pa = null; } if (sec.sub) sec.sub.style.display = 'none'; }
+function secStopPa() { if (sec.pa) { try { if (sec.pa.src) sec.pa.src.stop(); } catch (e) {} const P = sec.pa; sec.pa = null; if (P.link) { secLinkFree(P); paHushBgm(false); } } if (sec.sub) sec.sub.style.display = 'none'; }
 function secUpdatePa(delta) {
-    const P = sec.pa; if (!P) return; P.t += delta;
+    const P = sec.pa; if (!P) return; if (P.link) P.t = (performance.now() - P.s0) / 1000; else P.t += delta;
     if (!sec.sub) { const e = document.createElement('div'); e.id = 'pa-sub'; e.innerHTML = '<div class="h">館内放送</div><div class="b"></div>'; document.body.appendChild(e); sec.sub = e; }
+    if (P.link) { if (!P.started && P.t >= P.lead) secLinkGo(P); if (P.el && !P.node) P.el.volume = Math.min(1, getSfxVolumeGain() * 0.8); }
     let i = -1; P.list.forEach((q, k) => { if (P.t >= q.t) i = k; }); if (i !== P.i || P.t - delta <= 0) { P.i = i; sec.sub.style.display = 'block'; const b = sec.sub.querySelector('.b'); b.textContent = i < 0 ? '♪' : P.list[i].s; }
+    if (P.link) sec.sub.style.display = P.t < P.subEnd || P.out ? 'block' : 'none';
     if (P.t > P.end + 0.4 && !P.out) { P.out = true; try { secChime(gunAudio.ctx.currentTime + 0.02, true); } catch (e) {} } if (P.t > P.end + 2.2) secStopPa();
 }
 function secDb() { return (typeof fullyOffline !== 'undefined' && fullyOffline) || !fbDb || fbDb.isBotLocalDb ? null : fbDb; }
 function secFail(e) { const w = String((e && (e.code || e.message)) || e || ''); showAdminToast(/permission/i.test(w) ? 'サーバーに断られた(管理者として認識されていないかも)' : '理由: ' + w.slice(0, 80), '送れなかった'); }
+function secSendLink(url, dur, text) {
+    if (!localIsAdmin) return; const d = { ts: Math.round(fsvNow()), nm: localPlayerName, m: text.slice(0, 400), l: url, s: Math.round(dur * 10) / 10, k: 1 }, db = secDb(); if (!db) { d.ts = 0; secPlayPa(d); return; }
+    const ref = db.ref(SEC.path + '/pa'), od = ref.onDisconnect(); try { if (dur > 0) od.cancel(); else od.remove(); Promise.resolve(ref.set(d)).catch(secFail); } catch (e) { secFail(e); }   // 終わりの無いリンクだけは、流した人が抜けたら止める
+}
 function secSendPa(text) {
-    if (!localIsAdmin) return; const c = sec.clip, d = { ts: Date.now(), nm: localPlayerName, m: text.slice(0, 400) }; if (c) { d.a = c.a; d.s = c.s; }
+    if (!localIsAdmin) return; const c = sec.clip, d = { ts: Date.now(), nm: localPlayerName, m: text.slice(0, 400), k: 1 }; if (c) { d.a = c.a; d.s = c.s; }
     const db = secDb(); if (!db) { secPlayPa(d); return; }
-    const ref = db.ref(SEC.path + '/pa'); try { ref.onDisconnect().remove(); Promise.resolve(ref.set(d)).then(() => { setTimeout(() => { ref.once('value', (s) => { const v = s.val(); if (v && v.ts === d.ts) ref.remove(); }); }, 25000); }).catch(secFail); } catch (e) { secFail(e); }   // 流し終わったら音声は消す
+    const ref = db.ref(SEC.path + '/pa'); try { ref.onDisconnect().remove(); Promise.resolve(ref.set(d)).then(() => { setTimeout(() => secDropPa(ref, d.ts), 45000); }).catch(secFail); } catch (e) { secFail(e); }   // 流し終わったら音声は消す
 }
 function secCtl(k) {
     if (!localIsAdmin) { secSfx('deny'); return; }
@@ -14982,24 +15033,35 @@ function secSync(delta) {   // ロビーにいる間だけ放送と設備の状�
     if (sec.ref && !want) { sec.ref.pa.off(); sec.ref.ctl.off(); sec.ref = null; secApplyCtl(null, true); return; }
     if (sec.ref || !want || sec.refT > 0) return;
     const pa = db.ref(SEC.path + '/pa'), ctl = db.ref(SEC.path + '/ctl'); sec.ref = { pa: pa, ctl: ctl }; let f1 = true, f2 = true; const bad = () => { sec.ref = null; sec.refT = 15; };
-    pa.on('value', (s) => { const v = s.val(), first = f1; f1 = false; if (!v) return; const old = v.ts === sec.paId; sec.paId = v.ts; if (!first && !old) secPlayPa(v); }, bad);   // 入った時に残っていた放送は鳴らさない
+    pa.on('value', (s) => { const v = s.val(), first = f1; f1 = false; if (!v) { const P = sec.pa; if (P && P.ts && (P.k || P.link) && !P.out && P.end > P.t) secStopPa(); return; } const old = v.ts === sec.paId; sec.paId = v.ts;
+        if (typeof v.l === 'string') { const at = Math.max(0, (fsvNow() - v.ts) / 1000); if ((first || !old) && !(sec.pa && sec.pa.ts === v.ts) && !(v.s > 0 && at > v.s + 1)) secPlayPa(v, at); return; }   // リンクは途中からでも流す
+        if (!first && !old) secPlayPa(v); }, bad);   // 入った時に残っていた放送(ファイル)は鳴らさない
     ctl.on('value', (s) => { secApplyCtl(s.val(), f2); f2 = false; }, bad);
 }
 // ---- 放送の画面(管理者だけ) ----
 function secBuildUi() {
     const st = document.createElement('style'); st.textContent = '#pa-sub{display:none;position:fixed;left:50%;bottom:23%;transform:translateX(-50%);max-width:min(760px,86vw);padding:8px 20px 11px;background:rgba(8,12,22,.84);border-left:4px solid #ffb03a;border-radius:8px;color:#fff;z-index:60;pointer-events:none;text-align:center;font-family:sans-serif}#pa-sub .h{font-size:12px;color:#ffc766;letter-spacing:.2em;margin-bottom:3px}#pa-sub .b{font-size:clamp(15px,2.3vw,22px);font-weight:700;line-height:1.45;word-break:break-word}' +
-        '#pa-panel{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(430px,92vw);max-height:88vh;overflow-y:auto;box-sizing:border-box;padding:16px;background:#121a2c;border:1px solid #3a4b74;border-radius:12px;color:#e8eefc;z-index:300;font-family:sans-serif;touch-action:pan-y}#pa-panel.on{display:block}#pa-panel h3{margin:0 0 10px;font-size:18px}#pa-panel label{display:block;font-size:13px;color:#a9b8dc;margin:10px 0 4px}#pa-panel textarea{width:100%;height:84px;box-sizing:border-box;border-radius:8px;border:1px solid #3a4b74;background:#0b1120;color:#fff;font-size:16px;padding:8px;resize:vertical}#pa-panel input[type=file]{width:100%;font-size:13px;color:#cfe}#pa-panel .i{font-size:12px;color:#ffc766;min-height:17px;margin-top:4px}#pa-panel button{border:0;border-radius:8px;padding:11px 12px;font-size:15px;font-weight:700;color:#fff;background:#33456f;cursor:pointer}#pa-panel button.on{background:#c9202f}#pa-panel .go{background:#c9202f;flex:2}#pa-panel .r{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}#pa-panel .r button{flex:1}#pa-panel .x{position:absolute;right:10px;top:10px;padding:6px 11px}'; document.head.appendChild(st);
-    const e = document.createElement('div'); e.id = 'pa-panel'; e.innerHTML = '<button class="x" data-a="close">×</button><h3>館内放送</h3><label>音声ファイル(30秒まで・無くてもOK)</label><input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg"><div class="i"></div><label>画面の下に出す文字</label><textarea maxlength="400" placeholder="例: 本日21時からイベントを始めます。広間に集合してください。"></textarea><div class="r"><button data-a="test">自分だけ試聴</button><button class="go" data-a="send">放送する</button></div><label>設備</label><div class="r"><button data-a="al">警報</button><button data-a="dk">消灯</button><button data-a="st">エレベーター停止</button><button data-a="fw">花火</button></div>';
-    document.body.appendChild(e); sec.el = e; const info = e.querySelector('.i'), ta = e.querySelector('textarea');
+        '#pa-panel{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(430px,92vw);max-height:88vh;overflow-y:auto;box-sizing:border-box;padding:16px;background:#121a2c;border:1px solid #3a4b74;border-radius:12px;color:#e8eefc;z-index:300;font-family:sans-serif;touch-action:pan-y}#pa-panel.on{display:block}#pa-panel h3{margin:0 0 10px;font-size:18px}#pa-panel label{display:block;font-size:13px;color:#a9b8dc;margin:10px 0 4px}#pa-panel textarea{width:100%;height:84px;box-sizing:border-box;border-radius:8px;border:1px solid #3a4b74;background:#0b1120;color:#fff;font-size:16px;padding:8px;resize:vertical}#pa-panel input[type=url]{width:100%;box-sizing:border-box;border-radius:8px;border:1px solid #3a4b74;background:#0b1120;color:#fff;font-size:16px;padding:9px 8px}#pa-panel .now{display:none;align-items:center;gap:8px;margin:0 0 6px;padding:9px 10px;border-radius:8px;background:#2a1520;border:1px solid #7a2636;font-size:14px}#pa-panel .now.on{display:flex}#pa-panel .now span{flex:1}#pa-panel .now button{background:#c9202f}#pa-panel button:disabled{opacity:.5}#pa-panel input[type=file]{width:100%;font-size:13px;color:#cfe}#pa-panel .i{font-size:12px;color:#ffc766;min-height:17px;margin-top:4px}#pa-panel button{border:0;border-radius:8px;padding:11px 12px;font-size:15px;font-weight:700;color:#fff;background:#33456f;cursor:pointer}#pa-panel button.on{background:#c9202f}#pa-panel .go{background:#c9202f;flex:2}#pa-panel .r{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}#pa-panel .r button{flex:1}#pa-panel .x{position:absolute;right:10px;top:10px;padding:6px 11px}'; document.head.appendChild(st);
+    const e = document.createElement('div'); e.id = 'pa-panel'; e.innerHTML = '<button class="x" data-a="close">×</button><h3>館内放送</h3><div class="now"><span></span><button data-a="stop">■ 停止</button></div><label>音声の直リンク(長さの制限なし・ファイルより優先)</label><input type="url" inputmode="url" autocomplete="off" maxlength="1000" placeholder="https://…/music.mp3"><label>音声ファイル(30秒まで・無くてもOK)</label><input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg"><div class="i"></div><label>画面の下に出す文字</label><textarea maxlength="400" placeholder="例: 本日21時からイベントを始めます。広間に集合してください。"></textarea><div class="r"><button data-a="test">自分だけ試聴</button><button class="go" data-a="send">放送する</button></div><label>設備</label><div class="r"><button data-a="al">警報</button><button data-a="dk">消灯</button><button data-a="st">エレベーター停止</button><button data-a="fw">花火</button></div>';
+    document.body.appendChild(e); sec.el = e; const info = e.querySelector('.i'), ta = e.querySelector('textarea'), url = e.querySelector('input[type=url]'); let busy = false;
     for (const ev of ['keydown', 'keyup', 'keypress']) e.addEventListener(ev, (k) => { k.stopPropagation(); if (ev === 'keydown' && k.key === 'Escape') secClosePa(); }); for (const ev of ['mousedown', 'touchstart', 'touchmove', 'touchend', 'pointerdown', 'wheel']) e.addEventListener(ev, (k) => k.stopPropagation(), { passive: true });
-    e.querySelector('input').addEventListener('change', (k) => {
+    e.querySelector('input[type=file]').addEventListener('change', (k) => {
         const f = k.target.files && k.target.files[0]; sec.clip = null; info.textContent = ''; if (!f) return; if (f.size > 25e6) { info.textContent = 'ファイルが大きすぎます(25MBまで)'; return; } info.textContent = '読み込み中…';
         gunAudio.init(); f.arrayBuffer().then((ab) => new Promise((ok, ng) => { const p = gunAudio.ctx.decodeAudioData(ab, ok, ng); if (p && p.then) p.then(ok, ng); })).then((b) => { sec.clip = secEncode(b); info.textContent = f.name.slice(0, 30) + ' ' + sec.clip.s.toFixed(1) + '秒' + (sec.clip.cut ? '(30秒で切りました)' : ''); }).catch(() => { info.textContent = 'この音声は読み込めませんでした'; });
     });
     e.addEventListener('click', (k) => {
         const a = k.target.getAttribute && k.target.getAttribute('data-a'); if (!a) return; if (a === 'close') { secClosePa(); return; } if (a === 'al' || a === 'dk' || a === 'st' || a === 'fw') { secCtl(a); return; }
-        const m = ta.value.trim(); if (!m && !sec.clip) { info.textContent = '音声か文字のどちらかを入れてください'; return; } if (a === 'test') secPlayPa({ m: m, a: sec.clip && sec.clip.a, nm: localPlayerName }); else { secSendPa(m); secClosePa(); }
+        if (a === 'stop') { secStopAll(); return; } if (busy) return;
+        const m = ta.value.trim(); if (url.value.trim()) {
+            const f = secLinkFix(url.value); if (f.e) { info.textContent = f.e; return; } busy = true; info.textContent = 'リンクを確認中…'; const bs = e.querySelectorAll('[data-a=test],[data-a=send]'); bs.forEach((b) => { b.disabled = true; });
+            secLinkProbe(f.u).then((du) => { info.textContent = du ? '長さ ' + secClock(du) : '終わりの無い音声です(停止を押すまで流れます)'; if (a === 'test') secPlayPa({ m: m, l: f.u, s: du }); else { secSendLink(f.u, du, m); secClosePa(); } }, (w) => { info.textContent = w === 'time' ? 'リンクの返事がありません(12秒待ちました)' : 'このリンクは流せません。音声ファイルそのもののリンクか確かめてください'; }).then(() => { busy = false; bs.forEach((b) => { b.disabled = false; }); }); return;
+        }
+        if (!m && !sec.clip) { info.textContent = '音声か文字のどちらかを入れてください'; return; } if (a === 'test') secPlayPa({ m: m, a: sec.clip && sec.clip.a, nm: localPlayerName }); else { secSendPa(m); secClosePa(); }
     });
+}
+function secClock(t) { t = Math.max(0, Math.floor(t)); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, z = (n) => String(n).padStart(2, '0'); return (h ? h + ':' + z(m) : m) + ':' + z(t % 60); }
+function secNowBar() {   // 流れている間だけ、画面の上に経過と停止ボタンを出す
+    const P = sec.pa, n = sec.el.querySelector('.now'), k = !P ? '' : (P.ts ? '放送中' : '試聴中') + (P.link ? ' ' + secClock(P.t0 + P.t - P.lead) + (P.dur ? ' / ' + secClock(P.dur) : '') : ''); if (n._k === k) return; n._k = k; n.classList.toggle('on', !!P); n.firstChild.textContent = k;
 }
 function secRefreshPanel() { if (sec.el) for (const k of ['al', 'dk', 'st']) sec.el.querySelector('[data-a=' + k + ']').classList.toggle('on', !!sec.ctl[k]); }
 function secOpenPa() { if (!localIsAdmin) { secSfx('deny'); return; } sec.paOpen = true; for (const k in keys) keys[k] = false; secRefreshPanel(); sec.el.classList.add('on'); blExitLock(); }
@@ -15020,7 +15082,7 @@ function secRenderCams(delta) {   // 部屋に人がいる時だけ。小さい�
 const _secC = new THREE.Color();
 function updateSec(delta) {
     if (!sec.built) return; const p = player.position, lobby = gameMode === 'lobby'; secSync(delta); if (!lobby) { if (sec.pa) secStopPa(); if (sec.paOpen) secClosePa(); return; }
-    if (!sec.el) secBuildUi(); sec.t += delta; sec.camCd = Math.max(0, sec.camCd - delta); secUpdatePa(delta); if (sec.paOpen && (!localIsAdmin || pvp.isDown)) secClosePa();
+    if (!sec.el) secBuildUi(); sec.t += delta; sec.camCd = Math.max(0, sec.camCd - delta); secUpdatePa(delta); if (sec.paOpen) secNowBar(); if (sec.paOpen && (!localIsAdmin || pvp.isDown)) secClosePa();
     const cab = elvInCab(p); if (!cab && p.x > 15.4) { const c = p.y < 4.9 ? 2.6 : p.y < 8.6 ? 7.3 : 99; if (p.y > c) { p.y = c; state.velocityY = Math.min(0, state.velocityY); } }   // 1階と2階の天井
     const here = !cab && secHere(p); sec.group.visible = here || (cab && Math.abs(elv.y - SEC.y) < 3);
     // 扉: 管理者は中からなら近づくだけで開く。通っている間は閉めない
@@ -58325,7 +58387,7 @@ function showAdminAnnounce(text, fromName) {
 
 const ADMIN_GENRES = [
     { id: 'combat', label: '戦闘' }, { id: 'move', label: '移動' }, { id: 'view', label: '視覚' }, { id: 'self', label: '自分' },
-    { id: 'notice', label: '告知' }, { id: 'all', label: '全員' }, { id: 'players', label: '個人' }, { id: 'match', label: '試合' }, { id: 'qa', label: 'Q&amp;A' }, { id: 'log', label: '記録' }
+    { id: 'notice', label: '告知' }, { id: 'all', label: '全員' }, { id: 'players', label: '個人' }, { id: 'match', label: '試合' }, { id: 'sweep', label: '掃除' }, { id: 'qa', label: 'Q&amp;A' }, { id: 'log', label: '記録' }
 ];
 let adminPanelBuilt = false;
 let adminDmTarget = null;
@@ -58501,6 +58563,9 @@ function renderAdminPanel() {
         h += act('ghost-list', '', '進行中の試合を探す', 'wide') + '<div id="ap-ghost-list"></div>';
     }
 
+    h += sec('sweep', '掃除', '両方のサーバー') + '<div class="ap-empty">' + adminEsc(adminSweep.msg || '5分以上反応が無い人の残りもの(人数・名前・姿・古い試合の部屋)を消す。今いる人とアカウントは消えない') + '</div>' +
+        act('sweep', '', adminSweep.on ? '掃除中…' : '今すぐ掃除する', 'wide' + (adminSweep.on ? '' : ' blue'));
+
     const qaList = qaAdminEntries();
     const qaOpen = qaList.filter((e) => !e.v.a).length;
     h += sec('qa', 'Q&amp;A', qaList.length ? '未回答 ' + qaOpen + ' / 全' + qaList.length + '件' : '');
@@ -58529,6 +58594,17 @@ function renderAdminPanel() {
         const inp = body.querySelector('.admin-input[data-send="dm-send"]');
         if (inp) inp.focus();
     }
+}
+const adminSweep = { on: false, msg: '' };
+function adminSweepRun() {
+    if (adminSweep.on || !localIsAdmin) return;
+    if (fullyOffline || !fbAuthUid || typeof firebase === 'undefined') { adminSweep.msg = 'オンラインにつながっていません'; return; }
+    adminSweep.on = true; adminSweep.msg = 'GASに頼みました。1分ほどかかります';
+    let ref = null, t = null; const ts = Math.round(fsvNow()), keep = setInterval(hubTouch, 30000);
+    const end = (m) => { clearTimeout(t); clearInterval(keep); if (ref) { ref.off('value', on); ref.remove().catch(() => {}); } adminSweep.on = false; adminSweep.msg = m; showAdminToast(m, '掃除'); adminLogPush('掃除: ' + m); if (adminState.open) renderAdminPanel(); };
+    const on = (s) => { const v = s.val(); if (!v || v.ts !== ts || !v.done) return; end((v.n ? 'もういない人 ' + (v.p || 0) + '人・残りもの ' + v.n + '件を消しました' : '消すものはありませんでした') + (v.e ? '(' + v.e + 'つのサーバーは失敗)' : '')); syncServerSettingUi(); };
+    t = setTimeout(() => end('GASから返事がありません。rank.gs が新しい版か、1分ごとのトリガーが動いているか確かめてください'), 150000);
+    fsvAuth(0).then(() => { ref = hubDb().ref(SEC.path + '/sweep'); return ref.set({ ts }); }).then(() => { ref.on('value', on); rankPing(); }).catch((e) => end(/permission/i.test(String(e && (e.code || e.message))) ? 'サーバーに断られました(管理者として認識されていないかも)' : '頼めませんでした'));
 }
 function onAdminPanelAction(a, id) {
     if (a === 'jump') {
@@ -58648,6 +58724,7 @@ function onAdminPanelAction(a, id) {
             if (inp) { inp.value = ''; inp.blur(); }
             break;
         }
+        case 'sweep': adminSweepRun(); break;
         case 'qa-del': qaDelete(id); break;
         case 'announce': case 'dm': adminDmTarget = (adminDmTarget === id) ? null : id; break;
         case 'dm-send': {
