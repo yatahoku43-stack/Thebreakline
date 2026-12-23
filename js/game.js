@@ -490,99 +490,48 @@ const SICKLE_DRAW_RIG = { y: -0.30, z: -0.06, roll: 0.18 };
 const SICKLE_FP_RIG = { y: 0.22, z: 0.02 };
 const SICKLE_FP_TWIST = 0.4;
 
-const SICKLE_SWING_TABLE = [
-    [
-        [-0.906, 0.295, 1.226, 1.754, -0.015, 0.153, -0.975, -0.501, 1.076, -1.584, 0.998, 0.033],
-        [-1.043, 0.229, 1.15, 1.696, 0.07, 0.266, -1.117, -0.572, 1.193, -1.479, 1.069, 0.165],
-        [-1.17, 0.153, 1.05, 1.62, 0.183, 0.38, -1.136, -0.539, 1.276, -1.441, 1.065, -0.178],
-        [-1.307, 0.115, 0.991, 1.488, 0.309, 0.532, -1.082, -0.485, 1.402, -1.499, 0.924, -0.514],
-        [-1.43, -0.05, 0.761, 1.267, 0.532, 0.764, -1.026, -0.553, 1.455, -1.597, 0.983, -0.272],
-        [-1.473, -0.116, 0.726, 1.208, 0.629, 0.799, -1.026, -0.471, 1.479, -1.711, 1.096, 0.013],
-        [-1.507, -0.204, 0.614, 1.085, 0.773, 0.899, -1.115, -0.418, 1.507, -1.656, 0.94, -0.108],
-        [-1.523, -0.204, 0.614, 1.092, 0.781, 0.899, -1.115, -0.402, 1.507, -1.671, 0.975, -0.206],
-        [-1.523, -0.177, 0.669, 1.081, 0.738, 0.915, -1.108, -0.41, 1.507, -1.671, 0.916, -0.112],
-        [-1.5, -0.15, 0.638, 1.081, 0.613, 0.975, -1.108, -0.703, 1.507, -1.671, 1.084, 0.318],
-        [-1.417, -0.165, 0.529, 1.164, 0.461, 0.979, -1.108, -0.949, 1.253, -1.671, 0.776, 0.4],
-        [-1.353, -0.089, 0.546, 1.29, 0.399, 0.927, -1.082, -0.663, 0.939, -1.9, 0.769, 0.358],
-        [-1.404, 0.01, 0.739, 1.23, 0.294, 1.1, -1.22, -0.462, 0.896, -1.9, 0.988, 0.742],
-        [-1.291, 0.203, 0.806, 1.193, 0.528, 1.1, -1.297, -0.431, 0.924, -1.9, 0.998, 0.932],
-        [-1.154, 0.287, 0.763, 1.405, 0.656, 0.854, -1.356, -0.33, 0.903, -1.9, 0.942, 0.705],
-        [-1.096, 0.287, 0.568, 1.448, 0.885, 0.716, -1.356, -0.299, 0.872, -1.9, 1.08, 0.892],
-        [-1.047, 0.492, 0.829, 1.444, 0.791, 0.695, -1.437, -0.248, 0.947, -1.853, 0.948, 0.955],
-        [-0.971, 0.566, 0.953, 1.487, 0.632, 0.558, -1.209, -0.249, 1.036, -1.9, 0.641, 0.941],
-        [-0.971, 0.566, 0.953, 1.487, 0.632, 0.558, -1.209, -0.249, 1.036, -1.9, 0.641, 0.941],
-        [-0.938, 0.657, 1.158, 1.544, 0.451, 0.52, -1.302, -0.244, 1.031, -1.9, 0.726, 1.026],
-        [-0.938, 0.625, 1.205, 1.576, 0.302, 0.422, -1.195, -0.312, 0.994, -1.9, 0.843, 1.002],
-        [-0.946, 0.594, 1.256, 1.583, 0.174, 0.356, -1.195, -0.183, 0.866, -1.775, 0.987, 0.889],
-        [-0.962, 0.543, 1.279, 1.587, 0.068, 0.344, -1.18, -0.237, 0.908, -1.731, 1.026, 1.096],
-        [-0.915, 0.473, 1.283, 1.669, -0.006, 0.229, -0.97, -0.357, 1.012, -1.9, 0.801, 1.014],
-        [-0.874, 0.379, 1.268, 1.765, -0.064, 0.139, -0.97, -0.416, 1.008, -1.9, 0.871, 1.049],
-        [-0.915, 0.305, 1.234, 1.74, -0.016, 0.167, -1.005, -0.247, 1.072, -1.896, 1.044, 1.088]
-    ],
-    [
-        [-0.906, 0.295, 1.226, 1.754, -0.015, 0.153, -0.975, -0.501, 1.076, -1.584, 0.998, 0.033],
-        [-0.989, 0.369, 1.221, 1.692, -0.029, 0.254, -1.076, -0.442, 0.808, -1.55, 1.048, -0.029],
-        [-0.859, 0.36, 1.296, 1.9, -0.039, 0.023, -1.137, -0.32, 0.785, -1.7, 1.096, -0.014],
-        [-0.724, 0.605, 1.51, 1.9, 0.02, -0.109, -1.395, -0.318, 0.784, -1.513, 1.08, 0.06],
-        [-0.849, 0.489, 1.412, 1.9, -0.014, -0.006, -1.309, -0.229, 0.771, -1.597, 1.096, -0.013],
-        [-0.982, 0.651, 1.374, 1.761, 0.177, 0.195, -1.418, -0.329, 0.795, -1.542, 1.073, -0.14],
-        [-0.915, 0.672, 1.359, 1.869, 0.304, 0.125, -1.397, -0.272, 0.876, -1.77, 0.944, -0.296],
-        [-0.968, 0.611, 1.182, 1.9, 0.498, 0.154, -1.397, -0.147, 0.845, -1.77, 0.971, -0.449],
-        [-1.148, 0.663, 1.243, 1.624, 0.36, 0.451, -1.32, -0.149, 0.762, -1.831, 1.08, -0.205],
-        [-1.187, 0.601, 1.211, 1.577, 0.329, 0.572, -1.32, -0.274, 0.809, -1.831, 1.057, -0.271],
-        [-1.319, 0.506, 1.141, 1.403, 0.31, 0.755, -1.155, -0.324, 0.795, -1.9, 1.08, -0.263],
-        [-1.331, 0.396, 1.098, 1.371, 0.228, 0.81, -1.072, -0.414, 0.784, -1.9, 1.092, -0.19],
-        [-1.278, 0.134, 0.905, 1.446, 0.135, 0.792, -1.038, -0.304, 0.763, -1.888, 1.1, -0.04],
-        [-1.223, 0.118, 1.053, 1.446, 0.128, 0.721, -0.976, -0.191, 1.053, -1.9, 1.022, 0.353],
-        [-1.231, 0.118, 1.155, 1.415, 0.124, 0.713, -0.863, -0.29, 1.264, -1.834, 1.1, 0.197],
-        [-1.247, 0.118, 1.209, 1.384, 0.163, 0.713, -0.859, -0.353, 1.421, -1.775, 1.1, 0.33],
-        [-1.381, -0.1, 1.043, 1.338, 0.214, 0.886, -1.074, -0.587, 1.628, -1.619, 1.092, 0.322],
-        [-1.366, -0.127, 1.018, 1.348, 0.228, 0.866, -1.074, -0.622, 1.659, -1.595, 1.1, 0.342],
-        [-1.358, -0.111, 1.018, 1.344, 0.228, 0.866, -1.07, -0.622, 1.659, -1.595, 0.998, 0.396],
-        [-1.354, -0.068, 1.061, 1.328, 0.212, 0.842, -0.992, -0.607, 1.659, -1.611, 0.905, 0.451],
-        [-1.206, 0.119, 1.181, 1.402, 0.184, 0.624, -1.022, -0.809, 1.703, -1.34, 1.1, 0.373],
-        [-1.168, 0.122, 1.12, 1.437, 0.182, 0.568, -1.158, -0.705, 1.556, -1.205, 1.057, 0.075],
-        [-1.143, 0.124, 1.029, 1.48, 0.21, 0.528, -1.105, -0.646, 1.406, -1.264, 0.949, -0.142],
-        [-1.049, 0.15, 1.041, 1.613, 0.146, 0.374, -1.136, -0.549, 1.244, -1.26, 1.018, -0.216],
-        [-0.981, 0.23, 1.137, 1.685, 0.065, 0.262, -1.121, -0.604, 1.244, -1.268, 0.897, -0.314],
-        [-0.91, 0.285, 1.213, 1.759, -0.012, 0.154, -1.132, -0.555, 1.239, -1.301, 0.637, -0.466]
-    ],
-    [
-        [-0.906, 0.295, 1.226, 1.754, -0.015, 0.153, -0.975, -0.501, 1.076, -1.584, 0.998, 0.033],
-        [-1.085, 0.224, 1.167, 1.684, 0.082, 0.281, -0.956, -0.231, 1.096, -1.842, 0.991, 0.072],
-        [-1.258, 0.122, 1.032, 1.595, 0.239, 0.423, -0.924, -0.278, 1.225, -1.884, 1.049, -0.163],
-        [-1.403, 0.024, 0.901, 1.454, 0.412, 0.58, -1.076, -0.262, 1.271, -1.797, 0.983, -0.17],
-        [-1.52, -0.077, 0.781, 1.254, 0.61, 0.768, -1.015, -0.332, 1.478, -1.83, 0.811, -0.227],
-        [-1.516, -0.192, 0.618, 1.254, 0.753, 0.741, -1.019, -0.335, 1.485, -1.83, 1.1, -0.25],
-        [-1.527, -0.208, 0.618, 1.309, 0.753, 0.709, -1.173, -0.389, 1.533, -1.765, 1.1, -0.126],
-        [-1.518, -0.272, 0.578, 1.366, 0.716, 0.64, -1.134, -0.487, 1.627, -1.765, 1.08, -0.086],
-        [-1.518, -0.241, 0.581, 1.288, 0.747, 0.702, -0.98, -0.426, 1.603, -1.896, 0.952, 0.057],
-        [-1.518, -0.163, 0.652, 1.206, 0.638, 0.827, -0.812, -0.58, 1.625, -1.9, 0.959, -0.065],
-        [-1.451, -0.137, 0.587, 1.235, 0.448, 0.882, -0.897, -0.555, 1.307, -1.892, 0.761, -0.327],
-        [-1.406, 0.012, 0.762, 1.327, 0.205, 0.873, -1.057, -0.707, 1.037, -1.744, 0.508, -0.054],
-        [-1.313, 0.175, 0.998, 1.43, 0.038, 0.882, -1.057, -0.582, 1.037, -1.744, 0.586, -0.058],
-        [-1.144, 0.411, 1.175, 1.497, 0.092, 0.813, -1.057, -0.395, 1.037, -1.9, 0.582, -0.108],
-        [-1.181, 0.603, 1.274, 1.342, 0.278, 0.959, -1.291, -0.259, 0.853, -1.824, 0.943, 0.023],
-        [-1.116, 0.567, 1.196, 1.387, 0.296, 0.811, -1.31, -0.406, 0.925, -1.688, 0.837, 0.212],
-        [-1.068, 0.709, 1.332, 1.353, 0.262, 0.837, -1.345, -0.351, 0.969, -1.724, 0.755, 0.391],
-        [-0.942, 0.886, 1.317, 1.382, 0.441, 0.555, -1.345, -0.23, 0.958, -1.724, 0.787, 0.372],
-        [-0.981, 0.854, 1.274, 1.335, 0.465, 0.603, -1.345, -0.145, 0.902, -1.671, 0.834, 0.499],
-        [-0.965, 0.787, 1.27, 1.394, 0.403, 0.611, -1.402, -0.161, 0.865, -1.678, 0.973, 0.708],
-        [-0.973, 0.655, 1.219, 1.476, 0.293, 0.521, -1.351, -0.251, 1.01, -1.51, 0.63, 0.736],
-        [-0.961, 0.584, 1.227, 1.538, 0.192, 0.423, -1.221, -0.2, 0.884, -1.657, 0.898, 0.767],
-        [-0.934, 0.522, 1.235, 1.608, 0.114, 0.318, -1.111, -0.139, 0.76, -1.754, 1.026, 0.466],
-        [-0.895, 0.452, 1.251, 1.694, 0.028, 0.208, -1.035, -0.194, 0.753, -1.819, 1.1, 0.378],
-        [-0.853, 0.366, 1.251, 1.792, -0.041, 0.107, -1.083, -0.373, 0.853, -1.729, 1.069, 0.666],
-        [-0.896, 0.303, 1.24, 1.757, -0.022, 0.142, -1.07, -0.133, 0.909, -1.77, 1.018, 0.568]
-    ]
+// 構え(0)から、柄を前へ突き出した姿勢(1)までの両腕の関節。持つ手・添える手が柄から離れないように計算で求めた値
+//   [肩pitch, 肩yaw, 肘pitch, 肘yaw, 手首pitch, 手首yaw](持つ手) + 同じ並び(添える手)
+const SICKLE_REACH = [
+    [-0.906, 0.295, 1.226, 1.754, -0.015, 0.153, -0.975, -0.501, 1.076, -1.584, 0.998, 0.029],
+    [-0.427, 0.38, 1.714, 1.991, -0.548, -0.103, -0.994, -0.334, 0.927, -1.766, 1.093, -0.009],
+    [0.577, 1.221, 1.733, 1.45, -0.347, -1.019, -1.074, -0.2, 0.714, -1.929, 1.1, -0.071],
+    [0.722, 1.127, 1.778, 1.814, -0.725, 0.278, -1.249, 0.121, 0.57, -1.83, 0.077, -0.062],
+    [0.678, 0.75, 1.642, 1.702, -0.052, 1.15, -1.22, 0.232, 0.713, -1.911, -0.043, 0.219]
 ];
-
-function sampleSickleSwingTable(stage, p) {
-    const T = SICKLE_SWING_TABLE[Math.max(0, Math.min(2, stage))];
-    const f = Math.max(0, Math.min(1, p)) * (T.length - 1), i = Math.min(T.length - 2, Math.floor(f)), u = f - i;
-    const a = T[i], b = T[i + 1], out = new Array(12);
-    for (let k = 0; k < 12; k++) out[k] = a[k] + (b[k] - a[k]) * u;
-    return out;
+// 刃の向き(柄のまわりの回転): 左へ薙ぐ時 / 右へ薙ぐ時
+const SICKLE_BLADE_L = -2.374, SICKLE_BLADE_R = 1.326;
+// yaw=腕ごとの向き(正が左) reach=柄を突き出す量 spin=刃の向き y,z=腕ごとの上下と前後 roll=傾き
+//   時刻は当たり判定(MELEE_SWEEP_CONFIG.sickle の arcs)と同じ。1:右から左 2:左から右 3:右から左へ大きく
+const SICKLE_REAP_KEYS = (() => {
+    const K = (L, a) => a.map((q) => ({ p: q[0], yaw: q[1], reach: q[2], spin: L, y: q[3], z: q[4], roll: q[5] }));
+    const one = [[0, -0.35, 0.5, 0.02, 0, 0], [0.28, -1.12, 1, 0.09, -0.05, 0.10], [0.42, -0.25, 1, 0.03, 0.05, 0], [0.54, 0.95, 1, -0.03, 0.05, -0.08], [0.68, 1.30, 1, -0.05, 0, -0.10], [1, 1.12, 0.85, -0.02, 0, -0.05]];
+    const big = [[0, -0.45, 0.5, 0.04, 0, 0], [0.28, -1.45, 1, 0.20, -0.10, 0.22], [0.42, -0.35, 1, 0.08, 0.08, 0.05], [0.54, 1.15, 1, -0.08, 0.10, -0.16], [0.68, 1.62, 1, -0.13, 0.02, -0.22], [1, 1.30, 0.85, -0.05, 0, -0.10]];
+    return [K(SICKLE_BLADE_L, one), K(SICKLE_BLADE_R, one.map((q) => [q[0], -q[1], q[2], q[3], q[4], -q[5]])), K(SICKLE_BLADE_L, big)];
+})();
+const SICKLE_REAP_FIELDS = ['yaw', 'reach', 'spin', 'y', 'z', 'roll'];
+const SICKLE_REAP_JOIN = 0.24;       // 振り始めのこの割合で、今の姿勢(前の振りの終わり)から滑らかにつなぐ
+const SICKLE_REAP_BACK = 9;          // 振り終わってから構えへ戻る速さ
+function sickleReapOf(mesh) { const d = mesh.userData; return d._reap || (d._reap = { cur: [0, 0, 0, 0, 0, 0], from: null, p: 1 }); }
+function stepSickleReap(mesh, sk, delta, anim, running) {
+    const st = sickleReapOf(mesh), c = st.cur;
+    if (sk && sk.swinging) {
+        if (!st.from || sk.progress < st.p) st.from = c.slice();
+        st.p = sk.progress;
+        const T = sampleKeysPchip(SICKLE_REAP_KEYS[Math.max(0, Math.min(2, sk.stage))], SICKLE_REAP_FIELDS, sk.progress), u = Math.min(1, sk.progress / SICKLE_REAP_JOIN), k = u * u * (3 - 2 * u);
+        for (let i = 0; i < 6; i++) c[i] = st.from[i] + (T[SICKLE_REAP_FIELDS[i]] - st.from[i]) * k;
+    } else {
+        st.from = null; st.p = 1; const k = smoothK(delta, running ? SICKLE_REAP_BACK * 2 : SICKLE_REAP_BACK);
+        for (let i = 0; i < 6; i++) { c[i] -= c[i] * k; if (Math.abs(c[i]) < 0.004) c[i] = 0; }
+    }
+    let spin = c[2];
+    if (anim && anim.state === 'draw') { c.fill(0); const q = 1 - anim.blend; spin = -Math.PI * 2 * Math.pow(q, 1.2); }   // 取り出し: 手の中で柄を1回転させて握る
+    const g = mesh.userData.heldGun && mesh.userData.heldGun.userData.sickleGroup; if (g) g.rotation.x = spin;
+    return c[1] > 0 ? c : null;
+}
+function sampleSickleReach(r) {
+    const T = SICKLE_REACH, f = Math.max(0, Math.min(1, r)) * (T.length - 1), i = Math.min(T.length - 2, Math.floor(f)), u = f - i, a = T[i], b = T[i + 1];
+    return a.map((v, k) => v + (b[k] - v) * u);
 }
 
 const SICKLE_BODY_TWIST_KEYFRAMES = [
@@ -2080,8 +2029,9 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
             const skEntry = (mesh === player) ? null : findRemoteEntryByMesh(mesh);
             const sk = (mesh === player) ? sickleAttack : (skEntry ? skEntry.sickleAttack : null);
 
-            if (sk && sk.swinging) {
-                const q = sampleSickleSwingTable(sk.stage, sk.progress);
+            const reap = stepSickleReap(mesh, sk, delta, meshEquipAnim, !!(airState && airState.isRunning));
+            if (reap) {
+                const q = sampleSickleReach(reap[1]);
                 rShoulderAngle = q[0]; rShoulderYaw = q[1]; rElbowAngle = q[2]; rElbowYaw = q[3]; rWristAngle = q[4]; rWristYaw = q[5];
                 sickleSwingOffOverride = { shoulderAngle: q[6], shoulderYaw: q[7], elbowAngle: q[8], elbowYaw: q[9], wristAngle: q[10], wristYaw: q[11] };
                 sickleSwingActive = true;
@@ -3085,7 +3035,9 @@ function sickleRigFor(mesh) {
     const k = 1 - (anim ? anim.blend : 1);
     const e = k * k * (3 - 2 * k);
     const fp = (mesh === player && !state.thirdPerson) ? 1 : 0;
-    return { x: 0, y: SICKLE_DRAW_RIG.y * e + SICKLE_FP_RIG.y * fp, z: SICKLE_DRAW_RIG.z * e + SICKLE_FP_RIG.z * fp, roll: SICKLE_DRAW_RIG.roll * e };
+    // 三人称は体のひねりも足されるので腕ごと回す量は控えめに。一人称は鎌が画面の端に残る所で止め、前へ出てくる肩の切り口が映らないよう腕の付け根を引く
+    const c = sickleReapOf(mesh).cur, yaw = c[0] * (fp ? 0.72 : 0.8), back = fp * Math.abs(Math.sin(yaw));
+    return { x: 0, y: SICKLE_DRAW_RIG.y * e + SICKLE_FP_RIG.y * fp + c[3] * (fp ? 0.5 : 1) - 0.07 * back, z: SICKLE_DRAW_RIG.z * e + SICKLE_FP_RIG.z * fp + c[4] - 0.36 * back, yaw: yaw, roll: SICKLE_DRAW_RIG.roll * e + c[5] };
 }
 function finalizeHeldGunPose(mesh) {
     const data = mesh.userData;
@@ -3141,10 +3093,13 @@ function finalizeHeldGunPose(mesh) {
         if (skRig) {
             data.aimPitchPivot.position.set(skRig.x, data.adsPivotBaseY + skRig.y, skRig.z);
             data.aimPitchPivot.rotation.z = skRig.roll;
+            data.aimPitchPivot.rotation.y = skRig.yaw;
             data._skRigApplied = true;
         } else if (data._skRigApplied) {
             data.aimPitchPivot.position.set(0, data.adsPivotBaseY, 0);
             data.aimPitchPivot.rotation.z = 0;
+            data.aimPitchPivot.rotation.y = 0;
+            if (data._reap) data._reap.cur.fill(0);
             data._skRigApplied = false;
         }
 
@@ -6123,6 +6078,7 @@ function buildSickleModel() {
         isAR: false,
         isShotgun: false,
         sickleGroup: sickle,
+        edge: [new THREE.Vector3(G.headX - G.headLen * 0.45 + W * 0.55 + 0.32, hw.y, hw.z + L), new THREE.Vector3(G.headX - G.headLen * 0.45, hw.y, hw.z + L * 0.25)],   // 軌跡を引く刃先と刃の根元
         gun: {
             swinging: false,
             swingT: 0,
@@ -34574,6 +34530,51 @@ const sickleAttack = {
     dashT: 0
 };
 
+// ---- 刃の軌跡: 刃先と根元が通った所に、すっと消える光の帯を張る(黒地に加算なので、iOSでも色のノイズが出ない) ----
+const BLADE_TRAIL = { life: 0.17, sub: 6, max: 24, color: [0.62, 0.74, 1.0] };
+const bladeTrails = new Map();
+function bladeTrailFor(mesh) {
+    let t = bladeTrails.get(mesh); if (t) return t;
+    const n = BLADE_TRAIL.max * BLADE_TRAIL.sub * 2, geo = new THREE.BufferGeometry(), idx = [];
+    for (let i = 0; i < n - 2; i += 2) idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2);
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); geo.setIndex(idx);
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    m.frustumCulled = false; m.renderOrder = 6; scene.add(m); t = { m: m, pts: [], geo: geo }; bladeTrails.set(mesh, t); return t;
+}
+const _btV = [0, 1, 2, 3].map(() => new THREE.Vector3());
+function bladeTrailStep(mesh, model, on, delta) {
+    let t = bladeTrails.get(mesh); if (!t && !on) return; if (!t) t = bladeTrailFor(mesh);
+    for (const q of t.pts) q.age += delta; while (t.pts.length && t.pts[0].age > BLADE_TRAIL.life) t.pts.shift();
+    if (on) { const g = model.userData.sickleGroup, e = model.userData.edge; g.updateWorldMatrix(true, false); t.pts.push({ a: e[0].clone().applyMatrix4(g.matrixWorld), b: e[1].clone().applyMatrix4(g.matrixWorld), age: 0 }); if (t.pts.length > BLADE_TRAIL.max) t.pts.shift(); }
+    const P = t.pts, S = BLADE_TRAIL.sub; t.m.visible = P.length > 1; if (!t.m.visible) return;
+    const pos = t.geo.attributes.position, col = t.geo.attributes.color, C = BLADE_TRAIL.color; let n = 0;
+    const cr = (k, i, u, out) => {   // 点の間を曲線でつなぐ(1コマで大きく動いても角ばらない)
+        const p0 = P[Math.max(0, i - 1)][k], p1 = P[i][k], p2 = P[i + 1][k], p3 = P[Math.min(P.length - 1, i + 2)][k], f = (a, b, c, d) => 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u);
+        return out.set(f(p0.x, p1.x, p2.x, p3.x), f(p0.y, p1.y, p2.y, p3.y), f(p0.z, p1.z, p2.z, p3.z));
+    };
+    for (let i = 0; i < P.length - 1; i++) for (let s = 0; s < (i === P.length - 2 ? S + 1 : S) && n < pos.count; s++) {
+        const u = s / S, age = P[i].age + (P[i + 1].age - P[i].age) * u, v = Math.max(0, 1 - age / BLADE_TRAIL.life), w = v * v * 0.75, a = cr('a', i, u, _btV[0]), b = cr('b', i, u, _btV[1]);
+        pos.setXYZ(n, a.x, a.y, a.z); col.setXYZ(n++, C[0] * w, C[1] * w, C[2] * w); pos.setXYZ(n, b.x, b.y, b.z); col.setXYZ(n++, C[0] * w * 0.12, C[1] * w * 0.12, C[2] * w * 0.16);
+    }
+    pos.needsUpdate = col.needsUpdate = true; t.geo.setDrawRange(0, Math.max(0, (n / 2 - 1) * 6));
+}
+function bladeTrailOn(sk) { return !!sk && (sk.dashing || (sk.swinging && sk.progress > 0.24 && sk.progress < 0.76)); }
+function updateBladeTrails(delta) {
+    const g = player.userData.heldGun; bladeTrailStep(player, g, !!(g && g.userData.isSickle && player.visible && bladeTrailOn(sickleAttack)), delta);
+    for (const id in remotePlayers) { const e = remotePlayers[id], m = e.weaponModel; if (e.mesh) bladeTrailStep(e.mesh, m, !!(m && m.userData.isSickle && e.mesh.visible && !e.isDown && bladeTrailOn(e.sickleAttack)), delta); }
+    for (const [k, t] of bladeTrails) if (k !== player && !k.parent) { scene.remove(t.m); t.geo.dispose(); t.m.material.dispose(); bladeTrails.delete(k); }   // 抜けた人の分
+}
+// 風を切る音。段ごとに高さを変え、3段目は低く重く
+function playSickleSwingSound(stage, pos) {
+    const vol = pos ? Math.max(0, 1 - pos.distanceTo(player.position) / 35) : 1; if (vol <= 0.03) return;
+    gunAudio.init(); const c = gunAudio.ctx, at = c.currentTime + 0.07, H = [[700, 2300, 0.26, 0.5], [820, 2700, 0.24, 0.46], [420, 1500, 0.34, 0.75]][Math.max(0, Math.min(2, stage | 0))];
+    const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = getSfxNoise(c, 'sickleSwing', 0.4, sfxHump(0.1));
+    f.type = 'bandpass'; f.Q.value = 1.1; f.frequency.setValueAtTime(H[0], at); f.frequency.exponentialRampToValueAtTime(H[1], at + H[2] * 0.45); f.frequency.exponentialRampToValueAtTime(H[0] * 0.8, at + H[2]);
+    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(H[3] * vol, at + H[2] * 0.4); g.gain.exponentialRampToValueAtTime(0.0001, at + H[2]);
+    n.connect(f); f.connect(g); g.connect(gunAudio.destination); n.start(at); n.stop(at + H[2] + 0.02);
+    const o = c.createOscillator(), og = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(stage === 2 ? 150 : 230, at); o.frequency.exponentialRampToValueAtTime(stage === 2 ? 62 : 110, at + H[2]);   // 刃の重み
+    og.gain.setValueAtTime(0.0001, at); og.gain.exponentialRampToValueAtTime((stage === 2 ? 0.2 : 0.09) * vol, at + H[2] * 0.4); og.gain.exponentialRampToValueAtTime(0.0001, at + H[2]); o.connect(og); og.connect(gunAudio.destination); o.start(at); o.stop(at + H[2] + 0.02);
+}
 function playSickleDashSound() {
     gunAudio.init();
     const ctx = gunAudio.ctx;
@@ -34612,7 +34613,7 @@ function trySickleSwing() {
     sickleAttack.sweep = meleeSweepNew();
     sickleAttack.cooldownLeft = SICKLE_CONFIG.cooldown;
     sickleAttack.comboIdleTime = 0;
-    gunAudio.playMechanicalSnap(false);
+    playSickleSwingSound(sickleAttack.stage);
     broadcastFireEvent('sickle', { stage: sickleAttack.stage });
 }
 
@@ -52868,6 +52869,7 @@ const REMOTE_WEAPON_EVENT_HANDLERS = {
             entry.sickleAttack.t = 0;
             entry.sickleAttack.progress = 0;
             entry.sickleAttack.stage = (typeof data.stage === 'number') ? data.stage : 0;
+            if (entry.mesh) playSickleSwingSound(entry.sickleAttack.stage, entry.mesh.position);
         }
     },
 
@@ -56960,6 +56962,7 @@ function animateFrame() {
     updateFlareZones(delta);
     updateEnemyReveals(delta);
     updateFxParticles(delta);
+    updateBladeTrails(delta);
     updateMuzzleFlashes(delta);
     updateBarrelSmoke(delta);
     applyCameraShake(delta);
