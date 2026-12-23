@@ -7041,16 +7041,13 @@ function refreshLobbyBgmVolume() {
 }
 
 let lobbyBgmLoaded = false;
-let lobbyBgmUnlocked = false;
 // テーマ曲(ロビーBGM)は GitHub の sfx/lobby_bgm.mp3 から読む。読めなければ前の曲を予備に使う(sfx/theme.mp3 は前の版が読むので消さない)
 const LOBBY_BGM_URL = (typeof window !== 'undefined' && window.BL_BASE ? window.BL_BASE : './') + 'sfx/lobby_bgm.mp3';
 const LOBBY_BGM_FALLBACK_URL = 'https://res.cloudinary.com/fz4rag2y/video/upload/v1789632462/RPReplay_Final1789632098_oktze8.mp3';
 function onLobbyBgmBuffer(buffer) {
     lobbyBgm.setBuffer(buffer);
     lobbyBgmLoaded = true;
-    if (lobbyBgmUnlocked && gameMode === 'lobby' && !lobbyBgm.isPlaying) {
-        lobbyBgm.play();
-    }
+    lobbyBgmStart();
 }
 new THREE.AudioLoader().load(window.BL_LOBBY_BGM || LOBBY_BGM_URL, onLobbyBgmBuffer, undefined, () => {
     new THREE.AudioLoader().load(LOBBY_BGM_FALLBACK_URL, onLobbyBgmBuffer);
@@ -7059,22 +7056,19 @@ new THREE.AudioLoader().load(window.BL_LOBBY_BGM || LOBBY_BGM_URL, onLobbyBgmBuf
 function updateLobbyBgmPosition() {
     lobbyBgmEmitter.position.set(player.position.x, LOBBY_BGM_CEILING_Y, player.position.z);
 }
-function unlockLobbyBgm() {
-    if (lobbyBgmUnlocked) return;
-    lobbyBgmUnlocked = true;
-    if (lobbyAudioListener.context.state === 'suspended') {
-        lobbyAudioListener.context.resume();
-    }
-    if (gameMode === 'lobby' && lobbyBgmLoaded && !lobbyBgm.isPlaying) {
-        lobbyBgm.play();
-    }
-    window.removeEventListener('click', unlockLobbyBgm);
-    window.removeEventListener('keydown', unlockLobbyBgm);
-    window.removeEventListener('touchstart', unlockLobbyBgm);
+// 許可が下りていて、ロビーにいて、曲が読めていれば鳴らす。何度呼んでもよい
+function lobbyBgmStart() {
+    if (lobbyAudioListener.context.state !== 'running' || gameMode !== 'lobby' || !lobbyBgmLoaded || lobbyBgm.isPlaying) return;
+    lobbyBgm.play();
 }
-window.addEventListener('click', unlockLobbyBgm);
-window.addEventListener('keydown', unlockLobbyBgm);
-window.addEventListener('touchstart', unlockLobbyBgm);
+// 操作のたびに確かめる。鳴っている間は何もしない(電話や画面ロックで止められた後も、次の操作で戻る)
+function unlockLobbyBgm() {
+    const ctx = lobbyAudioListener.context;
+    if (ctx.state === 'running') { lobbyBgmStart(); return; }
+    try { const p = ctx.resume(); if (p && p.then) p.then(lobbyBgmStart, () => {}); } catch (e) {}
+}
+for (const n of ['touchend', 'pointerup', 'mousedown', 'click', 'keydown']) window.addEventListener(n, unlockLobbyBgm, { capture: true, passive: true });
+lobbyAudioListener.context.addEventListener('statechange', lobbyBgmStart);
 const lobbyPods = [];
 
 const POD_VS_W = 1024, POD_VS_H = 512;
@@ -8292,9 +8286,9 @@ function rankMatchStarted() { if (rankNow.on && !rankNow.t0) rankNow.t0 = Date.n
 // ----- 相手の見張り(おかしな値の回数を数えて、報告に添える。その場では何もしない) -----
 function rankSeeHit(amount, from, kind) {
     if (!rankNow.on || !duel.active || from === localPlayerId || !(amount > 0)) return;
-    const o = rankNow.ob, W = WEAPON_DAMAGE[kind], now = performance.now();
+    const o = rankNow.ob, now = performance.now();
     o.n++; rankNow.dt += Math.min(amount, pvp.hp);
-    const cap = W ? Math.max(W.body, W.head) * (kind === 'shotgun' ? SHOTGUN_PELLET_COUNT : 1) * 1.2 + 2 : 260;
+    const cap = maxHitOf(kind) * 1.2 + 2;
     if (amount > cap) o.dm++;
     const iv = BOT_ARMORY[kind] && BOT_ARMORY[kind].interval;
     if (iv) {   // 1秒間に当たった回数が、その武器で撃てる数を大きく超えていないか(まとめて届くことがあるので余裕を見る)
@@ -15395,12 +15389,8 @@ function setGameMode(mode) {
     }
 
     if (inLobby) {
-        if (lobbyBgmUnlocked && lobbyBgmLoaded) {
-            if (lobbyAudioListener.context.state === 'suspended') {
-                lobbyAudioListener.context.resume();
-            }
-            if (!lobbyBgm.isPlaying) lobbyBgm.play();
-
+        if (lobbyBgmLoaded) {
+            unlockLobbyBgm();
             setLobbyBgmMuffled(typeof loadoutScreenOpen !== 'undefined' && loadoutScreenOpen);
         }
 
@@ -42349,17 +42339,17 @@ function fsvRest(i, path, query) {
 function withTimeout(p, ms) { return new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('timeout')), ms); p.then((v) => { clearTimeout(t); res(v); }, (e) => { clearTimeout(t); rej(e); }); }); }
 // 今のサーバー時刻(つなぐ前は、前回つないだ時に測ったずれを使う)
 function fsvNow() { let o = nameServerOffset; if (!o) { try { o = +localStorage.getItem('breakline_srv_offset_v1') || 0; } catch (e) {} } return Date.now() + o; }
-// online の中身から、3分以内に心拍があった人だけを残す
+// online の中身から、最近(ONLINE_ACTIVE_MS)心拍があった人だけを残す
 function fsvAlive(v) {
     const now = fsvNow(), out = {};
-    for (const uid in (v || {})) { const m = v[uid]; if (m && typeof m === 'object' && Object.keys(m).some((k) => now - m[k] < NAME_STALE_MS)) out[uid] = true; }
+    for (const uid in (v || {})) { const m = v[uid]; if (m && typeof m === 'object' && Object.keys(m).some((k) => now - m[k] < ONLINE_ACTIVE_MS)) out[uid] = true; }
     return out;
 }
-// online の一覧が読めない古いルールの時: ロビーの在室情報のうち、名前の心拍が3分以内の人だけを数える
+// online の一覧が読めない古いルールの時: ロビーの在室情報のうち、名前の心拍が最近あった人だけを数える
 function fsvAliveByName(i) {
     return fsvRest(i, 'rooms/' + MAIN_LOBBY_ID + '/presence').then((v) => {
         const keys = [...new Set(Object.values(v || {}).map((m) => nameKeyOf(m && m.nm)).filter(Boolean))].slice(0, 80), now = fsvNow(), out = {};
-        return Promise.all(keys.map((k) => fsvRest(i, 'names/' + encodeURIComponent(k)).then((x) => { if (x && x.u && now - x.ts < NAME_STALE_MS) out[x.u] = true; }, () => {}))).then(() => out);
+        return Promise.all(keys.map((k) => fsvRest(i, 'names/' + encodeURIComponent(k)).then((x) => { if (x && x.u && now - x.ts < ONLINE_ACTIVE_MS) out[x.u] = true; }, () => {}))).then(() => out);
     });
 }
 // そのサーバーにいる人数(試合中の人も入る)
@@ -42523,6 +42513,7 @@ let localPlayerName = (() => {
 //   名前を使っている間だけ置いて、切断したら onDisconnect で消える。大文字小文字・全角半角・空白の違いは同じ名前として扱う
 const NAME_CLAIM_PATH = 'names';
 const NAME_HEARTBEAT_MS = 40000;
+const ONLINE_ACTIVE_MS = 90000, ONLINE_BEAT_MS = 25000;   // 人数に数えるのは、画面を開いていて90秒以内に心拍があった人だけ(前の版の心拍は40秒ごと)
 const NAME_STALE_MS = 180000;   // 持ち主の心拍(40秒ごとに ts を更新)が3分止まっていたら、もういない扱い(ルール側も同じ)
 let nameServerOffset = 0;       // サーバー時刻との差(ts の古さを測るのに使う)
 let nameClaimedKey = null;
@@ -42554,8 +42545,8 @@ function startOnlineMark() {
         o.off.on('value', o.offCb); o.con.on('value', o.conCb);
     } catch (e) { onlineMarkOn = false; }
 }
-// 印の心拍。人数を数える側は、3分以内に動いた印だけを「いる人」とみなす(消え残りを数えない)
-function onlineBeat() { const o = onlineMarkRefs; if (o && o.mark && o.up) o.mark.set(firebase.database.ServerValue.TIMESTAMP).catch(() => {}); }
+// 印の心拍。画面を裏に回している間は送らない(人数から外れる)。印そのものは残すので、名前は取られない。戻ったらすぐ送る
+function onlineBeat() { const o = onlineMarkRefs; if (document.visibilityState !== 'hidden' && o && o.mark && o.up) o.mark.set(firebase.database.ServerValue.TIMESTAMP).catch(() => {}); }
 function nameKeyOf(name) {
     let k = String(name || '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
     if (!k) return '';
@@ -42643,6 +42634,9 @@ function nameClaimInitial() {
     });
     return tryName(localPlayerName, 0);
 }
+setInterval(onlineBeat, ONLINE_BEAT_MS);
+document.addEventListener('visibilitychange', onlineBeat);
+setInterval(() => { const el = document.getElementById('settings-server-value'); if (el && el.offsetParent && document.visibilityState !== 'hidden') syncServerSettingUi(); }, 10000);   // 設定を開いている間は数え直す
 let nameRetakePending = false;
 setInterval(() => {
     if (!fbAuthUid || fullyOffline) return;
@@ -47566,6 +47560,15 @@ const P2P_MELEE_RANGE = 12;
 const P2P_RANGED_RANGE = 700;
 const P2P_DMG_RATE = 800, P2P_DMG_BURST = 1200;   // per sec
 const P2P_HIT_RATE = 40, P2P_HIT_BURST = 60;
+// 1回の当たりで出せるダメージの最大。表の値より大きくまとめて送る武器は、ここに必ず書く(抜けるとホストが黙って削る)
+function maxHitOf(kind) {
+    if (kind === 'shotgun') return Math.ceil(WEAPON_DAMAGE.shotgun.head * SHOTGUN_PELLET_COUNT);
+    if (kind === 'knife') return KNIFE_CONFIG.damageBack;
+    if (kind === 'cooler') return COOLER.splashDamage;
+    if (kind === 'epistol') return 12;   // 0.12秒ごとにまとめて送る(ふつうは3〜4発で7前後)
+    const t = WEAPON_DAMAGE[kind];
+    return t ? Math.max(t.body || 0, t.head || 0) : 200;
+}
 const P2P_FORCE_MULT = 3;
 var p2pSession = null;
 
@@ -48142,8 +48145,7 @@ class P2pSession {
         if (!isFinite(amt) || amt < 0) amt = 0;
         const adminShooter = (from === this.me) ? !!localIsAdmin : !!(remoteMeta[from] && remoteMeta[from].ad);
         if (!adminShooter) {
-            const t = WEAPON_DAMAGE[wk];
-            const cap = t ? Math.max(t.body || 0, t.head || 0) * 2 + 1 : 200;
+            const cap = maxHitOf(wk) + 1;
             if (amt > cap) amt = cap;
             const a = this.posOf(from), b = this.posOf(victim);
             if (a && b && victim !== from) {
