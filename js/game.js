@@ -42402,9 +42402,11 @@ function withTimeout(p, ms) { return new Promise((res, rej) => { const t = setTi
 // 今のサーバー時刻(つなぐ前は、前回つないだ時に測ったずれを使う)
 function fsvNow() { let o = nameServerOffset; if (!o) { try { o = +localStorage.getItem('breakline_srv_offset_v1') || 0; } catch (e) {} } return Date.now() + o; }
 // online の中身から、最近(ONLINE_ACTIVE_MS)心拍があった人だけを残す
+//   数えるのは ACT_KEY で始まる印だけ(画面が見えていて、5分以内に触った人だけが置く)。それ以外の印は「つながっているだけ」
+const ACT_KEY = 'act', ACT_IDLE_MS = 300000;
 function fsvAlive(v) {
     const now = fsvNow(), out = {};
-    for (const uid in (v || {})) { const m = v[uid]; if (m && typeof m === 'object' && Object.keys(m).some((k) => now - m[k] < ONLINE_ACTIVE_MS)) out[uid] = true; }
+    for (const uid in (v || {})) { const m = v[uid]; if (m && typeof m === 'object' && Object.keys(m).some((k) => k.indexOf(ACT_KEY) === 0 && now - m[k] < ONLINE_ACTIVE_MS)) out[uid] = true; }
     return out;
 }
 // online の一覧が読めない古いルールの時: ロビーの在室情報のうち、名前の心拍が最近あった人だけを数える
@@ -42416,9 +42418,9 @@ function fsvAliveByName(i) {
 }
 // そのサーバーにいる人数(試合中の人も入る)
 function fsvCount(i) {
-    return withTimeout(fsvAuth(i).then(() => fsvRest(i, 'online').then(fsvAlive, () => fsvAliveByName(i)))
+    return withTimeout(fsvAuth(i).then(() => fsvRest(i, 'online').then((o) => { const a = fsvAlive(o); fsv.st[i].idle = Object.keys(o || {}).length - Object.keys(a).length; fsv.st[i].by = ''; return a; }, () => { fsv.st[i].idle = 0; fsv.st[i].by = '名前'; return fsvAliveByName(i); }))
         .then((v) => fsvRest(i, 'bans/' + fsv.st[i].uid).catch(() => 0).then((ban) => { fsv.st[i].ban = +ban > Date.now(); return v; }))
-        .then((v) => { const n = v && typeof v === 'object' ? Object.keys(v).length : 0; fsv.st[i].ok = true; fsv.st[i].count = n; return n; }), SERVER_PICK_TIMEOUT_MS)
+        .then((v) => { const n = v && typeof v === 'object' ? Object.keys(v).length : 0; fsv.st[i].ok = true; fsv.st[i].count = n; fsv.st[i].who = Object.keys(v || {}); return n; }), SERVER_PICK_TIMEOUT_MS)
         .catch((e) => { fsv.st[i].ok = false; fsv.st[i].count = null; fsv.st[i].err = (e && (e.code || e.message)) || '不明'; return null; });
 }
 // 人数の配列(null=使えない)から入るサーバーを決める。全部満員なら -1
@@ -42586,7 +42588,7 @@ let onlineMarkOn = false, onlineMarkRefs = null;
 function stopOnlineMark() {
     const o = onlineMarkRefs; onlineMarkOn = false; onlineMarkRefs = null;
     if (!o) return;
-    try { o.off.off('value', o.offCb); o.con.off('value', o.conCb); if (o.mark) o.mark.remove().catch(() => {}); } catch (e) {}
+    try { o.off.off('value', o.offCb); o.con.off('value', o.conCb); if (o.mark) o.mark.remove().catch(() => {}); if (o.act) o.act.remove().catch(() => {}); } catch (e) {}
 }
 function startOnlineMark() {
     if (onlineMarkOn || !fbAuthUid || fullyOffline || typeof firebase === 'undefined' || typeof firebase.database !== 'function') return;
@@ -42601,14 +42603,22 @@ function startOnlineMark() {
             if (snap.val() !== true || onlineMarkRefs !== o) return;
             // 切れる直前に送りかけだった印は、つなぎ直した後に「切れたら消す」の予約なしで書かれて、ずっと残る。前の印は必ず消してから置く
             if (o.mark) o.mark.remove().catch(() => {});
-            const ref = o.mark = db.ref(ONLINE_PATH + '/' + uid).push();
+            if (o.act) o.act.remove().catch(() => {});
+            const ref = o.mark = db.ref(ONLINE_PATH + '/' + uid).push(), act = o.act = db.ref(ONLINE_PATH + '/' + uid + '/' + ACT_KEY + ref.key); o.actOk = o.actOn = false;
+            act.onDisconnect().remove().then(() => { if (o.act === act && onlineMarkRefs === o) { o.actOk = true; onlineBeat(); } }).catch(() => {});
             ref.onDisconnect().remove().then(() => { if (o.mark === ref && onlineMarkRefs === o) return ref.set(firebase.database.ServerValue.TIMESTAMP); }).catch(() => {});
         };
         o.off.on('value', o.offCb); o.con.on('value', o.conCb);
     } catch (e) { onlineMarkOn = false; }
 }
-// 印の心拍。画面を裏に回している間は送らない(人数から外れる)。印そのものは残すので、名前は取られない。戻ったらすぐ送る
-function onlineBeat() { const o = onlineMarkRefs; if (document.visibilityState !== 'hidden' && o && o.mark && o.up) o.mark.set(firebase.database.ServerValue.TIMESTAMP).catch(() => {}); }
+// 印の心拍。つながっている印はいつも更新し、遊んでいる印は「画面が見えていて5分以内に触った」時だけ置く。裏に回したらすぐ外す(人数から消える)
+let lastInputAt = Date.now();
+for (const n of ['pointerdown', 'pointermove', 'mousemove', 'touchstart', 'keydown', 'wheel']) window.addEventListener(n, (e) => { if (/move$/.test(n) && !e.movementX && !e.movementY) return; /* 画面が動くだけでブラウザが出す、動いていないマウス移動は数えない */ const now = Date.now(), back = now - lastInputAt > ACT_IDLE_MS; lastInputAt = now; if (back) onlineBeat(); }, { capture: true, passive: true });
+function onlineBeat() {
+    const o = onlineMarkRefs; if (!o || !o.mark || !o.up) return; const now = firebase.database.ServerValue.TIMESTAMP;
+    o.mark.set(now).catch(() => {}); if (!o.actOk) return;
+    if (document.visibilityState !== 'hidden' && Date.now() - lastInputAt < ACT_IDLE_MS) { o.actOn = true; o.act.set(now).catch(() => {}); } else if (o.actOn) { o.actOn = false; o.act.remove().catch(() => {}); }
+}
 function nameKeyOf(name) {
     let k = String(name || '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
     if (!k) return '';
@@ -43039,7 +43049,7 @@ function presenceReassert(k) {
 // 戻るボタンなどで同じページが復活した時(pageshow persisted)は書き直す
 let pageHiddenCleaned = false;
 window.addEventListener('pagehide', () => {
-    try { if (onlineMarkRefs && onlineMarkRefs.mark) onlineMarkRefs.mark.remove().catch(() => {}); } catch (e) {}
+    try { if (onlineMarkRefs && onlineMarkRefs.mark) onlineMarkRefs.mark.remove().catch(() => {}); if (onlineMarkRefs && onlineMarkRefs.act) { onlineMarkRefs.actOn = false; onlineMarkRefs.act.remove().catch(() => {}); } } catch (e) {}
     try {
         if (!fbDb || fbDb.isBotLocalDb || fbDb.isP2pDb || !currentRoomId || !myPresenceRef) return;
         pageHiddenCleaned = true;
@@ -58564,6 +58574,7 @@ function renderAdminPanel() {
     }
 
     h += sec('sweep', '掃除', '両方のサーバー') + '<div class="ap-empty">' + adminEsc(adminSweep.msg || '5分以上反応が無い人の残りもの(人数・名前・姿・古い試合の部屋)を消す。今いる人とアカウントは消えない') + '</div>' +
+        '<div class="ap-empty">' + adminEsc(adminSweep.who || '') + '</div>' + act('who', '', '今だれを数えているか見る', 'wide') +
         act('sweep', '', adminSweep.on ? '掃除中…' : '今すぐ掃除する', 'wide' + (adminSweep.on ? '' : ' blue'));
 
     const qaList = qaAdminEntries();
@@ -58595,7 +58606,15 @@ function renderAdminPanel() {
         if (inp) inp.focus();
     }
 }
-const adminSweep = { on: false, msg: '' };
+const adminSweep = { on: false, msg: '', who: '' };
+function adminWhoRun() {
+    if (fullyOffline || !fbAuthUid) { adminSweep.who = 'オンラインにつながっていません'; return; }
+    adminSweep.who = '調べています…';
+    Promise.all(FB_SERVERS.map((s, i) => fsvCount(i).then((n) => n === null ? s.name + ': 見られません' : fsvRest(i, 'rooms/' + MAIN_LOBBY_ID + '/presence').catch(() => null).then((P) => {
+        const nm = {}; Object.values(P || {}).forEach((m) => { if (m && m.u) nm[m.u] = m.nm || ''; }); const st = fsv.st[i];
+        return s.name + ': ' + n + '人' + (n ? '(' + st.who.slice(0, 40).map((u) => nm[u] || (u === st.uid ? localPlayerName : '試合中 ' + u.slice(0, 4))).join('、') + ')' : '') + (st.idle ? ' / 数えていない放置・裏・前の版 ' + st.idle + '人' : '') + (st.by ? ' ※ルールが古いので名前で数えています' : '');
+    })))).then((l) => { adminSweep.who = l.join('  '); syncServerSettingUi(); }, () => { adminSweep.who = '調べられませんでした'; }).then(() => { if (adminState.open) renderAdminPanel(); });
+}
 function adminSweepRun() {
     if (adminSweep.on || !localIsAdmin) return;
     if (fullyOffline || !fbAuthUid || typeof firebase === 'undefined') { adminSweep.msg = 'オンラインにつながっていません'; return; }
@@ -58725,6 +58744,7 @@ function onAdminPanelAction(a, id) {
             break;
         }
         case 'sweep': adminSweepRun(); break;
+        case 'who': adminWhoRun(); break;
         case 'qa-del': qaDelete(id); break;
         case 'announce': case 'dm': adminDmTarget = (adminDmTarget === id) ? null : id; break;
         case 'dm-send': {
