@@ -1639,7 +1639,7 @@ function slideScrapeTick(mesh, data, delta) {
     const isSelf = (mesh === player);
     const entry = isSelf ? null : findRemoteEntryByMesh(mesh);
     if (!isSelf && !entry) return;
-    if (!isSelf && (!mesh.visible || entry.isDown || entry.remoteGameMode !== gameMode)) return;
+    if (!isSelf && (!mesh.visible || entry.isDown || entry.tvData || entry.remoteGameMode !== gameMode)) return;
     if (isSelf && pvp.isDown) return;
     if (gameMode !== 'lobby' && gameMode !== 'duelArena' && gameMode !== 'arena') return;
     const first = !data._fsSliding;
@@ -1667,7 +1667,7 @@ function footstepFor(mesh, kind) {
     const entry = isSelf ? null : findRemoteEntryByMesh(mesh);
     if (!isSelf && !entry) return;
     if (!isSelf) {
-        if (!mesh.visible || entry.isDown || entry.remoteGameMode !== gameMode) return;
+        if (!mesh.visible || entry.isDown || entry.tvData || entry.remoteGameMode !== gameMode) return;   // tvData: 試合中継テレビに映っているだけの人
     } else if (pvp.isDown || lobbySeat.active) return;
     const sf = footstepSurfaceAt(mesh.position);
     const base = kind === 'crouch' ? FOOTSTEP.crouchVol : (kind === 'run' ? FOOTSTEP.runVol : FOOTSTEP.walkVol);
@@ -1677,7 +1677,7 @@ function footstepLandFor(mesh) {
     const isSelf = (mesh === player);
     const entry = isSelf ? null : findRemoteEntryByMesh(mesh);
     if (!isSelf && !entry) return;
-    if (!isSelf && (!mesh.visible || entry.isDown || entry.remoteGameMode !== gameMode)) return;
+    if (!isSelf && (!mesh.visible || entry.isDown || entry.tvData || entry.remoteGameMode !== gameMode)) return;
     if (isSelf && pvp.isDown) return;
     const sf = footstepSurfaceAt(mesh.position);
     playFootstepSound(sf, FOOTSTEP.landVol, isSelf ? null : mesh.position, { heavy: true });
@@ -13015,6 +13015,7 @@ function lobbyTvUnsubscribeFeed() {
     for (const id in lobbyTv.proxies) lobbyTvDespawn(id);
     lobbyTv.proxies = {};
     lobbyTv.camInit = false;
+    clearTvCorpses();
 }
 function lobbyTvSubscribeFeed(roomId) {
     lobbyTvUnsubscribeFeed();
@@ -13078,6 +13079,8 @@ function lobbyTvMatchText() {
     return (a.join(' & ') || '?') + '  vs  ' + (b.join(' & ') || '?') + (c.length ? '  vs  ' + c.join(' & ') : '');
 }
 
+// 試合を抜けてもうロビーにいる人(自分も)。試合の部屋に最後の位置だけ残っていることがあるので、中継には出さない
+function lobbyTvGhost(id) { return !(srv.on && lobbyTv.feedId === srv.roomId) && (id === localPlayerId || !!(remotePlayers[id] && remotePlayers[id].remoteGameMode === 'lobby')); }
 function updateLobbyTv(delta) {
     if (!lobbyTv.built) return;
     const srvTv = srv.on && !!srv.db;
@@ -13114,7 +13117,7 @@ function updateLobbyTv(delta) {
     let count = 0, cx = 0, cz = 0;
     for (const id in lobbyTv.players) {
         const d = lobbyTv.players[id];
-        if (!d || typeof d.x !== 'number') continue;
+        if (!d || typeof d.x !== 'number' || lobbyTvGhost(id)) continue;
         let px = lobbyTv.proxies[id];
         if (!px) {
             px = lobbyTvSpawn(id, d, teams[id] || 'A');
@@ -13133,7 +13136,7 @@ function updateLobbyTv(delta) {
         }
     }
     for (const id in lobbyTv.proxies) {
-        if (!(id in lobbyTv.players)) { lobbyTvDespawn(id); delete lobbyTv.proxies[id]; }
+        if (!(id in lobbyTv.players) || lobbyTvGhost(id)) { lobbyTvDespawn(id); delete lobbyTv.proxies[id]; }
     }
     if (Object.keys(lobbyTvRp).length) tvRemotesRun(() => updateRemotePlayers(delta));
     // round が届くまで・試合が終わっている間は映さない(最後の位置が残っているだけで、ずっと同じ絵になる)
@@ -13304,6 +13307,8 @@ function renderLobbyTv(delta) {
     setVis(player, false);
     for (const id in remotePlayers) setVis(remotePlayers[id].mesh, false);
     setVis(lobbyTv.proxyGroup, true);
+    // 写す物だけを残して、ほかは全部隠す(開発者のダミー・ノートPC・ロビーの置物・ロビーの人の効果などが写っていた)
+    { const map3d = duelMapGroupOf(map), tvBody = new Set(corpses.filter((c) => c.tv).map((c) => c.mesh)); for (const o of scene.children) if (!o.isLight && o !== map3d && o !== lobbyTv.proxyGroup) setVis(o, tvBody.has(o)); }
 
     const bg = scene.background.getHex(), fogC = scene.fog.color.getHex(), fogN = scene.fog.near, fogF = scene.fog.far;
     applySceneAtmosphere(false);
@@ -43655,9 +43660,10 @@ function updateRemotePlayerTarget(id, data) {
     if (!wasDown && entry.isDown && entry.remoteGameMode === gameMode) {
         const colorHex = entry.mesh.userData.bodyColorHex;
         const finCode = decodeFinisherBits(s);
-        { const byMeK = performance.now() - (myHitAt[id] || -1e9) < 1500; spawnCorpse(entry.mesh.position.x, entry.mesh.position.y, entry.mesh.position.z, entry.mesh.rotation.y, colorHex, finCode, byMeK, finCode ? finShooterGuess(entry.mesh.position.x, entry.mesh.position.z, byMeK, id) : null); }
+        if (entry.tvData) spawnTvCorpse(entry, colorHex);
+        else { const byMeK = performance.now() - (myHitAt[id] || -1e9) < 1500; spawnCorpse(entry.mesh.position.x, entry.mesh.position.y, entry.mesh.position.z, entry.mesh.rotation.y, colorHex, finCode, byMeK, finCode ? finShooterGuess(entry.mesh.position.x, entry.mesh.position.z, byMeK, id) : null); }
 
-        if (entry.frozen) { if (finCode !== 1) iceKillShatter(entry.mesh.position, performance.now() - (myHitAt[id] || -1e9) < 1500); entry.frozen = false; if (entry.iceShell) entry.iceShell.visible = false; }
+        if (entry.frozen) { if (finCode !== 1 && !entry.tvData) iceKillShatter(entry.mesh.position, performance.now() - (myHitAt[id] || -1e9) < 1500); entry.frozen = false; if (entry.iceShell) entry.iceShell.visible = false; }
     }
 
     if (wasDown && !entry.isDown && typeof data.x === 'number') entry.snapTo = new THREE.Vector3(data.x, data.y || 0, data.z);
@@ -43696,6 +43702,7 @@ function applyRemoteWeapon(entry, weaponKey) {
     if (entry.weaponModel) {
 
         if (entry.weaponModel.parent) entry.weaponModel.parent.remove(entry.weaponModel);
+        gfxRetire(entry.weaponModel);
         entry.weaponModel = null;
     }
 
@@ -43941,6 +43948,7 @@ function despawnRemotePlayer(id) {
         if (idx >= 0) remoteHitMeshes.splice(idx, 1);
     }
     scene.remove(entry.mesh);
+    gfxRetire(entry.mesh, entry.weaponModel, entry.satchelDetonatorModel, entry.spareMagModel, entry.rifleSpareMagModel, entry.arSpareMagModel, entry.burstSpareMagModel, entry.dmrSpareMagModel);
     if (entry.mesh) entry.mesh.userData.remoteEntry = null;
     delete remotePlayers[id];
 }
@@ -44930,6 +44938,27 @@ function spawnCorpse(x, y, z, yaw, colorHex, finisherCode, byMe, fromPos) {
     corpses.push({ mesh: holder, expireAt: Date.now() + CORPSE_LIFETIME_MS, mode: gameMode });
 }
 
+// ロビーの試合中継テレビに映る人の死体。試合の場所の座標なので、ロビーでは隠し、テレビを描く間だけ見せる(renderLobbyTv)
+function spawnTvCorpse(entry, colorHex) {
+    const n = corpses.length, m = entry.mesh; spawnCorpse(m.position.x, m.position.y, m.position.z, m.rotation.y, colorHex, 0);
+    for (let i = n; i < corpses.length; i++) { corpses[i].tv = true; corpses[i].mesh.visible = false; }
+}
+function clearTvCorpses() { for (let i = corpses.length - 1; i >= 0; i--) if (corpses[i].tv) { disposeCorpse(corpses[i]); corpses.splice(i, 1); } }
+
+// ---- いなくなった人・持ち替えた武器の形をGPUから下ろす ----
+// scene から外すだけだとGPUに残り続ける(1人抜けるごとに約70個)。今も使っている形は残す。
+// 材質は下ろさない(シェーダーまで捨てられて、次の人が来た時に作り直しで固まる)
+const gfxRetired = { list: [], at: 0 };
+function gfxRetire(...roots) { for (const o of roots) if (o && o.traverse) gfxRetired.list.push(o); if (gfxRetired.list.length && !gfxRetired.at) gfxRetired.at = performance.now() + 1000; }
+function gfxRetireFlush() {
+    if (!gfxRetired.at || performance.now() < gfxRetired.at) return;   // 一度に大勢が抜けても、使っている形を調べるのは1回で済むように少し待つ
+    gfxRetired.at = 0; const live = new Set(), mark = (o) => { if (o.geometry) live.add(o.geometry); }, drop = new Set();
+    scene.traverse(mark); for (const k in HELD_WEAPON_MODELS) if (HELD_WEAPON_MODELS[k]) HELD_WEAPON_MODELS[k].traverse(mark);
+    for (const set of [remotePlayers, lobbyTvRp]) for (const id in set) { const e = set[id]; e.mesh.traverse(mark); for (const k in e) if (e[k] && e[k].isObject3D) e[k].traverse(mark); }
+    for (const q of gfxRetired.list) q.traverse((o) => { if (o.geometry && !o.isSprite && !(o.userData && o.userData.sharedGfx) && !live.has(o.geometry)) drop.add(o.geometry); });
+    gfxRetired.list.length = 0; for (const g of drop) g.dispose();
+}
+
 function disposeCorpse(c) {
     scene.remove(c.mesh);
     c.mesh.traverse((o) => {
@@ -44948,7 +44977,7 @@ function updateCorpses() {
     for (let i = corpses.length - 1; i >= 0; i--) {
         const c = corpses[i];
         if (now >= c.expireAt) { disposeCorpse(c); corpses.splice(i, 1); continue; }
-        c.mesh.visible = (c.mode === gameMode);
+        c.mesh.visible = (c.mode === gameMode) && !c.tv;
         if (c.step && c.mode === gameMode && c.step(c, (now - c.born) / 1000)) { disposeCorpse(c); corpses.splice(i, 1); }
     }
 }
@@ -52334,6 +52363,7 @@ function updateRemotePlayers(delta) {
         if (!anim || anim.state !== 'draw') continue;
         const model = entry.weaponModel;
 
+        if (entry.tvData) anim.knifeToss = anim.flareSpin = false;   // 中継の人: 投げ上げたナイフや音はロビーに出てしまうので、普通に取り出すだけ
         if (anim.knifeToss && model) {
             updateKnifeTossFor(entry.mesh, model, anim, entry.knifeTossState, entry.mesh.rotation.y);
         }
@@ -55065,7 +55095,7 @@ function poseEpistolOffGun(mesh, delta) {
                 entry.epFireT -= EPISTOL.fireInterval;
                 entry.epShot = (entry.epShot || 0) + 1;
                 epistolShotFx((entry.epShot & 1) ? off.userData : main.userData);
-                if ((entry.epShot & 1) === 0) playEpistolZapAt(mesh.position, 0.5);
+                if ((entry.epShot & 1) === 0 && !entry.tvData) playEpistolZapAt(mesh.position, 0.5);
             }
         } else entry.epFireT = 0;
     }
@@ -57072,6 +57102,7 @@ function animateFrame() {
     updateEnemyReveals(delta);
     updateFxParticles(delta);
     updateBladeTrails(delta);
+    gfxRetireFlush();
     updateMuzzleFlashes(delta);
     updateBarrelSmoke(delta);
     applyCameraShake(delta);
