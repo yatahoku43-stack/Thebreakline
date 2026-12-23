@@ -41112,14 +41112,17 @@ const vwIco = (k) => '<svg viewBox="0 0 64 64" aria-hidden="true">' + VW_ICON[k]
 const vwEase = (t) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3), vwInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 function vwEsc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
 
-function vwDotTex(star) {
-    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
-    const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-    if (star) { g.addColorStop(0, 'rgba(255,255,255,.5)'); g.addColorStop(0.35, 'rgba(255,255,255,.12)'); g.addColorStop(1, 'rgba(255,255,255,0)'); }
-    else { g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(0.72, 'rgba(255,255,255,.75)'); g.addColorStop(0.84, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); }
-    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
-    if (star) { x.fillStyle = '#fff'; x.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, q = i % 2 ? 4 : 25; x.lineTo(32 + Math.sin(a) * q, 32 + Math.cos(a) * q); } x.fill(); }
-    return new THREE.CanvasTexture(c);
+function vwDotTex(star) {   // iOS Safari の色ノイズ対策: 透明つきの画像にすると薄い所の色がつぶれるので、黒地に明るさを直接描く(加算なので黒=何も足さない)
+    const n = 128, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d', { alpha: false }), im = x.createImageData(n, n), D = im.data;
+    const mix = (a, b, u) => { u = Math.min(1, Math.max(0, u)); return a + (b - a) * u * u * (3 - 2 * u); };
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        const X = Math.abs((i + 0.5) / n * 2 - 1), Y = Math.abs((j + 0.5) / n * 2 - 1), r = Math.hypot(X, Y); let v;
+        if (star) { const g = Math.max(0, 1 - r), k = Math.sqrt(X) + Math.sqrt(Y); v = g * g * 0.45 + mix(1, 0, (k - 0.72) / 0.2); }   // 4つ角の星+まわりの光
+        else v = r < 0.72 ? 0.55 + 0.2 * r / 0.72 : mix(0.75, 0, (r - 0.72) / 0.24);
+        const q = Math.min(255, v * 255), o = (j * n + i) * 4, e = q > 2 ? q + (Math.random() - 0.5) * 2 : 0; D[o] = D[o + 1] = D[o + 2] = Math.max(0, Math.round(e)); D[o + 3] = 255;
+    }
+    x.putImageData(im, 0, 0);
+    const T = new THREE.CanvasTexture(c); T.format = THREE.RGBFormat; T.generateMipmaps = false; T.minFilter = THREE.LinearFilter; return T;
 }
 function vwSlab(w, h, d, r, mat, y) {   // 角を丸めた箱
     const s = new THREE.Shape(), a = w / 2 - r, b = d / 2 - r;
@@ -41136,10 +41139,10 @@ function vwBuild() {
     const rim = new THREE.DirectionalLight(0x9db8ff, 0.5); rim.position.set(3, 2, -4); sc.add(rim);
     const mk = (n) => { const t = new THREE.WebGLRenderTarget(640, 400, { depthBuffer: n === 0 }); t.texture.encoding = renderer.outputEncoding; return t; };
     const rt = [mk(0), mk(1)];
-    const back = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1), new THREE.MeshBasicMaterial({ map: rt[0].texture, color: 0x8f86a0, depthWrite: false, toneMapped: false })); back.position.z = -6; back.renderOrder = -5; sc.add(back);
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1), new THREE.MeshBasicMaterial({ map: rt[0].texture, color: 0x8f86a0, depthWrite: false, toneMapped: false, dithering: true })); back.position.z = -6; back.renderOrder = -5; sc.add(back);
     const bm = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, d: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false,
         vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
-        fragmentShader: 'uniform sampler2D t;uniform vec2 d;varying vec2 u;void main(){vec4 c=vec4(0.);float w=0.;for(int i=-7;i<=7;i++){float k=exp(-float(i*i)*.045);c+=texture2D(t,u+d*float(i))*k;w+=k;}gl_FragColor=c/w;}' });
+        fragmentShader: 'uniform sampler2D t;uniform vec2 d;varying vec2 u;void main(){vec4 c=vec4(0.);float w=0.;for(int i=-7;i<=7;i++){float k=exp(-float(i*i)*.045);c+=texture2D(t,u+d*float(i))*k;w+=k;}c/=w;float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));gl_FragColor=vec4(c.rgb+(n-.5)/255.,1.);}' });
     const bs = new THREE.Scene(), bq = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bm); bq.frustumCulled = false; bs.add(bq);
     // 台と贈り物
     const tb = new THREE.Group(); sc.add(tb);
