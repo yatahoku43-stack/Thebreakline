@@ -7475,14 +7475,14 @@ function podVsCasualPairs() {
 }
 function podVsEntry(id) {
     if (id === localPlayerId) {
-        return { id, name: String(localPlayerName || 'Player'), color: (player.userData && player.userData.bodyColorHex) || 0xf0f0f0, admin: !!localIsAdmin, me: true };
+        return { id, name: String(localPlayerName || 'Player'), color: (player.userData && player.userData.bodyColorHex) || 0xf0f0f0, admin: localBadgeOn(), me: true };
     }
     const re = remotePlayers[id], m = remoteMeta[id];
     return {
         id,
         name: String((m && m.name) || (re && re.name) || 'Player'),
         color: (re && re.mesh && re.mesh.userData && re.mesh.userData.bodyColorHex) || 0xf0f0f0,
-        admin: !!(m && m.ad), me: false
+        admin: !!(m && m.ad && !m.hb), me: false
     };
 }
 function podVsTeamLabel(p) {
@@ -8095,9 +8095,9 @@ function compute3v3Roster(myPod) {
 }
 
 // ===== サーバーをまたぐマッチング =====
-//   待っている人は、どちらのサーバーにいてもサーバー1の mm/q/<ID> に自分の札を置く。全員が同じ一覧を見て同じ組を計算し、
+//   待っている人は、どちらのサーバーにいても共通の置き場の mm/q/<ID> に自分の札を置く。全員が同じ一覧を見て同じ組を計算し、
 //   組の先頭の人が「全員分の招待を置く・全員の札を消す」を1回の書き込みでやる(札が1枚でも消えていたらルールが丸ごと断るので、二重に組まれない)。
-//   招待を受けた人は、試合の部屋があるサーバーへ移ってから入る。mm が使えない時(ルールがまだ・サーバー1が落ちている)は、
+//   招待を受けた人は、試合の部屋があるサーバーへ移ってから入る。mm が使えない時(ルールがまだ・共通の置き場が落ちている)は、
 //   今まで通り、同じサーバーの中だけで組む
 const MM_BEAT_MS = 5000, MM_STALE_MS = 16000;
 var mm = { mode: null, on: false, list: [], refs: null, beat: null, firing: false, seq: 0, offset: 0, extra: null, going: false };
@@ -8114,8 +8114,8 @@ function mmEnter(mode, extra) {
         const me = db.ref('mm/q/' + localPlayerId), q = db.ref('mm/q'), inv = db.ref('mm/inv/' + localPlayerId), off = db.ref('.info/serverTimeOffset');
         mm.refs = { me, q, inv, off };
         off.on('value', (s) => { mm.offset = +s.val() || 0; });
-        // どのサーバーへ行けるか(bit0=サーバー1、bit1=サーバー2)
-        let av = 0; FB_SERVERS.forEach((x, i) => { if (i === fsv.cur || fsv.st[i].ok !== false) av |= 1 << i; });
+        // どのサーバーへ行けるか(bit の番号は FB_SERVERS の番号)
+        let av = 0; FSV_PLAY.forEach((i) => { if (i === fsv.cur || fsv.st[i].ok !== false) av |= 1 << i; });
         // 「切れたら消す」の予約は、自分の札が置かれた後でないとルールに断られる
         const put = () => (alive() && !mm.firing ? me.set(Object.assign({ u: uid, m: mode, t: T, h: T, s: fsv.cur, a: av, n: String(localPlayerName || '').slice(0, PLAYER_NAME_MAX_LENGTH) }, mm.extra || {})).then(() => { me.onDisconnect().remove().catch(() => {}); }) : Promise.resolve());
         return inv.remove().catch(() => {}).then(put).then(() => {
@@ -8150,8 +8150,8 @@ function mmLeave() {
 }
 // 全員が行けるサーバーのうち、いちばん多くの人がいる所
 function mmServerFor(entries) {
-    let best = 0, bn = -1;
-    for (let i = 0; i < FB_SERVERS.length; i++) {
+    let best = FSV_PLAY[0], bn = -1;
+    for (const i of FSV_PLAY) {
         if (!entries.every((e) => (e.a >> i) & 1)) continue;
         const n = entries.filter((e) => (e.s | 0) === i).length;
         if (n > bn) { bn = n; best = i; }
@@ -8531,6 +8531,8 @@ function accMigrate(name, pw, old) {
         .then(() => { acc.nameCache = {}; acc.user.updateProfile({ displayName: name }).catch(() => {}); accLsSet('breakline_acc_name_v1', name); acc.aid = null; return accEnter(acc.user, aid, false, true).catch((e) => { acc.aid = from; throw e; }); })
         .then(() => { acc.oldOk = true; nameRelease(from); publishPresenceMeta(); return nameClaim(name); }).then(() => { rankPing(); accSyncUi(); });
 }
+// 遊ぶサーバー(共通の置き場は別)の管理者は、GASがこの印を見て付ける。s=どのサーバーか
+function accSrvAdm(off) { return FSV_PLAY.filter((i) => i && fsv.st[i].uid).map((i) => accReq('PUT', 'srvAdm/' + fsv.st[i].uid, Object.assign({ u: acc.user.uid, s: i, ts: { '.sv': 'timestamp' } }, off ? { off: true } : {}))); }
 // この端末の匿名UIDを、アカウントに結ぶ。管理者のアカウントなら端末も管理者にする
 function accLink() {
     return fsvAuth(0).then((g) => {
@@ -8540,13 +8542,12 @@ function accLink() {
         acc.admin = v === true;
         if (!acc.admin) return;
         const jobs = [accReq('PUT', 'admins/' + hubUid(), true)];
-        // サーバー2の管理者は、GASがこの印を見て付ける
-        if (FB_SERVERS.length > 1 && fsv.st[1].uid) jobs.push(accReq('PUT', 'srvAdm/' + fsv.st[1].uid, { u: acc.user.uid, ts: { '.sv': 'timestamp' } }));
+        jobs.push(...accSrvAdm());
         return Promise.all(jobs.map((j) => j.catch(() => {})));
     })).then(() => acc.admin ? null : accReq('GET', 'miniadmins/' + acc.user.uid).catch(() => null).then((v) => {
         acc.mini = v === true; if (!acc.mini) return;
         const jobs = [accReq('PUT', 'miniadmins/' + hubUid(), true)];
-        if (FB_SERVERS.length > 1 && fsv.st[1].uid) jobs.push(accReq('PUT', 'srvAdm/' + fsv.st[1].uid, { u: acc.user.uid, ts: { '.sv': 'timestamp' } }));
+        jobs.push(...accSrvAdm());
         return Promise.all(jobs.map((j) => j.catch(() => {})));
     })).catch((e) => { console.warn('アカウントとこの端末を結べませんでした', e); });
 }
@@ -8560,7 +8561,7 @@ function accLogout() {
     qmCancel();
     const g = hubUid();
     return accSaveNow().catch(() => {})
-        .then(() => (acc.admin || acc.mini) && fsv.st[1] && fsv.st[1].uid ? accReq('PUT', 'srvAdm/' + fsv.st[1].uid, { u: acc.user.uid, off: true, ts: { '.sv': 'timestamp' } }).catch(() => {}) : null)
+        .then(() => acc.admin || acc.mini ? Promise.all(accSrvAdm(true).map((j) => j.catch(() => {}))) : null)
         .then(() => acc.admin ? accReq('DELETE', 'admins/' + g).catch(() => {}) : acc.mini ? accReq('DELETE', 'miniadmins/' + g).catch(() => {}) : null)
         .then(() => accReq('DELETE', 'accOf/' + g).catch(() => {}))
         .then(() => accAuth().signOut()).catch(() => {}).then(() => {
@@ -8568,8 +8569,8 @@ function accLogout() {
             // ゲストの設定と名前に戻す
             let o = acc.guest; try { o = o || JSON.parse(accLs(ACC_GUEST_KEEP_KEY) || 'null'); } catch (e) {}
             if (o && o.k) for (const d of ACC_KEYS) { const v = o.k[d.k]; if (v === accLs(d.k)) continue; accLsSet(d.k, v); if (typeof v === 'string') { try { d.ap(v); } catch (e) {} } }
-            const nm = (o && o.name && nameKeyOf(o.name)) ? o.name : 'Player-' + localPlayerId.slice(2, 6);
-            return accNameTaken(nameKeyOf(nm)).then((t) => changeLocalPlayerName(t ? 'Player-' + localPlayerId.slice(2, 6) : nm));
+            const nm = (o && o.name && nameKeyOf(o.name)) ? o.name : 'Player-' + localPlayerId.slice(0, 4);
+            return accNameTaken(nameKeyOf(nm)).then((t) => changeLocalPlayerName(t ? 'Player-' + localPlayerId.slice(0, 4) : nm));
         }).then(() => accSyncUi());
 }
 // ページを開いた時、前のログインが残っていれば入り直す(つながる前に1回だけ。長くても6秒で諦めてゲストで入る)
@@ -8673,7 +8674,7 @@ function accPhoto() {   // 今のスキンで写真を撮る
     const rig = podPhotoSetup(); if (!rig) return '';
     try {
         applySkinToModel(rig.figure, localSkinPack());
-        const c = podPhotoRender(0xf0f0f0, localIsAdmin);
+        const c = podPhotoRender(0xf0f0f0, localBadgeOn());
         applySkinToModel(rig.figure, 0);
         acc.photo = c ? c.toDataURL('image/png') : '';
     } catch (e) { acc.photo = ''; }
@@ -8721,7 +8722,7 @@ function accRender() {
     const btn = (a, t, c) => '<button type="button" class="acc-b ' + (c || '') + '" data-acc="' + a + '">' + t + '</button>';
     let h = '<div class="acc-head"><b>BREAKLINE <i>ID</i></b><span>' + (inn ? 'アカウント' : 'ゲスト') + '</span><button type="button" class="acc-x" data-acc="close" aria-label="閉じる">×</button></div>';
     if (acc.view === 'card' || acc.view === 'stats') {
-        h += '<div class="acc-main"><div class="acc-photo"><img alt="" src="' + accPhoto() + '"></div><div class="acc-who"><small>NAME</small><h3>' + E(inn ? acc.name : localPlayerName) + (localIsAdmin ? '<em>ADMIN</em>' : '') + '</h3>' +
+        h += '<div class="acc-main"><div class="acc-photo"><img alt="" src="' + accPhoto() + '"></div><div class="acc-who"><small>NAME</small><h3>' + E(inn ? acc.name : localPlayerName) + (localBadgeOn() ? '<em>ADMIN</em>' : '') + '</h3>' +
             (inn ? '<dl><dt>登録日</dt><dd>' + accFmtDate(acc.info.ts) + '</dd><dt>会員番号</dt><dd>' + accMemberNo() + '</dd></dl>' : '<dl><dt>種類</dt><dd>GUEST</dd><dt>会員番号</dt><dd>----</dd></dl>') + '</div></div>';
     }
     if (acc.view === 'card') {
@@ -20007,6 +20008,20 @@ player.position.set(0, 0, 3);
 scene.add(player);
 
 let localIsAdmin = false;
+// 管理者バッジを見せるか(管理者・ミニ管理者が自分で選ぶ。端末に保存)。隠すのは見た目だけで、権限(presence の ad)はそのまま
+const ADMIN_BADGE_HIDE_KEY = 'breakline_admin_badge_hide';
+let adminBadgeHide = false;
+try { adminBadgeHide = localStorage.getItem(ADMIN_BADGE_HIDE_KEY) === '1'; } catch (e) {}
+function localBadgeOn() { return localIsAdmin && !adminBadgeHide; }
+function playerBadgeOn(id) { return id === localPlayerId ? localBadgeOn() : isPlayerAdmin(id) && !(remoteMeta[id] && remoteMeta[id].hb); }
+function setAdminBadgeHide(hide) {
+    adminBadgeHide = !!hide;
+    try { if (adminBadgeHide) localStorage.setItem(ADMIN_BADGE_HIDE_KEY, '1'); else localStorage.removeItem(ADMIN_BADGE_HIDE_KEY); } catch (e) {}
+    setModelAdminBadge(player, localBadgeOn());
+    acc.photo = null;   // IDカードの写真を撮り直す
+    publishPresenceMeta();
+    if (accOpenNow) accRender();
+}
 const ADMIN_BADGE_W = 0.17, ADMIN_BADGE_H = 0.17;
 let adminBadgeMat = null, adminBadgeGeo = null, adminBadgeDataUrl = null;
 
@@ -20352,7 +20367,7 @@ function isPlayerAdmin(id) {
 function adminNameOf(id) {
     return (remoteMeta[id] && remoteMeta[id].name) || (remoteAdminGhosts[id] && remoteAdminGhosts[id].nm) || '管理者';
 }
-setModelAdminBadge(player, localIsAdmin);
+setModelAdminBadge(player, localBadgeOn());
 
 function showAdminReveal(on) {
     getAdminBadgeMaterial();
@@ -42042,7 +42057,7 @@ if (settingsBtnEl) {
 }
 {
     const b = document.getElementById('settings-server-btn');
-    if (b) b.addEventListener('click', (e) => { e.preventDefault(); if (b.disabled) return; b.disabled = true; fsvMoveLobby(1 - fsv.cur).then(() => { b.disabled = false; syncServerSettingUi(); }, () => { b.disabled = false; }); });
+    if (b) b.addEventListener('click', (e) => { e.preventDefault(); if (b.disabled) return; b.disabled = true; fsvMoveLobby(FSV_PLAY.find((i) => i !== fsv.cur)).then(() => { b.disabled = false; syncServerSettingUi(); }, () => { b.disabled = false; }); });
 }
 if (settingsCloseBtnEl) {
     settingsCloseBtnEl.addEventListener('click', (e) => { e.preventDefault(); closeSettingsOverlay(); });
@@ -42529,21 +42544,29 @@ requestAnimationFrame(layoutUnderSlotBar);
 setTimeout(layoutUnderSlotBar, 300);
 window.addEventListener('resize', layoutUnderSlotBar);
 
-const localPlayerId = 'p_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+// 6文字(先頭は英字)。位置が届くたびに毎回ついてくるので短くしてある。約470億通りあるので、同じ場所の人とは実質かぶらない
+const localPlayerId = (() => { const c = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'; let s = c[Math.random() * 52 | 0]; while (s.length < 6) s += c[Math.random() * 62 | 0]; return s; })();
 
 // ===== サーバー(Firebase)を2つ使う =====
 //   入る時に両方の人数を数えて、30人未満のうち「人が多い方」へ入る。片方が使えない(設定がまだ・落ちている)時は、もう片方だけで動く
-//   マッチングは両方のサーバーの人をサーバー1の mm/ でまとめて組み、試合の部屋があるサーバーへ全員が飛ぶ。終わったら元のロビーへ戻る
-//   サーバー1は「共通の置き場」も兼ねる(Q&A・アカウント・ランク・マッチング)。サーバー2にいる人は、使う時だけサーバー1にもつなぐ
+//   マッチングは両方のサーバーの人を共通の置き場の mm/ でまとめて組み、試合の部屋があるサーバーへ全員が飛ぶ。終わったら元のロビーへ戻る
+//   FB_SERVERS[0] は「共通の置き場」(Q&A・アカウント・ランク・マッチング・禁止ワード)で、ここでは遊ばない。使う時だけつなぐ。
+//   ロビーと試合の通信で無料枠を使い切っても、アカウントは使えるように分けてある。遊ぶサーバーの番号は FSV_PLAY(表示の順)
+//   番号は前の版ともマッチングで共通なので、変えない(1=サーバー2、2=サーバー1)。FIREBASE_CONFIG_1 が無い時は、共通の置き場がサーバー1を兼ねる
 const FB_SERVERS = [{ name: 'サーバー1', cfg: FIREBASE_CONFIG }];
 if (typeof FIREBASE_CONFIG_2 !== 'undefined' && FIREBASE_CONFIG_2 && FIREBASE_CONFIG_2.apiKey) FB_SERVERS.push({ name: 'サーバー2', cfg: FIREBASE_CONFIG_2 });
+const FSV_PLAY = FB_SERVERS.map((s, i) => i);
+if (typeof FIREBASE_CONFIG_1 !== 'undefined' && FIREBASE_CONFIG_1 && FIREBASE_CONFIG_1.apiKey) {
+    FB_SERVERS[0].name = '共通の置き場';
+    FSV_PLAY[0] = FB_SERVERS.push({ name: 'サーバー1', cfg: FIREBASE_CONFIG_1 }) - 1;
+}
 const SERVER_MAX_PEOPLE = 30;
 const SERVER_PICK_TIMEOUT_MS = 4500;   // 人数を聞く時に待つ上限。返事が無いサーバーは「使えない」扱い
 const SERVER_FULL_RETRY_MS = 10000;
 var fbAuthUid = null;                  // 今いるサーバーでのUID(サーバーごとに別)
 var fbAuthPromise = null;
 var fbAuthPendingRoom = null;
-var fsv = { cur: 0, home: 0, picked: false, pickP: null, quiet: false, moving: null, hubPin: 0, hubT: null, full: false,
+var fsv = { cur: FSV_PLAY[0], home: FSV_PLAY[0], picked: false, pickP: null, quiet: false, moving: null, hubPin: 0, hubT: null, full: false,
     st: FB_SERVERS.map(() => ({ app: null, uid: null, authP: null, ok: null, count: null })) };
 
 function fsvApp(i) {
@@ -42554,7 +42577,7 @@ function fsvApp(i) {
 function fbEnsureApp() { fsvApp(fsv.cur); }
 function fsvDb(i) { return fsvApp(i).database(); }
 function fbDatabase() { return fsvDb(fsv.cur); }        // 今いるサーバーのデータベース
-// サーバー1(共通の置き場)。サーバー2にいる人は、最後に使ってから2分でサーバー1との接続を切る(同時接続の枠を食わないように)
+// 共通の置き場。最後に使ってから2分で接続を切る(同時接続の枠を食わないように)
 function hubDb() { hubTouch(); return fsvDb(0); }
 function hubUid() { return fsv.st[0].uid; }
 function hubTouch() {
@@ -42620,25 +42643,26 @@ function fsvCount(i) {
 // 人数の配列(null=使えない)から入るサーバーを決める。全部満員なら -1
 function fsvChoose(counts) {
     let best = -1, any = false;
-    counts.forEach((n, i) => { if (n === null) return; any = true; if (n < SERVER_MAX_PEOPLE && (best < 0 || n > counts[best])) best = i; });
-    return best >= 0 ? best : (any ? -1 : 0);
+    FSV_PLAY.forEach((i) => { const n = counts[i]; if (n === null) return; any = true; if (n < SERVER_MAX_PEOPLE && (best < 0 || n > counts[best])) best = i; });
+    return best >= 0 ? best : (any ? -1 : FSV_PLAY[0]);
 }
 function fsvPick() {
     if (fsv.picked) return Promise.resolve(fsv.home);
     if (fsv.pickP) return fsv.pickP;
     if (FB_SERVERS.length < 2) { fsv.picked = true; return Promise.resolve(0); }
-    const step = () => Promise.all(FB_SERVERS.map((s, i) => fsvCount(i))).then((counts) => {
+    const hub = FSV_PLAY[0] ? withTimeout(fsvAuth(0), SERVER_PICK_TIMEOUT_MS).catch(() => {}) : null;   // 共通の置き場は、ログインだけしておく(落ちていても遊べる)
+    const step = () => Promise.all([...FB_SERVERS.map((s, i) => FSV_PLAY.includes(i) ? fsvCount(i) : null), hub]).then((counts) => {
         let k = fsvChoose(counts);
         const want = fsvWanted();
         if (want >= 0 && counts[want] !== null && counts[want] < SERVER_MAX_PEOPLE) k = want;
         const kb = fsv.st.findIndex((x) => x.ban); if (kb >= 0) k = kb;   // キックの時間中は、もう一方へ逃げられない
-        if (k >= 0) { fsv.picked = true; fsv.full = false; fsv.home = k; console.log('サーバーを選びました: ' + FB_SERVERS[k].name + ' (人数 ' + counts.map((n) => (n === null ? '×' : n)).join(' / ') + ')'); return k; }
+        if (k >= 0) { fsv.picked = true; fsv.full = false; fsv.home = k; console.log('サーバーを選びました: ' + FB_SERVERS[k].name + ' (人数 ' + FSV_PLAY.map((i) => (counts[i] === null ? '×' : counts[i])).join(' / ') + ')'); return k; }
         if (!fsv.full) { fsv.full = true; try { appendChatLine('', 'どのサーバーも満員(' + SERVER_MAX_PEOPLE + '人)です。空いたら自動で入ります', 'system'); lobbyDrinkToast('サーバーが満員です。空いたら自動で入ります'); } catch (e) {} }
         return new Promise((r) => setTimeout(r, SERVER_FULL_RETRY_MS)).then(step);
     });
     return (fsv.pickP = step());
 }
-function fsvWanted() { try { const m = /[?&]server=([12])\b/.exec(location.search); return m && +m[1] <= FB_SERVERS.length ? +m[1] - 1 : -1; } catch (e) { return -1; } }
+function fsvWanted() { try { const m = /[?&]server=([12])\b/.exec(location.search); return m ? FB_SERVERS.findIndex((s) => s.name === 'サーバー' + m[1]) : -1; } catch (e) { return -1; } }
 
 function ensureFirebaseAuth() {
     if (fbAuthUid) return Promise.resolve(fbAuthUid);
@@ -42681,7 +42705,7 @@ function fsvSwitch(i) {
 }
 // 設定画面の「もう一方へ移る」
 function fsvMoveLobby(i) {
-    if (i === fsv.cur || duel.active || fullyOffline || fsv.moving || i >= FB_SERVERS.length) return Promise.resolve(false);
+    if (i === fsv.cur || duel.active || fullyOffline || fsv.moving || !FSV_PLAY.includes(i)) return Promise.resolve(false);
     const back = fsv.cur;
     return fsvCount(i).then((n) => {
         if (n === null) { lobbyDrinkToast(FB_SERVERS[i].name + 'には今つながりません'); return false; }
@@ -42696,15 +42720,15 @@ function syncServerSettingUi() {
     const el = document.getElementById('settings-server-value'), b = document.getElementById('settings-server-btn');
     if (!el || !b) return;
     const show = () => {
-        el.textContent = fullyOffline || !fbAuthUid ? 'つながっていません' : FB_SERVERS.map((s, i) => (i === fsv.cur ? '▶ ' : '') + s.name + ' ' + (fsv.st[i].count === null ? '--' : fsv.st[i].count) + '/' + SERVER_MAX_PEOPLE + '人').join('　');
-        b.style.display = FB_SERVERS.length > 1 && fbAuthUid && !fullyOffline && !duel.active ? '' : 'none';
+        el.textContent = fullyOffline || !fbAuthUid ? 'つながっていません' : FSV_PLAY.map((i) => (i === fsv.cur ? '▶ ' : '') + FB_SERVERS[i].name + ' ' + (fsv.st[i].count === null ? '--' : fsv.st[i].count) + '/' + SERVER_MAX_PEOPLE + '人').join('　');
+        b.style.display = FSV_PLAY.length > 1 && fbAuthUid && !fullyOffline && !duel.active ? '' : 'none';
     };
     show();
-    if (!fullyOffline && fbAuthUid) Promise.all(FB_SERVERS.map((s, i) => fsvCount(i))).then(show);
+    if (!fullyOffline && fbAuthUid) Promise.all(FSV_PLAY.map((i) => fsvCount(i))).then(show);
 }
 // admins/<uid> 見て決める
 // ミニ管理者: miniadmins/<uid> = true。バッジと名前の表示は管理者と同じ。
-//   使えるのは 飛行・告知のバー・Q&A とコントロールルームだけで、パネルにもそれだけを出す。
+//   使えるのは 飛行・バッジの表示/非表示・告知のバー・Q&A とコントロールルームだけで、パネルにもそれだけを出す。
 //   サーバーのルールも同じ線で断る(ここを書き換えられても、ほかの人には何もできない)
 let localMini = false;
 function adminReal() { return localIsAdmin && !localMini; }
@@ -42719,7 +42743,7 @@ function setLocalAdmin(on) {
     on = !!on;
     if (localIsAdmin === on) return;
     localIsAdmin = on;
-    setModelAdminBadge(player, localIsAdmin);
+    setModelAdminBadge(player, localBadgeOn());
     if (typeof publishPresenceMeta === 'function') publishPresenceMeta();
     if (typeof syncAdminPanelVisibility === 'function') syncAdminPanelVisibility();
     if (on) showAdminReveal(true);
@@ -42780,7 +42804,7 @@ let localPlayerName = (() => {
         return trimmed;
     }
 
-    return 'Player-' + localPlayerId.slice(2, 6);
+    return 'Player-' + localPlayerId.slice(0, 4);
 })();
 
 // 名前は同じものを2人が使えない(ロビーでも試合中でも)。names/<名前> = { u: UID, n: 名前, ts }
@@ -42904,7 +42928,7 @@ function nameRelease(key) {
 function nameClaimInitial() {
     if (fullyOffline) return Promise.resolve();
     if (fsv.quiet) return nameClaim(localPlayerName);   // 試合のために別のサーバーへ来ただけなので、かぶっていても入れ直させない
-    const fallback = 'Player-' + localPlayerId.slice(2, 6);
+    const fallback = 'Player-' + localPlayerId.slice(0, 4);
     const tryName = (name, n) => (name !== fallback && !acc.aid && ngNameBad(name) ? Promise.resolve('ng') : nameClaim(name)).then((r) => {
         if (acc.aid && nameKeyOf(name) === acc.aid) { localPlayerName = acc.name; return; }
         if (r !== 'taken' && r !== 'ng') { if (name !== localPlayerName) { localPlayerName = name; savePlayerName(name); } return; }
@@ -43270,7 +43294,7 @@ window.addEventListener('pagehide', () => {
         stopPresenceKeeper();
         const base = 'rooms/' + currentRoomId;
         fbDb.ref(base + '/presence/' + localPlayerId).remove();
-        fbDb.ref(base + '/players/' + localPlayerId).remove();
+        fbDb.ref(posPath(currentRoomId) + '/' + localPlayerId).remove();
         fbDb.ref(base + '/events/' + localPlayerId).remove();
     } catch (e) {}
 });
@@ -43285,6 +43309,41 @@ window.addEventListener('pageshow', (e) => {
     } catch (err) {}
 });
 
+// ===== ロビーの位置のデータ(短い形) =====
+//   無料枠のダウンロードのほとんどは「ロビーの全員の位置」なので、送る回数はそのままで1回分を小さくする。
+//   ・置き場所は l/<ID>(置き場所の名前も毎回届くため。前の rooms/main-lobby/players/<ID> より35文字短い)
+//   ・中身は1つの文字列: x3 y3 z3(1cm) 向き2 武器1 番号1 s の下18ビット3。変わった物があれば s の上2 と a を後ろに足す(ふつうは16文字)
+//   前の版の人は前の場所に書くので、読む方は両方見る。ルールがまだ古いサーバー(l が読めない)では、前の場所と前の形に戻る
+const NET64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', NET64_I = {};
+for (let i = 0; i < 64; i++) NET64_I[NET64[i]] = i;
+function net64(v, n) { let r = ''; for (let i = 0; i < n; i++) { r = NET64[v & 63] + r; v >>>= 6; } return r; }
+function net64d(t, i, n) { let v = 0; for (; n > 0; n--) v = (v << 6) | (NET64_I[t[i++]] | 0); return v; }
+function netPos64(v) { return net64(Math.max(0, Math.min(262143, Math.round(v * 100) + 131072)), 3); }
+function netPack(p) {
+    const T = Math.PI * 2, yaw = Math.round((((p.yaw % T) + T) % T) / T * 4096) & 4095, hi = p.s >>> 18;
+    return netPos64(p.x) + netPos64(p.y) + netPos64(p.z) + net64(yaw, 2) + net64(p.w, 1) + net64(p.n, 1) + net64(p.s & 262143, 3) + (hi || p.a ? net64(hi, 2) : '') + (p.a ? net64(p.a, 5) : '');
+}
+function netUnpack(t) {
+    if (typeof t !== 'string') return t || {};
+    const c = (i) => (net64d(t, i, 3) - 131072) / 100;
+    const o = { x: c(0), y: c(3), z: c(6), yaw: net64d(t, 9, 2) / 4096 * Math.PI * 2, w: net64d(t, 11, 1), n: net64d(t, 12, 1), s: net64d(t, 13, 3) };
+    if (t.length >= 18) o.s |= net64d(t, 16, 2) << 18;
+    if (t.length >= 23) o.a = net64d(t, 18, 5);
+    return o;
+}
+const POS_SHORT = 'l', posOld = {};   // posOld[サーバー] = ルールが古いので前の場所を使う
+function posShort(roomId) { return roomId === MAIN_LOBBY_ID && !!fbDb && !fbDb.isBotLocalDb && !fbDb.isP2pDb && !posOld[fsv.cur]; }
+function posPath(roomId) { return posShort(roomId) ? POS_SHORT : 'rooms/' + roomId + '/players'; }
+function posOff(roomId) { fbDb.ref('rooms/' + roomId + '/players').off(); if (posShort(roomId)) fbDb.ref(POS_SHORT).off(); posWatch = null; }
+function posRemove(roomId, id) { fbDb.ref('rooms/' + roomId + '/players/' + id).remove().catch(() => {}); if (posShort(roomId)) fbDb.ref(POS_SHORT + '/' + id).remove().catch(() => {}); }
+// 画面を裏に回して10秒たったら、見えないので位置を受け取るのを止める。戻ったらすぐ受け取り直す
+var posWatch = null, posHideT = null;
+document.addEventListener('visibilitychange', () => {
+    clearTimeout(posHideT);
+    if (document.hidden) posHideT = setTimeout(() => { if (document.hidden && posWatch) posWatch.pause(); }, 10000);
+    else if (posWatch) posWatch.resume();
+});
+
 function activateFullSync(roomId) {
     if (fullSyncActive) return;
     fullSyncActive = true;
@@ -43293,26 +43352,28 @@ function activateFullSync(roomId) {
     lastNetSentAt = 0;
     lastNetSendTime = 0;
 
-    myRoomRef = fbDb.ref('rooms/' + roomId + '/players/' + localPlayerId);
+    myRoomRef = fbDb.ref(posPath(roomId) + '/' + localPlayerId);
 
     myRoomRef.onDisconnect().remove();
 
-    const playersRef = fbDb.ref('rooms/' + roomId + '/players');
+    const posRefs = [fbDb.ref('rooms/' + roomId + '/players')];
+    if (posShort(roomId)) posRefs.push(fbDb.ref(POS_SHORT));
     // 入った時にもう居た人は、すぐには出さない。生きている人は4秒ごとに必ず位置(n)を送ってくるので、
     // 1回でも更新が来てから出す。持ち主が消えたのにサーバーに残ったままの位置(スマホをバックグラウンドに
     // 置きっぱなしなど)は更新が来ないので、出ない(今までは毎回出てきて、動かないまま数十秒後に消えていた)
     const pendingPlayers = {};
     // (ボット戦・P2Pの擬似DBは対象外。本物のFirebaseの時だけ)
     let playersInitialLoaded = !!(fbDb.isBotLocalDb || fbDb.isP2pDb);
-    if (!playersInitialLoaded) playersRef.once('value', () => { playersInitialLoaded = true; }, () => { playersInitialLoaded = true; });
-    playersRef.on('child_added', (snap) => {
+    const onPosAdded = (snap) => {
         if (snap.key === localPlayerId) return;
-        if (!playersInitialLoaded) { const v = snap.val() || {}; pendingPlayers[snap.key] = v.n === undefined ? -1 : v.n; return; }
-        spawnRemotePlayer(snap.key, snap.val());
-    });
-    playersRef.on('child_changed', (snap) => {
+        const v = netUnpack(snap.val());
+        if (remotePlayers[snap.key]) { updateRemotePlayerTarget(snap.key, v); return; }   // 裏から戻って受け取り直した時
+        if (!playersInitialLoaded) { pendingPlayers[snap.key] = v.n === undefined ? -1 : v.n; return; }
+        spawnRemotePlayer(snap.key, v);
+    };
+    const onPosChanged = (snap) => {
         if (snap.key === localPlayerId) return;
-        const v = snap.val() || {};
+        const v = netUnpack(snap.val());
         if (snap.key in pendingPlayers) {
             if (v.n === pendingPlayers[snap.key]) return;
             delete pendingPlayers[snap.key];
@@ -43321,24 +43382,49 @@ function activateFullSync(roomId) {
         }
         // 通信が止まって消した人が戻ってきたら出し直す(child_addedはもう来ない)
         if (!remotePlayers[snap.key]) { spawnRemotePlayer(snap.key, v); return; }
-        updateRemotePlayerTarget(snap.key, snap.val());
-    });
+        updateRemotePlayerTarget(snap.key, v);
+    };
     // 管理者の画面では、入ってから12秒たっても一度も更新が来ない人(持ち主が消えて残っただけの位置)を
     // サーバーからも消す。生きている人が間違って消されても、次の送信で自分で書き直す
     setTimeout(() => {
         if (!fullSyncActive || currentRoomId !== roomId || !adminReal() || isP2pDuelRoomId(roomId) || !fbDb || fbDb.isBotLocalDb) return;
         for (const id in pendingPlayers) {
             console.log('残りっぱなしの位置を消します: ' + id);
-            fbDb.ref('rooms/' + roomId + '/players/' + id).remove().catch(() => {});
+            posRemove(roomId, id);
             fbDb.ref('rooms/' + roomId + '/presence/' + id).remove().catch(() => {});
             delete pendingPlayers[id];
         }
     }, 12000);
-    playersRef.on('child_removed', (snap) => {
+    const onPosRemoved = (snap) => {
         if (snap.key === localPlayerId) return;
         delete pendingPlayers[snap.key];
         despawnRemotePlayer(snap.key);
-    });
+    };
+    // ルールがまだ古いサーバー: 短い形をやめて、前の場所へ書き直す
+    const onPosDenied = (ref) => () => {
+        if (ref === posRefs[0] || posOld[fsv.cur] || !fullSyncActive || currentRoomId !== roomId) return;
+        posOld[fsv.cur] = true; posRefs.length = 1;
+        myRoomRef = fbDb.ref(posPath(roomId) + '/' + localPlayerId); myRoomRef.onDisconnect().remove();
+        lastSentPacket = null; lastNetSentAt = 0;
+    };
+    const posOn = () => {
+        for (const ref of posRefs.slice()) { ref.on('child_added', onPosAdded, onPosDenied(ref)); ref.on('child_changed', onPosChanged, () => {}); ref.on('child_removed', onPosRemoved, () => {}); }
+    };
+    // 入った時にいた人を全部受け取ったか。gone には、サーバーにもういない人を渡す
+    const posInitial = (gone) => Promise.all(posRefs.map((ref) => ref.once('value').then((s) => Object.keys(s.val() || {}), () => []))).then((l) => { playersInitialLoaded = true; if (gone) gone(new Set([].concat(...l))); });
+    if (!playersInitialLoaded) posInitial();
+    posOn();
+    const watch = posWatch = !posShort(roomId) ? null : {
+        off: false,
+        pause() { if (this.off) return; this.off = true; for (const ref of posRefs) ref.off(); },
+        resume() {
+            if (!this.off) return; this.off = false;
+            const now = Date.now(); for (const id in remotePlayers) remotePlayers[id].lastTsReceivedAt = now;
+            playersInitialLoaded = false; for (const id in pendingPlayers) delete pendingPlayers[id];
+            posInitial((here) => { if (posWatch !== watch) return; for (const id in remotePlayers) if (!here.has(id) && !isDuelBotId(id)) despawnRemotePlayer(id); });
+            posOn();
+        }
+    };
 
     const myHitsRef = fbDb.ref('rooms/' + roomId + '/hits/' + localPlayerId);
 
@@ -43411,7 +43497,7 @@ function cleanupStalePlayers(roomId) {
 
             // 他人のは消せないので管理者だけ
             if (adminReal() && !isP2pDuelRoomId(roomId)) {
-                fbDb.ref('rooms/' + roomId + '/players/' + id).remove().catch(() => {});
+                posRemove(roomId, id);
                 fbDb.ref('rooms/' + roomId + '/presence/' + id).remove().catch(() => {});
             }
 
@@ -43428,7 +43514,7 @@ function deactivateFullSync() {
     lastNetSentAt = 0;
 
     if (myRoomRef) { myRoomRef.remove(); myRoomRef = null; }
-    fbDb.ref('rooms/' + currentRoomId + '/players').off();
+    posOff(currentRoomId);
     fbDb.ref('rooms/' + currentRoomId + '/hits/' + localPlayerId).off();
     unsubscribeAdminCommands();
     unsubscribeAdminBanners();
@@ -43580,14 +43666,14 @@ function sendLocalStateIfDue(delta) {
 
     const pkt = { x, y, z, yaw, s, w, n: netSeq };
     if (a) pkt.a = a;
-    myRoomRef.set(pkt);
+    myRoomRef.set(posShort(currentRoomId) ? netPack(pkt) : pkt);
 }
 
 function publishPresenceMeta() {
     if (!myPresenceRef) return;
     const intel = localIntelMeta();
     lastIntelSent = intel.lo + '|' + intel.am + '|' + intel.hp + '|' + intel.ri;
-    myPresenceRef.set({ u: fbAuthUid || null, nm: String(localPlayerName || '').slice(0, PLAYER_NAME_MAX_LENGTH), g: gameMode, aa: AIM_ASSIST_ENABLED ? 1 : 0, lo: intel.lo, am: intel.am, hp: intel.hp, ri: intel.ri, ad: localIsAdmin ? 1 : 0, os: (localIsAdmin && adminState.oneshot) ? 1 : 0, fn: localFinisherCode(), sk: localSkinPack(),
+    myPresenceRef.set({ u: fbAuthUid || null, nm: String(localPlayerName || '').slice(0, PLAYER_NAME_MAX_LENGTH), g: gameMode, aa: AIM_ASSIST_ENABLED ? 1 : 0, lo: intel.lo, am: intel.am, hp: intel.hp, ri: intel.ri, ad: localIsAdmin ? 1 : 0, hb: (localIsAdmin && adminBadgeHide) ? 1 : null, os: (localIsAdmin && adminState.oneshot) ? 1 : 0, fn: localFinisherCode(), sk: localSkinPack(),
         qm: (typeof qm !== 'undefined' && qm.mode) ? qm.mode : null, qt: (typeof qm !== 'undefined' && qm.mode) ? qm.since : null });
 }
 
@@ -43625,6 +43711,7 @@ function applyPresenceMeta(presenceVal) {
         meta.hp = (typeof v.hp === 'number') ? v.hp : null;
         meta.ri = (typeof v.ri === 'number') ? v.ri : null;
         meta.ad = v.ad === 1;
+        meta.hb = v.hb === 1;   // バッジを隠している
         meta.u = (typeof v.u === 'string') ? v.u : null;
         meta.fn = (v.fn | 0) & 15;
         meta.sk = (v.sk | 0) & 0x7FFF;
@@ -43632,7 +43719,7 @@ function applyPresenceMeta(presenceVal) {
 
         const entry = remotePlayers[id];
         if (entry) {
-            setModelAdminBadge(entry.mesh, meta.ad);
+            setModelAdminBadge(entry.mesh, meta.ad && !meta.hb);
             if (meta.name) entry.name = meta.name;
             entry.remoteGameMode = meta.gameMode;
             entry.aimAssistOn = meta.aimAssistOn;
@@ -43655,7 +43742,7 @@ function spawnRemotePlayer(id, data) {
     const meta = remoteMeta[id] || {};
 
     mesh.visible = ((meta.gameMode || 'lobby') === gameMode);
-    setModelAdminBadge(mesh, !!meta.ad);
+    setModelAdminBadge(mesh, !!meta.ad && !meta.hb);
     applySkinToModel(mesh, meta.sk | 0);
     scene.add(mesh);
 
@@ -44181,7 +44268,7 @@ function leaveCurrentRoom() {
 
     if (fullSyncActive) {
         if (myRoomRef) { myRoomRef.remove(); }
-        fbDb.ref('rooms/' + currentRoomId + '/players').off();
+        posOff(currentRoomId);
         fbDb.ref('rooms/' + currentRoomId + '/hits/' + localPlayerId).off();
         unsubscribeRoomChat();
     if (eventsRef) { eventsRef.child(localPlayerId).remove(); eventsRef.off(); eventsRef = null; }
@@ -46903,7 +46990,7 @@ function duelResultColorOf(id) {
 
 function createDuelResultActor(id) {
     const mesh = createPlayerModel(DEFAULT_PLAYER_MODEL_CONFIG, duelResultColorOf(id));
-    setModelAdminBadge(mesh, isPlayerAdmin(id));
+    setModelAdminBadge(mesh, playerBadgeOn(id));
     scene.add(mesh);
     const weaponKey = duelResultWeaponOf(id);
     const model = createRemoteWeaponModel(weaponKey);
@@ -52721,7 +52808,7 @@ function sanitizeChatText(s) {
 }
 // ---- 禁止ワード(チャット) ----
 // 送る時と表示する時の両方で、当たった所だけを同じ文字数の * にする(前の版から届いた発言も隠れる)。
-// 最初から入っている言葉は下の表。管理者が足した言葉(a)・外した言葉(x)・全体のON/OFF(off)だけを、サーバー1の rooms/_global/ghosts/ng に置く
+// 最初から入っている言葉は下の表。管理者が足した言葉(a)・外した言葉(x)・全体のON/OFF(off)だけを、共通の置き場の rooms/_global/ghosts/ng に置く
 // (管理者しか書けず、全員が読める所。ルールの変更は不要)
 // 書き方: そのまま=どこにあっても(ひらがな・カタカナ・全角半角・大文字小文字は区別しない) / !=カタカナの言葉で、前がカタカナでない時だけ(フォーカス・ジャクソン対策)
 //         |=文の頭か「お前・この・マジ」などの後だけ(「楽しいしね」「行くそうだ」対策) / ==英字で、前後が英字でない時だけ(class・grape 対策)
@@ -52813,7 +52900,7 @@ function ngApply(v) {
     if (fbAuthUid && !fullyOffline && ngNameBad(localPlayerName)) setTimeout(nameKeep, 500);   // 今の名前が新しく禁止になった: 付け直してもらう
 }
 try { const c = JSON.parse(localStorage.getItem(NG_CACHE_KEY) || 'null'); if (c) ngApply(c); } catch (e) {}
-// 部屋に入った時に読み始める。サーバー1にいる人は変わったらすぐ、サーバー2の人は1分ごとに読み直す
+// 部屋に入った時に読み始める。1分ごとに読み直す(共通の置き場がサーバー1を兼ねる時、そこにいる人は変わったらすぐ)
 function ngWatch() {
     if (fullyOffline || (fbDb && fbDb.isBotLocalDb)) return;
     if (fsv.cur === 0) {
@@ -52833,7 +52920,7 @@ function ngEdit(fn, done) {
     fsvAuth(0).then(() => hubDb().ref(NG_PATH).transaction((v) => {
         const c = { a: Object.values((v && v.a) || {}), x: Object.values((v && v.x) || {}), off: v && v.off ? 1 : 0 }; fn(c); return c;
     })).then((r) => { if (r && r.snapshot) ngApply(r.snapshot.val()); ngw.msg = done; adminLogPush('禁止ワード: ' + done); },
-        (e) => { ngw.msg = /permission/i.test(String(e && (e.code || e.message))) ? 'サーバーに断られました(管理者として認識されていないか、サーバー1の管理者ではありません)' : '保存できませんでした'; showAdminToast(ngw.msg, '禁止ワード'); })
+        (e) => { ngw.msg = /permission/i.test(String(e && (e.code || e.message))) ? 'サーバーに断られました(管理者として認識されていません。管理者のアカウントでログインしてください)' : '保存できませんでした'; showAdminToast(ngw.msg, '禁止ワード'); })
         .then(() => { if (adminState.open) renderAdminPanel(); });
 }
 function ngAdd(str) {
@@ -58097,7 +58184,7 @@ function refillThrowablesKeepPlaced() {
 
 // ===== キックとBAN =====
 //   bans/<uid> = 解ける時刻(ルールもこれを見て、書き込みを断る)。banInfo/<uid> = 種類と理由
-//   accBan/<アカウント>・banIp/<IPのハッシュ> はサーバー1だけに置く。IPそのものは、どこにも書かない(ハッシュだけ)
+//   accBan/<アカウント>・banIp/<IPのハッシュ> は共通の置き場だけに置く。IPそのものは、どこにも書かない(ハッシュだけ)
 const BAN_FOREVER = 4102444800000, BAN_REASON_MAX = 60, BAN_CHECK_MS = 60000;
 const BAN_LABEL = { kick: 'キック', t: '期限つきBAN', p: '無期限BAN', ip: 'IP BAN' };
 const ban = { on: false, until: 0, info: null, ips: null, ipsP: null, busy: false };
@@ -58197,6 +58284,8 @@ function banTick() {
     });
     banIpCheck().then((v) => { if (v) banHit(v.until, v.info); });
     if (acc.aid) accBanGet(acc.aid).then((v) => { if (v) banHit(v.until, v.info); });
+    // 共通の置き場で遊んでいたころのBANは、そこのUIDに付いている
+    if (i && hubUid()) fsvRest(0, 'bans/' + hubUid()).then((u) => { if (+u > fsvNow()) return banInfoOf(0).then((info) => banHit(+u, info || { k: 'kick' })); }).catch(() => {});
 }
 setInterval(() => { if (!document.hidden) banTick(); }, BAN_CHECK_MS);
 function accBanGet(aid) { return accReq('GET', accPath('accBan', aid)).then((v) => v && v.t > fsvNow() ? { until: v.t, info: { k: v.k, r: v.r, acc: 1 } } : null, () => null); }
@@ -59051,6 +59140,7 @@ function renderAdminPanel() {
     const sw = (a, id, label) => { const on = !!adminSentOf(id)[a]; return act('sw-' + a, id, label + (on ? ' OFF' : ' ON'), on ? 'on' : ''); };
     const sec = (genre, title, small) => '<div class="ap-sec" data-genre="' + genre + '">' + title + (small ? ' <small>' + small + '</small>' : '') + '</div>';
     const input = (id, send, ph, max) => '<div class="ap-dm"><input class="admin-input" data-id="' + adminEsc(id) + '" data-send="' + send + '" maxlength="' + (max || 200) + '" placeholder="' + ph + '">' + act(send, id, '送信', 'blue') + '</div>';
+    const badgeTog = '<div class="ap-toggles"><button class="ap-toggle' + (adminBadgeHide ? '' : ' on') + '" data-act="badge"><span class="ap-dot"></span><span><b>管理者バッジ</b><small>' + (adminBadgeHide ? '隠している' : 'みんなに見えている') + '</small></span></button></div>';
     let h = '';
 
     h += sec('combat', '戦闘') + '<div class="ap-toggles">' +
@@ -59079,7 +59169,7 @@ function renderAdminPanel() {
         tog('invis', '透明', '他の人から見えない') +
         tog('coords', '座標表示', '位置と向きを画面に') + '</div>';
 
-    h += sec('self', '自分', 'HP ' + Math.round(pvp.hp) + ' / ' + pvp.maxHp) + '<div class="ap-acts">' +
+    h += sec('self', '自分', 'HP ' + Math.round(pvp.hp) + ' / ' + pvp.maxHp) + badgeTog + '<div class="ap-acts">' +
         act('kill', localPlayerId, 'キル', 'red') + act('hp+', localPlayerId, 'HP+50') + act('hp-', localPlayerId, 'HP−50') + act('heal', localPlayerId, '全回復') +
         act('ammo', localPlayerId, '弾丸復活') + act('unfx', '', '効果を解除') + act('all-off', '', '全部OFF', 'red') + act('toast-test', '', '通知テスト') + '</div>';
 
@@ -59146,7 +59236,7 @@ function renderAdminPanel() {
         act('sweep', '', adminSweep.on ? '掃除中…' : '今すぐ掃除する', 'wide' + (adminSweep.on ? '' : ' blue'));
 
     if (localMini) {
-        h = sec('move', '移動') + '<div class="ap-toggles">' + tog('fly', '飛行', 'Space上昇 / Shift下降') + '</div>' + sec('notice', '告知', '画面上部のバー(他の人は縮められる)');
+        h = sec('move', '移動') + '<div class="ap-toggles">' + tog('fly', '飛行', 'Space上昇 / Shift下降') + '</div>' + sec('self', '自分') + badgeTog + sec('notice', '告知', '画面上部のバー(他の人は縮められる)');
         for (const col in ADMIN_BANNER_COLORS) h += '<div class="ap-banner-row ab-' + col + '"><span class="ap-bn">' + ADMIN_BANNER_COLORS[col] + '</span>' +
             (adminBanners[col] ? '<span class="ap-bcur">' + adminEsc(adminBanners[col].m) + '</span>' + act('banner-clear', col, '消す', 'red') : '<span class="ap-bcur empty">(出していない)</span>') + '</div>' +
             input(col, 'banner-send', ADMIN_BANNER_COLORS[col] + 'のバーに出す文(Enterで表示)', 160);
@@ -59186,7 +59276,7 @@ const adminSweep = { on: false, msg: '', who: '' };
 function adminWhoRun() {
     if (fullyOffline || !fbAuthUid) { adminSweep.who = 'オンラインにつながっていません'; return; }
     adminSweep.who = '調べています…';
-    Promise.all(FB_SERVERS.map((s, i) => fsvCount(i).then((n) => n === null ? s.name + ': 見られません' : fsvRest(i, 'rooms/' + MAIN_LOBBY_ID + '/presence').catch(() => null).then((P) => {
+    Promise.all(FSV_PLAY.map((i) => [FB_SERVERS[i], i]).map(([s, i]) => fsvCount(i).then((n) => n === null ? s.name + ': 見られません' : fsvRest(i, 'rooms/' + MAIN_LOBBY_ID + '/presence').catch(() => null).then((P) => {
         const nm = {}; Object.values(P || {}).forEach((m) => { if (m && m.u) nm[m.u] = m.nm || ''; }); const st = fsv.st[i];
         return s.name + ': ' + n + '人' + (n ? '(' + st.who.slice(0, 40).map((u) => nm[u] || (u === st.uid ? localPlayerName : '試合中 ' + u.slice(0, 4))).join('、') + ')' : '') + (st.idle ? ' / 数えていない放置・裏・前の版 ' + st.idle + '人' : '') + (st.by ? ' ※ルールが古いので名前で数えています' : '');
     })))).then((l) => { adminSweep.who = l.join('  '); syncServerSettingUi(); }, () => { adminSweep.who = '調べられませんでした'; }).then(() => { if (adminState.open) renderAdminPanel(); });
@@ -59201,7 +59291,7 @@ function adminSweepRun() {
     t = setTimeout(() => end('GASから返事がありません。rank.gs が新しい版か、1分ごとのトリガーが動いているか確かめてください'), 150000);
     fsvAuth(0).then(() => { ref = hubDb().ref(SEC.path + '/sweep'); return ref.set({ ts }); }).then(() => { ref.on('value', on); rankPing(); }).catch((e) => end(/permission/i.test(String(e && (e.code || e.message))) ? 'サーバーに断られました(管理者として認識されていないかも)' : '頼めませんでした'));
 }
-const MINI_GENRES = ['move', 'notice', 'ban', 'qa', 'log'], MINI_ACTS = ['close', 'jump', 'toggle-fly', 'banner-send', 'banner-clear', 'qa-answer', 'qa-del', 'log-clear'];
+const MINI_GENRES = ['move', 'self', 'notice', 'ban', 'qa', 'log'], MINI_ACTS = ['close', 'jump', 'badge', 'toggle-fly', 'banner-send', 'banner-clear', 'qa-answer', 'qa-del', 'log-clear'];
 function onAdminPanelAction(a, id) {
     if (a.startsWith('ban-') && localIsAdmin) { banPanelAction(a, id); return; }
     if (localMini && !MINI_ACTS.includes(a)) return;
@@ -59240,6 +59330,7 @@ function onAdminPanelAction(a, id) {
     const all = (cmd) => { const n = sendAdminCommandToAll(cmd); adminLogPush('全員(' + n + '人) ← ' + adminCmdLabel(cmd)); return n; };
     switch (a) {
         case 'close': setAdminPanelOpen(false); return;
+        case 'badge': setAdminBadgeHide(!adminBadgeHide); adminLogPush('自分: バッジ ' + (adminBadgeHide ? '非表示' : '表示')); break;
         case 'kill': one({ c: 'kill' }); break;
         case 'hp+': one({ c: 'hp', v: ADMIN_HP_STEP }); break;
         case 'hp-': one({ c: 'hp', v: -ADMIN_HP_STEP }); break;
