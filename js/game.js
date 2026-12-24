@@ -1535,6 +1535,62 @@ function playHeadshotSound() {
     } catch (e) {}
 }
 
+// ===== 用意した効果音(sfx/<名前>.mp3) =====
+//   最初に画面を押した時に全部読む。playSfx は鳴らせなければ null を返すので、合成音がある所は「|| 前の音」で予備に残せる
+const SFX_VOL = { countdown: 0.9, elimination: 1, queue_attempt: 1, number_countdown: 1.6, match_point: 0.6, sudden_death: 0.6, explosion: 1.2, rank_placement: 0.8, draw: 0.9, frozen: 1.4, unfrozen: 1.1, ui_click: 0.45, heal: 1.6, medkit_short: 1.4, medkit_long: 1.3 };
+const sfxBuf = {};
+let sfxAsked = false;
+function sfxLoadAll() {
+    if (sfxAsked) return;
+    sfxAsked = true;
+    try { gunAudio.init(); } catch (e) { return; }
+    const base = (typeof window !== 'undefined' && window.BL_BASE ? window.BL_BASE : './') + 'sfx/', emb = window.BL_SFX || {};
+    for (const k in SFX_VOL) {
+        fetch(emb[k] ? 'data:audio/mpeg;base64,' + emb[k] : base + k + '.mp3').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+            .then((ab) => new Promise((res, rej) => { const p = gunAudio.ctx.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); }))
+            .then((b) => { sfxBuf[k] = b; }).catch((e) => console.warn('効果音を読めませんでした', k, e));
+    }
+}
+// opts: pos=鳴る場所(遠いほど小さい) / from=途中から(秒) / vol=音量の倍率
+function playSfx(name, opts) {
+    const b = sfxBuf[name], o = opts || {}; if (!b) return null;
+    try {
+        gunAudio.init();
+        const ctx = gunAudio.ctx, from = o.from || 0; if (ctx.state !== 'running' || from >= b.duration) return null;
+        const far = o.pos ? Math.max(0.12, Math.min(1, 1.2 - player.position.distanceTo(o.pos) / 40)) : 1;
+        const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = b; g.gain.value = SFX_VOL[name] * far * (o.vol || 1);
+        src.connect(g); g.connect(gunAudio.destination); src.start(ctx.currentTime, from);
+        const h = { name, t0: ctx.currentTime - from, on: true, stop() { if (!h.on) return; h.on = false; g.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.03); src.stop(ctx.currentTime + 0.2); } };
+        src.onended = () => { h.on = false; };
+        window.__sfxLog && window.__sfxLog.push([name, from]);
+        return h;
+    } catch (e) { return null; }
+}
+// 試合の残り10秒: 1秒ごとの音が10個入った1本なので、残り時間に合わせた位置から鳴らす。決着したら止める
+let sfxLast10 = null;
+function sfxMatchLeft(ms) {
+    if (!(ms > 0 && ms <= 10000)) { if (sfxLast10 && ms !== 0) sfxLast10.stop(); sfxLast10 = null; return; }
+    const at = 10 - ms / 1000;
+    if (sfxLast10 && Math.abs(gunAudio.ctx.currentTime - sfxLast10.t0 - at) < 0.3) return;
+    if (sfxLast10) sfxLast10.stop();
+    sfxLast10 = playSfx('countdown', { from: at });
+}
+// 「3・2・1」の数字が変わるたびに1回
+let sfxNumLast = '';
+function sfxNumber(txt) { if (txt === sfxNumLast) return; sfxNumLast = txt; if (/^[123]$/.test(txt)) playSfx('number_countdown'); }
+// 画面のボタン。スマホは click が来ない作りのボタンが多いので、指を離した時に見る(スクロールと、戦うためのボタンでは鳴らさない)
+{
+    let dx = 0, dy = 0;
+    window.addEventListener('pointerdown', (e) => { dx = e.clientX; dy = e.clientY; }, true);
+    window.addEventListener('pointerup', (e) => {
+        sfxLoadAll();
+        const t = e.target; if (!t || !t.closest || Math.hypot(e.clientX - dx, e.clientY - dy) > 12) return;
+        if (t.closest('canvas, #resume-overlay, #mobile-controls, #slot-bar, input[type=text], input[type=password], input[type=range]')) return;
+        const b = t.closest('button'); if (b ? b.disabled : getComputedStyle(t).cursor !== 'pointer') return;
+        playSfx('ui_click');
+    }, true);
+    window.addEventListener('keydown', sfxLoadAll, true);
+}
 // 胴体ヒット音(sfx/hit_body.wav)。撃った側が胴体に当てた時に鳴らす。頭に当てた直後(ペレットが混ざる時)は鳴らさない
 const bodyHitSfx = { buf: null, state: 0, last: 0 };
 function bodyHitSfxLoad() {
@@ -8328,6 +8384,7 @@ function rankShowOut(v) {
     const me = v.a && v.a.id === rankNow.aid ? v.a : v.b;
     let h = '<b>ランク戦</b>';
     if (v.st === 'ok' && me) {
+        playSfx('rank_placement');
         const I = rankInfo(me.r), place = me.n < RANK_PLACE;
         h = (place ? '' : rankIcon(I.icon)) + '<div><b>' + (place ? '実力測定中(あと' + (RANK_PLACE - me.n) + '試合)' : I.name) + '</b><span class="' + (me.d >= 0 ? 'up' : 'dn') + '">' + (me.d >= 0 ? '+' : '') + me.d + ' pt' + (place ? '' : '(' + Math.round(me.r) + ')') + '</span></div>';
         if (!duel.active) lobbyDrinkToast('ランク戦: ' + (me.d >= 0 ? '+' : '') + me.d + 'pt ' + (place ? '' : I.name));
@@ -8491,7 +8548,7 @@ function accEnter(user, aid, fresh, boot) {
             if (!boot) accKeepGuest();
             acc.aid = aid; acc.name = info.n; acc.info = info; acc.st = Object.assign({}, ACC_ST0, d.st); acc.hist = d.hist || {}; acc.set = d.set || {};
             if (!fresh) accApplySettings(acc.set);
-            acc.saved = accCollect(); acc.ready = true; acc.photo = null;
+            acc.saved = accCollect(); acc.ready = true; acc.photo = null; dmReset();
             accFetchRank().then(() => { if (accOpenNow) accRender(); });
             return accLink();
         }
@@ -8565,7 +8622,7 @@ function accLogout() {
         .then(() => acc.admin ? accReq('DELETE', 'admins/' + g).catch(() => {}) : acc.mini ? accReq('DELETE', 'miniadmins/' + g).catch(() => {}) : null)
         .then(() => accReq('DELETE', 'accOf/' + g).catch(() => {}))
         .then(() => accAuth().signOut()).catch(() => {}).then(() => {
-            acc.user = acc.aid = acc.info = acc.st = acc.rank = acc.photo = null; acc.name = ''; acc.hist = {}; acc.set = {}; acc.ready = acc.admin = acc.mini = acc.linked = false;
+            acc.user = acc.aid = acc.info = acc.st = acc.rank = acc.photo = null; acc.name = ''; acc.hist = {}; acc.set = {}; acc.ready = acc.admin = acc.mini = acc.linked = false; dmReset();
             // ゲストの設定と名前に戻す
             let o = acc.guest; try { o = o || JSON.parse(accLs(ACC_GUEST_KEEP_KEY) || 'null'); } catch (e) {}
             if (o && o.k) for (const d of ACC_KEYS) { const v = o.k[d.k]; if (v === accLs(d.k)) continue; accLsSet(d.k, v); if (typeof v === 'string') { try { d.ap(v); } catch (e) {} } }
@@ -8733,7 +8790,7 @@ function accRender() {
         const sk = SKIN_SLOT_IDS.map((k) => (SKINS[k][skinChoice[k]] || SKINS[k][0])).filter((x) => x.id !== 'none').map((x) => E(x.name)).join('・') || 'なし';
         h += '<div class="acc-gear"><small>ロードアウト</small><div class="acc-lo">' + LOADOUT_CATEGORIES.map((c) => '<div>' + weaponIconSvg(currentLoadout[c.id], 'acc-wi') + '<span>' + E(WEAPON_DISPLAY_NAME[currentLoadout[c.id]] || '') + '</span></div>').join('') + '</div>' +
             '<div class="acc-line"><small>スキン</small><span>' + sk + '</span><small>フィニッシャー</small><span>' + E((FINISHERS.find((f) => f.id === finisherChoice) || FINISHERS[0]).name) + '</span></div></div>';
-        h += '<div class="acc-btns">' + (inn ? btn('stats', '詳しい戦績') + btn('pass', 'パスワード変更') + btn('logout', 'ログアウト', 'red') : btn('login', 'ログイン', 'main') + btn('reg', '新規登録', 'main2') + btn('recover', 'パスワードを忘れた')) + '</div>';
+        h += '<div class="acc-btns">' + (inn ? btn('stats', '詳しい戦績') + (adminReal() ? '' : btn('dm', '管理者へのDM' + (dmUnread() ? '<i class="dm-un">未読</i>' : ''))) + btn('pass', 'パスワード変更') + btn('logout', 'ログアウト', 'red') : btn('login', 'ログイン', 'main') + btn('reg', '新規登録', 'main2') + btn('recover', 'パスワードを忘れた')) + '</div>';
         if (adminReal()) h += '<form class="acc-form admin" data-form="issue"><label>管理者: 復旧コードを出す(1回だけ・24時間有効)<input name="n" maxlength="16" placeholder="本人のユーザーネーム" autocomplete="off"></label><button class="acc-b" type="submit">コードを出す</button></form><div class="acc-btns">' + btn('holds', 'ランク戦の保留を見る') + '</div>';
     } else if (acc.view === 'stats' && inn) {
         const row = (o, names) => Object.keys(o || {}).sort((a, b) => (o[b].w + o[b].l) - (o[a].w + o[a].l)).map((k) => { const v = o[k], n = v.w + v.l; return '<tr><td>' + E(names[k] || k) + '</td><td>' + n + '試合</td><td>' + v.w + '勝' + v.l + '敗</td><td>' + (n ? Math.round(v.w / n * 100) : 0) + '%</td></tr>'; }).join('') || '<tr><td>まだありません</td></tr>';
@@ -8743,6 +8800,9 @@ function accRender() {
             '<h4>よく倒した武器</h4><table>' + (wk.map(([k, n]) => '<tr><td>' + E(WEAPON_DISPLAY_NAME[k] || k) + '</td><td>' + n + 'キル</td></tr>').join('') || '<tr><td>まだありません</td></tr>') + '</table>' +
             '<h4>最近の試合</h4><table class="hist">' + (Object.values(acc.hist).sort((a, b) => b.t - a.t).slice(0, 15).map((x) => '<tr class="' + E(x.r) + '"><td>' + ({ w: '勝ち', l: '負け', x: '途中抜け' }[x.r] || '') + '</td><td>' + E(ACC_MODE_NAMES[x.md] || x.md) + '</td><td>' + E(x.sc || '') + '</td><td>' + E(x.op || '') + '</td></tr>').join('') || '<tr><td>まだありません</td></tr>') + '</table>' +
             '<p class="acc-note">この戦績は参考記録です。ランク戦のポイントは、別に照合してから付きます。</p><div class="acc-btns">' + btn('card', '戻る') + '</div>';
+    } else if (acc.view === 'dm' && inn) {
+        h += '<div class="acc-form"><h3>管理者へのDM</h3></div><p class="acc-note">ここの内容を読めるのは、あなたと管理者だけです。パスワードは書かないでください(管理者が聞くこともありません)。</p><div id="dm-log" class="dm-log">' + dmLogHtml(dm.msgs, 'u') + '</div>' +
+            '<form class="acc-form dm-form" data-form="dm"><input id="dm-input" name="t" type="text" maxlength="' + DM_MAX + '" autocomplete="off" placeholder="メッセージ(' + DM_MAX + '文字まで)" value="' + E(dm.draft) + '"><button class="acc-b main" type="submit">送る</button></form><p id="dm-say" class="acc-note">' + E(dm.msg) + '</p><div class="acc-btns">' + btn('card', '戻る') + '</div>';
     } else if (acc.view === 'holds') {
         const H = acc.holds, rep = (n, x) => '<tr><td>' + E(decodeURIComponent(n)) + '</td><td>' + (x ? (x.w ? '勝ち' : '負け') + ['', '(自分が抜けた)', '(相手が抜けた)'][x.x | 0] + '</td><td>' + (x.ms | 0) + '-' + (x.os | 0) + '</td><td>' + (x.t | 0) + '秒</td><td>与' + (x.dd | 0) + '/受' + (x.dt | 0) : '報告なし') + '</td></tr>';
         h += '<div class="acc-form"><h3>ランク戦の保留</h3></div>' + (!H ? '<p class="acc-note">読み込み中…</p>' : Object.keys(H).length ? Object.keys(H).map((k) => '<div class="acc-gear"><b>' + E((H[k].why || []).join(' / ')) + '</b><table>' + rep(H[k].m.a, H[k].a) + rep(H[k].m.b, H[k].b) + '</table><div class="acc-btns" data-room="' + E(k) + '">' + btn('v:a', E(decodeURIComponent(H[k].m.a)) + 'の勝ち') + btn('v:b', E(decodeURIComponent(H[k].m.b)) + 'の勝ち') + btn('v:void', '無効にする', 'red') + '</div></div>').join('') : '<p class="acc-note">保留はありません</p>') + '<div class="acc-btns">' + btn('card', '戻る') + '</div>';
@@ -8757,7 +8817,9 @@ function accRender() {
             (note ? '<p class="acc-note">' + note + '</p>' : '') + '<button class="acc-b main" type="submit"' + (acc.formBusy ? ' disabled' : '') + '>' + (acc.formBusy ? '通信中…' : F[2]) + '</button></form><div class="acc-btns">' + (acc.view === 'mig' ? btn('logout', 'ログアウトしてゲストで遊ぶ') : btn('card', '戻る')) + '</div>';
     }
     h += '<div class="acc-msg">' + E(acc.msg || '') + '</div>';
+    const typing = document.activeElement && document.activeElement.id === 'dm-input';
     card.innerHTML = h; card.scrollTop = top;
+    if (acc.view === 'dm') { const l = document.getElementById('dm-log'), i = document.getElementById('dm-input'); if (l) l.scrollTop = l.scrollHeight; if (typing && i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
 }
 function DUEL_MAP_LABELS_SAFE() { return DUEL_MAP_LABEL; }
 function accDo(a, el) {
@@ -8770,6 +8832,7 @@ function accDo(a, el) {
     if (a === 'close') { accClose(); return; }
     if (a === 'logout') { accRun(accLogout(), 'ログアウトしました', 'card'); return; }
     if (accMigNeed()) a = 'mig';
+    if (a === 'dm') { dm.msg = ''; dm.msgs = null; dm.at = 0; }
     acc.view = a; acc.msg = ''; accRender(); acc.el.querySelector('#acc-card').scrollTop = 0;
     const f = acc.el.querySelector('.acc-form:not(.admin) input'); if (f && !isMobileDevice()) f.focus();
 }
@@ -8786,6 +8849,7 @@ function accSubmit(f) {
     if ('p2' in v && v.p !== v.p2) { accSay('パスワードが2つとも同じになるように入れてください'); return; }
     if (fullyOffline) { accSay('オフラインモードです。設定で切ってからもう一度'); return; }
     const k = f.dataset.form;
+    if (k === 'dm') { dmSend(v.t); return; }
     if (k === 'mig') accRun(accMigrate(v.n, v.p, v.o), () => '「' + acc.name + '」に変わりました。データは引き継いでいます', 'card');
     else if (k === 'login') accRun(accLogin(v.n, v.p), () => accMigNeed() ? '' : 'おかえりなさい、' + acc.name + 'さん', 'card').then(accMigTick);
     else if (k === 'reg') accRun(accRegister(v.n, v.p), () => '登録しました。ようこそ、' + acc.name + 'さん', 'card');
@@ -8823,7 +8887,7 @@ function updateFfaMatchCountdown() {
     duelMatchState.roster = roster; duelMatchState.participantKey = roster.key;
     const elapsed = Date.now() - duelMatchState.countdownStartAt;
     const txt = String(Math.max(0, Math.ceil((FFA_GATHER_MS - elapsed) / 1000)));
-    if (duelMatchState.shownTxt !== txt) { duelMatchState.shownTxt = txt; updatePodScreen(currentLobbyPod, txt); }
+    if (duelMatchState.shownTxt !== txt) { duelMatchState.shownTxt = txt; updatePodScreen(currentLobbyPod, txt); sfxNumber(txt); }
     if (elapsed >= FFA_GATHER_MS) {
         if (localPlayerId === roster.participants[0]) startDuelMatchAsHost2v2(roster, 'ffa');
         cancelDuelMatchCountdown();
@@ -8851,7 +8915,7 @@ function updateDuelMatchCountdown() {
         const elapsedMs2 = Date.now() - duelMatchState.countdownStartAt;
         const remain2 = Math.max(0, Math.ceil((3000 - elapsedMs2) / 1000));
         const txt2 = remain2 > 0 ? String(remain2) : '0';
-        updatePodScreen(currentLobbyPod, txt2);
+        updatePodScreen(currentLobbyPod, txt2); sfxNumber(txt2);
         for (const pp of (roster.partners || [roster.partner])) updatePodScreen(pp, txt2);
         if (elapsedMs2 >= 3000) {
 
@@ -8884,7 +8948,7 @@ function updateDuelMatchCountdown() {
     const elapsedMs = Date.now() - duelMatchState.countdownStartAt;
     const remainSec = Math.max(0, Math.ceil((3000 - elapsedMs) / 1000));
     const txt = remainSec > 0 ? String(remainSec) : '0';
-    updatePodScreen(currentLobbyPod, txt);
+    updatePodScreen(currentLobbyPod, txt); sfxNumber(txt);
     if (duelMatchState.opponentPod) updatePodScreen(duelMatchState.opponentPod, txt);
 
     if (elapsedMs >= 3000) {
@@ -8906,7 +8970,7 @@ function cancelDuelMatchCountdown() {
         for (const pp of (duelMatchState.partnerPods || [])) updatePodScreen(pp, null);
         if (duelMatchState.opponentPod) updatePodScreen(duelMatchState.opponentPod, null);
     }
-    duelMatchState = null;
+    duelMatchState = null; sfxNumLast = '';
 }
 
 function checkPortalCollisions() {
@@ -25384,6 +25448,7 @@ function fireQuickUtilityAction() {
         return () => {
             const on = medkitAction.active && !(medkitAction.steps[medkitAction.idx] || {}).redraw;
             if (!on && medkitAction.active && medkitAction.healLeft > 0) {
+                playSfx('heal');
                 pvp.hp = Math.min(pvp.maxHp, pvp.hp + medkitAction.healLeft);
                 medkitAction.healLeft = 0;
                 updateHpUI();
@@ -28991,6 +29056,7 @@ function applyDirectDamageToDummy(dummy, amount, worldPos, weaponKind) {
 }
 
 function playExplosionSound(pos) {
+    if (playSfx('explosion', { pos })) return;
     gunAudio.init();
     const ctx = gunAudio.ctx, now = ctx.currentTime;
 
@@ -30466,7 +30532,7 @@ function resetMedkitProps(mesh) {
 }
 
 const MEDKIT_EVENTS = {
-    lidLatch(st) { st.lidMode = 'hand'; gunAudio.playMechanicalSnap(true); },
+    lidLatch(st) { st.lidMode = 'hand'; if (!st.sfx) gunAudio.playMechanicalSnap(true); },
 
     lidRelease(st) { st.lidMode = 'flap'; st.lidVel = 3.2; },
     takeBandage(st, gd, mesh) {
@@ -30517,7 +30583,7 @@ const MEDKIT_EVENTS = {
         elbow.add(p.pad);
         p.pad.position.set(0, -L * 0.72, 0).addScaledVector(n, 0.056);
         p.pad.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
-        gunAudio.playMechanicalSnap(false);
+        if (!st.sfx) gunAudio.playMechanicalSnap(false);
     }
 };
 
@@ -30533,7 +30599,7 @@ function stepMedkitLid(st, delta) {
         st.lid += st.lidVel * delta;
         if (st.lid < 0) {
             st.lid = 0;
-            if (st.lidVel < -0.8) gunAudio.playMechanicalSnap(false);
+            if (st.lidVel < -0.8 && !st.sfx) gunAudio.playMechanicalSnap(false);
             st.lidVel = Math.abs(st.lidVel) * 0.28;
             if (st.lidVel < 0.3) { st.lidVel = 0; st.lidMode = 'closed'; }
         }
@@ -30542,8 +30608,10 @@ function stepMedkitLid(st, delta) {
     }
 }
 
-function beginMedkitAction(st, kind) {
+function beginMedkitAction(st, kind, pos) {
     st.active = true;
+    // 動きの全部に合わせた1本の音なので、これが鳴る時は細かい合成音を出さない
+    st.sfx = kind === 'briefcase' ? null : playSfx(kind === 'long' ? 'medkit_long' : 'medkit_short', pos ? { pos } : null);
     st.kind = kind;
     st.steps = (kind === 'long') ? MEDKIT_LONG_STEPS : MEDKIT_QUICK_STEPS;
     st.idx = 0; st.t = 0; st.stepStarted = false;
@@ -30595,7 +30663,9 @@ function advanceMedkitAction(st, mesh, delta) {
 }
 
 function finishMedkitAction(st, mesh, completed) {
+    if (st.sfx) { if (!completed) st.sfx.stop(); st.sfx = null; }
     if (completed && mesh === player && st.healLeft > 0) {
+        playSfx('heal');
         pvp.hp = Math.min(pvp.maxHp, pvp.hp + st.healLeft);
         updateHpUI();
     }
@@ -30677,7 +30747,7 @@ function startRemoteMedkit(entry, gunData, kind) {
     if (!gunData || !gunData.isMedkit) return;
     const st = entry.medkitAction || (entry.medkitAction = makeMedkitActionState());
     if (st.active) finishMedkitAction(st, entry.mesh);
-    beginMedkitAction(st, kind);
+    beginMedkitAction(st, kind, entry.mesh.position);
 }
 function updateRemoteMedkitActions(delta) {
     for (const id in remotePlayers) {
@@ -32020,7 +32090,7 @@ function breakFrozenSelf() {
     if (!isFrozenSelf()) return;
     frozenSelf.left = 0;
     frozenSelf.slowLeft = COOLER.thawSlowSec;
-    playIceShatterSound(null, 0.8);
+    playSfx('unfrozen') || playIceShatterSound(null, 0.8);
     const c = player.position.clone(); c.y += PLAYER_HEIGHT * 0.5;
     for (let i = 0; i < 14; i++) fxSpawn('spark', c, new THREE.Vector3((Math.random() - 0.5) * 6, Math.random() * 5, (Math.random() - 0.5) * 6), 0.45, 0.07, 0xbff4ff, { gravity: -14, drag: 1.2 });
 }
@@ -32030,12 +32100,12 @@ function startFrozenSelf(sec) {
     frozenSelf.left = Math.max(frozenSelf.left, sec);
     stopAutoFireHold();
     state.sliding = false;
-    playIceShatterSound(null, 0.6);
+    playSfx('frozen') || playIceShatterSound(null, 0.6);
 }
 const frozenDummies = [];
 function freezeDummy(dummy, sec) {
     let f = frozenDummies.find((x) => x.dummy === dummy);
-    if (!f) { f = { dummy, left: 0, shell: buildIceShell() }; dummy.add(f.shell); frozenDummies.push(f); }
+    if (!f) { f = { dummy, left: 0, shell: buildIceShell() }; dummy.add(f.shell); frozenDummies.push(f); playSfx('frozen', { pos: dummy.getWorldPosition(new THREE.Vector3()) }); }
     f.left = Math.max(f.left, sec);
     f.hp = dummy.userData.health;
 }
@@ -32237,7 +32307,7 @@ function updateCooler(delta) {
     updateCoolerModelFx(heldCoolerModel, delta, coolerState.charges > 0);
     updateIceChunks(delta);
 
-    if (frozenSelf.left > 0) frozenSelf.left = pvp.isDown ? 0 : Math.max(0, frozenSelf.left - delta);
+    if (frozenSelf.left > 0) { frozenSelf.left = pvp.isDown ? 0 : Math.max(0, frozenSelf.left - delta); if (!frozenSelf.left && !pvp.isDown) playSfx('unfrozen'); }
     if (frozenSelf.slowLeft > 0) frozenSelf.slowLeft = pvp.isDown ? 0 : Math.max(0, frozenSelf.slowLeft - delta);
     const fz = isFrozenSelf();
     if (fz && !frozenSelf.shell) { frozenSelf.shell = buildIceShell(); player.add(frozenSelf.shell); }
@@ -32263,7 +32333,7 @@ function updateCooler(delta) {
             iceKillShatter(f.dummy.getWorldPosition(new THREE.Vector3()), true);
         } else if (broke) {
             const c = f.dummy.userData.bodyHit.getWorldPosition(new THREE.Vector3());
-            playIceShatterSound(c, 0.7);
+            playSfx('unfrozen', { pos: c }) || playIceShatterSound(c, 0.7);
             for (let k = 0; k < 12; k++) fxSpawn('spark', c, new THREE.Vector3((Math.random() - 0.5) * 6, Math.random() * 5, (Math.random() - 0.5) * 6), 0.45, 0.07, 0xbff4ff, { gravity: -14, drag: 1.2 });
         }
         if (broke || f.left <= 0 || f.dummy.userData.respawnTimer > 0) { f.dummy.remove(f.shell); frozenDummies.splice(i, 1); }
@@ -43865,7 +43935,9 @@ function updateRemotePlayerTarget(id, data) {
     entry.chainsawRev = !!(s & NET_FLAG_CHAINSAW_REV);
     entry.adminInvis = !!(s & NET_FLAG_ADMIN_INVIS);
     entry.spawnProt = !!(s & NET_FLAG_SPAWN_PROT);
+    const wasFrozen = entry.frozen;
     entry.frozen = !!(s & NET_FLAG_FROZEN);
+    if (wasFrozen !== undefined && !!wasFrozen !== entry.frozen && !entry.isDown && !entry.tvData && entry.remoteGameMode === gameMode && entry.mesh) playSfx(entry.frozen ? 'frozen' : 'unfrozen', { pos: entry.mesh.position });
     entry.reactKind = (s >> NET_REACT_SHIFT) & 3;
     entry.act = data.a | 0;
     const lanceSpinNow = !!(s & NET_FLAG_LANCE_SPIN);
@@ -44350,6 +44422,7 @@ function setupDuelRoomListeners(duelRoomId) {
         if (data.ts && data.ts < killsJoinTime - 1000) return;
         if (data.killer === localPlayerId && data.victim !== localPlayerId) {
             showKillfeedEntry(data.victimName || '相手');
+            playSfx('elimination');
         }
     });
 
@@ -44647,7 +44720,7 @@ function beginDuelRoundCountdown(startAt) {
     if (hintEl && duel.spectator) hintEl.innerHTML = '';
     else if (hintEl) hintEl.innerHTML = isMobileDevice() ? 'ロードアウトボタンで装備を変更' : '<kbd>L</kbd>ロードアウトを変更';
     const progEl = document.getElementById('duel-round-countdown-prog');
-    let shownSec = -1;
+    let shownSec = -1, pointSfx = false;
     if (countdownEl) countdownEl.style.display = 'flex';
     const myRoundToken = startAt;
 
@@ -44670,7 +44743,7 @@ function beginDuelRoundCountdown(startAt) {
 
         if (numberEl && remainSec !== shownSec) {
             shownSec = remainSec;
-            numberEl.textContent = String(remainSec);
+            numberEl.textContent = String(remainSec); sfxNumber(numberEl.textContent);
             numberEl.classList.remove('pop'); void numberEl.offsetWidth; numberEl.classList.add('pop');
         }
 
@@ -44679,6 +44752,7 @@ function beginDuelRoundCountdown(startAt) {
             const mpCount = duelMatchPointTeamCount();
             const sudden = mpCount >= 2;
             const matchPt = mpCount >= 1;
+            if (!pointSfx && remainMs <= DUEL_ROUND_COUNTDOWN_MS) { pointSfx = true; if (matchPt) playSfx(sudden ? 'sudden_death' : 'match_point'); }
             const html = sudden ? '<span class="v alert sudden">サドンデス</span>'
                 : (matchPt ? '<span class="v alert">マッチポイント</span>'
                     : '<span class="k">MAP</span><span class="v">' + (DUEL_MAP_LABEL[duel.map] || DUEL_MAP_LABEL.classic) + '</span>');
@@ -45002,8 +45076,9 @@ function duelTimeLeftMs() { return duel.battleStartMs > 0 ? DUEL_TIME_LIMIT_MS -
 function updateDuelTimeLimit() {
     const el = document.getElementById('duel-timer');
     if (!el) return;
-    if (!duelTimeLimitApplies()) { if (!duel.timeUp) el.style.display = 'none'; return; }
+    if (!duelTimeLimitApplies()) { sfxMatchLeft(-1); if (!duel.timeUp) el.style.display = 'none'; return; }
     const remain = duelTimeLeftMs();
+    sfxMatchLeft(Math.max(0, remain));
     const sec = Math.max(0, Math.ceil(remain / 1000));
     const txt = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
     if (el.textContent !== txt) el.textContent = txt;
@@ -46830,6 +46905,7 @@ function showDuelRoundResult(data) {
         const te = document.getElementById('duel-timer');
         if (te) { te.textContent = 'TIME UP'; te.className = 'up'; te.style.display = 'block'; }
     }
+    if (isDraw) playSfx('draw');
     resultEl.textContent = isDraw ? '相打ち・再戦' : (iWon ? '勝利' : '敗北');
     el.classList.remove('win', 'lose', 'show');
     void el.offsetWidth;
@@ -46855,7 +46931,15 @@ function showKillfeedEntry(victimName) {
 }
 
 function scoreboardSelfName() { return (duel.spectator && botMatch.bots[0]) ? botMatch.bots[0].name : localPlayerName; }
+// 倒した数で競うモードはラウンドが無いので、点が入ってマッチポイントになった時に鳴らす
+let duelPointWas = 0;
+function duelPointSfx() {
+    const n = duel.active && isDuelRespawnMode() ? duelMatchPointTeamCount() : 0;
+    if (n > duelPointWas) playSfx(n >= 2 ? 'sudden_death' : 'match_point');
+    duelPointWas = n;
+}
 function updateDuelScoreboard() {
+    duelPointSfx();
     const board = document.getElementById('duel-scoreboard');
     if (board) {
         board.style.display = duel.active ? 'flex' : 'none';
@@ -52203,6 +52287,7 @@ function qmStart(id) {
     qm.mode = id; qm.since = Date.now();
     qm.rosterKey = null; qm.rosterAt = 0; qm.ffaAt = 0; qm.firedKey = null; qm.shownTxt = null;
     mmEnter(id, id === RANK_MODE ? rankQueueExtra() : null);
+    playSfx('queue_attempt');
     publishPresenceMeta();
     qmRefreshUi(true);
 }
@@ -58927,6 +59012,146 @@ function qaDelete(key) {
     }, () => showAdminToast('質問を消せなかった'));
 }
 
+// ===== 管理者とのDM =====
+//   アカウントを持っている人と、本物の管理者だけのやりとり(ミニ管理者は読めない)。共通の置き場に、名前(アカウント)ごとに1つ
+//     dm/<名前>/<番号> = { f: 'u'本人 / 'a'管理者, n: 名前, t: 本文, ts }
+//     dmIdx/<名前> = { n, ts, by, t: 最後の文の頭, ru: 本人が読んだ時刻, ra: 管理者が読んだ時刻 }
+//   つなぎっぱなしにせず REST で見に行く(同時接続の枠を使わない)。ふだんは dmIdx だけを見て、変わった時だけ本文を読む
+const DM_MAX = 300, DM_SHOW = 50, DM_GAP_MS = 5200;   // ルール側は5秒
+const dm = { idx: null, msgs: null, gotTs: 0, draft: '', msg: '', at: 0, busy: false, sending: false, sentAt: 0, toastTs: 0, wait: 0 };
+const dmA = { list: {}, max: 0, first: true, sel: null, selN: '', msgs: null, gotTs: 0, draft: '', msg: '', at: 0, busy: false, sending: false, del: false, wait: 0 };
+const DM_SV = { '.sv': 'timestamp' };
+function dmHubReq(method, path, body, query) { return fsvAuth(0).then(() => fsvToken(0)).then((t) => accFetch(method, path, body, t, query)); }
+function dmUnread() { return !!(dm.idx && dm.idx.by === 'a' && dm.idx.ts > (dm.idx.ru || 0)); }
+function dmaUnread(x) { return x.by === 'u' && x.ts > (x.ra || 0); }
+function dmaCount() { let n = 0; for (const k in dmA.list) if (dmaUnread(dmA.list[k])) n++; return n; }
+function dmViewOpen() { return accOpenNow && acc.view === 'dm' && !!acc.aid; }
+function dmDots() {
+    const a = document.getElementById('acc-btn'), b = document.getElementById('admin-panel-btn');
+    if (a) a.classList.toggle('dm-new', dmUnread()); if (b) b.classList.toggle('dm-new', adminReal() && dmaCount() > 0);
+}
+function dmLogHtml(msgs, me) {
+    if (!msgs) return '<p class="dm-none">読み込み中…</p>';
+    const l = Object.values(msgs).filter((m) => m && m.t).sort((x, y) => x.ts - y.ts);
+    return l.map((m) => '<div class="dm-m' + (m.f === me ? ' me' : '') + '"><div class="dm-t">' + adminEsc(m.t) + '</div><small>' + adminEsc((m.f === 'a' && m.n !== '管理者' ? '管理者 ' : '') + (m.n || '') + ' ・ ' + qaTimeLabel(m.ts)) + '</small></div>').join('') || '<p class="dm-none">まだやりとりはありません</p>';
+}
+// 入力中でも、やりとりの欄だけを描き直す
+function dmPaint() {
+    for (const [id, D, me] of [['dm-log', dm, 'u'], ['dma-log', dmA, 'a']]) { const el = document.getElementById(id); if (el) { el.innerHTML = dmLogHtml(D.msgs, me); el.scrollTop = el.scrollHeight; } }
+    for (const [id, D] of [['dm-say', dm], ['dma-say', dmA]]) { const el = document.getElementById(id); if (el) el.textContent = D.msg; }
+}
+function dmWrite(req, aid, from, name, accName, text, extra) {
+    const id = Math.round(fsvNow()).toString(36).padStart(9, '0') + Math.random().toString(36).slice(2, 8).padEnd(6, '0'), I = 'dmIdx/' + aid + '/';
+    return req('PATCH', '', Object.assign({ ['dm/' + aid + '/' + id]: { f: from, n: name, t: text, ts: DM_SV }, [I + 'n']: accName, [I + 'ts']: DM_SV, [I + 'by']: from, [I + 't']: text.slice(0, 60), [I + (from === 'a' ? 'ra' : 'ru')]: DM_SV }, extra));
+}
+function dmDenied(e) { return e && (e.status === 401 || e.status === 403); }
+function dmThread(req, aid) { return req('GET', accPath('dm', aid), undefined, 'orderBy=%22%24key%22&limitToLast=' + DM_SHOW).then((v) => v || {}); }
+function dmClean(s) { return String(s || '').replace(/[\u0000-\u0009\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '').trim().slice(0, DM_MAX); }
+
+// ----- 本人の側 -----
+function dmReset() { Object.assign(dm, { idx: null, msgs: null, gotTs: 0, draft: '', msg: '', at: 0, wait: 0, toastTs: 0 }); dmDots(); }
+function dmPoll() {
+    const aid = acc.aid; if (dm.busy || !aid) return;
+    dm.busy = true; dm.at = Date.now();
+    accReq('GET', accPath('dmIdx', aid)).then((x) => {
+        if (acc.aid !== aid) return;
+        dm.idx = x;
+        if (dmUnread() && !dmViewOpen() && dm.toastTs !== x.ts) { dm.toastTs = x.ts; showAdminToast(x.t || '', '管理者からDMが届きました(アカウントから読めます)'); }
+        if (!dmViewOpen()) return;
+        const ts = x ? x.ts : 0; if (dm.msgs && dm.gotTs === ts) return;
+        return (x ? dmThread(accReq, aid) : Promise.resolve({})).then((m) => {
+            if (acc.aid !== aid) return;
+            dm.msgs = m; dm.gotTs = ts; dmPaint();
+            if (dmUnread() && dmViewOpen()) { dm.idx.ru = dm.idx.ts; return accReq('PUT', accPath('dmIdx', aid, 'ru'), DM_SV); }
+        });
+    }).catch((e) => { if (dmDenied(e)) dm.wait = Date.now() + 600000; if (dmViewOpen() && !dm.msgs) { dm.msg = dmDenied(e) ? 'いまはDMを使えません' : '読み込めませんでした。もう一度試しています'; dmPaint(); } })
+        .then(() => { dm.busy = false; dmDots(); });
+}
+function dmSend(text) {
+    text = dmClean(text); if (!text || dm.sending || !acc.aid) return;
+    const left = DM_GAP_MS - (Date.now() - dm.sentAt);
+    if (left > 0) { dm.msg = '続けては送れません。あと' + Math.ceil(left / 1000) + '秒'; dmPaint(); return; }
+    dm.sending = true; dm.msg = '送信中…'; dmPaint();
+    dmWrite(accReq, acc.aid, 'u', acc.name, acc.name, text, { ['rl/dm/' + acc.user.uid]: DM_SV }).then(() => {
+        dm.sentAt = Date.now(); dm.msg = ''; dm.draft = ''; dm.wait = 0; const i = document.getElementById('dm-input'); if (i) i.value = '';
+    }, (e) => { dm.msg = dmDenied(e) ? '送れませんでした(続けて送りすぎか、いまはDMを使えません)' : '送れませんでした。もう一度押してください'; })
+        .then(() => { dm.sending = false; dmPaint(); dmPoll(); });
+}
+
+// ----- 管理者の側 -----
+function dmaPoll() {
+    if (dmA.busy) return;
+    dmA.busy = true; dmA.at = Date.now();
+    // 1回目は新しい50人、そのあとは前より新しい分だけを読む
+    dmHubReq('GET', 'dmIdx', undefined, 'orderBy=%22ts%22&' + (dmA.max ? 'startAt=' + dmA.max : 'limitToLast=50')).then((v) => {
+        if (!adminReal()) return;
+        const news = [];
+        for (const k in v || {}) {
+            const x = v[k], old = dmA.list[k]; if (!x || typeof x.ts !== 'number') continue;
+            dmA.list[k] = x; dmA.max = Math.max(dmA.max, x.ts);
+            if (!dmA.first && dmaUnread(x) && !(old && old.ts >= x.ts) && !(dmA.sel === k && adminState.open)) news.push(x);
+        }
+        if (dmA.first) { dmA.first = false; const n = dmaCount(); if (n) showAdminToast('未読のDMが' + n + '件あります。管理者パネルのDMから返せます', 'DM'); }
+        for (const x of news.slice(0, 3)) showAdminToast(x.n + ': ' + x.t, 'DM');
+        dmDots();
+        const k = dmA.sel; if (!k || !adminState.open) return;
+        const x = dmA.list[k], ts = x ? x.ts : 0; if (dmA.msgs && dmA.gotTs === ts) return;
+        return (x ? dmThread(dmHubReq, k) : Promise.resolve({})).then((m) => {
+            if (dmA.sel !== k) return;
+            dmA.msgs = m; dmA.gotTs = ts; dmPaint();
+            if (x && dmaUnread(x)) { x.ra = x.ts; dmDots(); return dmHubReq('PUT', accPath('dmIdx', k, 'ra'), DM_SV); }
+        });
+    }).catch((e) => { if (dmDenied(e)) { dmA.wait = Date.now() + 600000; dmA.msg = 'サーバーに断られました(ルールが新しい版か確かめてください)'; } })
+        .then(() => { dmA.busy = false; if (adminState.open && !isAdminPanelTyping() && !adminPanelPressing) renderAdminPanel(); });
+}
+function dmaOpen(aid, name) { Object.assign(dmA, { sel: aid, selN: name, msgs: null, gotTs: 0, draft: '', msg: '', del: false }); renderAdminPanel(); dmaPoll(); }
+function dmaPanelHtml(act, sec) {
+    const E = adminEsc, n = dmaCount(); let h = sec('dm', 'DM', n ? '未読 ' + n + '件' : 'アカウントを持っている人と1対1');
+    if (dmA.sel) {
+        h += '<div class="ap-row"><span class="ap-name">' + E(dmA.selN) + '</span><div id="dma-log" class="dm-log">' + dmLogHtml(dmA.msgs, 'a') + '</div>' +
+            '<div class="ap-dm"><input class="admin-input" id="dma-input" data-id="" data-send="dmx-send" maxlength="' + DM_MAX + '" placeholder="メッセージ(Enterで送信)" value="' + E(dmA.draft) + '">' + act('dmx-send', '', '送信', 'blue') + '</div>' +
+            '<div id="dma-say" class="ap-hint">' + E(dmA.msg) + '</div><div class="ap-acts ap-ban2">' + act('dmx-back', '', '一覧に戻る') + act('dmx-del', '', dmA.del ? '本当に消す' : 'やりとりを消す', 'red') + '</div></div>';
+        return h;
+    }
+    h += '<div class="ap-dm"><input class="admin-input" id="dma-find" data-id="" data-send="dmx-find" maxlength="16" placeholder="ユーザーネームで探して送る">' + act('dmx-find', '', '探す', 'blue') + '</div>';
+    if (dmA.msg) h += '<div class="ap-hint">' + E(dmA.msg) + '</div>';
+    const l = Object.entries(dmA.list).sort((x, y) => (dmaUnread(y[1]) - dmaUnread(x[1])) || (y[1].ts - x[1].ts)).slice(0, 50);
+    return h + (l.map(([k, x]) => '<div class="ap-banner-row"><span class="ap-bcur">' + (dmaUnread(x) ? '<b class="dm-un">未読</b> ' : '') + E(x.n) + ' <small>' + E(qaTimeLabel(x.ts) + ' ' + (x.by === 'a' ? '返信: ' : '') + x.t) + '</small></span>' + act('dmx-open', k, '開く', dmaUnread(x) ? 'gold' : '') + '</div>').join('') || '<div class="ap-empty">DMはまだ届いていません</div>');
+}
+function dmaAction(a, id) {
+    if (!adminReal()) return;
+    if (a === 'dmx-open') { dmaOpen(id, (dmA.list[id] || {}).n || ''); return; }
+    if (a === 'dmx-back') { dmA.sel = null; dmA.msg = ''; }
+    else if (a === 'dmx-find') {
+        const i = document.getElementById('dma-find'), k = nameKeyOf(i ? i.value : ''); if (!k) return;
+        i.blur(); dmA.msg = '探しています…';
+        accFetch('GET', accPath('accNames', k, 'n')).then((n) => { if (n) dmaOpen(k, n); else { dmA.msg = 'その名前のアカウントはありません(ゲストには送れません)'; renderAdminPanel(); } }, () => { dmA.msg = '探せませんでした。もう一度押してください'; renderAdminPanel(); });
+    } else if (a === 'dmx-send') {
+        const i = document.getElementById('dma-input'), t = dmClean(i ? i.value : ''), k = dmA.sel; if (!t || !k || dmA.sending) return;
+        dmA.sending = true; dmA.msg = '送信中…'; dmPaint();
+        dmWrite(dmHubReq, k, 'a', localBadgeOn() ? String(localPlayerName || '管理者').slice(0, 16) : '管理者', dmA.selN, t).then(() => {
+            if (dmA.sel === k) { dmA.msg = ''; dmA.draft = ''; const j = document.getElementById('dma-input'); if (j) j.value = ''; }
+            adminLogPush('DM ' + dmA.selN + ' へ: ' + t.slice(0, 30));
+        }, (e) => { dmA.msg = dmDenied(e) ? 'サーバーに断られました' : '送れませんでした。もう一度押してください'; }).then(() => { dmA.sending = false; dmPaint(); dmaPoll(); });
+        return;   // 続けて打てるように、入力欄はそのまま
+    } else if (a === 'dmx-del') {
+        if (!dmA.del) dmA.del = true;
+        else {
+            const k = dmA.sel, n = dmA.selN; dmA.del = false;
+            dmHubReq('PATCH', '', { ['dm/' + k]: null, ['dmIdx/' + k]: null }).then(() => { delete dmA.list[k]; if (dmA.sel === k) dmA.sel = null; dmA.msg = n + ' とのやりとりを消しました'; adminLogPush(dmA.msg); }, () => { dmA.msg = '消せませんでした'; }).then(() => { dmDots(); renderAdminPanel(); });
+        }
+    }
+    renderAdminPanel();
+}
+setInterval(() => {
+    if (fullyOffline || document.hidden || duel.active || ban.on || typeof firebase === 'undefined') return;
+    const now = Date.now();
+    if (acc.aid && acc.user && acc.ready && now > dm.wait && now - dm.at > (dmViewOpen() ? 3000 : 60000)) dmPoll();
+    if (adminReal() && hubUid()) { if (now > dmA.wait && now - dmA.at > (adminState.open && dmA.sel ? 3000 : 30000)) dmaPoll(); }
+    else if (!dmA.first || dmA.sel) { Object.assign(dmA, { list: {}, max: 0, first: true, sel: null, msgs: null, gotTs: 0, draft: '', msg: '', at: 0, wait: 0 }); dmDots(); }
+}, 1000);
+window.addEventListener('input', (e) => { if (e.target.id === 'dm-input') dm.draft = e.target.value; else if (e.target.id === 'dma-input') dmA.draft = e.target.value; }, true);
+
 function showAdminToast(text, title) {
     let wrap = document.getElementById('admin-toasts');
     if (!wrap) { wrap = document.createElement('div'); wrap.id = 'admin-toasts'; document.body.appendChild(wrap); }
@@ -59052,7 +59277,7 @@ function showAdminAnnounce(text, fromName) {
 
 const ADMIN_GENRES = [
     { id: 'combat', label: '戦闘' }, { id: 'move', label: '移動' }, { id: 'view', label: '視覚' }, { id: 'self', label: '自分' },
-    { id: 'notice', label: '告知' }, { id: 'all', label: '全員' }, { id: 'players', label: '個人' }, { id: 'match', label: '試合' }, { id: 'ban', label: 'BAN' }, { id: 'ng', label: '禁止語' }, { id: 'sweep', label: '掃除' }, { id: 'qa', label: 'Q&amp;A' }, { id: 'log', label: '記録' }
+    { id: 'notice', label: '告知' }, { id: 'all', label: '全員' }, { id: 'players', label: '個人' }, { id: 'match', label: '試合' }, { id: 'ban', label: 'BAN' }, { id: 'ng', label: '禁止語' }, { id: 'sweep', label: '掃除' }, { id: 'dm', label: 'DM' }, { id: 'qa', label: 'Q&amp;A' }, { id: 'log', label: '記録' }
 ];
 let adminPanelBuilt = false;
 let adminDmTarget = null;
@@ -59243,6 +59468,7 @@ function renderAdminPanel() {
         h += banPanelHtml(act, sec);
     }
     document.querySelectorAll('#admin-panel .ap-nav button').forEach((b) => { b.style.display = localMini && !MINI_GENRES.includes(b.getAttribute('data-id')) ? 'none' : ''; });
+    if (!localMini) h += dmaPanelHtml(act, sec);
     const qaList = qaAdminEntries();
     const qaOpen = qaList.filter((e) => !e.v.a).length;
     h += sec('qa', 'Q&amp;A', qaList.length ? '未回答 ' + qaOpen + ' / 全' + qaList.length + '件' : '');
@@ -59262,8 +59488,10 @@ function renderAdminPanel() {
     const keepScroll = body.scrollTop;
     const ghostList = document.getElementById('ap-ghost-list');
     const ghostHtml = ghostList ? ghostList.innerHTML : '';
+    const dl = document.getElementById('dma-log'), dlTop = dl && dl.scrollHeight - dl.scrollTop - dl.clientHeight > 8 ? dl.scrollTop : 1e6;
     body.innerHTML = h;
     body.scrollTop = keepScroll;
+    { const l = document.getElementById('dma-log'); if (l) l.scrollTop = dlTop; }
     const gl = document.getElementById('ap-ghost-list');
     if (gl && ghostHtml) gl.innerHTML = ghostHtml;
     updateAdminNavActive();
@@ -59295,6 +59523,7 @@ const MINI_GENRES = ['move', 'self', 'notice', 'ban', 'qa', 'log'], MINI_ACTS = 
 function onAdminPanelAction(a, id) {
     if (a.startsWith('ban-') && localIsAdmin) { banPanelAction(a, id); return; }
     if (localMini && !MINI_ACTS.includes(a)) return;
+    if (a.startsWith('dmx-')) { dmaAction(a, id); return; }
     if (a === 'jump') {
 
         const body = document.getElementById('ap-body');
