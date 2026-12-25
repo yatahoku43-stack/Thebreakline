@@ -8773,23 +8773,28 @@ function accMigrate(name, pw, old) {
 }
 // 遊ぶサーバー(共通の置き場は別)の管理者は、GASがこの印を見て付ける。s=どのサーバーか
 function accSrvAdm(off) { return FSV_PLAY.filter((i) => i && fsv.st[i].uid).map((i) => accReq('PUT', 'srvAdm/' + fsv.st[i].uid, Object.assign({ u: acc.user.uid, s: i, ts: { '.sv': 'timestamp' } }, off ? { off: true } : {}))); }
+// アカウントが管理者かを共通の置き場で確かめて、この端末にも印を付ける。遊ぶサーバーの印はGASが後から付けるので、待たずにここで決める
+function accAdmCheck() {
+    const u = acc.user && acc.user.uid; if (!u) return Promise.resolve();
+    const same = () => acc.user && acc.user.uid === u;
+    return accReq('GET', 'admins/' + u).then((a) => a === true ? [true, false] : accReq('GET', 'miniadmins/' + u).then((m) => [false, m === true])).then(([a, m]) => {
+        if (!same()) return;
+        const jobs = a || m ? [accReq('PUT', (a ? 'admins/' : 'miniadmins/') + hubUid(), true), ...accSrvAdm()] : [];
+        return Promise.all(jobs.map((j) => j.catch(() => {}))).then(() => { if (!same()) return; acc.admin = a; acc.mini = m; acc.admOk = true; adminSync(); });
+    });
+}
+// 遊ぶサーバーの印がまだ無い時は、付くまで頼み直す(管理者でなくなっていれば、ここで外れる)。確かめるのに失敗した時もやり直す
+let accAdmT = 0;
+setInterval(() => {
+    if (!acc.linked || !acc.user || fsv.moving || !fbAuthUid || ((acc.admOk && !((acc.admin || acc.mini) && !adminBy.srv)))) { accAdmT = 0; return; }
+    if (++accAdmT % 4 === 1) accAdmCheck().catch(() => {});
+}, 10000);
 // この端末の匿名UIDを、アカウントに結ぶ。管理者のアカウントなら端末も管理者にする
 function accLink() {
     return fsvAuth(0).then((g) => {
         const put = () => accReq('PUT', 'accOf/' + g, { a: acc.aid, u: acc.user.uid });
         return put().catch(() => accAnonReq('DELETE', 'accOf/' + g).then(put)).then(() => { acc.linked = true; });
-    }).then(() => accReq('GET', 'admins/' + acc.user.uid).then((v) => {
-        acc.admin = v === true;
-        if (!acc.admin) return;
-        const jobs = [accReq('PUT', 'admins/' + hubUid(), true)];
-        jobs.push(...accSrvAdm());
-        return Promise.all(jobs.map((j) => j.catch(() => {})));
-    })).then(() => acc.admin ? null : accReq('GET', 'miniadmins/' + acc.user.uid).catch(() => null).then((v) => {
-        acc.mini = v === true; if (!acc.mini) return;
-        const jobs = [accReq('PUT', 'miniadmins/' + hubUid(), true)];
-        jobs.push(...accSrvAdm());
-        return Promise.all(jobs.map((j) => j.catch(() => {})));
-    })).catch((e) => { console.warn('アカウントとこの端末を結べませんでした', e); });
+    }).then(accAdmCheck).catch((e) => { console.warn('アカウントとこの端末を結べませんでした', e); });
 }
 function accKeepGuest() {
     const o = { name: localPlayerName, k: {} };
@@ -8805,7 +8810,8 @@ function accLogout() {
         .then(() => acc.admin ? accReq('DELETE', 'admins/' + g).catch(() => {}) : acc.mini ? accReq('DELETE', 'miniadmins/' + g).catch(() => {}) : null)
         .then(() => accReq('DELETE', 'accOf/' + g).catch(() => {}))
         .then(() => accAuth().signOut()).catch(() => {}).then(() => {
-            acc.user = acc.aid = acc.info = acc.st = acc.rank = acc.photo = null; acc.name = ''; acc.hist = {}; acc.set = {}; acc.ready = acc.admin = acc.mini = acc.linked = false; dmReset();
+            acc.user = acc.aid = acc.info = acc.st = acc.rank = acc.photo = null; acc.name = ''; acc.hist = {}; acc.set = {}; acc.ready = acc.admin = acc.mini = acc.linked = acc.admOk = false; adminBy.a = adminBy.m = false; adminSync(); dmReset();   // 印が消えるのを待たずに外す
+           
             // ゲストの設定と名前に戻す
             let o = acc.guest; try { o = o || JSON.parse(accLs(ACC_GUEST_KEEP_KEY) || 'null'); } catch (e) {}
             if (o && o.k) for (const d of ACC_KEYS) { const v = o.k[d.k]; if (v === accLs(d.k)) continue; accLsSet(d.k, v); if (typeof v === 'string') { try { d.ap(v); } catch (e) {} } }
@@ -43150,11 +43156,20 @@ function syncServerSettingUi() {
 //   サーバーのルールも同じ線で断る(ここを書き換えられても、ほかの人には何もできない)
 let localMini = false;
 function adminReal() { return localIsAdmin && !localMini; }
-const adminBy = { a: false, m: false };
+// 管理者かどうかは「アカウント(acc.admin / acc.mini)」か「遊ぶサーバーの印(adminBy.a / m)」のどちらかで決める。
+//   アカウントで分かっていれば、サーバーを移っても、印が遅れても変わらない。
+//   adminBy.srv = 今のサーバーで印が付いているか('a' / 'm' / '')。ほかの人へ知らせる ad は、これが付いてから(先に書くとルールが在室の情報ごと断る)
+const adminBy = { a: false, m: false, srv: '' };
 function adminBySet(k, v) {
-    adminBy[k] = v; const mini = !adminBy.a && adminBy.m;
-    if (localMini !== mini) { localMini = mini; if (localIsAdmin && typeof publishPresenceMeta === 'function') publishPresenceMeta(); if (!mini && !adminBy.a) adminState.fly = false; }
-    setLocalAdmin(adminBy.a || adminBy.m);
+    adminBy[k] = v; const srv = adminBy.a ? 'a' : adminBy.m ? 'm' : '', chg = srv !== adminBy.srv; adminBy.srv = srv;
+    if (chg && !srv && acc.admOk && (acc.admin || acc.mini)) accAdmCheck().catch(() => {});   // 付いていた印が消えた: 本当に外されたのかを確かめる
+    adminSync();
+    if (chg && localIsAdmin && typeof publishPresenceMeta === 'function') publishPresenceMeta();
+}
+function adminSync() {
+    const a = adminBy.a || !!acc.admin, m = adminBy.m || !!acc.mini, mini = !a && m;
+    if (localMini !== mini) { localMini = mini; if (localIsAdmin && typeof publishPresenceMeta === 'function') publishPresenceMeta(); if (!mini && !a) adminState.fly = false; }
+    setLocalAdmin(a || m);
     if (localIsAdmin && adminState.open && !isAdminPanelTyping()) renderAdminPanel();
 }
 function setLocalAdmin(on) {
@@ -43173,16 +43188,20 @@ function fsvDetachUser() {
     if (fbAdminRef) { fbAdminRef.off(); fbAdminRef = null; }
     if (fbMiniRef) { fbMiniRef.off(); fbMiniRef = null; }
     if (fbBanRef) { fbBanRef.off(); fbBanRef = null; }
+    adminBy.srv = '';
+    if (acc.admin || acc.mini) adminBy.a = adminBy.m = false;   // アカウントで決まっている間は、前のサーバーの印は要らない
 }
 function onFirebaseSignedIn(uid) {
     const el = document.getElementById('settings-uid-value');
     if (el) el.textContent = uid;
     const db = fbDatabase();
     fsvDetachUser();
-    fbAdminRef = db.ref('admins/' + uid);
-    fbAdminRef.on('value', (snap) => adminBySet('a', snap.val() === true), () => adminBySet('a', false));
-    fbMiniRef = db.ref('miniadmins/' + uid);
-    fbMiniRef.on('value', (snap) => adminBySet('m', snap.val() === true), () => adminBySet('m', false));
+    const watch = (path, k, keep) => {   // 切られた時は少し待ってつなぎ直す
+        const ref = db.ref(path + uid); keep(ref);
+        ref.on('value', (snap) => adminBySet(k, snap.val() === true), () => { setTimeout(() => { if (fbAuthUid === uid && !fsv.moving && (k === 'a' ? fbAdminRef : fbMiniRef) === ref) watch(path, k, keep); }, 5000); });
+    };
+    watch('admins/', 'a', (r) => { fbAdminRef = r; });
+    watch('miniadmins/', 'm', (r) => { fbMiniRef = r; });
     if (hubUid()) qaSubscribeMine(hubUid());
     fbBanRef = db.ref('bans/' + uid);
     fbBanRef.on('value', (snap) => {
@@ -44092,7 +44111,7 @@ function publishPresenceMeta() {
     if (!myPresenceRef) return;
     const intel = localIntelMeta();
     lastIntelSent = intel.lo + '|' + intel.am + '|' + intel.hp + '|' + intel.ri;
-    myPresenceRef.set({ u: fbAuthUid || null, nm: String(localPlayerName || '').slice(0, PLAYER_NAME_MAX_LENGTH), g: gameMode, aa: AIM_ASSIST_ENABLED ? 1 : 0, lo: intel.lo, am: intel.am, hp: intel.hp, ri: intel.ri, ad: localIsAdmin ? 1 : 0, mi: localMini ? 1 : null, hb: (localIsAdmin && adminBadgeHide) ? 1 : null, os: (localIsAdmin && adminState.oneshot) ? 1 : 0, fn: localFinisherCode(), sk: localSkinPack(),
+    myPresenceRef.set({ u: fbAuthUid || null, nm: String(localPlayerName || '').slice(0, PLAYER_NAME_MAX_LENGTH), g: gameMode, aa: AIM_ASSIST_ENABLED ? 1 : 0, lo: intel.lo, am: intel.am, hp: intel.hp, ri: intel.ri, ad: localIsAdmin && adminBy.srv ? 1 : 0, mi: localMini ? 1 : null, hb: (localIsAdmin && adminBadgeHide) ? 1 : null, os: (adminBy.srv === 'a' && adminState.oneshot) ? 1 : 0, fn: localFinisherCode(), sk: localSkinPack(),
         qm: (typeof qm !== 'undefined' && qm.mode) ? qm.mode : null, qt: (typeof qm !== 'undefined' && qm.mode) ? qm.since : null });
 }
 
@@ -46908,7 +46927,7 @@ function ensureSkinUi() {
 function skinRenderPanel() {
     const p = skinShop.panelEl; if (!p) return;
     p.querySelectorAll('.sp-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === skinShop.tab));
-    const box = p.querySelector('.sp-cards'); box.innerHTML = '';
+    const box = p.querySelector('.sp-cards'), top = box.dataset.tab === skinShop.tab ? box.scrollTop : 0; box.innerHTML = ''; box.dataset.tab = skinShop.tab;
     const cur = skinChoice[skinShop.tab];
     SKINS[skinShop.tab].forEach((def, i) => {
         const b = document.createElement('button'); b.className = 'sp-card' + (i === cur ? ' active' : '');
@@ -46917,6 +46936,7 @@ function skinRenderPanel() {
         b.addEventListener('click', fire);
         box.appendChild(b);
     });
+    box.scrollTop = top;
 }
 function openSkinPanel() {
     if (gameMode !== 'lobby') return;
@@ -58631,6 +58651,7 @@ function sendAdminCommand(targetId, cmd) {
     if (targetId === localPlayerId) { applyAdminCommand(cmd, localPlayerName); return true; }
     const room = adminTargetRoomId();
     if (!fbDb || !room) return false;
+    if (adminBy.srv !== 'a') { showAdminToast('このサーバーの準備中です。1分ほど待ってからもう一度押してください'); return false; }
     fbDb.ref('rooms/' + room + '/admin/' + targetId).push(Object.assign({ from: localPlayerId, ts: Date.now() }, cmd));
     return true;
 }

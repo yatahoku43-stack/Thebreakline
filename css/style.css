@@ -2472,6 +2472,12 @@
     #skin-panel .sp-card.active .sp-tag { display: block; }
     #skin-panel .sp-close { display: block; width: 100%; margin-top: 12px; padding: 11px; border-radius: 10px; cursor: pointer; font: 800 14px system-ui, sans-serif; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.2); color: #f0f0f0; }
     @media (max-width: 520px) { #skin-panel .sp-cards { grid-template-columns: repeat(3, 1fr); } }
+    /* 見出し・タブ・閉じるは動かさず、服の一覧だけをスクロールする(全体の touch-action:none はここで解除) */
+    #skin-panel { box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; max-height: calc(100dvh - 24px); }
+    #skin-panel > * { flex: 0 0 auto; }
+    #skin-panel .sp-cards { flex: 0 1 auto; min-height: 0; overflow-y: auto; align-content: start; grid-auto-rows: max-content; padding: 2px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+    #skin-panel .sp-cards, #skin-panel .sp-cards * { touch-action: pan-y; }
+    @media (max-height: 520px) { #skin-panel { padding: 10px 14px; } #skin-panel .sp-desc { display: none; } #skin-panel .sp-title { font-size: 18px; } #skin-panel .sp-tabs { margin: 6px 0; } #skin-panel .sp-tab { padding: 6px; } #skin-panel .sp-card { padding: 7px 4px; } #skin-panel .sp-close { margin-top: 8px; padding: 7px; } }
 
     /* クロスボウのスコープ画面を軽くする(見た目は同じ) */
     #xbow-hud { contain: layout paint style; }
