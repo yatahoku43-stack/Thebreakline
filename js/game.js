@@ -71,6 +71,13 @@ const JUMP_ANIM_CONFIG = {
     landKneeAngle: 0.5
 };
 
+// 体の寸法。肩の位置(shX)と高さは昔のまま(全部の武器の構えがこれに合わせてある)。胴を細くした分のすき間は、肩の玉でつなぐ
+const BODY = { headR: 0.32, headY: 1.32, tw: 0.46, th: 0.42, td: 0.24, shX: 0.33, legX: 0.125, out: 1.16, outT: 1.14, hand: [0.084, 0.080, 0.126], joint: 0.074, ua: [0.055, 0.048], la: [0.045, 0.039], wr: [0.039, 0.036], ul: [0.066, 0.056], ll: [0.055, 0.045], headK: 0.8, shoeK: 0.9 };
+// 当たり判定は、黒い輪郭まで含めた大きさで見る(見えている所に当てれば当たる)
+function bodyHitRaycast(geo) {
+    const p = new THREE.Mesh(geo, new THREE.MeshBasicMaterial()), tmp = [];
+    return function (rc, out) { p.matrixWorld = this.matrixWorld; tmp.length = 0; p.raycast(rc, tmp); for (const h of tmp) { h.object = this; out.push(h); } };
+}
 function createPlayerModel(playerConfig, colorHex) {
     const group = new THREE.Group();
     const bodyColor = colorHex || 0xf0f0f0;
@@ -78,41 +85,43 @@ function createPlayerModel(playerConfig, colorHex) {
     const skinMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.5 });
     const limbMat = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.6 });
 
-    const headRadius = 0.40;
-    const headY = playerConfig.bodyHeight - headRadius;
+    const headRadius = BODY.headR;
+    const headY = BODY.headY;
     const headBottomY = headY - headRadius;
 
-    const headOutline = new THREE.Mesh(new THREE.SphereGeometry(headRadius * 1.16, 20, 16), outlineMat);
+    const headOutline = new THREE.Mesh(new THREE.SphereGeometry(headRadius * BODY.out, 20, 16), outlineMat);
     headOutline.position.y = headY;
     const head = new THREE.Mesh(new THREE.SphereGeometry(headRadius, 20, 16), skinMat);
     head.position.y = headY;
     head.castShadow = true;
+    head.raycast = bodyHitRaycast(headOutline.geometry); head.userData.hitGeo = headOutline.geometry;
     group.add(headOutline, head);
 
-    const torsoWidth = playerConfig.bodyWidth;
-    const torsoHeight = 0.42;
-    const torsoDepth = playerConfig.bodyWidth * 0.55;
+    const torsoWidth = BODY.tw;
+    const torsoHeight = BODY.th;
+    const torsoDepth = BODY.td;
     const torsoY = headBottomY - 0.02 - torsoHeight / 2;
     const hipY = torsoY - torsoHeight / 2;
 
-    const torsoOutline = new THREE.Mesh(new THREE.BoxGeometry(torsoWidth * 1.14, torsoHeight * 1.14, torsoDepth * 1.14), outlineMat);
+    const torsoOutline = new THREE.Mesh(new THREE.BoxGeometry(torsoWidth * BODY.outT, torsoHeight * BODY.outT, torsoDepth * BODY.outT), outlineMat);
     torsoOutline.position.y = torsoY;
     const torso = new THREE.Mesh(new THREE.BoxGeometry(torsoWidth, torsoHeight, torsoDepth), skinMat);
     torso.position.y = torsoY;
     torso.castShadow = true;
+    torso.raycast = bodyHitRaycast(torsoOutline.geometry); torso.userData.hitGeo = torsoOutline.geometry;
     group.add(torsoOutline, torso);
 
     const shoulderY = torsoY + torsoHeight * 0.35;
 
     const upperLegLen = hipY * 0.52;
     const lowerLegLen = hipY - upperLegLen;
-    const upperLegGeo = new THREE.CylinderGeometry(0.075, 0.065, upperLegLen, 6);
-    const lowerLegGeo = new THREE.CylinderGeometry(0.062, 0.05, lowerLegLen, 6);
+    const upperLegGeo = new THREE.CylinderGeometry(BODY.ul[0], BODY.ul[1], upperLegLen, 6);
+    const lowerLegGeo = new THREE.CylinderGeometry(BODY.ll[0], BODY.ll[1], lowerLegLen, 6);
     const legHips = [];
     const legKnees = [];
     [-1, 1].forEach((side) => {
         const hipPivot = new THREE.Group();
-        hipPivot.position.set(side * torsoWidth * 0.27, hipY, 0);
+        hipPivot.position.set(side * BODY.legX, hipY, 0);
         const upperLeg = new THREE.Mesh(upperLegGeo, limbMat);
         upperLeg.position.y = -upperLegLen / 2;
         upperLeg.castShadow = true;
@@ -135,10 +144,11 @@ function createPlayerModel(playerConfig, colorHex) {
     const upperArmLen = armLength * 0.50;
     const lowerArmLen = (armLength - upperArmLen) * 0.86;
     const wristLen = (armLength - upperArmLen) * 0.14;
-    const upperArmGeo = new THREE.CylinderGeometry(0.062, 0.056, upperArmLen, 6);
-    const lowerArmGeo = new THREE.CylinderGeometry(0.052, 0.047, lowerArmLen, 6);
-    const wristGeo = new THREE.CylinderGeometry(0.048, 0.046, Math.max(0.001, wristLen), 6);
-    const handGeo = new THREE.BoxGeometry(0.10, 0.095, 0.15);
+    const upperArmGeo = new THREE.CylinderGeometry(BODY.ua[0], BODY.ua[1], upperArmLen, 6);
+    const lowerArmGeo = new THREE.CylinderGeometry(BODY.la[0], BODY.la[1], lowerArmLen, 6);
+    const wristGeo = new THREE.CylinderGeometry(BODY.wr[0], BODY.wr[1], Math.max(0.001, wristLen), 6);
+    const handGeo = new THREE.BoxGeometry(BODY.hand[0], BODY.hand[1], BODY.hand[2]);
+    const jointGeo = new THREE.SphereGeometry(BODY.joint, 10, 8), shoulderJoints = [];
     const armShoulders = [];
     const armElbows = [];
     const armWrists = [];
@@ -154,13 +164,14 @@ function createPlayerModel(playerConfig, colorHex) {
     [-1, 1].forEach((side) => {
         const shoulderPivot = new THREE.Group();
 
-        shoulderPivot.position.set(side * (torsoWidth / 2 + 0.03), 0, 0);
+        shoulderPivot.position.set(side * BODY.shX, 0, 0);
 
         shoulderPivot.rotation.order = 'YXZ';
         const upperArm = new THREE.Mesh(upperArmGeo, limbMat);
         upperArm.position.y = -upperArmLen / 2;
         upperArm.castShadow = true;
         shoulderPivot.add(upperArm);
+        const joint = new THREE.Mesh(jointGeo, limbMat); shoulderPivot.add(joint); shoulderJoints.push(joint);
         upperArmMeshes.push(upperArm);
 
         const elbowPivot = new THREE.Group();
@@ -208,13 +219,13 @@ function createPlayerModel(playerConfig, colorHex) {
         aimPitchPivot,
 
         head, torso,
-        skinDims: { headY, headR: headRadius, torsoY, tw: torsoWidth, th: torsoHeight, td: torsoDepth, lowerLegLen },
+        skinDims: { headY, headR: headRadius, torsoY, tw: torsoWidth, th: torsoHeight, td: torsoDepth, sx: BODY.shX, lowerLegLen },
 
         upperArmMeshes, lowerArmMeshes, upperArmLen, lowerArmLen,
         armStretch: 1.0,
         bodyColorHex: bodyColor,
 
-        firstPersonHiddenParts: [headOutline, head, torsoOutline, torso, ...legHips],
+        firstPersonHiddenParts: [headOutline, head, torsoOutline, torso, ...shoulderJoints, ...legHips],
         walkPhase: 0, baseUpperBodyY: 0, heldGun: null, isAiming: false
     };
     return group;
@@ -1174,6 +1185,7 @@ const EQUIP_DRAW_DURATION_BY_ITEM = {
     rpg: 1.0,
     knife: 0.6,
     sickle: 0.5,
+    candycane: 0.5,
     shield: 1.05
 };
 const EQUIP_DRAW_DURATION_DEFAULT = 0.3;
@@ -1749,12 +1761,47 @@ function footstepPhaseTick(mesh, data, kind) {
     }
 }
 
+// ===== 一人称の腕と武器を、視点に付いてこさせる =====
+// 腕のポーズは水平を向いた姿勢のまま作り、最後に「目を中心に、腕ごと」視点の上下へ回す。次のフレームの始めに元へ戻す。
+// 視点を振った時は、少し遅れて付いてくる。userData.ownViewRig の武器は自分で付いてくるので、何もしない
+const FP_VIEW_RIG = { on: false, w: 0, p: new THREE.Vector3(), q: new THREE.Quaternion(), yaw: null, pitch: 0, sx: 0, sy: 0, lim: 0.075, gain: 0.55, back: 9,
+    up: 0, liftGun: 0.19, liftOther: 0.09 };   // lift: 武器を画面の上へ持ち上げる角度。水平のポーズのままだと低くて見えにくい(少し下を向いた時の見え方に合わせた値)。のぞくと0になる
+const _fvr = { e: new THREE.Euler(), q0: new THREE.Quaternion(), q1: new THREE.Quaternion(), qp: new THREE.Quaternion(), eye: new THREE.Vector3(), v: new THREE.Vector3() };
+function unapplyFpViewRig(mesh) {
+    const R = FP_VIEW_RIG; if (mesh !== player || !R.on) return;
+    mesh.userData.upperBody.position.copy(R.p); mesh.userData.upperBody.quaternion.copy(R.q); R.on = false;
+}
+function applyFpViewRig(mesh, delta) {
+    if (mesh !== player) return;
+    const R = FP_VIEW_RIG, gun = mesh.userData.heldGun, U = mesh.userData.upperBody, k = _fvr;
+    if (R.yaw === null) { R.yaw = state.yaw; R.pitch = state.pitch; }
+    const dy = shortestAngleDiff(R.yaw, state.yaw), dp = state.pitch - R.pitch; R.yaw = state.yaw; R.pitch = state.pitch;
+    const cl = (v) => Math.max(-R.lim, Math.min(R.lim, v)), bk = 1 - smoothK(delta, R.back);
+    R.sx = cl(R.sx - dy * R.gain) * bk; R.sy = cl(R.sy - dp * R.gain) * bk;
+    if (state.thirdPerson || duelResultShow.active || pvp.isDown || (gun && gun.userData.ownViewRig)) { R.w = 0; return; }
+    R.w += ((gun ? 1 : 0) - R.w) * smoothK(delta, 16); if (gun && R.w > 0.995) R.w = 1; if (!gun && R.w < 0.005) { R.w = 0; return; }
+    const free = R.w * (1 - 0.9 * adsBlend);   // のぞいている間は遅れをほぼ無くす(照準がずれないように)
+    if (gun) R.up += ((equippedGunKind() ? R.liftGun : R.liftOther) - R.up) * smoothK(delta, 12);
+    U.updateWorldMatrix(true, false);
+    k.q0.setFromEuler(k.e.set(0, state.yaw, 0, 'YXZ')).invert();
+    k.q1.setFromEuler(k.e.set(-((state.pitch + R.up * (1 - adsBlend)) * R.w + R.sy * free), state.yaw + R.sx * free, R.sx * 0.6 * free, 'YXZ')).multiply(k.q0);
+    k.eye.set(mesh.position.x - Math.sin(state.yaw) * FP_CAMERA_BACK, mesh.position.y + EYE_HEIGHT - FP_CAMERA_DROP - cameraSlideDrop - cameraCrouchDrop - cameraStepLag, mesh.position.z - Math.cos(state.yaw) * FP_CAMERA_BACK);
+    R.p.copy(U.position); R.q.copy(U.quaternion); R.on = true;
+    U.getWorldPosition(k.v).sub(k.eye).applyQuaternion(k.q1).add(k.eye);
+    U.position.copy(mesh.worldToLocal(k.v));
+    mesh.getWorldQuaternion(k.qp); U.quaternion.premultiply(k.qp).premultiply(k.q1).premultiply(k.qp.invert());
+    U.updateMatrixWorld(true);
+    if (knifeTossState.airborne && gun && gun.parent === scene) { gun.position.sub(k.eye).applyQuaternion(k.q1).add(k.eye); gun.quaternion.premultiply(k.q1); }
+}
+
 function updatePlayerWalkAnimation(mesh, movedDist, delta, airState) {
 
+    unapplyFpViewRig(mesh);
     unapplyStepLagToArms(mesh);
     unposeDaggerArms(mesh);
     unposeGunbladeArms(mesh);
     unposeLanceArms(mesh);
+    unposeCheat(mesh);
     unposeOrbitalArms(mesh);
     unposeTrowelArms(mesh);
     unposeReactArms(mesh);
@@ -1770,6 +1817,7 @@ function updatePlayerWalkAnimation(mesh, movedDist, delta, airState) {
 
     finalizeHeldGunPose(mesh);
     poseLanceModel(mesh);
+    poseCheat(mesh, delta);
 
     if (mesh.userData.heldGun && mesh.userData.heldGun.userData.isWarHorn) applyWarHornRigOffset(mesh);
 
@@ -1782,6 +1830,7 @@ function updatePlayerWalkAnimation(mesh, movedDist, delta, airState) {
     applyStepLagToArms(mesh);
 
     if (mesh.userData.heldGun && mesh.userData.heldGun.userData.isGrenadeLauncher) poseGlHandRound(mesh);
+    applyFpViewRig(mesh, delta);
 }
 
 function unapplyStepLagToArms(mesh) {
@@ -1830,7 +1879,7 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
     const isWildcatEquipped = wKey === 'wildcat';
 
     const isKnifeEquipped = wKey === 'knife';
-    const isSickleEquipped = wKey === 'sickle';
+    const isSickleEquipped = sickleKind(wKey) === 'sickle';
 
     const isThrowableEquipped = !!(wKey && THROWABLE_CONFIG[wKey]);
     const isKatanaEquipped = wKey === 'katana';
@@ -3086,7 +3135,7 @@ function applyKatanaRigOffset(mesh) {
 
 function sickleRigFor(mesh) {
     const d = mesh.userData;
-    if (!d || !d.heldGun || weaponKeyOfModel(d.heldGun) !== 'sickle') return null;
+    if (!d || !d.heldGun || sickleKind(weaponKeyOfModel(d.heldGun)) !== 'sickle') return null;
     const anim = (mesh === player) ? equipAnim : ((findRemoteEntryByMesh(mesh) || {}).equipAnim || null);
     const k = 1 - (anim ? anim.blend : 1);
     const e = k * k * (3 - 2 * k);
@@ -6145,6 +6194,137 @@ function buildSickleModel() {
     return wrapper;
 }
 
+// ===== 限定武器「キャンディケイン」と、ツリーのプレゼント(接頭辞 xg*) =====
+// 性能と動きは鎌とまったく同じ(isHolding('sickle') は、この杖を持っている時も true)。合図と当たりだけ、自分の名前(candycane)で送る
+//   もらった印は XG_KEY に残り、アカウントにも同期する。もらった人は、配布の日が過ぎてもずっと使える
+const XG = { day: '2026-12-25', r: 5.4, near: 3.3, trees: () => [[8.0, 0, 10.6, 3.05, Math.PI * 1.5], [0, HGR.podY, 90.9, 3.1, Math.PI]] };   // day: 日本時間。trees: [x, 床, z, ツリーの中心から箱まで, 箱がある向き]
+function xgToday() { const d = window.__xgDay || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); return d === XG.day; }
+function xgGive() { if (xgHas()) return; accLsSet(XG_KEY, '1'); if (typeof renderLoadoutScreen === 'function' && isLoadoutScreenOpen()) renderLoadoutScreen(); }
+const xg = { boxes: null, chk: 0, day: false, conf: null };
+function xgMat(c, o) { return new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.42, metalness: 0 }, o || {})); }
+function xgMesh(g, geo, m, x, y, z) { const q = new THREE.Mesh(geo, m); q.position.set(x || 0, y || 0, z || 0); q.raycast = () => {}; q.userData.noMerge = true; g.add(q); return q; }
+function xgPaper(c0, c1) {   // 包み紙: 斜めのしまと小さい星
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c = cv.getContext('2d'); c.fillStyle = c0; c.fillRect(0, 0, 256, 256); c.strokeStyle = c1; c.lineWidth = 14; for (let i = -256; i < 512; i += 64) { c.beginPath(); c.moveTo(i, 256); c.lineTo(i + 256, 0); c.stroke(); }
+    c.fillStyle = '#ffe9a8'; for (let i = 0; i < 16; i++) { const x = (i % 4) * 64 + 32 + (i & 4 ? 16 : 0), y = (i >> 2) * 64 + 32; c.beginPath(); for (let k = 0; k < 10; k++) { const a = k / 10 * 6.2832 - 1.57, r = k % 2 ? 4 : 10; c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } c.fill(); }
+    const t = new THREE.CanvasTexture(cv); return t;
+}
+// 光は「黒地+足し算の合成」(透明つきの絵は、iOS Safari で色のノイズが出る)
+function xgGlowTex(beam) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); fillAdditiveCanvasBlack(c, 128, 128); const im = c.getImageData(0, 0, 128, 128), d = im.data;
+    for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const u = (x - 63.5) / 63.5, v = (y - 63.5) / 63.5; let k; if (beam) { const h = y / 127, w = 0.95 - h * 0.55; k = Math.pow(Math.max(0, 1 - Math.abs(u) / w), 1.4) * Math.pow(h, 1.3); } else k = Math.pow(Math.max(0, 1 - Math.hypot(u, v)), 2.2); const i = (y * 128 + x) * 4; d[i] = 255 * k; d[i + 1] = 226 * k; d[i + 2] = 150 * k; }
+    c.putImageData(im, 0, 0); return new THREE.CanvasTexture(cv);
+}
+function xgAdd(g, tex, w, h, x, y, z) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, color: 0x000000, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false })); m.position.set(x, y, z); m.raycast = () => {}; m.userData.noMerge = true; m.renderOrder = 5; g.add(m); return m; }
+function xgBow(g, y, m, k) {
+    for (const s of [-1, 1]) { const l = xgMesh(g, new THREE.TorusGeometry(0.105 * k, 0.034 * k, 8, 18), m, s * 0.105 * k, y + 0.07 * k, 0); l.scale.set(1.15, 0.78, 1.5); l.rotation.z = s * 0.5; const t = xgMesh(g, new THREE.BoxGeometry(0.06 * k, 0.012, 0.19 * k), m, s * 0.07 * k, y + 0.015, 0.12 * k); t.rotation.set(0.10, s * 0.5, 0); }
+    xgMesh(g, new THREE.SphereGeometry(0.045 * k, 10, 8), m, 0, y + 0.055 * k, 0).scale.set(1.1, 0.9, 1.1);
+}
+function xgBuildBox(T, red) {
+    const root = new THREE.Group(), box = new THREE.Group(), lid = new THREE.Group(); root.userData.noMerge = true; root.add(box); box.add(lid);
+    const paper = new THREE.MeshStandardMaterial({ map: red ? xgPaper('#c81428', '#e0384a') : xgPaper('#12703a', '#1f8d4e'), roughness: 0.5 }), rib = xgMat(0xf6cf55, { roughness: 0.28, metalness: 0.25, emissive: 0x4a3405 }), dark = xgMat(red ? 0x5c0813 : 0x07341a, { side: THREE.DoubleSide });
+    const W = 0.74, H = 0.56, t = 0.03;
+    for (const [w, d, x, z] of [[W, t, 0, W / 2 - t / 2], [W, t, 0, -W / 2 + t / 2], [t, W, W / 2 - t / 2, 0], [t, W, -W / 2 + t / 2, 0]]) xgMesh(box, new THREE.BoxGeometry(w, H, d), paper, x, H / 2, z);
+    xgMesh(box, new THREE.PlaneGeometry(W - 0.02, W - 0.02), dark, 0, 0.03, 0).rotation.x = -Math.PI / 2;
+    for (const s of [-1, 1]) { xgMesh(box, new THREE.BoxGeometry(0.13, H + 0.002, 0.012), rib, 0, H / 2, s * (W / 2 + 0.004)); xgMesh(box, new THREE.BoxGeometry(0.012, H + 0.002, 0.13), rib, s * (W / 2 + 0.004), H / 2, 0); }
+    lid.position.y = H; xgMesh(lid, new THREE.BoxGeometry(W + 0.07, 0.15, W + 0.07), paper, 0, 0.055, 0); xgMesh(lid, new THREE.BoxGeometry(0.135, 0.156, W + 0.082), rib, 0, 0.056, 0); xgMesh(lid, new THREE.BoxGeometry(W + 0.082, 0.156, 0.135), rib, 0, 0.056, 0); xgBow(lid, 0.13, rib, 1.45);
+    const beam = xgAdd(root, xg.tBeam, 1.7, 3.0, 0, H + 1.35, 0), glow = xgAdd(root, xg.tGlow, 1.6, 1.6, 0, H + 0.1, 0), sparkle = xgAdd(root, xg.tGlow, 0.9, 0.9, 0, H + 0.35, 0);
+    root.userData.cullBox = new THREE.Box3(new THREE.Vector3(T[0] - 4.6, T[1] - 0.2, T[2] - 4.6), new THREE.Vector3(T[0] + 4.6, T[1] + 5, T[2] + 4.6));
+    lobbyGroup.add(root);
+    return { T, root, box, lid, beam, glow, sparkle, H, ang: T[4], st: 'wait', t: 0, lv: new THREE.Vector3(), la: new THREE.Vector3(), cane: null, idle: Math.random() * 3, beat: 0 };
+}
+function xgPlace(b) { b.root.position.set(b.T[0] + Math.sin(b.ang) * b.T[3], b.T[1], b.T[2] + Math.cos(b.ang) * b.T[3]); b.root.rotation.y = b.ang; }
+function xgOpened(b) { b.st = 'open'; b.t = 99; b.lid.position.set(0.62, 0.30, 0.36); b.lid.rotation.set(0.25, 0.4, -1.12); b.box.scale.set(1, 1, 1); b.box.rotation.set(0, 0, 0); b.box.position.set(0, 0, 0); }   // もう開けた箱: ふたを横に立てかける
+// 音: 鈴とふたの「ポンッ」は合成
+function xgNote(f, at, v, d, type) { const c = gunAudio.ctx, o = c.createOscillator(), g = c.createGain(); o.type = type || 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(v, at + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, at + d); o.connect(g); g.connect(gunAudio.destination); o.start(at); o.stop(at + d + 0.02); }
+function xgSound(k, u) {
+    try {
+        gunAudio.init(); const c = gunAudio.ctx, t = c.currentTime + 0.01;
+        if (k === 'bell') for (const [f, v] of [[2350, 0.05], [3120, 0.035], [4180, 0.02]]) xgNote(f * (1 + u * 0.12), t + Math.random() * 0.02, v, 0.32);
+        if (k === 'thump') { const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(170, t); o.frequency.exponentialRampToValueAtTime(70, t + 0.09); g.gain.setValueAtTime(0.22, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12); o.connect(g); g.connect(gunAudio.destination); o.start(t); o.stop(t + 0.14); }
+        if (k === 'pop') { const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(880, t + 0.07); g.gain.setValueAtTime(0.42, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.13); o.connect(g); g.connect(gunAudio.destination); o.start(t); o.stop(t + 0.15);
+            [1047, 1319, 1568, 2093, 2637, 3136].forEach((f, i) => { xgNote(f, t + 0.08 + i * 0.07, 0.11, 0.9); xgNote(f * 2.01, t + 0.08 + i * 0.07, 0.03, 0.5); }); }
+        if (k === 'get') [1568, 2093, 3136].forEach((f, i) => xgNote(f, t + i * 0.055, 0.10, 0.7));
+    } catch (e) {}
+}
+// 紙ふぶき
+function xgConfInit() {
+    const N = 120, m = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.055, 0.085), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }), N); m.frustumCulled = false; m.raycast = () => {}; m.userData.noMerge = true; m.visible = false; m.userData.cullBox = new THREE.Box3(new THREE.Vector3(-20, -5, -20), new THREE.Vector3(30, 20, 110));
+    const cs = [0xe02234, 0xffffff, 0x2ca35a, 0xf6cf55, 0xff7f90].map((h) => new THREE.Color(h)); for (let i = 0; i < N; i++) m.setColorAt(i, cs[i % 5]); lobbyGroup.add(m); xg.conf = { m, N, P: null, t: 9 };
+}
+function xgConfFire(p) { const R = Math.random; xg.conf.t = 0; xg.conf.m.visible = true; xg.conf.floor = p.y - 0.55; xg.conf.P = Array.from({ length: xg.conf.N }, () => { const a = R() * 6.2832, q = 0.5 + R() * 2.1; return { p: p.clone(), v: new THREE.Vector3(Math.cos(a) * q, 3.6 + R() * 4.2, Math.sin(a) * q), r: new THREE.Euler(R() * 6, R() * 6, R() * 6), w: 4 + R() * 9, f: R() * 6 }; }); }
+const _xgM = new THREE.Matrix4(), _xgQ = new THREE.Quaternion(), _xgS = new THREE.Vector3(), _xgV = new THREE.Vector3();
+function xgConfStep(dt) {
+    const C = xg.conf; if (!C || !C.m.visible) return; C.t += dt; if (C.t > 5) { C.m.visible = false; return; } const k = Math.min(1, (5 - C.t) * 1.5);
+    C.P.forEach((o, i) => { o.v.y -= 7.5 * dt; o.v.multiplyScalar(Math.max(0, 1 - 1.5 * dt)); if (o.v.y < -1.1) o.v.y = -1.1; if (o.p.y > C.floor + 0.02) { o.p.addScaledVector(o.v, dt); o.p.x += Math.sin(C.t * 5 + o.f) * dt * 0.35; o.r.x += o.w * dt; o.r.z += o.w * 0.6 * dt; } else { o.p.y = C.floor + 0.015; o.r.set(-Math.PI / 2, 0, o.r.z); } _xgM.compose(o.p, _xgQ.setFromEuler(o.r), _xgS.setScalar(k)); C.m.setMatrixAt(i, _xgM); }); C.m.instanceMatrix.needsUpdate = true;
+}
+function xgToast() {
+    const el = document.createElement('div'); el.id = 'xg-toast'; const src = weaponPhotoIcons && weaponPhotoIcons.candycane;
+    el.innerHTML = (src ? '<img src="' + src + '" alt="">' : '') + '<div><small>クリスマス限定武器</small><b>キャンディケイン</b><span>ロードアウトの「メレー」で装備できます</span></div>'; document.body.appendChild(el); setTimeout(() => el.classList.add('out'), 5200); setTimeout(() => el.remove(), 5800);
+}
+function updateXmasGift(dt) {
+    if (gameMode !== 'lobby' || !LOBBY_HANGAR || !nlXmas.built) return;
+    xg.chk -= dt; if (xg.chk <= 0) { xg.chk = 1; xg.day = xgToday(); if (xg.day && !xg.boxes) { xg.tBeam = xgGlowTex(true); xg.tGlow = xgGlowTex(false); xg.boxes = XG.trees().map((T, i) => xgBuildBox(T, i === 0)); xgConfInit(); xg.boxes.forEach((b) => { if (xgHas()) xgOpened(b); xgPlace(b); }); } if (xg.boxes) for (const b of xg.boxes) b.root.visible = xg.day || b.st === 'pop' || b.st === 'shake'; }
+    if (!xg.boxes) return; xgConfStep(dt); const cam = camera.getWorldPosition(_xgV.set(0, 0, 0)).clone();
+    for (const b of xg.boxes) {
+        if (!b.root.visible) continue; b.t += dt; const p = player.position, dx = p.x - b.T[0], dz = p.z - b.T[2], dT = Math.hypot(dx, dz), level = Math.abs(p.y - b.T[1]) < 2.5;
+        for (const q of [b.beam, b.glow, b.sparkle]) if (q === b.beam) q.rotation.y = Math.atan2(cam.x - b.root.position.x, cam.z - b.root.position.z) - b.root.rotation.y; else { q.quaternion.copy(camera.getWorldQuaternion(_xgQ)).premultiply(new THREE.Quaternion().setFromAxisAngle(_xgS.set(0, 1, 0), -b.root.rotation.y)); }
+        if (b.st === 'wait') {
+            if (xgHas()) { xgOpened(b); for (const q of [b.beam, b.glow, b.sparkle]) q.material.color.setScalar(0); continue; }
+            b.idle -= dt; const w = b.idle < 0.5 && b.idle > 0 ? Math.sin(b.idle * 38) * 0.05 * Math.sin(b.idle / 0.5 * Math.PI) : 0; if (b.idle <= 0) b.idle = 2.2 + Math.random() * 1.6; b.box.rotation.z = w; b.box.scale.set(1, 1 + w * 0.4, 1);   // 遠くにいる間も、ときどきコトッと動く
+            const pu = 0.22 + 0.10 * Math.sin(b.t * 2.4); b.glow.material.color.setScalar(pu); b.sparkle.material.color.setScalar(0);
+            if (level && !pvp.isDown && dT < XG.r) {   // 近づいた: プレイヤーから見える側へ跳ねていって、ゆれ始める
+                let want = Math.atan2(dx, dz); const cur = b.ang; let d = Math.atan2(Math.sin(want - cur), Math.cos(want - cur)); if (dT < b.T[3] + 1.1) d -= Math.sign(d || 1) * Math.min(Math.abs(d), 0.55); if (dT < b.T[3] + 1.1 && Math.abs(d) < 0.1 && Math.abs(Math.atan2(Math.sin(want - cur), Math.cos(want - cur))) < 0.4) d = 0.5;
+                b.a0 = cur; b.a1 = cur + d; b.hop = Math.min(1.1, Math.abs(d) * b.T[3] / 4.2); b.st = 'shake'; b.t = 0; b.beat = 0;
+            }
+        } else if (b.st === 'shake') {
+            let h = 0; if (b.hop > 0.05) { const u = Math.min(1, b.t / b.hop), n = Math.max(1, Math.round(b.hop / 0.28)); b.ang = b.a0 + (b.a1 - b.a0) * u; h = u < 1 ? Math.abs(Math.sin(u * Math.PI * n)) * 0.42 : 0; xgPlace(b); const k = Math.floor(u * n); if (k > b.beat && u < 1) { b.beat = k; xgSound('thump'); } }
+            const s = b.t - b.hop, D = 1.7;
+            if (s < 0) { b.box.position.y = h; b.box.scale.set(1 - h * 0.12, 1 + h * 0.25, 1 - h * 0.12); }
+            else if (s < D) {   // だんだん激しく。ふたが浮いて、すき間から光がもれる
+                const u = s / D, a = 0.03 + u * u * 0.16, f = 22 + u * 26, k = Math.floor(s * (3 + u * 5)); if (k !== b.beat) { b.beat = k; xgSound(k % 2 ? 'thump' : 'bell', u); }
+                const jump = Math.abs(Math.sin(s * f * 0.5)) * u * 0.10; b.box.rotation.set(Math.sin(s * f * 0.83 + 1) * a * 0.6, Math.sin(s * f * 0.37) * a * 0.7, Math.sin(s * f) * a); b.box.position.set(Math.sin(s * f * 1.1) * a * 0.12, jump, 0); const sq = Math.sin(s * f * 0.9) * 0.05 * u; b.box.scale.set(1 + sq, 1 - sq * 1.4, 1 + sq); b.lid.position.y = b.H + Math.abs(Math.sin(s * f * 0.7)) * u * 0.07; b.lid.rotation.z = Math.sin(s * f * 0.7) * u * 0.05;
+                b.glow.material.color.setScalar(0.25 + u * 0.55);
+                if (s > D - 0.18) { const v = (s - D + 0.18) / 0.18; b.box.scale.set(1 + v * 0.16, 1 - v * 0.30, 1 + v * 0.16); b.box.rotation.set(0, 0, 0); }   // ためる
+            } else {
+                b.st = 'pop'; b.t = 0; b.box.rotation.set(0, 0, 0); b.box.position.set(0, 0, 0); b.lv.set(0.95, 6.4, 0.7); b.la.set(0, 0, 0); xgSound('pop'); xgConfFire(b.root.localToWorld(new THREE.Vector3(0, b.H + 0.1, 0)));
+                b.first = !xgHas(); xgGive(); b.cane = buildCandyCaneModel(); const cg = b.cane.userData.sickleGroup; cg.position.set(0.36, 0, -0.16); b.caneR = new THREE.Group(); b.caneR.add(b.cane); b.cane.rotation.z = -Math.PI / 2; b.cane.traverse((q) => { q.raycast = () => {}; }); b.root.add(b.caneR);   // 頭(持ち手の反対の曲がった方)を上に
+            }
+        } else if (b.st === 'pop') {
+            const t = b.t, e = 1 - Math.exp(-t * 9) * Math.cos(t * 22); b.box.scale.set(1.16 - 0.16 * e, 0.70 + 0.30 * e, 1.16 - 0.16 * e);
+            if (!b.lidDown) { b.lv.y -= 13 * dt; b.lid.position.addScaledVector(b.lv, dt); b.lid.rotation.x += dt * 7.5; b.lid.rotation.z -= dt * 4.6; if (b.lid.position.y < 0.33 && b.lv.y < 0) { if (b.lv.y < -3) { b.lv.y *= -0.32; b.lv.x *= 0.4; b.lv.z *= 0.4; b.lid.position.y = 0.33; xgSound('thump'); } else { b.lidDown = true; b.lidP = b.lid.position.clone(); b.lidQ = b.lid.quaternion.clone(); b.lidT = t; } } }
+            else if (t - b.lidT < 0.3) { const u = (t - b.lidT) / 0.3, k = u * u * (3 - 2 * u); b.lid.position.lerpVectors(b.lidP, new THREE.Vector3(Math.max(0.9, b.lidP.x), 0.03, b.lidP.z), k); b.lid.quaternion.copy(b.lidQ).slerp(new THREE.Quaternion(), k); }   // ふたは床に落ち着く
+            const L = Math.min(1, t * 6) * Math.max(0, Math.min(1, (4.4 - t) / 1.2)); b.beam.material.color.setScalar(L * (0.55 + 0.05 * Math.sin(t * 9))); b.glow.material.color.setScalar(L * 0.9); b.glow.scale.setScalar(1 + Math.max(0, 0.35 - t) * 5);
+            if (b.caneR) {   // 杖: 飛び出して、回りながら浮かぶ → 自分の胸へ吸い込まれる
+                const up = Math.min(1, t / 0.55), y = b.H + 0.1 + (1 - Math.pow(1 - up, 3)) * 0.66 + Math.sin(up * Math.PI) * 0.35 + Math.sin(t * 2.6) * 0.04 * up, s0 = Math.min(1, 0.15 + up * 1.0) * 1.05; b.caneR.position.set(0, y, 0); b.caneR.rotation.y = t * 2.3 + (1 - up) * 9; b.caneR.scale.setScalar(s0);
+                b.sparkle.position.y = y; b.sparkle.scale.setScalar(1.5); b.sparkle.material.color.setScalar(0.28 * up);
+                if (t > 3.0) { const u = Math.min(1, (t - 3.0) / 0.55), k = u * u; const to = b.root.worldToLocal(new THREE.Vector3(p.x, p.y + 1.0, p.z)); b.caneR.position.lerp(to, k); b.caneR.position.y += Math.sin(u * Math.PI) * 0.4; b.caneR.scale.setScalar(s0 * (1 - k * 0.92)); b.sparkle.material.color.setScalar(0.28 * (1 - u)); if (u >= 1) { b.root.remove(b.caneR); b.caneR = null; if (b.first) { xgSound('get'); xgToast(); } } }
+            }
+            if (t > 6) { b.st = 'open'; for (const q of [b.beam, b.glow, b.sparkle]) q.material.color.setScalar(0); }
+        }
+    }
+}
+// 杖のキャンディ。鎌と同じ所を握り、同じ所に「刃」が来る(曲がった先が鎌の刃の向き)
+let _candyTex = null;
+function buildCandyCaneModel() {
+    const wrapper = new THREE.Group(), g = new THREE.Group(), G = SICKLE_GEO, env = revolverStudioEnvMap(); wrapper.add(g);
+    if (!_candyTex) { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); c.fillStyle = '#fbf7f5'; c.fillRect(0, 0, 128, 128); const band = (o, w, col) => { c.fillStyle = col; for (const k of [-128, 0, 128]) { c.beginPath(); c.moveTo(o + k, 0); c.lineTo(o + k + w, 0); c.lineTo(o + k + w + 128, 128); c.lineTo(o + k + 128, 128); c.fill(); } }; band(8, 58, '#d3142b'); band(82, 9, '#e2394c'); band(104, 7, '#1f8d4e'); _candyTex = new THREE.CanvasTexture(cv); _candyTex.wrapS = _candyTex.wrapT = THREE.RepeatWrapping; _candyTex.anisotropy = 4; _candyTex.repeat.set(11, 1); }
+    const candy = new THREE.MeshStandardMaterial({ map: _candyTex, roughness: 0.16, metalness: 0, envMap: env, envMapIntensity: 0.55 }), gold = new THREE.MeshStandardMaterial({ color: 0xf2c24a, roughness: 0.25, metalness: 0.75, envMap: env, envMapIntensity: 0.9 }), green = new THREE.MeshStandardMaterial({ color: 0x167a3f, roughness: 0.5 }), berry = new THREE.MeshStandardMaterial({ color: 0xe0142c, roughness: 0.2, envMap: env, envMapIntensity: 0.5 });
+    const P = [], x1 = G.headX - 0.02, R = 0.235; for (let k = 0; k <= 9; k++) P.push(new THREE.Vector3(G.butt + (x1 - G.butt) * k / 9, 0.016 * Math.sin(k / 9 * 4), 0)); for (let k = 1; k <= 9; k++) { const a = Math.PI * k / 9 * 1.04; P.push(new THREE.Vector3(x1 - Math.sin(a) * R, 0, R - Math.cos(a) * R)); } for (const d of [0.09, 0.19]) P.push(new THREE.Vector3(x1 + d + 0.03, 0, 2 * R + 0.012 + d * 0.13));
+    const curve = new THREE.CatmullRomCurve3(P), S = 130, V = 12, geo = new THREE.TubeGeometry(curve, S, 1, V, false), A = geo.attributes.position, c = new THREE.Vector3(), v = new THREE.Vector3();
+    const rad = (u) => { const a = 0.0235 + 0.022 * Math.min(1, Math.max(0, (u - 0.42) / 0.2)); return u > 0.86 ? a * Math.max(0.05, 1 - Math.pow((u - 0.86) / 0.14, 1.5)) : a * Math.min(1, 0.75 + u * 14); };   // 握る所は細く、曲がった所は太く、先はなめて尖らせた形
+    for (let i = 0; i <= S; i++) { curve.getPointAt(i / S, c); const r = rad(i / S); for (let j = 0; j <= V; j++) { const n = i * (V + 1) + j; v.fromBufferAttribute(A, n).sub(c).multiplyScalar(r).add(c); A.setXYZ(n, v.x, v.y, v.z); } } geo.computeVertexNormals();
+    const body = new THREE.Mesh(geo, candy); body.castShadow = true; g.add(body); const add = (ge, m, x, y, z) => { const q = new THREE.Mesh(ge, m); q.position.set(x, y, z); g.add(q); return q; };
+    add(new THREE.SphereGeometry(0.0225, 12, 8), candy, G.butt, 0, 0); const cap = add(new THREE.CylinderGeometry(0.027, 0.030, 0.034, 14), gold, G.butt - 0.006, 0, 0); cap.rotation.z = Math.PI / 2;
+    // 首元: 金の輪、ひいらぎの葉、赤い実、鈴
+    const nx = -0.66; for (const d of [-0.035, 0.035]) { const r = add(new THREE.TorusGeometry(0.043, 0.0085, 8, 20), gold, nx + d, 0, 0); r.rotation.y = Math.PI / 2; } const wrap = add(new THREE.CylinderGeometry(0.044, 0.044, 0.062, 14), green, nx, 0, 0); wrap.rotation.z = Math.PI / 2;
+    const leaf = new THREE.Shape(); leaf.moveTo(0, 0); for (const [x, y] of [[0.022, 0.030], [0.040, 0.018], [0.058, 0.036], [0.080, 0.020], [0.100, 0.028], [0.135, 0]]) leaf.lineTo(x, y); for (const [x, y] of [[0.100, -0.028], [0.080, -0.020], [0.058, -0.036], [0.040, -0.018], [0.022, -0.030]]) leaf.lineTo(x, y); const lg = new THREE.ExtrudeGeometry(leaf, { depth: 0.006, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.003, bevelSegments: 1 });
+    for (const s of [-1, 1]) for (const y of [0.046, -0.054]) { const l = add(lg, green, nx, y, 0.004); l.rotation.set(-Math.PI / 2, 0, s > 0 ? 0.62 : Math.PI - 0.62); }
+    for (const y of [0.056, -0.056]) for (const [x, z] of [[-0.016, 0.006], [0.016, 0.006], [0, -0.018]]) add(new THREE.SphereGeometry(0.0145, 10, 8), berry, nx + x, y, z);
+    const bell = add(new THREE.SphereGeometry(0.030, 14, 10), gold, nx, 0, -0.075); bell.scale.y = 0.94; add(new THREE.TorusGeometry(0.030, 0.004, 6, 18), gold, nx, 0, -0.075).rotation.x = Math.PI / 2; add(new THREE.TorusGeometry(0.010, 0.003, 6, 12), gold, nx, 0, -0.048);
+    wrapper.userData = { isKnife: false, isSickle: true, isCane: true, isRifle: false, isAR: false, isShotgun: false, sickleGroup: g, edge: [new THREE.Vector3(x1 + 0.22, 0, 2 * R + 0.036), new THREE.Vector3(x1 - R, 0, R)], gun: { swinging: false, swingT: 0, hitDone: false, cooldownLeft: 0 } };
+    return wrapper;
+}
+
 const KATANA_CONFIG = {
     range: 3.0,
     cooldown: 0.46,
@@ -8281,7 +8461,7 @@ function rankCardHtml() {
     const I = rankInfo(R.r), pc = I.hi ? Math.max(0, Math.min(100, (R.r - I.lo) / (I.hi - I.lo) * 100)) : 100;
     return rankIcon(I.icon) + '<div><small>ランク(1v1) ' + beta + ' シーズン' + adminEsc(R.sea) + '</small><b style="color:' + I.color + '">' + I.name + '</b><span>' + Math.round(R.r) + 'pt ・ ' + R.w + '勝' + R.l + '敗 ・ 最高 ' + rankInfo(R.pk || R.r).name + '</span><div class="rank-bar"><i style="width:' + pc + '%;background:' + I.color + '"></i></div></div>';
 }
-function rankAdminOn() { return ['god', 'oneshot', 'aimbot', 'infAmmo', 'nospread', 'regen', 'fly', 'noclip', 'speed', 'jump', 'airJump', 'lowgrav', 'invis'].some((k) => adminState[k]); }
+function rankAdminOn() { return localMini && ['god', 'oneshot', 'aimbot', 'infAmmo', 'nospread', 'regen', 'fly', 'noclip', 'speed', 'jump', 'airJump', 'lowgrav', 'invis'].some((k) => adminState[k]); }
 // 参加できない理由(出られるなら null)
 function rankWhyNot() {
     if (!acc.aid) return 'ランク戦はアカウントにログインすると参加できます';
@@ -8332,10 +8512,12 @@ function rankMatchBegin(d) {
 }
 function rankMatchStarted() { if (rankNow.on && !rankNow.t0) rankNow.t0 = Date.now(); }
 // ----- 相手の見張り(おかしな値の回数を数えて、報告に添える。その場では何もしない) -----
+function rankFree(id) { const m = remoteMeta[id]; return !!(m && m.ad && !m.mi); }   // 本物の管理者は、不正の見張りの対象にしない
 function rankSeeHit(amount, from, kind) {
     if (!rankNow.on || !duel.active || from === localPlayerId || !(amount > 0)) return;
     const o = rankNow.ob, now = performance.now();
-    o.n++; rankNow.dt += Math.min(amount, pvp.hp);
+    o.n++; rankNow.dt += isAdminOneShotFrom(from) ? pvp.hp : Math.min(amount, pvp.hp);
+    if (rankFree(from)) return;
     const cap = maxHitOf(kind) * 1.2 + 2;
     if (amount > cap) o.dm++;
     const iv = BOT_ARMORY[kind] && BOT_ARMORY[kind].interval;
@@ -8345,7 +8527,7 @@ function rankSeeHit(amount, from, kind) {
     }
 }
 function rankSeePos(id, x, z) {
-    if (!rankNow.on || !duel.active || duel.teams[id] === duel.myTeam) return;
+    if (!rankNow.on || !duel.active || duel.teams[id] === duel.myTeam || rankFree(id)) return;
     const now = performance.now(), p = rankNow.pos;
     if (duelFreezeMovement || pvp.isDown || (remotePlayers[id] && remotePlayers[id].isDown)) { rankNow.pos = null; rankNow.free = now; return; }
     if (now - (rankNow.free || 0) < 2500) { rankNow.pos = null; return; }   // ラウンドの始まりの移動は数えない
@@ -8414,8 +8596,9 @@ var acc = { user: null, aid: null, name: '', info: null, st: null, hist: {}, set
 
 // 端末に入っている設定のうち、アカウントに保存するもの。dev=1 はスマホとPCで別々に持つ
 const ACC_KEYS = [
+    { k: 'breakline_gift_candycane_v1', ap: () => {} },   // ロードアウトより先に読む(持っていない武器は外されるため)
     { k: 'volumeSettings', ap: (v) => { const o = JSON.parse(v); for (const q in VOLUME_DEFAULT) VOLUME_SETTINGS[q] = clampVolumePercent(o[q], VOLUME_DEFAULT[q]); applyVolumeSettings(); syncVolumeUI(); } },
-    { k: 'breakline_loadout_v1', ap: () => { if (duel.active) return; currentLoadout = loadSavedLoadout(); applyLoadoutToHotbar(); renderSlotBarIcons(); if (isLoadoutScreenOpen()) renderLoadoutScreen(); } },
+    { k: 'breakline_loadout_v1', ap: () => { if (duel.active) return; currentLoadout = loadSavedLoadout(); chtLo.normal = Object.assign({}, currentLoadout); chtSync(true); applyLoadoutToHotbar(); renderSlotBarIcons(); if (isLoadoutScreenOpen()) renderLoadoutScreen(); } },
     { k: 'breakline_skin_v1', ap: (v) => setSkinAll(JSON.parse(v)) },
     { k: 'breakline_finisher_v1', ap: (v) => setFinisherChoice(v) },
     { k: 'breakline_scope_zoom_v1', ap: (v) => setScopeZoom(+v) },
@@ -8722,7 +8905,7 @@ function accFetchRank() {
 }
 
 // ----- IDカードの画面 -----
-const ACC_MODE_NAMES = { '1v1': '1v1', '2v2': '2v2', '3v3': '3v3', '2v1': '2v1', '3v2': '3v2', '2v2v2': '2v2v2', ffa: 'FFA', r1v1: 'ランク 1v1' };
+const ACC_MODE_NAMES = { '1v1': '1v1', '2v2': '2v2', '3v3': '3v3', '2v1': '2v1', '3v2': '3v2', '2v2v2': '2v2v2', ffa: 'FFA', r1v1: 'ランク 1v1', ch1v1: 'チートランブル 1v1', ch2v2: 'チートランブル 2v2' };
 const ACC_MAP_NAMES = {};
 function accFmtDate(t) { if (!t) return '--'; const d = new Date(t); return d.getFullYear() + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + String(d.getDate()).padStart(2, '0'); }
 function accFmtDur(s) { s = s | 0; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? h + '時間' + m + '分' : m + '分'; }
@@ -10023,7 +10206,7 @@ function lobbyDrinkEKey() {
 }
 
 function lobbyDrinkGKey() {
-    if (gameMode !== 'lobby' || lobbyVendOpen || isLoadoutScreenOpen()) return false;
+    if (gameMode !== 'lobby' || lbaArmed() || lobbyVendOpen || isLoadoutScreenOpen()) return false;
     const ok = lobbyDrinkSip();
     if (ok) lobbyGHold = true;
     return ok;
@@ -10104,7 +10287,7 @@ const _ldR = new THREE.Vector3(), _ldU = new THREE.Vector3(), _ldF = new THREE.V
 function updateLobbyDrinkVisual() {
     const D = lobbyDrink;
     if (!D.item || !D.mesh) return;
-    if (gameMode !== 'lobby' || pvp.isDown) { D.mesh.visible = false; return; }
+    if (gameMode !== 'lobby' || lbaArmed() || pvp.isDown) { D.mesh.visible = false; return; }
     D.mesh.visible = true;
     if (state.thirdPerson && D.tossP < 0) { D.mesh.visible = false; return; }
     const s = D.sipT >= 0 ? Math.sin(Math.min(1, D.sipT / LOBBY_SIP_SEC) * Math.PI) : 0;
@@ -10649,7 +10832,7 @@ function cigCoughStart() {
     cigToast('げほっ！げほっ！吸いすぎた…');
 }
 function cigHKey() {
-    if (gameMode !== 'lobby' || cigShopOpen || cigBanActive || cigPen.active || lobbyVendOpen || isLoadoutScreenOpen()) return false;
+    if (gameMode !== 'lobby' || lbaArmed() || cigShopOpen || cigBanActive || cigPen.active || lobbyVendOpen || isLoadoutScreenOpen()) return false;
     const S = cigSt;
     if (!S.brand) return false;
     if (S.phase === 'none') { if (S.left <= 0) return false; cigStartTake(); return true; }
@@ -10688,7 +10871,7 @@ function cigPeers(range, test) {
     return best;
 }
 function cigPeerName(pr) { return (pr && pr.e && pr.e.name) || '誰か'; }
-function cigCanUseKeys() { return gameMode === 'lobby' && !cigShopOpen && !cigBanActive && !cigPen.active && !lobbyVendOpen && !isLoadoutScreenOpen(); }
+function cigCanUseKeys() { return gameMode === 'lobby' && !lbaArmed() && !cigShopOpen && !cigBanActive && !cigPen.active && !lobbyVendOpen && !isLoadoutScreenOpen(); }
 function cigJKey() {
     if (!cigCanUseKeys()) return false;
     const S = cigSt;
@@ -11105,7 +11288,7 @@ var _acH = new THREE.Vector3(), _acM = new THREE.Vector3(), _acP = new THREE.Vec
 var _acQ = new THREE.Quaternion(), _acY0 = new THREE.Vector3(0, 1, 0);
 
 function localActCode() {
-    if (gameMode !== 'lobby' || pvp.isDown) return 0;
+    if (gameMode !== 'lobby' || pvp.isDown || lbaArmed()) return 0;
     let a = 0;
     const S = cigSt, ph = ACT_PH[S.phase] || 0;
     if (S.brand && ph && !cigPen.active && !cigBanActive) {
@@ -11149,7 +11332,7 @@ function actTick(mesh, delta) {
         A.phT = S.t; A.burn = S.burn; A.lit = S.lit; A.glow = S.glow; A.mouth = S.mouthK;
         A.brand = S.brand ? CIG_BRANDS.indexOf(S.brand) + 1 : 0;
         A.offer = !!(ok && S.offer && S.phase === 'none'); A.borrow = !!S.borrow;
-        A.di = (gameMode === 'lobby' && !pvp.isDown && D.item) ? LOBBY_VEND_MENU.indexOf(D.item) + 1 : 0;
+        A.di = (gameMode === 'lobby' && !pvp.isDown && !lbaArmed() && D.item) ? LOBBY_VEND_MENU.indexOf(D.item) + 1 : 0;
         A.empty = !!D.empty; A.sipT = D.sipT; A.toss = D.tossP >= 0;
     } else {
         const e = findRemoteEntryByMesh(mesh);
@@ -11614,7 +11797,7 @@ function devStaffAnimate(n, dt) {
         if (ph >= 8.8 && ph < 10.4) {
             n.exh = (n.exh || 0) - dt;
             if (n.exh <= 0) {
-                n.exh = 0.05; _dsMouth.set(0, DEFAULT_PLAYER_MODEL_CONFIG.bodyHeight - 0.5, 0.36); m.localToWorld(_dsMouth);
+                n.exh = 0.05; _dsMouth.set(0, BODY.headY - 0.08, 0.30); m.localToWorld(_dsMouth);
                 const fx = Math.sin(m.rotation.y), fz = Math.cos(m.rotation.y);
                 cigEmit(_dsMouth, fx * (0.45 + Math.random() * 0.2) + (Math.random() - 0.5) * 0.1, 0.12 + Math.random() * 0.08, fz * (0.45 + Math.random() * 0.2) + (Math.random() - 0.5) * 0.1, 0.09, 2.6, 0.32);
             }
@@ -12812,6 +12995,7 @@ function lobbySeatToggle() {
     if (isLoadoutScreenOpen() || (typeof finUi !== 'undefined' && finUi.open)) return false;
     const s = lobbyFindNearSeat();
     if (!s) return false;
+    if (lbaArmed()) resetHeldWeaponAfterLoadoutChange();
     lobbySeatSit(s);
     return true;
 }
@@ -15584,6 +15768,8 @@ function setGameMode(mode) {
     if (typeof clearAllBullets === 'function') clearAllBullets();
     if (typeof clearAllJumpPads === 'function') clearAllJumpPads();
     if (typeof clearAllBrickWalls === 'function') clearAllBrickWalls();
+    if (gameMode === 'lobby' && mode !== 'lobby' && (currentHotbarSlot >= 0 || player.userData.heldGun)) resetHeldWeaponAfterLoadoutChange();
+    if (gameMode !== mode && (mode === 'lobby' || gameMode === 'lobby') && !pvp.isDown) { pvp.hp = pvp.maxHp; updateHpUI(); }
     const enteringArena = (mode === 'arena' && gameMode !== 'arena');
     gameMode = mode;
 
@@ -15615,7 +15801,7 @@ function setGameMode(mode) {
 
     if (typeof publishPresenceMeta === 'function') publishPresenceMeta();
 
-    const noWeapons = inLobby;
+    const noWeapons = inLobby && !lbaMe(); lba.ui = null;
     const slotBarEl = document.getElementById('slot-bar');
     if (slotBarEl) slotBarEl.style.display = noWeapons ? 'none' : '';
     const quickBarEl = document.getElementById('quick-bar');
@@ -19565,7 +19751,7 @@ function duelSpawnTableOf(map) {
         : (map === 'dock') ? DOCK_TEAM_SPAWNS : (map === 'station') ? STATION_TEAM_SPAWNS : (map === 'ground') ? GROUND_TEAM_SPAWNS : (map === 'bridge') ? BRIDGE_TEAM_SPAWNS : DUEL_TEAM_SPAWNS;
 }
 function duelTeamSpawnsOf(map, mode) {
-    if (map === 'classic' && mode === '1v1') return DUEL_TEAM_SPAWNS_1V1;
+    if (map === 'classic' && (mode === '1v1' || mode === 'ch1v1')) return DUEL_TEAM_SPAWNS_1V1;
     const t = duelSpawnTableOf(map);
     return (mode === '2v2v2' && t.tri) ? t.tri : t;
 }
@@ -19643,6 +19829,7 @@ function isTerrainActive() {
 }
 
 function floorBaseAt(x, z) {
+    if (gameMode === 'lobby') return lbaFloor(x, z);
     if (gameMode === 'arena' && activeArenaMap === 'range') return RANGE_UNDER_Y;
     if (isConstructionActive()) return CONSTRUCTION.voidY;
     if (isForestTerrainActive()) return forestGroundAt(x, z);
@@ -20460,6 +20647,7 @@ const WEAPON_DAMAGE = {
     dmr: { body: 30, head: 40 },   // DMR.damageBody / damageHead と同じ
     knife: { body: KNIFE_CONFIG.damageBody, head: KNIFE_CONFIG.damageHead },
     sickle: { body: SICKLE_CONFIG.damageBody, head: SICKLE_CONFIG.damageHead },
+    candycane: { body: SICKLE_CONFIG.damageBody, head: SICKLE_CONFIG.damageHead },
     katana: { body: KATANA_CONFIG.damageBody, head: KATANA_CONFIG.damageHead },
     fist: { body: FIST_CONFIG.damageBody, head: FIST_CONFIG.damageHead },
 
@@ -20572,6 +20760,7 @@ const WEAPON_DISPLAY_NAME = {
     dmr: 'DMR-34',
     knife: 'ナイフ',
     sickle: '鎌',
+    candycane: 'キャンディケイン',
     katana: 'カタナ',
     shield: '暴動シールド',
     fist: '拳',
@@ -20597,7 +20786,9 @@ const WEAPON_DISPLAY_NAME = {
 };
 
 const ADMIN_ONLY_WEAPONS = {};
-function weaponVisibleToMe(w) { return !ADMIN_ONLY_WEAPONS[w] || localIsAdmin; }
+const XG_KEY = 'breakline_gift_candycane_v1';   // ツリーのプレゼントをもらった印
+function xgHas() { return accLs(XG_KEY) === '1'; }
+function weaponVisibleToMe(w) { return (!ADMIN_ONLY_WEAPONS[w] || localIsAdmin) && (w !== 'candycane' || xgHas()) && (!isCheatWeapon(w) || chtMine(w)); }
 const WEAPON_RARITY = {
     epistol: 'prime',
     launcher: 'prime',
@@ -20610,8 +20801,36 @@ const WEAPON_RARITY = {
     trowel: 'prime',
     grappler: 'contraband',
     crossbow: 'contraband',
-    briefcase: 'contraband'
+    briefcase: 'contraband',
+    candycane: 'xmas'
 };
+
+// ===== チート武器(cht*)とチートランブル =====
+//   2組ある。同じ形・同じ動きで、色と強さだけが違う:
+//     赤(レアリティ 'cheat')      … 管理者だけ。開催していなくても使える。ミニ管理者は赤のバンハンマーだけ
+//     ライム(レアリティ 'lime')   … みんな用の弱めた版(名前は赤と同じ。キーは 'lt_' + 赤のキー)。チートランブルの試合中と、開催中の射撃場・ロビーで使える。管理者はいつでも
+//   ランク戦で使えるのは本物の管理者だけ。点数はふつうに動く。使ってよいかは chtMine(自分)と chtMayUse(相手から当たりが届いた時)の2か所で決める
+//   開催は管理者パネルで切り替える(共通の置き場の CHT_PATH)。武器の本体・動き・当たりは、下の方の「チート武器」にまとめてある
+const CHT_NAMES = { eyelaser: 'レーザーアイ', minigun: 'ミニガン', flamer: '火炎放射器', redpistol: '即死ピストル', aimbot: 'エイムボット', banhammer: 'バンハンマー', glitchblade: 'グリッチブレード', wallhack: 'ウォールハック', godmode: 'ゴッドモード' };
+const CHT_WEAPONS = { primary: ['eyelaser', 'minigun', 'flamer'], secondary: ['redpistol', 'aimbot'], melee: ['banhammer', 'glitchblade'], utility: ['wallhack', 'godmode'] };
+for (const c in CHT_WEAPONS) CHT_WEAPONS[c] = CHT_WEAPONS[c].concat(CHT_WEAPONS[c].map((k) => 'lt_' + k));
+const CHT_FULL = Object.keys(CHT_NAMES), CHT_LITE = CHT_FULL.map((k) => 'lt_' + k), CHT_LIST = CHT_FULL.concat(CHT_LITE);
+for (const k of CHT_FULL) { WEAPON_RARITY[k] = 'cheat'; WEAPON_DISPLAY_NAME[k] = CHT_NAMES[k]; WEAPON_RARITY['lt_' + k] = 'lime'; WEAPON_DISPLAY_NAME['lt_' + k] = CHT_NAMES[k]; }
+var chtEv = { on: false, ref: null, t: 0, last: 0, msg: '', told: false };
+var chtLo = { ok: -1, normal: null, pick: {} };     // 普通の武器の組み合わせと、チート武器の選択(別々に覚える)
+const CHT_PICK_KEY = 'breakline_cheat_pick_v1';
+function isLiteCheat(w) { return WEAPON_RARITY[w] === 'lime'; }
+function isCheatWeapon(w) { return WEAPON_RARITY[w] === 'cheat' || WEAPON_RARITY[w] === 'lime'; }
+function chtBase(w) { return isLiteCheat(w) ? w.slice(3) : w; }
+function isCheatMode(mode) { return mode === 'ch1v1' || mode === 'ch2v2'; }
+function chtOpen() { return duel.active ? isCheatMode(duel.mode) : !!(chtEv && chtEv.on); }   // みんなが ライム版 を使える所か
+function chtRule(w, ad, mini) {   // ad:管理者か(ミニも含む) mini:ミニ管理者か
+    if (duel.active && duel.mode === RANK_MODE) return !!ad && !mini;   // ランク戦は本物の管理者だけ(点数もふつうに動く)
+    if (isLiteCheat(w)) return chtOpen() || (ad && !mini);
+    return !!ad && (!mini || w === 'banhammer');
+}
+function chtMine(w) { return chtRule(w, localIsAdmin, localMini); }
+function chtMayUse(id, w) { if (id === localPlayerId) return chtMine(w); const m = remoteMeta[id]; return chtRule(w, !!(m && m.ad), !!(m && m.mi)); }   // ad は、サーバーのルールが本物かどうかを確かめている
 
 function mergeSimpleGeometries(geos) {
     const names = ['position', 'normal', 'uv'].filter((n) => geos.every((g) => g.attributes[n]));
@@ -20635,14 +20854,13 @@ function buildDummyTarget() {
     const limbMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.5 });
     const standMat = new THREE.MeshStandardMaterial({ color: 0x4a4e53, roughness: 0.7, metalness: 0.2 });
 
-    const bodyHeight = DEFAULT_PLAYER_MODEL_CONFIG.bodyHeight;
-    const headRadius = 0.40;
-    const headY = bodyHeight - headRadius;
+    const headRadius = BODY.headR;
+    const headY = BODY.headY;
     const headBottomY = headY - headRadius;
 
-    const torsoWidth = DEFAULT_PLAYER_MODEL_CONFIG.bodyWidth;
-    const torsoHeight = 0.42;
-    const torsoDepth = torsoWidth * 0.55;
+    const torsoWidth = BODY.tw;
+    const torsoHeight = BODY.th;
+    const torsoDepth = BODY.td;
     const torsoY = headBottomY - 0.02 - torsoHeight / 2;
     const hipY = torsoY - torsoHeight / 2;
 
@@ -20659,13 +20877,13 @@ function buildDummyTarget() {
     const upperLegLen = hipY * 0.52;
     const lowerLegLen = hipY - upperLegLen;
     [-1, 1].forEach((side) => {
-        const upperLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, upperLegLen, 6), limbMat);
-        upperLeg.position.set(side * torsoWidth * 0.27, hipY - upperLegLen / 2, 0);
+        const upperLeg = new THREE.Mesh(new THREE.CylinderGeometry(BODY.ul[0], BODY.ul[1], upperLegLen, 6), limbMat);
+        upperLeg.position.set(side * BODY.legX, hipY - upperLegLen / 2, 0);
         upperLeg.castShadow = true;
         group.add(upperLeg);
 
-        const lowerLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.05, lowerLegLen, 6), limbMat);
-        lowerLeg.position.set(side * torsoWidth * 0.27, hipY - upperLegLen - lowerLegLen / 2, 0);
+        const lowerLeg = new THREE.Mesh(new THREE.CylinderGeometry(BODY.ll[0], BODY.ll[1], lowerLegLen, 6), limbMat);
+        lowerLeg.position.set(side * BODY.legX, hipY - upperLegLen - lowerLegLen / 2, 0);
         lowerLeg.castShadow = true;
         group.add(lowerLeg);
     });
@@ -20676,24 +20894,25 @@ function buildDummyTarget() {
     const lowerArmLen = (armLength - upperArmLen) * 0.86;
     const wristLen = (armLength - upperArmLen) * 0.14;
     [-1, 1].forEach((side) => {
-        const shoulderX = side * (torsoWidth / 2 + 0.03);
-        const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.056, upperArmLen, 6), limbMat);
+        const shoulderX = side * BODY.shX;
+        const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(BODY.ua[0], BODY.ua[1], upperArmLen, 6), limbMat);
         upperArm.position.set(shoulderX, shoulderY - upperArmLen / 2, 0);
         upperArm.castShadow = true;
         group.add(upperArm);
+        const joint = new THREE.Mesh(new THREE.SphereGeometry(BODY.joint, 10, 8), limbMat); joint.position.set(shoulderX, shoulderY, 0); group.add(joint);
 
-        const lowerArm = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.047, lowerArmLen, 6), limbMat);
+        const lowerArm = new THREE.Mesh(new THREE.CylinderGeometry(BODY.la[0], BODY.la[1], lowerArmLen, 6), limbMat);
         lowerArm.position.set(shoulderX, shoulderY - upperArmLen - lowerArmLen / 2, 0);
         lowerArm.castShadow = true;
         group.add(lowerArm);
 
         const wristY = shoulderY - upperArmLen - lowerArmLen - wristLen / 2;
-        const wristMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.046, Math.max(0.001, wristLen), 6), limbMat);
+        const wristMesh = new THREE.Mesh(new THREE.CylinderGeometry(BODY.wr[0], BODY.wr[1], Math.max(0.001, wristLen), 6), limbMat);
         wristMesh.position.set(shoulderX, wristY, 0);
         wristMesh.castShadow = true;
         group.add(wristMesh);
 
-        const hand = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.095, 0.15), skinMat);
+        const hand = new THREE.Mesh(new THREE.BoxGeometry(BODY.hand[0], BODY.hand[1], BODY.hand[2]), skinMat);
         hand.position.set(shoulderX, wristY - wristLen / 2 - 0.045, 0);
         hand.castShadow = true;
         group.add(hand);
@@ -20721,12 +20940,12 @@ function buildDummyTarget() {
     applyPlasticFinish(group);
 
     const hitMat = new THREE.MeshBasicMaterial({ visible: false });
-    const headHit = new THREE.Mesh(new THREE.SphereGeometry(headRadius * 1.05, 12, 10), hitMat);
+    const headHit = new THREE.Mesh(new THREE.SphereGeometry(headRadius * BODY.out, 12, 10), hitMat);
     headHit.position.y = headY;
     headHit.userData.hitPart = 'head';
     group.add(headHit);
 
-    const bodyHit = new THREE.Mesh(new THREE.BoxGeometry(torsoWidth * 1.05, torsoHeight * 2.1 * 1.05, torsoDepth * 1.3), hitMat);
+    const bodyHit = new THREE.Mesh(new THREE.BoxGeometry(torsoWidth * BODY.outT, torsoHeight * 2.1 * 1.05, torsoDepth * 1.3), hitMat);
     bodyHit.position.y = torsoY + torsoHeight * 0.3;
     bodyHit.userData.hitPart = 'body';
     group.add(bodyHit);
@@ -20769,6 +20988,99 @@ function spawnDummyTarget(x, z, yawRad, opts) {
     return dummy;
 }
 
+// ===== 壁や地面に弾が当たった時の弾け(接頭辞 imp*) =====
+// 閃光・火花の筋・飛び散る破片・土ぼこり・弾の跡。全部1回の描画にまとめた使い回しの入れ物で、数には上限がある
+//   弾の跡は「掛け算の合成」、光は「足し算の合成」で描く(透明つきの絵にすると、iOS Safari で色のノイズが出るため)
+const IMP = { holes: 90, holeLife: 14, glows: 220, chips: 160 };
+const imp = { hole: null, glow: null, chip: null, frame: 0, budget: 0, acc: 0 };
+const _im = { m: new THREE.Matrix4(), p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3(), n: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), col: new THREE.Color(), z: new THREE.Vector3(0, 0, 1), cam: new THREE.Vector3() };
+function impPool(cap, geo, mat, attrs) {
+    const mesh = new THREE.InstancedMesh(geo, mat, cap); mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.count = 0; mesh.frustumCulled = false; mesh.raycast = () => {}; mesh.userData.noMerge = true;
+    const A = {}; for (const k in attrs) { A[k] = new THREE.InstancedBufferAttribute(new Float32Array(cap * attrs[k]), attrs[k]); A[k].setUsage(THREE.DynamicDrawUsage); geo.setAttribute(k, A[k]); }
+    scene.add(mesh); return { mesh, A, cap, list: [] };
+}
+const IMP_VS = 'attribute vec4 iA; attribute vec3 iC; varying vec2 vP; varying vec4 vA; varying vec3 vC; void main() { vP = position.xy * 2.0; vA = iA; vC = iC; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }';
+function impInit() {
+    if (imp.hole) return;
+    // 弾の跡: 真ん中の黒い穴+欠けた明るい縁+放射状のひび+すすけた輪。形は種(iA.y)で1つずつ変わる
+    imp.hole = impPool(IMP.holes, new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.MultiplyBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, vertexShader: IMP_VS,
+        fragmentShader: 'varying vec2 vP; varying vec4 vA; varying vec3 vC; float h(float x) { return fract(sin(x * 91.7 + vA.y * 13.1) * 4375.5); } void main() { float r = length(vP), a = atan(vP.y, vP.x) / 6.28318 + 0.5, k = a * 9.0, i = floor(k), f = fract(k); float j = mix(h(i), h(mod(i + 1.0, 9.0)), smoothstep(0.0, 1.0, f)); float hole = smoothstep(0.17 + j * 0.05, 0.13 + j * 0.05, r); float chip = smoothstep(0.34 + j * 0.16, 0.30 + j * 0.16, r); float c = a * 7.0, ci = floor(c), cf = abs(fract(c) - 0.5 + (h(ci + 40.0) - 0.5) * 0.5 + sin(r * 21.0 + ci) * 0.035); float crack = smoothstep(0.055, 0.015, cf * r * 1.3) * step(r, 0.45 + h(ci + 20.0) * 0.5) * step(0.25, r); float soot = smoothstep(1.0, 0.15, r) * 0.30; vec3 col = vec3(1.0 - soot); col = mix(col, vec3(0.62), chip * 0.8); col = mix(col, vec3(0.38), crack * 0.8); col = mix(col, vec3(0.05), hole); col = mix(vec3(1.0), col, vA.x); gl_FragColor = vec4(col, 1.0); }' }), { iA: 4, iC: 3 });
+    imp.hole.mesh.renderOrder = 1;
+    // 光: iA.z=0 は火花の筋、1 は当たった瞬間の星形の閃光、2 は広がる輪
+    imp.glow = impPool(IMP.glows, new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, vertexShader: IMP_VS,
+        fragmentShader: 'varying vec2 vP; varying vec4 vA; varying vec3 vC; void main() { float r = length(vP), v; if (vA.z < 0.5) { float t = vP.x * 0.5 + 0.5; v = pow(max(0.0, 1.0 - abs(vP.y)), 2.0) * smoothstep(0.0, 0.85, t) * smoothstep(1.0, 0.93, t); } else if (vA.z < 1.5) { float a = atan(vP.y, vP.x) + vA.y; float s = pow(abs(cos(a * 2.5)), 18.0) + 0.7 * pow(abs(cos(a * 3.5 + 1.0)), 30.0); v = max(0.0, 1.0 - r) * (s * 0.9 + 0.25) + pow(max(0.0, 1.0 - r * 2.4), 1.5) * 1.8; } else { v = smoothstep(0.62, 0.86, r) * smoothstep(1.0, 0.90, r) * 0.5; } vec3 c = mix(vC, vec3(1.0, 0.97, 0.88), clamp(v - 0.55, 0.0, 1.0)); gl_FragColor = vec4(c * v * vA.x, 1.0); }' }), { iA: 4, iC: 3 });
+    imp.glow.mesh.renderOrder = 3;
+    imp.chip = impPool(IMP.chips, new THREE.TetrahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }), {}); imp.chip.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(IMP.chips * 3), 3); imp.chip.mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+}
+function impPush(P, o) { if (P.list.length >= P.cap) P.list.shift(); P.list.push(o); return o; }
+// 当たった面の色(材質の色。頂点に色があればそこから)
+function impSurface(hit, out) {
+    out.setRGB(0.62, 0.62, 0.64); const o = hit && hit.object; if (!o || !o.material) return out; const m = Array.isArray(o.material) ? o.material[0] : o.material; if (m.color) out.copy(m.color);
+    const c = m.vertexColors && o.geometry && o.geometry.attributes.color, f = hit.face; if (c && f) { out.r *= c.getX(f.a); out.g *= c.getY(f.a); out.b *= c.getZ(f.a); }
+    if (m.map) out.multiplyScalar(0.85); out.r = Math.max(out.r, 0.14); out.g = Math.max(out.g, 0.14); out.b = Math.max(out.b, 0.15); return out;   // 真っ黒な壁でも破片が見えるように
+}
+function impBurst(point, color, hit, vel) {
+    impInit(); const lo = renderQuality === 'low', dist = camera.getWorldPosition(_im.cam).distanceTo(point); if (dist > 90) return;
+    if (imp.frame !== fxFrameNo) { imp.frame = fxFrameNo; imp.budget = 0; } imp.budget++; const few = imp.budget > 3 ? 0.3 : imp.budget > 1 ? 0.6 : 1, K = few * (lo ? 0.5 : 1) * (dist > 45 ? 0.5 : 1);   // 散弾のように一度に何発も当たる時は、1発ぶんを減らす
+    const N = _im.n.set(0, 1, 0), has = !!(hit && hit.normal && hit.object); if (has) N.copy(hit.normal).transformDirection(hit.object.matrixWorld); if (vel && N.dot(vel) > 0) N.negate();
+    const n = N.clone(), T = new THREE.Vector3(Math.abs(n.y) > 0.9 ? 1 : 0, Math.abs(n.y) > 0.9 ? 0 : 1, 0).cross(n).normalize(), B = new THREE.Vector3().crossVectors(n, T), R = Math.random, surf = impSurface(hit, new THREE.Color()), at = point.clone().addScaledVector(n, 0.02);
+    const refl = new THREE.Vector3(); if (vel && vel.lengthSq() > 1) { refl.copy(vel).normalize(); refl.addScaledVector(n, -2 * refl.dot(n)); }
+    const dir = (up, side) => { const a = R() * 6.2832, w = Math.sqrt(R()) * side; return new THREE.Vector3().addScaledVector(n, up * (0.5 + R() * 0.7)).addScaledVector(T, Math.cos(a) * w).addScaledVector(B, Math.sin(a) * w); };
+    if (has) { const L = imp.hole.list; for (let i = L.length - 1; i >= 0; i--) if (L[i].p.distanceToSquared(point) < 0.0036) L.splice(i, 1);   // 同じ所に当て続けても、真っ黒な塊にしない
+        const s = (0.13 + R() * 0.05) * (dist > 20 ? 1.3 : 1); impPush(imp.hole, { p: point.clone().addScaledVector(n, 0.006 + R() * 0.004), n: n.clone(), a: R() * 6.28, s, t: 0, seed: R() * 10, obj: hit.object, gm: gameMode, vis: impShown(hit.object) }); }
+    const c = new THREE.Color(color === undefined ? 0xffc46a : color).lerp(new THREE.Color(0xffa838), 0.55);
+    impPush(imp.glow, { k: 1, p: at.clone().addScaledVector(n, 0.03), t: 0, L: 0.075, s: 0.55 + R() * 0.2, c, seed: R() * 6 }); if (few === 1) impPush(imp.glow, { k: 2, p: at.clone(), n: n.clone(), t: 0, L: 0.16, s: 0.55, c: surf.clone().lerp(new THREE.Color(1, 1, 1), 0.5), seed: 0 });
+    for (let i = 0, m = Math.round(9 * K); i < m; i++) { const v = dir(1, 0.9).addScaledVector(refl, 0.5 * R()).normalize().multiplyScalar(3.5 + R() * 6.5); impPush(imp.glow, { k: 0, p: at.clone(), v, t: 0, L: 0.16 + R() * 0.22, s: 0.014 + R() * 0.010, c, seed: 0 }); }
+    for (let i = 0, m = Math.round(6 * K); i < m; i++) { const v = dir(1, 0.75).multiplyScalar(1.8 + R() * 2.6); impPush(imp.chip, { p: at.clone(), v, t: 0, L: 0.55 + R() * 0.45, s: 0.012 + R() * 0.020, c: surf.clone().multiplyScalar(0.7 + R() * 0.45), ax: new THREE.Vector3(R() - 0.5, R() - 0.5, R() - 0.5).normalize(), w: 10 + R() * 22, y0: has && n.y > 0.7 ? point.y : -1e9 }); }
+    const dust = surf.clone().lerp(new THREE.Color(0.80, 0.77, 0.72), 0.55).getHex();
+    for (let i = 0, m = Math.max(1, Math.round(4 * K)); i < m; i++) { const v = dir(0.9, 0.28).multiplyScalar(0.7 + R() * 1.5); fxSpawn('smoke', at, v, 0.35 + R() * 0.35, 0.035 + R() * 0.035, dust, { grow: 3.2, fade: 0.24, drag: 3.2 }); }
+}
+let fxFrameNo = 1;
+function impShown(o) { while (o && o !== scene && o.visible) o = o.parent; return o === scene; }
+function updateImpacts(dt) {
+    fxFrameNo++; if (!imp.hole) return; const H = imp.hole, G = imp.glow, C = imp.chip, cam = camera.getWorldPosition(_im.cam);
+    imp.acc += dt; const chk = imp.acc > 0.25; if (chk) imp.acc = 0;
+    const fill = (P, draw) => { let k = 0; for (let i = P.list.length - 1; i >= 0; i--) { const o = P.list[i]; o.t += dt; if (o.t >= (o.L || IMP.holeLife) || o.dead) { P.list.splice(i, 1); } } for (const o of P.list) draw(o, k++); P.mesh.count = k; P.mesh.visible = k > 0; if (k) { P.mesh.instanceMatrix.needsUpdate = true; for (const a in P.A) P.A[a].needsUpdate = true; } };
+    fill(H, (o, i) => {
+        if (chk && (o.gm !== gameMode || impShown(o.obj) !== o.vis)) o.dead = true;   // 壁が消えた・場所を移った時は、跡も消す(当たり判定だけの壁は初めから見えていないので、当たった時の状態と比べる)
+        _im.q.setFromUnitVectors(_im.z, o.n); _im.m.compose(o.p, _im.q, _im.s.set(o.s, o.s, 1)); _im.m.multiply(_imR.makeRotationZ(o.a)); H.mesh.setMatrixAt(i, _im.m); H.A.iA.setXYZW(i, Math.min(1, (IMP.holeLife - o.t) / 2.5), o.seed, 0, 0);
+    });
+    fill(G, (o, i) => {
+        const u = o.t / o.L; let a = 1 - u, s = o.s;
+        if (o.k === 0) { o.v.y -= 11 * dt; o.v.multiplyScalar(Math.max(0, 1 - 2.2 * dt)); o.p.addScaledVector(o.v, dt); const sp = o.v.length(), len = Math.min(0.55, 0.03 + sp * 0.034) * (1 - u * 0.5); _im.a.copy(o.v).multiplyScalar(1 / (sp || 1)); _im.b.copy(cam).sub(o.p).normalize(); _im.c.crossVectors(_im.b, _im.a).normalize(); _im.b.crossVectors(_im.a, _im.c); _im.m.makeBasis(_im.a.multiplyScalar(len), _im.c.multiplyScalar(s * (1.2 - u * 0.7)), _im.b).setPosition(o.p); a = Math.min(1, (1 - u) * 1.8) * 1.5; }
+        else if (o.k === 1) { s *= 0.75 + u * 0.6; _im.m.compose(o.p, camera.quaternion.lengthSq() ? camera.getWorldQuaternion(_im.q) : _im.q, _im.s.set(s, s, 1)); a = (1 - u * u) * 1.2; }
+        else { s *= 0.25 + 0.85 * Math.sqrt(u); _im.m.compose(o.p, _im.q.setFromUnitVectors(_im.z, o.n), _im.s.set(s, s, 1)); a = (1 - u) * 0.4; }
+        G.mesh.setMatrixAt(i, _im.m); G.A.iA.setXYZW(i, a, o.seed, o.k, 0); G.A.iC.setXYZ(i, o.c.r, o.c.g, o.c.b);
+    });
+    fill(C, (o, i) => {
+        o.v.y -= 13 * dt; o.p.addScaledVector(o.v, dt); if (o.p.y < o.y0 + o.s && o.v.y < 0) { o.p.y = o.y0 + o.s; o.v.y *= -0.35; o.v.x *= 0.6; o.v.z *= 0.6; o.w *= 0.5; }
+        const s = o.s * Math.min(1, (o.L - o.t) * 6); _im.m.compose(o.p, _im.q.setFromAxisAngle(o.ax, o.t * o.w), _im.s.set(s, s * 0.7, s * 1.2)); C.mesh.setMatrixAt(i, _im.m); C.mesh.setColorAt(i, o.c);
+    }); if (C.mesh.count) C.mesh.instanceColor.needsUpdate = true;
+}
+const _imR = new THREE.Matrix4();
+
+// ===== 当てた時の数字 =====
+// 文字は大きめの解像度で絵に描いておき、縮めて見せる(前は文字の輪郭をCSSで太らせていて、拡大した時にぼやけていた)
+//   1文字ずつ: 斜め下へ重ねた厚み → 黒いふち → 単色の面
+const DMG_ST = {
+    n: { face: '#ffffff', side: '#7d8493', rim: '#0b0f1a' },   // 胴体: 白
+    h: { face: '#ff2a2a', side: '#8a0d0d', rim: '#210202' }    // 頭: 赤
+};
+const DMG_FONT = '900 {S}px "Avenir Next", "Segoe UI Black", "Arial Black", "Helvetica Neue", "Segoe UI", sans-serif', DMG_PX = 88, DMG_PAD = 16;   // DMG_PX は絵の中の文字の大きさ。画面では24〜36pxなので、2〜3倍の細かさになる
+const dmgGl = {};
+function dmgGlyph(ch, k) {
+    const id = k + ch; if (dmgGl[id]) return dmgGl[id]; const S = DMG_ST[k], cv = document.createElement('canvas'), c = cv.getContext('2d'), f = DMG_FONT.replace('{S}', DMG_PX); c.font = f; const w = Math.ceil(c.measureText(ch).width); cv.width = w + DMG_PAD * 2 + 12; cv.height = Math.ceil(DMG_PX * 1.02) + DMG_PAD * 2 + 10;
+    const x = DMG_PAD, y = DMG_PAD + DMG_PX * 0.84; c.font = f; c.lineJoin = 'round'; c.textBaseline = 'alphabetic';
+    const D = 9; c.lineWidth = 15; c.strokeStyle = S.rim; for (let i = 0; i <= D; i += 3) c.strokeText(ch, x + i * 0.45, y + i);   // 厚みごと囲む黒いふち
+    for (let i = D; i >= 1; i--) { c.fillStyle = S.side; c.strokeStyle = c.fillStyle; c.lineWidth = 3; c.strokeText(ch, x + i * 0.45, y + i); c.fillText(ch, x + i * 0.45, y + i); }
+    c.strokeStyle = S.rim; c.lineWidth = 5; c.strokeText(ch, x, y); c.fillStyle = S.face; c.fillText(ch, x, y);
+    return dmgGl[id] = { cv, w };
+}
+function dmgPaint(p) {
+    const s = formatDamageNumber(p.total), k = p.head ? 'h' : 'n', G = [...s].map((ch) => dmgGlyph(ch, k)), H = G[0].cv.height, W = G.reduce((a, g) => a + g.w - 2, 0) + DMG_PAD * 2 + 12, cv = p.cv, c = cv.getContext('2d');
+    cv.width = W; cv.height = H; let x = 0; for (const g of G) { c.drawImage(g.cv, x, 0); x += g.w - 2; }
+    const px = (p.head ? 34 : 27) + Math.min(9, p.total / 14), z = px / DMG_PX; cv.style.width = (W * z).toFixed(2) + 'px'; cv.style.height = (H * z).toFixed(2) + 'px';   // 大きいダメージほど少し大きい
+}
 const damagePopups = [];
 const DAMAGE_POPUP_LIFE = 0.9;
 const DAMAGE_POPUP_RISE = 0.6;
@@ -20796,11 +21108,12 @@ function createDamagePopup(worldPos, amount, isHeadshot, stackKey) {
     el.className = 'damage-popup' + (isHeadshot ? ' headshot' : '');
     const inner = document.createElement('span');
     inner.className = 'damage-popup-inner';
-    inner.textContent = formatDamageNumber(amount);
+    const cv = document.createElement('canvas'); inner.appendChild(cv);
     el.appendChild(inner);
     document.body.appendChild(el);
-    const p = { el, inner, worldPos: worldPos.clone(), life: DAMAGE_POPUP_LIFE,
+    const p = { el, inner, cv, head: !!isHeadshot, worldPos: worldPos.clone(), life: DAMAGE_POPUP_LIFE,
                 phase: 'pop', rise: 0, total: amount, stackKey: stackKey || null };
+    dmgPaint(p);
     damagePopups.push(p);
     return p;
 }
@@ -20816,8 +21129,8 @@ function spawnDamagePopup(worldPos, amount, isHeadshot, stackKey) {
 
                 p.worldPos.copy(worldPos);
                 p.total = st.total;
-                p.inner.textContent = formatDamageNumber(st.total);
-                if (isHeadshot) p.el.classList.add('headshot');
+                if (isHeadshot) { p.head = true; p.el.classList.add('headshot'); }
+                dmgPaint(p);
                 p.phase = 'hold';
                 p.life = DAMAGE_POPUP_STACK_WINDOW;
                 p.inner.classList.remove('stack-out');
@@ -20998,7 +21311,7 @@ function duelSideOfTeam(team) {
 }
 const DUEL_SIDE_LABEL = { cyan: 'シアンサイド', orange: 'オレンジサイド', gray: 'グレーサイド' };
 
-function isDuelTeamMode(mode) { return mode === '2v2' || mode === '2v1' || mode === '3v2' || mode === '2v2v2' || mode === '3v3'; }
+function isDuelTeamMode(mode) { return mode === '2v2' || mode === '2v1' || mode === '3v2' || mode === '2v2v2' || mode === '3v3' || mode === 'ch2v2'; }
 
 function duelTeamIds() {
     if (duel.mode === 'ffa') return Array.from(new Set(Object.values(duel.teams || {}))).sort();
@@ -21256,6 +21569,8 @@ let netRawIn = 0;   // 受け取ったダメージの合計(盾・回復・受�
 function applyIncomingHit(amount, isHeadshot, fromId, weaponKind, sourcePos) {
     if (amount > 0) netRawIn += amount;
     if (pvp.isDown) return;
+    if (gameMode === 'lobby' && !lbaFrom(fromId)) return;
+    if (isCheatWeapon(weaponKind) && !chtMayUse(fromId, weaponKind)) return;
     if (adminState.god) return;
     if (isDuelSpawnProtected()) return;
     if (Date.now() < warpIframeUntil) return;
@@ -21282,7 +21597,7 @@ function applyIncomingHit(amount, isHeadshot, fromId, weaponKind, sourcePos) {
     noteDamageDirection(fromId, src);
 
     if (typeof medkitAction !== 'undefined' && medkitAction.active && medkitAction.kind === 'long') abortLocalMedkitAction();
-    if (pvp.hp <= 0) { deathWhileFrozen = wasFrozenAtHit && weaponKind !== 'cooler'; handleLocalDeath(fromId, weaponKind); }
+    if (pvp.hp <= 0) { deathWhileFrozen = wasFrozenAtHit && weaponKind !== 'cooler'; handleLocalDeath(fromId, weaponKind); if (weaponKind === 'banhammer') chtBanned(fromId); }
 }
 
 function handleLocalDeath(fromId, weaponKind) {
@@ -21356,7 +21671,7 @@ function respawnLocalPlayer() {
 
     const pts = RESPAWN_POINTS;
     const pt = pts[Math.floor(Math.random() * pts.length)];
-    player.position.set(pt.x, arenaSurfaceFloorAt(pt.x, pt.z), pt.z);
+    if (gameMode === 'lobby') lbaSpawn(); else player.position.set(pt.x, arenaSurfaceFloorAt(pt.x, pt.z), pt.z);
     state.velocityY = 0;
     const dt0 = document.querySelector('#down-overlay .down-title'); if (dt0) dt0.textContent = 'やられました';
 }
@@ -21508,6 +21823,7 @@ let crosshairKick = 0;
 
 function equippedGunKind() {
     const g = player.userData.heldGun;
+    const chtK = chtGunKind(); if (chtK) return chtK;
     if (g === heldGunModel) return 'glock';
     if (g === heldRevolverModel) return 'revolver';
     if (g === heldWildcatModel) return 'wildcat';
@@ -22084,7 +22400,7 @@ function findBulletHit(from, to, weaponKind) {
         return { kind: 'dummy', dummy, part: hit.object.userData.hitPart, distance: hit.distance, point: hit.point };
     }
     if (wallHits.length > 0) {
-        return { kind: 'wall', distance: wallDist, point: wallHits[0].point, normal: wallHits[0].face ? wallHits[0].face.normal : null, object: wallHits[0].object };
+        return { kind: 'wall', distance: wallDist, point: wallHits[0].point, normal: wallHits[0].face ? wallHits[0].face.normal : null, face: wallHits[0].face, object: wallHits[0].object };
     }
     return null;
 }
@@ -22433,18 +22749,10 @@ function playBulletImpactSound(point, isFlesh) {
     }
 }
 
-function spawnBulletImpact(point, color) {
+function spawnBulletImpact(point, color, hit, vel) {
     playBulletImpactSound(point, false);
-    for (let i = 0; i < 5; i++) {
-        const d = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.8 + 0.1, Math.random() - 0.5)
-            .normalize().multiplyScalar(2.2 + Math.random() * 3.0);
-        fxSpawn('spark', point, d, 0.16 + Math.random() * 0.12, 0.035, color,
-            { grow: 0.4, drag: 3.0, gravity: -13, fade: 1 });
-    }
-    fxSpawn('smoke', point, new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.5 + Math.random() * 0.4, (Math.random() - 0.5) * 0.4),
-        0.32, 0.075, 0x8a8078, { grow: 2.4, fade: 0.32 });
+    impBurst(point, color, hit, vel);
 }
-
 function spawnBulletFleshImpact(point) {
     playBulletImpactSound(point, true);
     for (let i = 0; i < 4; i++) {
@@ -22503,7 +22811,7 @@ function updateBullets(delta) {
                     }
                     if (b.weaponKind === 'lanceThrow') lanceLandLocal(hit.point, b.vel, true);
                 } else {
-                    spawnBulletImpact(hit.point, bulletConfigOf(b.weaponKind).color);
+                    spawnBulletImpact(hit.point, bulletConfigOf(b.weaponKind).color, hit, b.vel);
                     if (b.weaponKind === 'dagger') daggerStickAt(hit.point, b.vel);
                     if (b.weaponKind === 'lanceThrow') lanceLandLocal(hit.point, b.vel, false);
                     if (b.pelletGroup) resolvePelletHit(b.pelletGroup, null);
@@ -22515,7 +22823,7 @@ function updateBullets(delta) {
 
             const hit = findBulletHit(b.prev, b.pos, null);
             if (hit && hit.kind === 'wall') {
-                spawnBulletImpact(hit.point, bulletConfigOf(b.weaponKind).color);
+                spawnBulletImpact(hit.point, bulletConfigOf(b.weaponKind).color, hit, b.vel);
                 if (b.weaponKind === 'dagger') daggerStickAt(hit.point, b.vel);
                 removeBullet(i);
                 continue;
@@ -22706,9 +23014,11 @@ function setFirstPersonArmsOnly(enabled) {
 const LOADOUT_CATEGORIES = [
     { id: 'primary',   name: 'プライマリ',     weapons: ['ar', 'burst', 'wildcat', 'sniper', 'shotgun', 'rpg', 'crossbow', 'launcher', 'gunblade', 'erifle', 'dmr'] },
     { id: 'secondary', name: 'セカンダリ',     weapons: ['glock', 'revolver', 'flaregun', 'uzi', 'epistol', 'dagger', 'exogun', 'orbital'] },
-    { id: 'melee',     name: 'メレー',         weapons: ['knife', 'sickle', 'katana', 'shield', 'fist', 'chainsaw', 'lance', 'trowel'] },
+    { id: 'melee',     name: 'メレー',         weapons: ['knife', 'sickle', 'katana', 'shield', 'fist', 'chainsaw', 'lance', 'trowel', 'candycane'] },
     { id: 'utility',   name: 'ユーティリティ', weapons: ['grenade', 'molotov', 'smoke', 'flash', 'satchel', 'warhorn', 'medkit', 'grappler', 'cooler', 'warpstone', 'jumppad'] }
 ];
+
+for (const cat of LOADOUT_CATEGORIES) cat.weapons.push(...CHT_WEAPONS[cat.id]);   // チート武器(使える時だけ見える)
 
 const DEFAULT_LOADOUT = { primary: 'ar', secondary: 'glock', melee: 'fist', utility: 'grenade' };
 
@@ -22736,7 +23046,7 @@ function loadSavedLoadout() {
     return sanitizeLoadout(null);
 }
 function saveLoadout() {
-    try { localStorage.setItem(LOADOUT_STORAGE_KEY, JSON.stringify(currentLoadout)); } catch (e) {}
+    try { localStorage.setItem(LOADOUT_STORAGE_KEY, JSON.stringify(chtSaveLoadout())); } catch (e) {}
 }
 
 let currentLoadout = loadSavedLoadout();
@@ -23421,6 +23731,15 @@ const WEAPON_REGISTRY = {
         drawPoseConfig: SICKLE_DRAW_POSE_CONFIG,
         aimPoseConfig: SICKLE_AIM_POSE_CONFIG
     },
+    candycane: {
+        key: 'candycane',
+        isRifle: false,
+        buildModel: buildCandyCaneModel,
+        scale: SICKLE_SCALE,
+        armStretch: SICKLE_ARM_STRETCH,
+        drawPoseConfig: SICKLE_DRAW_POSE_CONFIG,
+        aimPoseConfig: SICKLE_AIM_POSE_CONFIG
+    },
     shield: {
         key: 'shield',
         isRifle: false,
@@ -23458,7 +23777,8 @@ const WEAPON_REGISTRY = {
 function weaponKeyOfModel(model) { return (model && model.userData && model.userData.weaponKey) || null; }
 function heldWeaponKey(mesh) { return weaponKeyOfModel((mesh || player).userData.heldGun); }
 
-function isHolding(key) { return weaponKeyOfModel(player.userData.heldGun) === key; }
+function sickleKind(k) { return k === 'candycane' ? 'sickle' : k; }   // キャンディケインは、動きも性能も鎌と同じ
+function isHolding(key) { const k = weaponKeyOfModel(player.userData.heldGun); return k === key || (k === 'candycane' && key === 'sickle'); }
 
 function weaponAimPoseConfig(key, seenFromOutside) {
     const w = key ? WEAPON_REGISTRY[key] : null;
@@ -24999,6 +25319,7 @@ WEAPON_REGISTRY.launcher = {
 const heldARModel = buildARModel();
 const heldKnifeModel = buildKnifeModel();
 const heldSickleModel = buildSickleModel();
+const heldCandycaneModel = buildCandyCaneModel();
 const heldKatanaModel = buildKatanaModel();
 const heldShieldModel = buildShieldModel();
 const heldFistModel = buildFistModel();
@@ -25042,6 +25363,7 @@ function snapToAimPose(gunModel, poseConfig, rightHandAttach, armStretch, mesh) 
 }
 
 function isWeaponReloading() {
+    if (cht.rel >= 0) return true;
     if (reloadAnim.active) return true;
     if (shotgunAction.active && shotgunAction.kind === 'reload') return true;
     if (flareReloadAnim.active) return true;
@@ -25064,7 +25386,7 @@ function isWeaponBusy() {
 }
 
 function equipHotbarSlot(slotIndex) {
-    if (gameMode === 'lobby') return;
+    if (gameMode === 'lobby' && !lbaCanDraw()) return;
     if (quickAction.active) return;
     if (isFrozenSelf()) return;
     if (slotIndex >= 0 && !HOTBAR_ITEMS[slotIndex]) return;
@@ -25139,7 +25461,7 @@ function beginDrawSlot(slotIndex, instant) {
     const isRifle = (item === 'sniper');
     const isAR = (item === 'ar');
     const isKnife = (item === 'knife');
-    const isSickle = (item === 'sickle');
+    const isSickle = (sickleKind(item) === 'sickle');
     const isThrowable = !!THROWABLE_CONFIG[item];
 
     const isKatana = (item === 'katana');
@@ -25318,7 +25640,7 @@ const quickAction = {
 };
 
 function canStartQuickAction() {
-    if (gameMode === 'lobby') return false;
+    if (gameMode === 'lobby' && !lbaCanDraw()) return false;
     if (quickAction.active) return false;
     if (quickAction.cooldownLeft > 0) return false;
     if (equipAnim.state !== 'idle') return false;
@@ -25344,6 +25666,10 @@ function tryQuickUtility() {
     if (!utilityItem) return;
     const utilitySlot = LOADOUT_CATEGORIES.findIndex((c) => c.id === 'utility');
 
+    if (isCheatWeapon(utilityItem)) {
+        if (currentHotbarSlot === utilitySlot) { chtTryFire(); return; }
+        if (cht.cd[utilityItem] > 0) { gunAudio.playDryClick(); return; }
+    }
     if (utilityItem === 'satchel') {
 
         if (currentHotbarSlot === utilitySlot) { trySatchelDetonate(); releaseSatchelDetonate(); return; }
@@ -25405,6 +25731,7 @@ function onQuickUtilityDrawn() {
 
 function fireQuickUtilityAction() {
     const kind = heldThrowableKind();
+    if (chtHeld()) return chtTryFire() ? () => chtState(player).use >= 0 : null;
 
     if (kind === 'satchel') {
         trySatchelDetonate();
@@ -25483,7 +25810,9 @@ function onQuickMeleeDrawn() {
 
 function fireQuickMeleeAbility() {
     let watchActive = null;
-    if (isKnifeHeldNow()) {
+    if (chtHeld()) {
+        if (chtTryFire()) watchActive = () => chtState(player).swing >= 0;
+    } else if (isKnifeHeldNow()) {
         if (!knifeThrust.active && knifeThrust.cooldownLeft <= 0) {
             tryKnifeThrust();
             watchActive = () => knifeThrust.active;
@@ -25679,7 +26008,7 @@ function computeAdsGunOriginTarget(gun, line, cfg, aimPitch, sightBlend) {
     if (sightBlend > 0.0001) gunQuat.multiply(new THREE.Quaternion().slerp(line.fix, sightBlend));
 
     const rearOffset = line.rear.clone().multiplyScalar(gun.scale.x).applyQuaternion(gunQuat);
-    const sightTarget = computeRenderEyeWorld().addScaledVector(computeLookDirWorld(), cfg.eyeDist);
+    const sightTarget = computeRenderEyeWorld().addScaledVector(new THREE.Vector3(Math.sin(state.yaw), 0, Math.cos(state.yaw)), cfg.eyeDist);   // 上下は applyFpViewRig がまとめて付ける
     return sightTarget.sub(rearOffset);
 }
 
@@ -25721,6 +26050,7 @@ function applyAdsRigAlignment(mesh, blend) {
 }
 
 function toggleAds() {
+    if (chtAds()) return;
 
     if (isKatanaHeldNow()) { tryKatanaParry(); return; }
 
@@ -26047,6 +26377,7 @@ const dmrSpareMagModel = buildDmrSpareMagazineModel();
 let arAutoFireActive = null;
 const AR_RPM = 600;
 function stopAutoFireHold() {
+    cht.hold = false;
     if (typeof burstState !== 'undefined') burstState.hold = false;
     if (arAutoFireActive) {
         if (arAutoFireActive.rafId !== null) cancelAnimationFrame(arAutoFireActive.rafId);
@@ -27416,7 +27747,7 @@ function updateWarHornInspect(delta) {
             return;
         }
     }
-    const busy = !held || gameMode === 'lobby' || equipAnim.state !== 'idle' || quickAction.active
+    const busy = !held || lbaNo() || equipAnim.state !== 'idle' || quickAction.active
         || warhornState.blowing || pvp.isDown || duelFreezeMovement || !state.onGround || !!player.userData.walkMoving;
     if (busy) { st.idleT = 0; st.armed = true; return; }
     if (!st.armed) return;
@@ -27652,7 +27983,7 @@ function updateSatchelInspect(delta) {
             return;
         }
     }
-    const busy = !held || gameMode === 'lobby' || equipAnim.state !== 'idle' || quickAction.active
+    const busy = !held || lbaNo() || equipAnim.state !== 'idle' || quickAction.active
         || satchelDetonateAnim.active || pvp.isDown || duelFreezeMovement || !state.onGround || !!player.userData.walkMoving;
     if (busy) { st.idleT = 0; st.armed = true; return; }
     if (!st.armed) return;
@@ -28434,7 +28765,13 @@ function stepProjectile(p, dt) {
             }
         }
 
-        const floorY = floorBaseAt(np.x, np.z) + PROJ_RADIUS;
+        if (gameMode === 'lobby' && lbaWall(np.x, np.z, np.y) && !lbaWall(p.pos.x, p.pos.z, p.pos.y)) {   // ロビーの壁は箱の一覧に無いので、床の表で見る
+            collided = true;
+            const ax = lbaWall(np.x, p.pos.z, np.y), az = lbaWall(p.pos.x, np.z, np.y);
+            if (p.kind !== 'frag' && p.kind !== 'grenade') { np.x = p.pos.x; np.z = p.pos.z; p.pos.copy(np); return { collided: true, axis: ax ? 'x' : 'z', top: false }; }
+            if (ax || !az) { p.vel.x *= -GRENADE.bounce; np.x = p.pos.x; } if (az || !ax) { p.vel.z *= -GRENADE.bounce; np.z = p.pos.z; }
+        }
+        const floorY = (gameMode === 'lobby' ? lbaFloor(np.x, np.z, np.y) : floorBaseAt(np.x, np.z)) + PROJ_RADIUS;
         if (np.y < floorY) {
             collided = true;
             if (p.kind === 'molotov' || p.kind === 'smoke' || p.kind === 'satchel' || p.kind === 'flare' || p.kind === 'rpg' || p.kind === 'launcher' || p.kind === 'freeze' || p.kind === 'exo' || p.kind === 'warpstone') { np.y = floorY; p.pos.copy(np); return { collided: true, axis: 'y', top: true }; }
@@ -29024,7 +29361,7 @@ function applyAreaDamage(pos, radius, dmgMax, dmgMin, coreR, weaponKind, ownerId
 
     }
 
-    if (!pvp.isDown && gameMode !== 'lobby' && !(exclude && exclude.noSelf)) {
+    if (!pvp.isDown && !lbaNo() && !(exclude && exclude.noSelf)) {
         const me = new THREE.Vector3(player.position.x, player.position.y + PLAYER_HEIGHT * 0.5, player.position.z);
         const flat = Math.hypot(me.x - pos.x, me.z - pos.z);
         const dist = Math.hypot(flat, Math.max(0, Math.abs(me.y - pos.y) - 0.4));
@@ -29326,7 +29663,7 @@ function updateDamageDirections(delta) {
 function updateVisionFx(delta) {
     visionFx.t += delta;
 
-    const inside = gameMode !== 'lobby' && !pvp.isDown && eyeInSmoke();
+    const inside = !pvp.isDown && eyeInSmoke();
     if (inside) { visionFx.smokeLevel = Math.min(1, visionFx.smokeLevel + delta * 4); visionFx.smokeAfter = SMOKE.afterSec; }
     else if (visionFx.smokeAfter > 0) {
         visionFx.smokeAfter = Math.max(0, visionFx.smokeAfter - delta);
@@ -29641,7 +29978,7 @@ function shieldContactAt(group, pos) {
 function findSatchelShieldHit(p, pos) {
     const candidates = [];
 
-    if (p.vel.y < SATCHEL_SHIELD_OWN_FALL_VY && gameMode !== 'lobby' && isShieldGuardingFront()) candidates.push([localPlayerId, 'held']);
+    if (p.vel.y < SATCHEL_SHIELD_OWN_FALL_VY && !lbaNo() && isShieldGuardingFront()) candidates.push([localPlayerId, 'held']);
 
     for (const rid in remotePlayers) {
         const entry = remotePlayers[rid];
@@ -30078,7 +30415,7 @@ function applySatchelBlastKnockback(positions) {
 
 function applySatchelSelfKnockback(positions) {
     if (!positions || positions.length === 0) return;
-    if (pvp.isDown || gameMode === 'lobby') return;
+    if (pvp.isDown || lbaNo()) return;
     const me = new THREE.Vector3(player.position.x, player.position.y + PLAYER_HEIGHT * 0.5, player.position.z);
     let nearest = null, nearestDist = 1e9;
     for (const pos of positions) {
@@ -31089,7 +31426,7 @@ const briefcaseState = {
     satchel: null
 };
 
-const BRIEFCASE_EXCLUDE = ['briefcase', 'warhorn', 'grappler', 'cooler', 'warpstone', 'jumppad'];
+const BRIEFCASE_EXCLUDE = ['wallhack', 'godmode', 'lt_wallhack', 'lt_godmode', 'briefcase', 'warhorn', 'grappler', 'cooler', 'warpstone', 'jumppad'];
 function briefcasePool() {
     const cat = LOADOUT_CATEGORIES.find((c) => c.id === 'utility');
     return cat ? cat.weapons.filter((k) => BRIEFCASE_EXCLUDE.indexOf(k) < 0) : [];
@@ -31638,7 +31975,7 @@ function updateGrapple(delta) {
         placeGrappleVisual(vis, muzzle, shown, grapple.dir);
         if (hit) {
             playGrappleHitSound(hit.point);
-            spawnBulletImpact(hit.point.clone(), 0xc8ccd8);
+            spawnBulletImpact(hit.point.clone(), 0xc8ccd8, hit.kind === 'wall' ? hit : null);
             setGrappleCooldown(GRAPPLER.cooldown);
             if (hit.kind === 'wall') {
                 grapple.phase = 'pull';
@@ -31762,7 +32099,7 @@ function sendGrappleHit(remoteId) {
 
 const grappledStun = { active: false, pulling: false, t: 0, stunLeft: 0, to: new THREE.Vector3() };
 function startGrappledByEnemy(data) {
-    if (pvp.isDown || gameMode === 'lobby') return;
+    if (pvp.isDown) return;
     grappledStun.active = true;
     grappledStun.pulling = true;
     grappledStun.t = 0;
@@ -31777,7 +32114,7 @@ function startGrappledByEnemy(data) {
 function grappledStunned() { return grappledStun.active || isFrozenSelf(); }
 function updateGrappledStun(delta) {
     if (!grappledStun.active) return;
-    if (pvp.isDown || gameMode === 'lobby') { grappledStun.active = false; grappledStun.pulling = false; return; }
+    if (pvp.isDown) { grappledStun.active = false; grappledStun.pulling = false; return; }
     grappledStun.t += delta;
     if (grappledStun.pulling) {
         const to = grappledStun.to;
@@ -32096,7 +32433,7 @@ function breakFrozenSelf() {
 }
 function coolerThawSpeedMult() { return (frozenSelf.slowLeft > 0 && !pvp.isDown) ? COOLER.thawSlowMult : 1.0; }
 function startFrozenSelf(sec) {
-    if (pvp.isDown || gameMode === 'lobby') return;
+    if (pvp.isDown) return;
     frozenSelf.left = Math.max(frozenSelf.left, sec);
     stopAutoFireHold();
     state.sliding = false;
@@ -34496,7 +34833,7 @@ function trowelSpeedMult() { return isTrowelHeldNow() ? TROWEL.speedMult : 1.0; 
 const HELD_WEAPON_MODELS = {
     glock: heldGunModel, revolver: heldRevolverModel, flaregun: heldFlareGunModel, uzi: heldUziModel, epistol: heldEpistolModel, dagger: heldDaggerModel, gunblade: heldGunbladeModel,
     ar: heldARModel, burst: heldBurstModel, dmr: heldDmrModel, wildcat: heldWildcatModel, sniper: heldRifleModel, shotgun: heldShotgunModel, rpg: heldRpgModel, crossbow: heldCrossbowModel, launcher: heldGlModel,
-    knife: heldKnifeModel, sickle: heldSickleModel, katana: heldKatanaModel, shield: heldShieldModel, fist: heldFistModel, chainsaw: heldChainsawModel, lance: heldLanceModel,
+    knife: heldKnifeModel, sickle: heldSickleModel, candycane: heldCandycaneModel, katana: heldKatanaModel, shield: heldShieldModel, fist: heldFistModel, chainsaw: heldChainsawModel, lance: heldLanceModel,
     grenade: heldGrenadeModel, molotov: heldMolotovModel, smoke: heldSmokeModel, satchel: heldSatchelModel, warhorn: heldWarHornModel,
     medkit: heldMedkitModel, flash: heldFlashModel, grappler: heldGrapplerModel, briefcase: heldBriefcaseModel, cooler: heldCoolerModel, erifle: heldErifleModel, exogun: heldExoModel, orbital: heldOrbModel, warpstone: heldWarpStoneModel, jumppad: heldJumpPadModel, trowel: heldTrowelModel
 };
@@ -34548,6 +34885,7 @@ const knifeTossState = createKnifeTossState();
 
 function updateKnifeToss() {
     if (!isHolding('knife')) return;
+    unapplyFpViewRig(player);   // 手から離れている間のナイフも水平で計算し、最後に applyFpViewRig が腕と一緒に回す
     updateKnifeTossFor(player, heldKnifeModel, equipAnim, knifeTossState, state.yaw);
 }
 
@@ -34891,9 +35229,10 @@ function trySickleSwing() {
     sickleAttack.cooldownLeft = SICKLE_CONFIG.cooldown;
     sickleAttack.comboIdleTime = 0;
     playSickleSwingSound(sickleAttack.stage);
-    broadcastFireEvent('sickle', { stage: sickleAttack.stage });
+    broadcastFireEvent(sickleKeyNow(), { stage: sickleAttack.stage });
 }
 
+function sickleKeyNow() { return heldWeaponKey() === 'candycane' ? 'candycane' : 'sickle'; }
 function isSickleHeldNow() { return isHolding('sickle'); }
 
 function startSickleDash() {
@@ -34915,7 +35254,7 @@ function startSickleDash() {
 
     sickleAttack.dashCooldownLeft = SICKLE_CONFIG.dashCooldown;
     playSickleDashSound();
-    broadcastFireEvent('sickle', { dashStart: true });
+    sickleAttack.key = sickleKeyNow(); broadcastFireEvent(sickleAttack.key, { dashStart: true });
     updateSickleDashUI();
 }
 function stopSickleDash() {
@@ -34924,7 +35263,7 @@ function stopSickleDash() {
     sickleAttack.dashDistLeft = 0;
 
     if (sickleAttack.dashCooldownLeft <= 0) sickleAttack.dashCooldownLeft = SICKLE_CONFIG.dashCooldown;
-    broadcastFireEvent('sickle', { dashEnd: true });
+    broadcastFireEvent(sickleAttack.key || 'sickle', { dashEnd: true });
     updateSickleDashUI();
 }
 
@@ -35212,7 +35551,7 @@ function updateFistInspect(delta) {
             return;
         }
     }
-    const busy = !held || gameMode === 'lobby' || equipAnim.state !== 'idle' || quickAction.active
+    const busy = !held || lbaNo() || equipAnim.state !== 'idle' || quickAction.active
         || fistAttack.punching || pvp.isDown || duelFreezeMovement || !state.onGround || !!player.userData.walkMoving;
     if (busy) { st.idleT = 0; st.armed = true; return; }
     if (!st.armed) return;
@@ -35433,7 +35772,7 @@ function resolveSickleSweepHit(hit) {
     if (hit.kind === 'player') {
         applySickleDamageToRemotePlayer(hit.remoteId, hit.part, hit.distance);
     } else {
-        applyDamageToDummy(hit.dummy, hit.part, 'sickle', hit.distance);
+        applyDamageToDummy(hit.dummy, hit.part, sickleKeyNow(), hit.distance);
     }
 }
 
@@ -35444,7 +35783,7 @@ function resolveSickleHit(stage) {
     if (target.kind === 'player') {
         applySickleDamageToRemotePlayer(target.remoteId, target.part, target.distance);
     } else {
-        applyDamageToDummy(target.dummy, target.part, 'sickle', target.distance);
+        applyDamageToDummy(target.dummy, target.part, sickleKeyNow(), target.distance);
     }
 }
 
@@ -35468,7 +35807,7 @@ function resolveSickleDashHit() {
     if (found.kind === 'player') {
         applySickleDamageToRemotePlayer(found.remoteId, found.part, found.distance);
     } else {
-        applyDamageToDummy(found.dummy, found.part, 'sickle', found.distance);
+        applyDamageToDummy(found.dummy, found.part, sickleKeyNow(), found.distance);
     }
     return true;
 }
@@ -35485,11 +35824,11 @@ function applySickleDamageToRemotePlayer(remoteId, part, distance) {
     const hitMesh = isHeadshot ? entry.mesh.userData.head : entry.mesh.userData.torso;
     const worldPos = new THREE.Vector3();
     hitMesh.getWorldPosition(worldPos);
-    spawnDamagePopup(worldPos, amount, isHeadshot, damagePopupStackKey('sickle', remotePopupTargetKey(remoteId)));
+    spawnDamagePopup(worldPos, amount, isHeadshot, damagePopupStackKey(sickleKeyNow(), remotePopupTargetKey(remoteId)));
 
     if (!onlineEnabled || !fbDb || !currentRoomId) return;
     const hitRef = fbDb.ref('rooms/' + currentRoomId + '/hits/' + noteMyHitOn(remoteId)).push();
-    hitRef.set({ from: localPlayerId, part, weaponKind: 'sickle', amount, ts: Date.now() });
+    hitRef.set({ from: localPlayerId, part, weaponKind: sickleKeyNow(), amount, ts: Date.now() });
 
 }
 
@@ -35694,6 +36033,7 @@ function tryFireGun() {
     if (grappledStunned()) return;
     if (!player.userData.heldGun) return;
     if (equipAnim.state !== 'idle') return;
+    if (chtHeld()) { chtTryFire(); return; }
     if (isThrowableModel(player.userData.heldGun)) {
         tryThrow();
         return;
@@ -35886,6 +36226,7 @@ function reloadGun() {
     if (isFrozenSelf()) return;
     if (!player.userData.heldGun) return;
     if (equipAnim.state !== 'idle') return;
+    if (chtHeld()) { chtReload(); return; }
     if (isHolding('knife')) return;
     if (isThrowableModel(player.userData.heldGun)) return;
     if (isWarHornModel(player.userData.heldGun)) return;
@@ -36124,6 +36465,7 @@ function tryFireDmr() {
 
 function startAutoFireHold() {
     stopAutoFireHold();
+    if (chtHeld()) { cht.hold = true; return; }
 
     if (isHolding('burst')) { burstState.hold = true; return; }
 
@@ -36696,7 +37038,7 @@ function updateShotgunAction(delta) {
         return;
     }
     const gunData = heldShotgunModel.userData;
-    if (st.active && st.kind === 'inspect' && (equipAnim.state !== 'idle' || state.adsActive || pvp.isDown || gameMode === 'lobby')) {
+    if (st.active && st.kind === 'inspect' && (equipAnim.state !== 'idle' || state.adsActive || pvp.isDown || lbaNo())) {
         abortLocalShotgunAction();
     }
     if (st.active) {
@@ -36712,7 +37054,7 @@ function updateShotgunAction(delta) {
     reloadGunTilt = st.roll;
 
     const idle = shotgunInspectIdle;
-    const busy = st.active || gameMode === 'lobby' || equipAnim.state !== 'idle' || quickAction.active
+    const busy = st.active || lbaNo() || equipAnim.state !== 'idle' || quickAction.active
         || gunData.gun.firing || state.adsActive || pvp.isDown || duelFreezeMovement
         || !state.onGround || !!player.userData.walkMoving;
     if (busy) { if (!(st.active && st.kind === 'inspect')) { idle.t = 0; idle.armed = true; } return; }
@@ -37239,7 +37581,7 @@ function applyBlastKnockback(pos, cfg) {
 }
 
 function applyBlastKnockbackMulti(positions, cfg) {
-    if (!cfg || pvp.isDown || gameMode === 'lobby' || !positions || positions.length === 0) return;
+    if (!cfg || pvp.isDown || lobbySeat.active || !positions || positions.length === 0) return;
     const me = new THREE.Vector3(player.position.x, player.position.y + PLAYER_HEIGHT * 0.5, player.position.z);
     const sum = new THREE.Vector3();
     let hits = 0, bestT = 1;
@@ -37280,7 +37622,7 @@ function updateRpgBlast(delta) {
     if (rpgBlast.boostLeft > 0) rpgBlast.boostLeft = Math.max(0, rpgBlast.boostLeft - delta);
 
     if (rpgBlast.airborne && state.onGround && state.velocityY <= 0) rpgBlast.airborne = false;
-    if (pvp.isDown || gameMode === 'lobby') { rpgBlast.active = false; rpgBlast.vel.set(0, 0, 0); rpgBlast.airborne = false; rpgBlast.boostLeft = 0; return; }
+    if (pvp.isDown || lobbySeat.active) { rpgBlast.active = false; rpgBlast.vel.set(0, 0, 0); rpgBlast.airborne = false; rpgBlast.boostLeft = 0; return; }
     if (!rpgBlast.active) return;
     tryMove(rpgBlast.vel.x * delta, rpgBlast.vel.z * delta);
 
@@ -37687,7 +38029,7 @@ function xbowTargetKeyOfDummy(d) { return 'd:' + d.uuid; }
 
 function xbowLockCandidates() {
     const out = [];
-    if (gameMode === 'lobby') return out;
+    if (lbaNo()) return out;
     for (const rid in remotePlayers) {
         const e = remotePlayers[rid];
         if (!e || e.isDown || e.remoteGameMode !== gameMode || !e.mesh || !e.mesh.visible) continue;
@@ -39795,6 +40137,7 @@ function updateReloadAnimation(delta) {
 }
 
 function updateAmmoUI() {
+    if (chtAmmoUi()) return;
     const el = document.getElementById('ammo-counter');
     const fireBtn = document.getElementById('fire-btn');
     const reloadBtn = document.getElementById('reload-btn');
@@ -40144,6 +40487,7 @@ const WEAPON_SLOT_ICONS = {
 
     fist: '<path d="M14 22 Q14 16 20 16 H42 Q50 16 50 24 V40 Q50 50 40 50 H22 Q14 50 14 42 Z" fill="currentColor" /><path d="M18 28 H46 M18 36 H46" stroke="rgba(0,0,0,0.4)" stroke-width="2.6" stroke-linecap="round" /><path d="M20 22 V28 M28 22 V28 M36 22 V28 M44 22 V28" stroke="rgba(0,0,0,0.3)" stroke-width="2.2" stroke-linecap="round" /><path d="M12 30 Q6 32 7 39 Q8 45 15 45" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" /><path d="M22 50 H40 Q44 50 44 54 V58 H18 V54 Q18 50 22 50 Z" fill="currentColor" opacity="0.7" />',
 
+    candycane: '<path d="M20 60 L36 24 C40 12 54 14 52 26" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" />',
     sickle: '<path d="M8 52 L30 34 L34 38 L12 56 Z" fill="currentColor" opacity="0.85" /><path d="M30 34 L34 30 L38 32 L34 38 Z" fill="currentColor" /><path d="M36 30 C40 20 50 12 60 10 C56 18 54 26 46 32 C42 35 38 34 36 30 Z" fill="currentColor" /><path d="M42 16 C46 20 47 25 45 29" stroke="rgba(0,0,0,0.35)" stroke-width="1.6" fill="none" />',
 
     grenade: '<ellipse cx="30" cy="37" rx="15" ry="17" fill="currentColor" /><rect x="25" y="16" width="10" height="7" rx="1.5" fill="currentColor" /><path d="M35 18 L50 14 L52 19 L37 23 Z" fill="currentColor" /><circle cx="20" cy="18" r="5" fill="none" stroke="currentColor" stroke-width="2.4" /><path d="M18 32 L42 32 M16 40 L44 40 M20 47 L40 47 M30 22 L30 52" stroke="rgba(0,0,0,0.45)" stroke-width="1.6" fill="none" />',
@@ -40174,6 +40518,7 @@ const WEAPON_PHOTO_VIEWS = {
     trowel: { dir: [0.0, 1.0, -0.25], tilt: false },
     jumppad: { dir: [0.3, 0.62, -0.78], tilt: false },
     sickle: { dir: [0.25, 1.0, -0.2], tilt: false },
+    candycane: { dir: [0.25, 1.0, -0.2], tilt: false },
     fist: { dir: [-0.85, 0.45, 0.75], tilt: true }
 };
 const WEAPON_PHOTO_SKIP = {};
@@ -40390,8 +40735,10 @@ function renderSlotBarIcons() {
 }
 
 function slotAbilityCooldown(item) {
+    if (isCheatWeapon(item)) return chtCooldown(item);
     switch (item) {
         case 'knife':   return [knifeThrust.cooldownLeft, KNIFE_CONFIG.thrustCooldown];
+        case 'candycane':
         case 'sickle':  return [sickleAttack.dashCooldownLeft, SICKLE_CONFIG.dashCooldown];
         case 'katana':  return [katanaParry.cooldownLeft, KATANA_CONFIG.parryCooldown];
         case 'warhorn': return [warhornState.cooldownLeft, WARHORN.cooldown];
@@ -41194,7 +41541,7 @@ function renderLoadoutPreviewRow() {
     loadoutPreviewRowEl.innerHTML = html;
 }
 
-const LOADOUT_RARITY_RANK = { contraband: 0, prime: 1 };
+const LOADOUT_RARITY_RANK = { cheat: -1, lime: -0.5, xmas: -0.2, contraband: 0, prime: 1 };
 function loadoutDisplayOrder(weapons) {
     const rank = (w) => (LOADOUT_RARITY_RANK[WEAPON_RARITY[w]] !== undefined ? LOADOUT_RARITY_RANK[WEAPON_RARITY[w]] : 2);
     return weapons.map((w, i) => [w, i]).sort((a, b) => (rank(a[0]) - rank(b[0])) || (a[1] - b[1])).map((x) => x[0]);
@@ -41223,8 +41570,8 @@ function renderLoadoutScreen() {
                 html += '<div class="loadout-option' + (sel ? ' selected' : '') + rarity + '" data-cat="' + cat.id + '" data-weapon="' + w + '">' +
                         (sel ? LOADOUT_CHECK_BADGE : '') +
                         weaponIconSvg(w, 'loadout-opt-icon') +
-                        '<div class="loadout-opt-name">' + (WEAPON_RARITY[w] === 'contraband'
-                            ? '<span class="contraband-text">' + (WEAPON_DISPLAY_NAME[w] || w) + '</span>'
+                        '<div class="loadout-opt-name">' + (WEAPON_RARITY[w] === 'contraband' || isCheatWeapon(w)
+                            ? '<span class="contraband-text' + (WEAPON_RARITY[w] === 'cheat' ? ' cheat-text' : WEAPON_RARITY[w] === 'lime' ? ' lime-text' : '') + '">' + (WEAPON_DISPLAY_NAME[w] || w) + '</span>'
                             : (WEAPON_DISPLAY_NAME[w] || w)) + '</div></div>';
             }
 
@@ -41254,7 +41601,7 @@ function selectLoadoutWeapon(catId, weaponKey) {
 function selectRandomLoadoutWeapon(catId) {
     const cat = LOADOUT_CATEGORIES.find((c) => c.id === catId);
     if (!cat || cat.weapons.length === 0) return;
-    let pool = cat.weapons.filter(weaponVisibleToMe);
+    let pool = cat.weapons.filter((w) => weaponVisibleToMe(w) && (!isCheatWeapon(w) || (isLiteCheat(w) && chtOpen())));   // 管理者のおまかせに、チート武器を混ぜない
     if (pool.length > 1) pool = pool.filter((w) => w !== currentLoadout[catId]);
     const pick = pool[Math.floor(Math.random() * pool.length)];
     selectLoadoutWeapon(catId, pick);
@@ -41317,6 +41664,7 @@ function isDuelCountdownPhase() { return duelCountdownActive; }
 
 function openLoadoutScreen() {
     if (!canEditLoadoutNow()) return;
+    if (lbaArmed()) resetHeldWeaponAfterLoadoutChange();
     if (LOBBY_HANGAR && gameMode === 'lobby' && !duel.active && vwOpen()) return;
     renderLoadoutScreen();
     loadoutScreenOpen = true;
@@ -41515,7 +41863,7 @@ function vwModel(key) {   // 飾る用に別に作る(手に持っている物�
     const view = WEAPON_PHOTO_VIEWS[key], d = view ? new THREE.Vector3(...view.dir).normalize() : new THREE.Vector3(1, 0, 0);
     const h = new THREE.Group(), tilt = new THREE.Group(), out = new THREE.Group(); h.add(m); tilt.add(h); out.add(tilt);
     h.quaternion.setFromRotationMatrix(_vwM.lookAt(d, _vwV.set(0, 0, 0), Math.abs(d.y) > 0.95 ? new THREE.Vector3(0, 0, -1) : _vwY)).invert();
-    if (!view) tilt.rotation.z = -0.42;
+    if (!view) tilt.rotation.z = -0.42; else if (key === 'candycane') tilt.rotation.z = -2.45;   // 杖は、曲がった方を上にして斜めに立てる
     out.updateMatrixWorld(true); _vwB.makeEmpty(); m.traverse((o) => { if (o.isMesh && o.visible && o.geometry) _vwB.expandByObject(o); });
     const c = _vwB.getCenter(new THREE.Vector3()), z = _vwB.getSize(new THREE.Vector3()); tilt.position.sub(c);
     out.userData.size = z; return (vw.models[key] = out);
@@ -42805,7 +43153,7 @@ function adminReal() { return localIsAdmin && !localMini; }
 const adminBy = { a: false, m: false };
 function adminBySet(k, v) {
     adminBy[k] = v; const mini = !adminBy.a && adminBy.m;
-    if (localMini !== mini) { localMini = mini; if (!mini && !adminBy.a) adminState.fly = false; }
+    if (localMini !== mini) { localMini = mini; if (localIsAdmin && typeof publishPresenceMeta === 'function') publishPresenceMeta(); if (!mini && !adminBy.a) adminState.fly = false; }
     setLocalAdmin(adminBy.a || adminBy.m);
     if (localIsAdmin && adminState.open && !isAdminPanelTyping()) renderAdminPanel();
 }
@@ -43061,7 +43409,7 @@ function changeLocalPlayerName(newName) {
 
 const REMOTE_PLAYER_COLORS = [0xf0f0f0, 0x6ec6ff, 0xffb74d, 0x81c784, 0xf06292, 0xba68c8, 0x4dd0e1, 0xffd54f];
 
-const NAMETAG_HEIGHT_OFFSET = 0.55;
+const NAMETAG_HEIGHT_OFFSET = 0.40;
 const NAMETAG_WORLD_HEIGHT = 0.26;
 const nametagTextureCache = {};
 const nametagAllyTextureCache = {};
@@ -43511,6 +43859,7 @@ function activateFullSync(roomId) {
             if (seenHitKeys.size > 400) seenHitKeys.delete(seenHitKeys.values().next().value);
         }
 
+        if (gameMode === 'lobby' && !lbaFrom(data.from)) return;
         if (data.weaponKind === 'grappler') { startGrappledByEnemy(data); return; }
         applyIncomingHit(data.amount, data.part === 'head', data.from, data.weaponKind);
         if (data.weaponKind === 'cooler' && +data.fz > 0 && !isDuelSpawnProtected() && !adminState.god) startFrozenSelf(Math.min(5, +data.fz));
@@ -43648,7 +43997,7 @@ function decodeMoveAxis(q) {
 }
 
 // 後から足した武器は末尾に回す。番号は並び順で付くので、途中に入れると既存の武器の番号がずれて、更新前のクライアントと食い違う
-const WEAPON_NET_CODES_TAIL = ['dmr'];
+const WEAPON_NET_CODES_TAIL = ['dmr'].concat(CHT_LIST, ['candycane']);   // 新しい武器はいつも最後に足す(番号がずれないように)
 const WEAPON_NET_CODES = (() => {
     const list = [];
     for (const cat of LOADOUT_CATEGORIES) {
@@ -43743,7 +44092,7 @@ function publishPresenceMeta() {
     if (!myPresenceRef) return;
     const intel = localIntelMeta();
     lastIntelSent = intel.lo + '|' + intel.am + '|' + intel.hp + '|' + intel.ri;
-    myPresenceRef.set({ u: fbAuthUid || null, nm: String(localPlayerName || '').slice(0, PLAYER_NAME_MAX_LENGTH), g: gameMode, aa: AIM_ASSIST_ENABLED ? 1 : 0, lo: intel.lo, am: intel.am, hp: intel.hp, ri: intel.ri, ad: localIsAdmin ? 1 : 0, hb: (localIsAdmin && adminBadgeHide) ? 1 : null, os: (localIsAdmin && adminState.oneshot) ? 1 : 0, fn: localFinisherCode(), sk: localSkinPack(),
+    myPresenceRef.set({ u: fbAuthUid || null, nm: String(localPlayerName || '').slice(0, PLAYER_NAME_MAX_LENGTH), g: gameMode, aa: AIM_ASSIST_ENABLED ? 1 : 0, lo: intel.lo, am: intel.am, hp: intel.hp, ri: intel.ri, ad: localIsAdmin ? 1 : 0, mi: localMini ? 1 : null, hb: (localIsAdmin && adminBadgeHide) ? 1 : null, os: (localIsAdmin && adminState.oneshot) ? 1 : 0, fn: localFinisherCode(), sk: localSkinPack(),
         qm: (typeof qm !== 'undefined' && qm.mode) ? qm.mode : null, qt: (typeof qm !== 'undefined' && qm.mode) ? qm.since : null });
 }
 
@@ -43780,11 +44129,11 @@ function applyPresenceMeta(presenceVal) {
         meta.am = (typeof v.am === 'string') ? v.am : '';
         meta.hp = (typeof v.hp === 'number') ? v.hp : null;
         meta.ri = (typeof v.ri === 'number') ? v.ri : null;
-        meta.ad = v.ad === 1;
+        meta.ad = v.ad === 1; meta.mi = v.mi === 1;
         meta.hb = v.hb === 1;   // バッジを隠している
         meta.u = (typeof v.u === 'string') ? v.u : null;
         meta.fn = (v.fn | 0) & 15;
-        meta.sk = (v.sk | 0) & 0x7FFF;
+        meta.sk = (v.sk | 0) & 0x1FFFF;
         meta.os = v.os === 1;
 
         const entry = remotePlayers[id];
@@ -44163,6 +44512,7 @@ function despawnRemotePlayer(id) {
     if (!entry) return;
     if (entry.chainsawEngine) { entry.chainsawEngine.stop(); entry.chainsawEngine = null; }
     removeRemoteLanceOf(id);
+    chtDispose(entry.mesh);
 
     if (!bulkDespawning && duel.active && duel.teams[id] && duel.phase !== 'matchEnd' && duel.roomId) {
         handleDuelParticipantLeft(id);
@@ -44506,6 +44856,7 @@ function applyDuelRoundState(data) {
 }
 
 function resetAllUtilityCooldowns() {
+    chtResetRound();
 
     coolerState.charges = COOLER.maxCharges; coolerState.regen = 0; coolerState.lastFire = -10;
     resetTrowelLocal();
@@ -45911,9 +46262,9 @@ function spawnRagdollFinisher(x, y, z, yaw, colorHex, byMe, isPreview, dir, opts
     const cy = Math.cos(yaw), sy = Math.sin(yaw);
     const W = (lx, ly, lz) => new THREE.Vector3(x + lx * cy + lz * sy, y + ly, z - lx * sy + lz * cy);
 
-    const rest = [[0, 1.4, 0], [0, 1.02, 0], [0, 0.56, 0], [0.3, 0.94, 0], [-0.3, 0.94, 0], [0.33, 0.66, 0], [-0.33, 0.66, 0], [0.33, 0.4, 0], [-0.33, 0.4, 0],
+    const rest = [[0, BODY.headY, 0], [0, 1.02, 0], [0, 0.56, 0], [0.3, 0.94, 0], [-0.3, 0.94, 0], [0.33, 0.66, 0], [-0.33, 0.66, 0], [0.33, 0.4, 0], [-0.33, 0.4, 0],
         [0.16, 0.56, 0], [-0.16, 0.56, 0], [0.16, 0.29, 0], [-0.16, 0.29, 0], [0.16, 0.05, 0.04], [-0.16, 0.05, 0.04]];
-    const radius = [0.4, 0.1, 0.1, 0.07, 0.07, 0.06, 0.06, 0.08, 0.08, 0.08, 0.08, 0.07, 0.07, 0.09, 0.09];
+    const radius = [BODY.headR, 0.1, 0.1, 0.07, 0.07, 0.06, 0.06, 0.08, 0.08, 0.08, 0.08, 0.07, 0.07, 0.09, 0.09];
     const mult = [1.3, 1.15, 0.95, 1.05, 1.05, 0.9, 0.9, 0.75, 0.75, 0.8, 0.8, 0.65, 0.65, 0.55, 0.55];
     const dt = 1 / 60;
     const P = rest.map((r, i) => {
@@ -45942,8 +46293,8 @@ function spawnRagdollFinisher(x, y, z, yaw, colorHex, byMe, isPreview, dir, opts
     const mk = (col) => { const m = new THREE.MeshStandardMaterial({ color: col, roughness: 0.5, metalness: 0.05, transparent: true, opacity: 1 }); mats.push(m); return m; };
     const skin = mk(colorHex || 0xf0f0f0), dark = mk(0x2a2d36);
     const add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.raycast = () => {}; m.castShadow = false; holder.add(m); return m; };
-    const head = add(new THREE.SphereGeometry(0.4, 16, 12), skin);
-    const visor = add(new THREE.BoxGeometry(0.5, 0.16, 0.2), dark);
+    const head = add(new THREE.SphereGeometry(BODY.headR, 16, 12), skin);
+    const visor = add(new THREE.BoxGeometry(0.40, 0.13, 0.16), dark);
     const torso = add(new THREE.BoxGeometry(1, 1, 1), skin); torso.matrixAutoUpdate = false;
     const bones = [[1, 2, 0.1, dark], [3, 5, 0.062, skin], [5, 7, 0.05, skin], [4, 6, 0.062, skin], [6, 8, 0.05, skin], [9, 11, 0.075, skin], [11, 13, 0.062, skin], [10, 12, 0.075, skin], [12, 14, 0.062, skin], [2, 9, 0.08, skin], [2, 10, 0.08, skin], [1, 3, 0.07, skin], [1, 4, 0.07, skin]]
         .map(([a, b, r, m]) => ({ a, b, mesh: add(new THREE.CylinderGeometry(r, r * 0.9, 1, 7), m) }));
@@ -46019,13 +46370,13 @@ function spawnRagdollFinisher(x, y, z, yaw, colorHex, byMe, isPreview, dir, opts
         _Z.crossVectors(_X, _Y);
         head.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(_X, _Y, _Z));
         visor.quaternion.copy(head.quaternion);
-        visor.position.copy(P[0].p).addScaledVector(_Z, 0.3).addScaledVector(_Y, 0.04);
+        visor.position.copy(P[0].p).addScaledVector(_Z, 0.24).addScaledVector(_Y, 0.03);
 
         _a.copy(P[1].p).sub(P[2].p); const tl = _a.length(); _Y.copy(_a).normalize();
         _X.copy(P[3].p).sub(P[4].p); _X.addScaledVector(_Y, -_X.dot(_Y)).normalize();
         _Z.crossVectors(_X, _Y);
         _b.copy(P[2].p).lerp(P[1].p, 0.45);
-        torso.matrix.makeBasis(_X.multiplyScalar(0.6), _Y.multiplyScalar(Math.max(0.3, tl * 0.82)), _Z.multiplyScalar(0.33)).setPosition(_b);
+        torso.matrix.makeBasis(_X.multiplyScalar(BODY.tw), _Y.multiplyScalar(Math.max(0.3, tl * 0.82)), _Z.multiplyScalar(BODY.td)).setPosition(_b);
         torso.matrixWorldNeedsUpdate = true;
         for (const bn of bones) {
             const A = P[bn.a].p, B = P[bn.b].p;
@@ -46299,7 +46650,7 @@ const SKINS = {
         { id: 'armor', name: 'アーマーベスト', icon: '🛡️', build(D, mk) { const g = new THREE.Group(); const c = mk(0x4a5260, { metalness: 0.4 }), d = mk(0x2b3038, { metalness: 0.4 }), a = mk(0xffb02e);
             skBox(g, D.tw * 1.12, D.th * 0.92, D.td * 1.25, c, 0, 0, 0);
             for (const z of [D.td * 0.62 + 0.02, -D.td * 0.62 - 0.02]) { skBox(g, D.tw * 0.8, D.th * 0.7, 0.05, d, 0, 0, z); skBox(g, D.tw * 0.8, 0.04, 0.055, a, 0, 0.02, z); }
-            for (const s of [-1, 1]) skBox(g, 0.2, 0.06, 0.26, d, s * (D.tw * 0.5 + 0.04), D.th * 0.42, 0, 0, 0, s * 0.2); return g; } },
+            for (const s of [-1, 1]) skBox(g, 0.2, 0.06, 0.26, d, s * (D.sx + 0.01), D.th * 0.42, 0, 0, 0, s * 0.2); return g; } },
         { id: 'sukajan', name: 'スカジャン', icon: '🐉', build(D, mk) { const g = new THREE.Group(); const gold = mk(0xffc83a);
             skBox(g, D.tw * 1.1, D.th * 1.05, D.td * 1.2, mk(0x15151a), 0, 0, 0); skBox(g, D.tw * 1.12, 0.05, D.td * 1.22, gold, 0, -D.th * 0.5 + 0.03, 0); skBox(g, D.tw * 1.0, 0.05, D.td * 1.2, mk(0xd8222a), 0, D.th * 0.5, 0);
             const tex = skCanvasTex(128, 128, (c) => { c.clearRect(0, 0, 128, 128); c.fillStyle = '#ffc83a'; c.font = 'bold 110px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('龍', 64, 70); });
@@ -46321,7 +46672,7 @@ const SKINS = {
             skBox(g, D.tw * 1.02, 0.05, D.td * 1.1, mk(0x2b3038), 0, 0.05, 0);
             for (const s of [-1, 1]) { skCyl(g, 0.075, 0.085, 0.44, 10, gr, s * 0.13, 0, -D.td * 0.5 - 0.1); skCone(g, 0.06, 0.1, mk(0xff7a1a), s * 0.13, -0.27, -D.td * 0.5 - 0.1, Math.PI, 0, 0); skCone(g, 0.05, 0.26, fl, s * 0.13, -0.43, -D.td * 0.5 - 0.1, Math.PI, 0, 0); skCone(g, 0.03, 0.16, fl2, s * 0.13, -0.39, -D.td * 0.5 - 0.1, Math.PI, 0, 0); } return g; } },
         { id: 'spike', name: 'とげとげ肩パッド', icon: '⛓️', build(D, mk) { const g = new THREE.Group(); const m = mk(0x2a2d35, { metalness: 0.6, roughness: 0.4 }), sp = mk(0xcfd4dc, { metalness: 0.7 });
-            for (const s of [-1, 1]) { const x = s * (D.tw * 0.5 + 0.07), y = D.th * 0.45; skSph(g, 0.13, m, x, y, 0);
+            for (const s of [-1, 1]) { const x = s * (D.sx + 0.04), y = D.th * 0.45; skSph(g, 0.13, m, x, y, 0);
                 [[0, 1, 0], [s, 0.6, 0], [0, 0.6, 1], [0, 0.6, -1], [s * 0.5, 0.9, 0.6], [s * 0.5, 0.9, -0.6]].forEach(([dx, dy, dz]) => { const v = new THREE.Vector3(dx, dy, dz).normalize(); const c = skCone(g, 0.04, 0.18, sp, x + v.x * 0.17, y + v.y * 0.17, v.z * 0.17); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v); }); }
             skBox(g, 0.05, 0.55, 0.02, m, 0.05, 0, D.td * 0.58, 0, 0, 0.6); skBox(g, 0.05, 0.55, 0.02, m, -0.05, 0, D.td * 0.58, 0, 0, -0.6); return g; } },
         { id: 'wings', name: '羽', icon: '🪽', build(D, mk) { const g = new THREE.Group(); const w = mk(0xffffff, { side: THREE.DoubleSide, emissive: 0x303030 });
@@ -46359,12 +46710,12 @@ SKINS.head.push(
 SKINS.torso.push(
     { id: 'tshirt', name: 'Tシャツ', icon: '👕', build(D, mk) { const g = new THREE.Group(); const w = mk(0xf4f4f6);
         skBox(g, D.tw * 1.06, D.th * 1.04, D.td * 1.14, w, 0, 0, 0);
-        for (const s of [-1, 1]) skBox(g, 0.13, 0.15, 0.2, w, s * (D.tw * 0.5 + 0.03), D.th * 0.34, 0);
+        for (const s of [-1, 1]) skBox(g, 0.156, 0.165, 0.2, w, s * D.sx, D.th * 0.35, 0);
         const tex = skCanvasTex(128, 128, (c) => { c.clearRect(0, 0, 128, 128); c.fillStyle = '#e03a3a'; c.beginPath(); c.arc(64, 64, 52, 0, 7); c.fill(); c.fillStyle = '#fff'; c.font = 'bold 54px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('BL', 64, 68); });
         const p = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.22), new THREE.MeshBasicMaterial({ map: tex, transparent: true })); p.position.set(0, 0.02, D.td * 0.57 + 0.012); p.raycast = () => {}; g.add(p); g.userData.mats = [p.material]; return g; } },
     { id: 'border', name: 'ボーダーシャツ', icon: '🎽', build(D, mk) { const g = new THREE.Group(); const a = mk(0xf4f4f6), b = mk(0x1d2f6b);
         for (let i = 0; i < 5; i++) skBox(g, D.tw * 1.07, D.th * 1.04 / 5, D.td * 1.15, i % 2 ? a : b, 0, D.th * 0.52 - D.th * 1.04 / 5 * (i + 0.5), 0);
-        for (const s of [-1, 1]) skBox(g, 0.12, 0.12, 0.17, b, s * (D.tw * 0.5 + 0.03), D.th * 0.36, 0); return g; } },
+        for (const s of [-1, 1]) skBox(g, 0.156, 0.165, 0.2, b, s * D.sx, D.th * 0.35, 0); return g; } },
     { id: 'uniform', name: 'ユニフォーム(10番)', icon: '⚽', build(D, mk) { const g = new THREE.Group();
         skBox(g, D.tw * 1.08, D.th * 1.06, D.td * 1.16, mk(0xf2c500), 0, 0, 0); skBox(g, D.tw * 1.0, 0.05, D.td * 1.1, mk(0x1f6fd0), 0, D.th * 0.5, 0);
         for (const s of [-1, 1]) skBox(g, 0.03, D.th * 0.9, D.td * 1.17, mk(0x1f6fd0), s * D.tw * 0.5, 0, 0);
@@ -46380,7 +46731,7 @@ SKINS.torso.push(
     { id: 'aloha', name: 'アロハシャツ', icon: '🌺', build(D, mk) { const g = new THREE.Group();
         const tex = skCanvasTex(128, 128, (c) => { c.fillStyle = '#17b5a6'; c.fillRect(0, 0, 128, 128); const f = ['#ff4a6a', '#ffd34a', '#ffffff']; for (let i = 0; i < 16; i++) { c.fillStyle = f[i % 3]; const x = (i * 37) % 120 + 4, y = (i * 53) % 120 + 4; for (let k = 0; k < 5; k++) { c.beginPath(); c.arc(x + Math.cos(k * 1.256) * 7, y + Math.sin(k * 1.256) * 7, 5, 0, 7); c.fill(); } c.fillStyle = '#ffb000'; c.beginPath(); c.arc(x, y, 4, 0, 7); c.fill(); } });
         const m = mk(0xffffff, { map: tex });
-        skBox(g, D.tw * 1.07, D.th * 1.05, D.td * 1.15, m, 0, 0, 0); for (const s of [-1, 1]) skBox(g, 0.13, 0.15, 0.2, m, s * (D.tw * 0.5 + 0.03), D.th * 0.34, 0); skBox(g, D.tw * 0.3, 0.05, D.td * 1.17, mk(0xf4f4f6), 0, D.th * 0.5, 0); return g; } },
+        skBox(g, D.tw * 1.07, D.th * 1.05, D.td * 1.15, m, 0, 0, 0); for (const s of [-1, 1]) skBox(g, 0.156, 0.165, 0.2, m, s * D.sx, D.th * 0.35, 0); skBox(g, D.tw * 0.3, 0.05, D.td * 1.17, mk(0xf4f4f6), 0, D.th * 0.5, 0); return g; } },
     { id: 'track', name: 'ジャージ', icon: '🏃', build(D, mk) { const g = new THREE.Group(); const w = mk(0xf4f4f6);
         skBox(g, D.tw * 1.1, D.th * 1.06, D.td * 1.2, mk(0x1a2a5a), 0, 0, 0); skBox(g, D.tw * 0.9, 0.06, D.td * 1.15, w, 0, D.th * 0.5, 0);
         for (const s of [-1, 1]) { skBox(g, 0.03, D.th * 1.0, 0.02, w, s * 0.17, 0, D.td * 0.6 + 0.011); skBox(g, 0.03, D.th * 1.0, 0.02, w, s * 0.2, 0, D.td * 0.6 + 0.011); }
@@ -46400,14 +46751,68 @@ SKINS.shoes.push(
         skBox(g, 0.15, 0.08, 0.3, w, 0, 0.065, 0.06); skCyl(g, 0.075, 0.08, 0.17, 10, w, 0, 0.16, -0.02); skBox(g, 0.152, 0.05, 0.1, mk(0x20232b), 0, 0.07, 0.17); skBox(g, 0.16, 0.026, 0.31, mk(0xd8222a), 0, 0.013, 0.06);
         skCyl(g, 0.045, 0.045, 0.012, 10, mk(0xd8222a), (D ? 0 : 0) + 0.077, 0.17, -0.02, 0, 0, Math.PI / 2); return g; } }
 );
+// 胴の追加(第3弾)。番号がずれないように、必ず後ろへ足す
+function skFace(g, w, h, draw, y, z, back, px) {   // 前か後ろに貼る絵
+    const t = skCanvasTex(Math.round(w * (px || 420)), Math.round(h * (px || 420)), draw), m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: 0.3 }));
+    m.position.set(0, y, back ? -z : z); if (back) m.rotation.y = Math.PI; m.raycast = () => {}; g.add(m); (g.userData.mats = g.userData.mats || []).push(m.material); return m;
+}
+function skSleeves(g, D, m, cuff, len) { for (const s of [-1, 1]) { const l = len || 0.2; skBox(g, 0.156, l, 0.168, m, s * D.sx, D.th * 0.35 + 0.0825 - l / 2, 0); if (cuff) skBox(g, 0.164, 0.035, 0.176, cuff, s * D.sx, D.th * 0.35 + 0.0825 - l + 0.01, 0); } }
+function skBody(g, D, m, a, b, c) { return skBox(g, D.tw * (a || 1.1), D.th * (b || 1.06), D.td * (c || 1.2), m, 0, 0, 0); }
+function skButtons(g, D, m, n, x, z, r) { for (let i = 0; i < n; i++) skSph(g, r || 0.014, m, x || 0, D.th * 0.32 - i * D.th * 0.68 / (n - 1), z, 1, 1, 0.5); }
+SKINS.torso.push(
+    { id: 'santa', name: 'サンタ服', icon: '🎅', build(D, mk) { const g = new THREE.Group(), r = mk(0xc8182c), w = mk(0xfafafa), z = D.td * 0.62;
+        skBody(g, D, r, 1.14, 1.08, 1.26); skBox(g, D.tw * 1.2, 0.075, D.td * 1.36, w, 0, -D.th * 0.52, 0); skBox(g, 0.085, D.th * 0.98, 0.03, w, 0, 0.02, z + 0.006); skBox(g, D.tw * 1.17, 0.06, D.td * 1.31, mk(0x17171c), 0, -0.07, 0); skBox(g, 0.11, 0.085, 0.02, mk(0xf2c24a, { metalness: 0.5 }), 0, -0.07, z + 0.032); skBox(g, 0.058, 0.036, 0.024, mk(0x17171c), 0, -0.07, z + 0.034);
+        for (const s of [-1, 1]) skBox(g, 0.16, 0.07, 0.12, w, s * 0.12, D.th * 0.52, 0.05, 0, 0, -s * 0.2); skSleeves(g, D, r, w); return g; } },
+    { id: 'reindeer', name: 'トナカイのセーター', icon: '🦌', build(D, mk) { const g = new THREE.Group(), c = mk(0x8f1d2a), d = mk(0xf2ead8); skBody(g, D, c); skBox(g, D.tw * 1.12, 0.045, D.td * 1.22, d, 0, -D.th * 0.5 + 0.02, 0);
+        skFace(g, 0.42, 0.36, (q, W, H) => { q.fillStyle = '#6b4226'; q.beginPath(); q.ellipse(W / 2, H * 0.62, W * 0.16, H * 0.24, 0, 0, 7); q.fill(); q.strokeStyle = '#f2ead8'; q.lineWidth = 7; q.lineCap = 'round'; for (const s of [-1, 1]) { q.beginPath(); q.moveTo(W / 2 + s * W * 0.08, H * 0.40); q.lineTo(W / 2 + s * W * 0.2, H * 0.12); q.moveTo(W / 2 + s * W * 0.14, H * 0.27); q.lineTo(W / 2 + s * W * 0.28, H * 0.24); q.moveTo(W / 2 + s * W * 0.17, H * 0.18); q.lineTo(W / 2 + s * W * 0.09, H * 0.08); q.stroke(); q.fillStyle = '#fff'; q.beginPath(); q.arc(W / 2 + s * W * 0.06, H * 0.55, 8, 0, 7); q.fill(); q.fillStyle = '#111'; q.beginPath(); q.arc(W / 2 + s * W * 0.06, H * 0.56, 4, 0, 7); q.fill(); } }, 0.01, D.td * 0.6 + 0.006);
+        skSph(g, 0.034, mk(0xff3a3a, { emissive: 0xa01010 }), 0, -0.045, D.td * 0.6 + 0.02); skSleeves(g, D, c, d); return g; } },
+    { id: 'nordic', name: '雪柄のセーター', icon: '❄️', build(D, mk) { const g = new THREE.Group(), c = mk(0x1d3f73), w = mk(0xeef3fa); skBody(g, D, c); skTorus(g, 0.11, 0.032, w, 0, D.th * 0.53, 0, Math.PI / 2, 0, 0);
+        const P = ['#...#...#...#...', '.#.#.#.#.#.#.#.#', '..#...#...#...#.', '................', '#.#.#.#.#.#.#.#.', '................', '..#...#...#...#.', '.###.###.###.###', '..#...#...#...#.'], dr = (q, W, H) => { q.fillStyle = '#eef3fa'; const u = W / 16, v = H / 9; P.forEach((r, y) => { for (let x = 0; x < 16; x++) if (r[x] === '#') q.fillRect(x * u, y * v, u - 1, v - 1); }); };
+        for (const b of [0, 1]) skFace(g, 0.48, 0.24, dr, 0.05, D.td * 0.6 + 0.005, b); skSleeves(g, D, c, w); return g; } },
+    { id: 'tuxedo', name: 'タキシード', icon: '🤵', build(D, mk) { const g = new THREE.Group(), k = mk(0x16181f), z = D.td * 0.6; skBody(g, D, k); skBox(g, 0.17, D.th * 0.84, 0.014, mk(0xfbfbfd), 0, 0.045, z + 0.004); skButtons(g, D, k, 3, 0, z + 0.014, 0.012); for (const s of [-1, 1]) { skBox(g, 0.055, 0.30, 0.018, mk(0x2b2f3a, { roughness: 0.25 }), s * 0.082, 0.06, z + 0.014, 0, 0, -s * 0.22); skCone(g, 0.034, 0.07, mk(0xc21a30), s * 0.032, D.th * 0.44, z + 0.028, 0, 0, s * Math.PI / 2); } skBox(g, 0.055, 0.03, 0.012, mk(0xffffff), 0.15, 0.09, z + 0.01);
+        for (const s of [-1, 1]) skBox(g, 0.12, 0.26, 0.025, k, s * 0.075, -D.th * 0.5 - 0.10, -z + 0.01, 0.12, 0, s * 0.06); skSleeves(g, D, k); return g; } },
+    { id: 'gakuran', name: '学ラン', icon: '🎓', build(D, mk) { const g = new THREE.Group(), k = mk(0x14161d), au = mk(0xf0c04a, { metalness: 0.5 }), z = D.td * 0.6; skBody(g, D, k, 1.1, 1.14); skBox(g, 0.25, 0.06, D.td * 1.05, k, 0, D.th * 0.6, 0); skBox(g, 0.008, D.th * 1.1, 0.008, mk(0x2d313c), 0.02, 0, z + 0.003); skButtons(g, D, au, 5, 0, z + 0.006, 0.02); skSph(g, 0.012, au, 0.08, D.th * 0.59, D.td * 0.53); skSleeves(g, D, k); return g; } },
+    { id: 'kimono', name: '着物と羽織', icon: '👘', build(D, mk) { const g = new THREE.Group(), a = mk(0x27324f), b = mk(0x7d2438), w = mk(0xf4efe4), z = D.td * 0.6; skBody(g, D, b, 1.06, 1.3, 1.14); for (const s of [-1, 1]) { skBox(g, 0.05, 0.27, 0.016, w, s * 0.045, D.th * 0.28, z + 0.0, 0, 0, s * 0.42); skBox(g, D.tw * 0.3, D.th * 1.42, D.td * 1.3, a, s * D.tw * 0.44, -0.03, 0); } skBox(g, D.tw * 1.18, D.th * 1.42, 0.03, a, 0, -0.03, -z); skBox(g, 0.32, 0.075, 0.02, mk(0xd9b25a), 0, -0.10, z + 0.004);
+        for (const s of [-1, 1]) skSph(g, 0.022, w, s * 0.17, 0.09, D.td * 0.65, 1, 1, 0.3); for (const s of [-1, 1]) { skBox(g, 0.165, 0.24, 0.18, a, s * D.sx, D.th * 0.15, 0); skBox(g, 0.10, 0.13, 0.15, a, s * (D.sx + 0.01), -D.th * 0.24, -0.02); } return g; } },
+    { id: 'leather', name: '革ジャン', icon: '🏍️', build(D, mk) { const g = new THREE.Group(), k = mk(0x1b1b1f, { roughness: 0.3 }), m = mk(0xc9ced8, { metalness: 0.6, roughness: 0.3 }), z = D.td * 0.62; skBody(g, D, k, 1.14, 1.0, 1.24); skBox(g, 0.12, D.th * 0.9, 0.012, mk(0xf1f1f3), 0, 0.03, z + 0.002); for (const s of [-1, 1]) { skBox(g, 0.10, 0.17, 0.022, k, s * 0.095, 0.10, z + 0.014, 0, 0, -s * 0.3); skBox(g, 0.008, D.th * 0.8, 0.012, m, s * 0.062, -0.02, z + 0.012); skBox(g, 0.09, 0.009, 0.01, m, s * 0.16, -0.07, z + 0.006, 0, 0, s * 0.3); } skBox(g, D.tw * 1.17, 0.045, D.td * 1.28, mk(0x0e0e11), 0, -D.th * 0.46, 0); skBox(g, 0.06, 0.05, 0.02, m, 0, -D.th * 0.46, z + 0.024); skSleeves(g, D, k, null, 0.22);
+        skFace(g, 0.36, 0.3, (q, W, H) => { q.fillStyle = '#f2f2f4'; q.beginPath(); q.arc(W / 2, H * 0.42, W * 0.24, 0, 7); q.fill(); q.fillRect(W * 0.38, H * 0.55, W * 0.24, H * 0.25); q.fillStyle = '#1b1b1f'; for (const s of [-1, 1]) { q.beginPath(); q.arc(W / 2 + s * W * 0.1, H * 0.42, W * 0.065, 0, 7); q.fill(); } for (let i = -1; i < 2; i++) q.fillRect(W * (0.5 + i * 0.08) - 2, H * 0.66, 4, H * 0.14); }, 0.02, z + 0.004, 1); return g; } },
+    { id: 'samurai', name: '武者の鎧', icon: '🏯', build(D, mk) { const g = new THREE.Group(), k = mk(0x23262f, { metalness: 0.3 }), r = mk(0xb81f2f), au = mk(0xe0b04a, { metalness: 0.5 }); skBody(g, D, k, 1.14, 0.96, 1.28); for (let i = 0; i < 4; i++) skBox(g, D.tw * 1.16, 0.016, D.td * 1.31, i % 2 ? au : r, 0, 0.13 - i * 0.085, 0);
+        for (const s of [-1, 1]) for (let i = 0; i < 4; i++) skBox(g, 0.205, 0.052, 0.235, i % 2 ? r : k, s * (D.sx + 0.03 + i * 0.012), D.th * 0.50 - i * 0.052, 0, 0, 0, -s * 0.12); for (let j = -1; j < 2; j++) for (let i = 0; i < 3; i++) for (const s of [-1, 1]) skBox(g, 0.15, 0.05, 0.02, i % 2 ? r : k, j * 0.16, -D.th * 0.5 - 0.03 - i * 0.052, s * (D.td * 0.6 + i * 0.012)); skSph(g, 0.045, au, 0, 0.08, D.td * 0.64, 1, 1, 0.4); return g; } },
+    { id: 'knight', name: '騎士の鎧', icon: '⚔️', build(D, mk) { const g = new THREE.Group(), m = mk(0xb9c2d0, { metalness: 0.5, roughness: 0.3 }), d = mk(0x7b8596, { metalness: 0.5 }), b = mk(0x2458ad); skBody(g, D, m, 1.12, 0.98, 1.24); skSph(g, 0.2, m, 0, 0.05, D.td * 0.42, 1.0, 0.9, 0.55); skBox(g, D.tw * 0.44, D.th * 1.5, 0.02, b, 0, -0.10, D.td * 0.74); skBox(g, 0.035, 0.22, 0.012, mk(0xf4f6fa), 0, 0.04, D.td * 0.76 + 0.004); skBox(g, 0.13, 0.035, 0.012, mk(0xf4f6fa), 0, 0.075, D.td * 0.76 + 0.004); skBox(g, D.tw * 1.16, 0.05, D.td * 1.62, mk(0x6b4423), 0, -0.13, 0.02); for (const s of [-1, 1]) { skSph(g, 0.125, m, s * (D.sx + 0.02), D.th * 0.42, 0, 1.0, 0.8, 1.05); skTorus(g, 0.105, 0.013, d, s * (D.sx + 0.03), D.th * 0.34, 0, Math.PI / 2, 0, 0); } return g; } },
+    { id: 'ninja', name: '忍び装束', icon: '🥷', build(D, mk) { const g = new THREE.Group(), k = mk(0x222738), d = mk(0x141824), r = mk(0xa3202f), z = D.td * 0.58; skBody(g, D, k, 1.08, 1.08, 1.16); for (const s of [-1, 1]) skBox(g, 0.05, 0.34, 0.016, d, s * 0.05, 0.06, z + 0.006, 0, 0, s * 0.36); skBox(g, D.tw * 1.12, 0.07, D.td * 1.22, r, 0, -0.11, 0); for (const s of [-1, 1]) skBox(g, 0.045, 0.22, 0.012, r, -0.12 + s * 0.03, -0.24, z + 0.014, 0, 0, s * 0.12); skSleeves(g, D, k, d);
+        skCyl(g, 0.017, 0.017, 0.62, 8, mk(0x111318), 0, 0.05, -D.td * 0.72, 0, 0, 0.75); skCyl(g, 0.021, 0.021, 0.19, 8, r, 0.265, 0.297, -D.td * 0.72, 0, 0, 0.75); return g; } },
+    { id: 'pirate', name: '海賊のコート', icon: '🏴‍☠️', build(D, mk) { const g = new THREE.Group(), c = mk(0x5a1f2c), au = mk(0xe6b84a, { metalness: 0.5 }), w = mk(0xf3ecdc), z = D.td * 0.6; skBox(g, D.tw * 1.02, D.th * 1.04, D.td * 1.1, w, 0, 0, 0); for (const s of [-1, 1]) { skBox(g, D.tw * 0.36, D.th * 1.62, D.td * 1.26, c, s * D.tw * 0.42, -0.08, 0); skBox(g, 0.018, D.th * 1.55, 0.016, au, s * D.tw * 0.24, -0.08, D.td * 0.64); for (let i = 0; i < 4; i++) skSph(g, 0.015, au, s * 0.15, 0.13 - i * 0.085, D.td * 0.65, 1, 1, 0.5); skBox(g, 0.21, 0.022, 0.2, au, s * D.sx, D.th * 0.51, 0); } skBox(g, D.tw * 1.2, D.th * 1.62, 0.03, c, 0, -0.08, -z); skBox(g, D.tw * 0.5, 0.05, 0.02, mk(0x3a2413), 0, -0.10, z); skBox(g, 0.07, 0.06, 0.02, au, 0, -0.10, z + 0.012); skBox(g, 0.045, 0.52, 0.016, mk(0x3a2413), 0, 0, z + 0.02, 0, 0, 0.75); skSleeves(g, D, c, au, 0.22); return g; } },
+    { id: 'western', name: 'ウエスタンベスト', icon: '🤠', build(D, mk) { const g = new THREE.Group(), b = mk(0x7a4a26), s1 = mk(0xd9cdb0), z = D.td * 0.6; skBox(g, D.tw * 1.05, D.th * 1.04, D.td * 1.12, s1, 0, 0, 0); for (const s of [-1, 1]) { skBox(g, D.tw * 0.38, D.th * 0.98, D.td * 1.24, b, s * D.tw * 0.37, 0, 0); for (let i = 0; i < 5; i++) skBox(g, 0.014, 0.075, 0.008, mk(0xa96f3e), s * (0.10 + i * 0.033), -D.th * 0.5 - 0.02, D.td * 0.61); } skBox(g, D.tw * 1.12, D.th * 0.98, 0.03, b, 0, 0, -z); const st = mk(0xf0c04a, { metalness: 0.6 }); for (let i = 0; i < 5; i++) skCone(g, 0.02, 0.05, st, 0.16 + Math.sin(i * 1.2566) * 0.026, 0.09 + Math.cos(i * 1.2566) * 0.026, z + 0.026, 0, 0, -i * 1.2566); skSph(g, 0.024, st, 0.16, 0.09, z + 0.026, 1, 1, 0.4);
+        skCone(g, 0.12, 0.14, mk(0xc21a30), 0, D.th * 0.40, z - 0.03, Math.PI, 0, 0).scale.z = 0.5; skSleeves(g, D, s1); return g; } },
+    { id: 'hivis', name: '反射ベスト', icon: '🦺', build(D, mk) { const g = new THREE.Group(), o = mk(0xff7a1a, { emissive: 0x4a1c00 }), y = mk(0xf1ffb0, { emissive: 0x6a7a30 }); skBody(g, D, o, 1.12, 1.0, 1.24); for (const h of [-0.02, -0.11]) skBox(g, D.tw * 1.14, 0.04, D.td * 1.27, y, 0, h, 0); for (const s of [-1, 1]) for (const f of [-1, 1]) skBox(g, 0.045, 0.24, 0.01, y, s * 0.14, 0.10, f * (D.td * 0.62 + 0.006)); skBox(g, 0.01, D.th, 0.01, mk(0x33363e), 0, 0, D.td * 0.62 + 0.012); return g; } },
+    { id: 'doctor', name: '白衣', icon: '🥼', build(D, mk) { const g = new THREE.Group(), w = mk(0xf7f9fc), b = mk(0x7fb7d8), z = D.td * 0.6; skBox(g, D.tw * 1.02, D.th * 1.04, D.td * 1.1, b, 0, 0, 0); for (const s of [-1, 1]) { skBox(g, D.tw * 0.44, D.th * 1.75, D.td * 1.24, w, s * D.tw * 0.35, -0.11, 0); skBox(g, 0.10, 0.09, 0.012, mk(0xe6ebf2), s * 0.15, -0.16, z + 0.018); } skBox(g, D.tw * 1.14, D.th * 1.75, 0.03, w, 0, -0.11, -z); const m = mk(0x2e3440); skTorus(g, 0.105, 0.012, m, 0, D.th * 0.36, z - 0.02, 0.5, 0, Math.PI, Math.PI); skCyl(g, 0.007, 0.007, 0.14, 6, m, 0.03, 0.03, z + 0.035, 0, 0, 0.3); skCyl(g, 0.028, 0.028, 0.016, 12, mk(0xc9ced8, { metalness: 0.6 }), 0.05, -0.05, z + 0.036, Math.PI / 2, 0, 0); skSleeves(g, D, w, null, 0.24); return g; } },
+    { id: 'chef', name: 'コックコート', icon: '👨‍🍳', build(D, mk) { const g = new THREE.Group(), w = mk(0xf8f8f8), z = D.td * 0.6; skBody(g, D, w, 1.12, 1.1); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) skSph(g, 0.016, mk(0x23262f), s * 0.075, 0.14 - i * 0.08, z + 0.004, 1, 1, 0.5); skBox(g, 0.008, D.th * 0.9, 0.006, mk(0xd4d8de), 0.12, 0, z + 0.003); skTorus(g, 0.12, 0.03, mk(0xd8222a), 0, D.th * 0.55, 0, Math.PI / 2, 0, 0); skCone(g, 0.045, 0.12, mk(0xd8222a), 0, D.th * 0.40, z + 0.008, Math.PI, 0, 0); skSleeves(g, D, w, mk(0xd8222a)); return g; } },
+    { id: 'cat', name: 'ねこのパーカー', icon: '🐱', build(D, mk) { const g = new THREE.Group(), c = mk(0xf3a65a), w = mk(0xfff4e4), p = mk(0xff9fb0), z = D.td * 0.6; skBody(g, D, c); skSph(g, 0.17, w, 0, -0.03, z - 0.055, 0.95, 0.85, 0.42); skSph(g, 0.15, c, 0, D.th * 0.52, -D.td * 0.66, 1.4, 0.85, 0.7); for (const s of [-1, 1]) { skCone(g, 0.06, 0.12, c, s * 0.12, D.th * 0.52 + 0.14, -D.td * 0.72, 0, 0, -s * 0.2); skCone(g, 0.034, 0.075, p, s * 0.12, D.th * 0.52 + 0.13, -D.td * 0.72 + 0.034, 0, 0, -s * 0.2); }
+        for (const s of [-1, 0, 1]) skSph(g, 0.016, p, s * 0.045, 0.02 - Math.abs(s) * 0.012, z + 0.016, 1, 1, 0.5); skSph(g, 0.032, p, 0, -0.045, z + 0.014, 1.2, 0.9, 0.5); for (let i = 0; i < 6; i++) { const a = i * 0.36; skSph(g, 0.042 - i * 0.002, i % 2 ? w : c, Math.sin(a * 1.7) * 0.10, -0.16 + i * 0.062, -z - 0.05 - Math.sin(a) * 0.12); } skSleeves(g, D, c, w); return g; } },
+    { id: 'dino', name: '恐竜のきぐるみ', icon: '🦖', build(D, mk) { const g = new THREE.Group(), c = mk(0x4fae4a), b = mk(0xe6efa8), o = mk(0xff8a3a), z = D.td * 0.62; skBody(g, D, c, 1.14, 1.08, 1.26); for (let i = 0; i < 4; i++) skBox(g, D.tw * (0.62 - i * 0.02), 0.075, 0.02, b, 0, 0.13 - i * 0.092, z + 0.004); for (let i = 0; i < 4; i++) skCone(g, 0.06 - i * 0.006, 0.13 - i * 0.012, o, 0, 0.17 - i * 0.105, -z - 0.04, -Math.PI / 2, 0, 0);
+        for (let i = 0; i < 6; i++) skSph(g, 0.10 - i * 0.014, c, 0, -0.17 - i * 0.045, -z - 0.03 - i * 0.075); skSleeves(g, D, c); return g; } },
+    { id: 'bee', name: 'ハチ', icon: '🐝', build(D, mk) { const g = new THREE.Group(), y = mk(0xffc629), k = mk(0x1d1a16), f = mk(0xdff4ff, { side: THREE.DoubleSide, emissive: 0x24343c }); for (let i = 0; i < 5; i++) skBox(g, D.tw * [1.06, 1.16, 1.2, 1.16, 1.04][i], D.th * 0.22, D.td * [1.14, 1.28, 1.34, 1.28, 1.14][i], i % 2 ? k : y, 0, D.th * (0.43 - i * 0.215), 0); skTorus(g, 0.17, 0.055, mk(0xfff0b8), 0, D.th * 0.53, 0, Math.PI / 2, 0, 0); for (const s of [-1, 1]) { const a = skSph(g, 0.17, f, s * 0.21, 0.13, -D.td * 0.86, 1.25, 0.62, 0.09); a.rotation.z = s * 0.5; const b = skSph(g, 0.12, f, s * 0.18, -0.02, -D.td * 0.84, 1.2, 0.6, 0.09); b.rotation.z = -s * 0.3; } skCone(g, 0.035, 0.12, k, 0, -0.15, -D.td * 0.82, -Math.PI / 2, 0, 0); return g; } },
+    { id: 'robot', name: 'ロボットの胴', icon: '🤖', build(D, mk) { const g = new THREE.Group(), m = mk(0xc4ccd8, { metalness: 0.4 }), d = mk(0x3c4452), z = D.td * 0.64; skBody(g, D, m, 1.16, 1.02, 1.3); skBox(g, 0.34, 0.17, 0.02, d, 0, 0.07, z + 0.004); skFace(g, 0.31, 0.14, (q, W, H) => { q.fillStyle = '#06141a'; q.fillRect(0, 0, W, H); q.strokeStyle = '#39ffb0'; q.lineWidth = 5; q.beginPath(); q.moveTo(0, H / 2); for (const [x, y] of [[0.25, 0.5], [0.33, 0.25], [0.42, 0.85], [0.5, 0.12], [0.58, 0.62], [0.65, 0.5], [1, 0.5]]) q.lineTo(W * x, H * y); q.stroke(); }, 0.07, z + 0.017); [0xff4a4a, 0xffc84a, 0x39e8ff].forEach((c, i) => skSph(g, 0.024, mk(c, { emissive: c }), -0.09 + i * 0.09, -0.08, z + 0.008, 1, 1, 0.6)); for (const s of [-1, 1]) { skCyl(g, 0.035, 0.035, 0.03, 12, d, s * (D.tw * 0.58 + 0.01), -0.08, 0, 0, 0, Math.PI / 2); skBox(g, 0.19, 0.12, 0.2, m, s * (D.sx + 0.01), D.th * 0.40, 0); skSph(g, 0.03, d, s * (D.sx + 0.105), D.th * 0.40, 0); } for (let i = 0; i < 4; i++) skBox(g, 0.26, 0.018, 0.02, d, 0, 0.09 - i * 0.05, -z - 0.004); skCyl(g, 0.006, 0.006, 0.22, 6, d, -0.16, D.th * 0.5 + 0.09, -D.td * 0.5); skSph(g, 0.02, mk(0xff4a4a, { emissive: 0xff2a2a }), -0.16, D.th * 0.5 + 0.21, -D.td * 0.5); return g; } },
+    { id: 'crystal', name: 'クリスタル', icon: '💎', build(D, mk) { const g = new THREE.Group(), a = mk(0x7fe4ff, { emissive: 0x145a78, roughness: 0.15 }), b = mk(0xc6a4ff, { emissive: 0x3c1f78, roughness: 0.15 }), d = mk(0x26304a); skBody(g, D, d, 1.06, 1.02, 1.14); const S = [[0, 0.02, 0.09, 0.30, 0], [-0.13, -0.05, 0.06, 0.2, 0.3], [0.13, -0.05, 0.06, 0.2, -0.3], [-0.09, 0.12, 0.045, 0.14, 0.5], [0.09, 0.12, 0.045, 0.14, -0.5]]; for (const f of [-1, 1]) S.forEach(([x, y, r, h, q], i) => { const m = i % 2 ? b : a; for (const u of [1, -1]) { const c = skCone(g, r, h * (u > 0 ? 0.6 : 0.4), m, x - Math.sin(q) * u * h * 0.25, y + u * h * (u > 0 ? 0.3 : 0.2), f * (D.td * 0.58), u > 0 ? 0 : Math.PI, 0, u > 0 ? q : -q); c.scale.z = 0.6; } });
+        for (const s of [-1, 1]) for (let i = 0; i < 4; i++) skCone(g, 0.045 - i * 0.005, 0.24 - i * 0.03, i % 2 ? b : a, s * (D.sx - 0.05 + i * 0.045), D.th * 0.5 + 0.06 - i * 0.02, (i % 2 ? 1 : -1) * 0.035, 0, 0, -s * (0.1 + i * 0.28)); return g; } },
+    { id: 'magma', name: 'マグマ', icon: '🌋', build(D, mk) { const g = new THREE.Group(), k = mk(0x2a2220), l = mk(0xff6a1a, { emissive: 0xff4a00 }); skBody(g, D, l, 1.04, 1.02, 1.12); let n = 7; const R = () => (n = (n * 16807) % 2147483647) / 2147483647; for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) for (const f of [-1, 1]) skBox(g, 0.105 + R() * 0.012, 0.093 + R() * 0.012, 0.04, k, -0.18 + x * 0.12 + (R() - 0.5) * 0.012, -0.16 + y * 0.107 + (R() - 0.5) * 0.012, f * (D.td * 0.57 + R() * 0.012), 0, 0, (R() - 0.5) * 0.22); for (const s of [-1, 1]) for (let y = 0; y < 4; y++) for (let z = 0; z < 2; z++) skBox(g, 0.03, 0.093, 0.115, k, s * D.tw * 0.525, -0.16 + y * 0.107, -0.062 + z * 0.124, (R() - 0.5) * 0.2, 0, 0); for (const s of [-1, 1]) { skSph(g, 0.10, l, s * (D.sx + 0.01), D.th * 0.45, 0, 1, 0.75, 1); for (let i = 0; i < 5; i++) { const a = i * 1.2566; skBox(g, 0.08, 0.05, 0.08, k, s * (D.sx + 0.01) + Math.sin(a) * 0.066, D.th * 0.45 + 0.045, Math.cos(a) * 0.066, Math.cos(a) * 0.6, a, -Math.sin(a) * 0.6); } } return g; } },
+    { id: 'galaxy', name: '銀河', icon: '🌌', build(D, mk) { const g = new THREE.Group(), v = mk(0x1a1140, { emissive: 0x0d0828 }); skBody(g, D, v); const dr = (q, W, H) => { q.fillStyle = '#130c33'; q.fillRect(0, 0, W, H); for (const [x, y, r, c] of [[0.3, 0.35, 0.5, '#7a2fd0'], [0.7, 0.6, 0.55, '#1f6fe0'], [0.55, 0.42, 0.3, '#ff5fb8']]) { const t = q.createRadialGradient(W * x, H * y, 0, W * x, H * y, W * r); t.addColorStop(0, c); t.addColorStop(1, 'rgba(19,12,51,0)'); q.fillStyle = t; q.fillRect(0, 0, W, H); } let n = 11; const R = () => (n = (n * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 90; i++) { q.fillStyle = i % 5 ? '#fff' : '#ffe9a8'; const s = 1 + R() * 2.4; q.fillRect(R() * W, R() * H, s, s); } }; for (const b of [0, 1]) { const m = skFace(g, D.tw * 1.1, D.th * 1.06, dr, 0, D.td * 0.6 + 0.004, b); m.material.emissive.setHex(0x555555); m.material.emissiveMap = m.material.map; } skTorus(g, 0.19, 0.011, mk(0xffd98a, { emissive: 0x8a6020 }), 0, 0.02, D.td * 0.62, 1.15, 0.35, 0); skSph(g, 0.062, mk(0xffb45a, { emissive: 0x7a3a10 }), 0, 0.02, D.td * 0.66); skSleeves(g, D, v, mk(0xb06bff, { emissive: 0x5a20a0 })); return g; } },
+    { id: 'gold', name: '黄金の鎧', icon: '👑', build(D, mk) { const g = new THREE.Group(), a = mk(0xf6c640, { metalness: 0.35, roughness: 0.22, emissive: 0x3a2600 }), d = mk(0xb47d18, { metalness: 0.4 }), r = mk(0xd01c3c, { emissive: 0x400410, roughness: 0.15 }), z = D.td * 0.64; skBody(g, D, a, 1.14, 1.0, 1.28); for (const s of [-1, 1]) { skSph(g, 0.115, a, s * 0.105, 0.075, z - 0.05, 1, 0.85, 0.6); for (let i = 0; i < 3; i++) skCone(g, 0.05 - i * 0.008, 0.2 - i * 0.03, a, s * (D.sx + 0.03 + i * 0.05), D.th * 0.52 + 0.03 - i * 0.035, 0, 0, 0, -s * (0.45 + i * 0.28)); skSph(g, 0.115, d, s * (D.sx + 0.01), D.th * 0.40, 0, 1, 0.75, 1.05); } for (let i = 0; i < 3; i++) skBox(g, D.tw * (0.72 - i * 0.12), 0.03, 0.03, d, 0, -0.05 - i * 0.055, z + 0.002); skSph(g, 0.042, r, 0, 0.09, z + 0.035, 0.85, 1.15, 0.6); skTorus(g, 0.047, 0.009, d, 0, 0.09, z + 0.032, 0, 0, 0); skBox(g, D.tw * 1.17, 0.045, D.td * 1.32, d, 0, -D.th * 0.47, 0); return g; } },
+    { id: 'turtle', name: 'カメの甲羅', icon: '🐢', build(D, mk) { const g = new THREE.Group(), s1 = mk(0x3f7a3a), s2 = mk(0x6fae4c), b = mk(0xe9dca0); skBox(g, D.tw * 1.06, D.th * 1.02, D.td * 1.12, b, 0, 0, 0); for (let i = 0; i < 3; i++) skBox(g, D.tw * 0.86, 0.008, 0.006, mk(0xb9a765), 0, -0.10 + i * 0.1, D.td * 0.565); const sh = skSph(g, 0.31, s1, 0, 0, -D.td * 0.50, 0.95, 0.98, 0.62); sh.renderOrder = 0; skTorus(g, 0.285, 0.035, b, 0, 0, -D.td * 0.54, 0, 0, 0).scale.set(0.98, 1.02, 1); const hx = (x, y, z, r) => { const m = skCyl(g, r * 0.82, r, 0.03, 6, s2, x, y, z); m.lookAt(new THREE.Vector3(x * 3.2, y * 3.2, z * 2.6 + 0.3)); m.rotateX(Math.PI / 2); }; hx(0, 0, -D.td * 0.5 - 0.188, 0.085); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832 + 0.52; hx(Math.sin(a) * 0.165, Math.cos(a) * 0.17, -D.td * 0.5 - 0.138, 0.068); } for (const s of [-1, 1]) skBox(g, 0.05, D.th * 1.04, 0.012, mk(0x6b4423), s * 0.14, 0, D.td * 0.57); return g; } },
+    { id: 'backpack', name: '登山リュック', icon: '🎒', build(D, mk) { const g = new THREE.Group(), r = mk(0xe0552b), d = mk(0x2f3a4a), z = D.td * 0.5; for (const s of [-1, 1]) skBox(g, 0.05, D.th * 1.02, 0.025, d, s * 0.14, 0, z + 0.012); skBox(g, D.tw * 0.86, 0.025, 0.02, d, 0, 0.05, z + 0.016); skBox(g, 0.05, 0.035, 0.026, mk(0xf0c04a), 0, 0.05, z + 0.02); skBox(g, 0.38, 0.46, 0.2, r, 0, 0.02, -z - 0.11); skBox(g, 0.39, 0.09, 0.22, d, 0, 0.25, -z - 0.11); skBox(g, 0.27, 0.19, 0.06, mk(0xc4431d), 0, -0.07, -z - 0.235); skCyl(g, 0.062, 0.062, 0.46, 14, mk(0x3f8f7a), 0, 0.345, -z - 0.11, 0, 0, Math.PI / 2); for (const s of [-1, 1]) { skCyl(g, 0.066, 0.066, 0.03, 14, d, s * 0.13, 0.345, -z - 0.11, 0, 0, Math.PI / 2); skCyl(g, 0.036, 0.036, 0.17, 10, s > 0 ? mk(0x59b8ff) : mk(0xd6dae2), s * 0.225, -0.07, -z - 0.10); } skTorus(g, 0.045, 0.009, mk(0xb67a3e), 0.10, 0.08, -z - 0.22, 0, 0, 0); return g; } },
+    { id: 'guitar', name: '背負ったギター', icon: '🎸', build(D, mk) { const g = new THREE.Group(), r = mk(0xd1202f, { roughness: 0.25 }), k = mk(0x16181f), w = mk(0xf4f1e6), z = -D.td * 0.5 - 0.07; skBox(g, D.tw * 1.05, D.th * 1.03, D.td * 1.12, k, 0, 0, 0); skBox(g, 0.045, 0.6, 0.016, mk(0xf0c04a), 0, 0, D.td * 0.58, 0, 0, -0.7); const u = new THREE.Group(); u.position.set(0, 0.02, z); u.rotation.z = -0.62; g.add(u); skSph(u, 0.17, r, 0, -0.19, 0, 1, 0.95, 0.24); skSph(u, 0.125, r, 0, -0.04, 0, 1, 0.9, 0.3); for (const s of [-1, 1]) skCone(u, 0.045, 0.15, r, s * 0.095, 0.07, 0, 0, 0, -s * 0.35); skSph(u, 0.10, w, 0.02, -0.14, -0.022, 0.9, 1.15, 0.22); skBox(u, 0.042, 0.56, 0.022, mk(0x5a3a20), 0, 0.27, -0.03); skBox(u, 0.066, 0.13, 0.022, k, 0, 0.59, -0.03); for (const y of [-0.20, -0.12, -0.04]) skBox(u, 0.075, 0.022, 0.014, k, 0, y, -0.048); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) skSph(u, 0.011, mk(0xd6dae2), s * 0.042, 0.55 + i * 0.04, -0.03); return g; } },
+    { id: 'dragon', name: 'ドラゴンの翼', icon: '🐲', build(D, mk) { const g = new THREE.Group(), m = mk(0x8f1430, { side: THREE.DoubleSide }), b = mk(0x2b1a22), h = mk(0xe9d9b0); skBox(g, D.tw * 1.04, D.th * 0.9, D.td * 1.1, b, 0, 0, 0); for (let i = 0; i < 4; i++) skCone(g, 0.035, 0.09, h, 0, 0.15 - i * 0.1, -D.td * 0.55 - 0.03, -Math.PI / 2, 0, 0); for (const s of [-1, 1]) { const T = [[0.06, 0.10], [0.36, 0.42], [0.74, 0.30], [0.66, 0.0], [0.50, 0.06], [0.44, -0.18], [0.30, -0.04], [0.20, -0.22], [0.06, -0.06]], sh = new THREE.Shape(); T.forEach(([x, y], i) => i ? sh.lineTo(s * x, y) : sh.moveTo(s * x, y)); const w = new THREE.Group(); w.position.set(0, 0.04, -D.td * 0.62); w.rotation.y = s * 0.32; g.add(w); const q = new THREE.Mesh(new THREE.ShapeGeometry(sh), m); q.castShadow = true; q.raycast = () => {}; w.add(q); const bone = (a, c, r) => { const dx = s * (c[0] - a[0]), dy = c[1] - a[1], l = Math.hypot(dx, dy); skCyl(w, r * 0.6, r, l, 7, b, s * a[0] + dx / 2, a[1] + dy / 2, 0, 0, 0, Math.atan2(-dx, dy)); }; bone(T[0], T[1], 0.026); for (const i of [2, 3, 5, 7]) bone(T[1], T[i], 0.017); skCone(w, 0.02, 0.09, h, s * 0.36, 0.46, 0); } return g; } },
+    { id: 'butterfly', name: '蝶の羽', icon: '🦋', build(D, mk) { const g = new THREE.Group(), z = -D.td * 0.5 - 0.05; skBox(g, 0.05, D.th * 0.9, 0.06, mk(0x1b2038), 0, 0, z + 0.01); const w = 0.62, h = 0.86, t = skCanvasTex(256, 356, (q, W, H) => { q.strokeStyle = '#101428'; q.lineWidth = 13; q.beginPath(); q.moveTo(0, H * 0.52); q.bezierCurveTo(W * 0.5, H * 0.5, W * 0.95, H * 0.62, W * 0.68, H * 0.9); q.bezierCurveTo(W * 0.45, H * 1.02, W * 0.15, H * 0.8, 0, H * 0.56); q.fillStyle = '#36a4ff'; q.fill(); q.stroke(); q.beginPath(); q.moveTo(0, H * 0.5); q.bezierCurveTo(W * 0.1, H * 0.2, W * 0.6, -H * 0.02, W * 0.95, H * 0.06); q.bezierCurveTo(W * 1.02, H * 0.35, W * 0.7, H * 0.56, 0, H * 0.52); const u = q.createLinearGradient(0, H * 0.5, W, 0); u.addColorStop(0, '#8ff4ff'); u.addColorStop(0.5, '#3b8bff'); u.addColorStop(1, '#6a3fe0'); q.fillStyle = u; q.fill(); q.stroke(); q.fillStyle = '#fff'; for (const [x, y, r] of [[0.86, 0.13, 9], [0.85, 0.22, 7], [0.8, 0.31, 6], [0.62, 0.86, 7], [0.7, 0.78, 6]]) { q.beginPath(); q.arc(W * x, H * y, r, 0, 7); q.fill(); } q.fillStyle = '#ffd34d'; q.beginPath(); q.arc(W * 0.55, H * 0.27, 17, 0, 7); q.fill(); q.beginPath(); q.arc(W * 0.42, H * 0.74, 12, 0, 7); q.fill(); });
+        const mat = new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, emissive: 0x404040, emissiveMap: t }); g.userData.mats = [mat]; for (const s of [-1, 1]) { const p = new THREE.Group(); p.position.set(s * 0.02, 0.06, z); p.rotation.y = s * 0.35; g.add(p); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.x = s * w / 2; m.scale.x = s; m.raycast = () => {}; p.add(m); } return g; } }
+);
 const SKIN_PRESENCE_MAX = { head: SKINS.head.length - 1, torso: SKINS.torso.length - 1, shoes: SKINS.shoes.length - 1 };
 function skinClamp(s) {
     s = s || {};
     const c = (v, mx) => { v = v | 0; return v < 0 || v > mx ? 0 : v; };
     return { head: c(s.head, SKIN_PRESENCE_MAX.head), torso: c(s.torso, SKIN_PRESENCE_MAX.torso), shoes: c(s.shoes, SKIN_PRESENCE_MAX.shoes) };
 }
-function skinPack(s) { s = skinClamp(s); return s.head | (s.torso << 5) | (s.shoes << 10); }
-function skinUnpack(n) { n = n | 0; return skinClamp({ head: n & 31, torso: (n >> 5) & 31, shoes: (n >> 10) & 31 }); }
+function skinPack(s) { s = skinClamp(s); return s.head | ((s.torso & 31) << 5) | (s.shoes << 10) | ((s.torso >> 5) << 15); }   // 胴は32着を超えたので、上の2ビット(15・16)も使う
+function skinUnpack(n) { n = n | 0; return skinClamp({ head: n & 31, torso: ((n >> 5) & 31) | (((n >> 15) & 3) << 5), shoes: (n >> 10) & 31 }); }
 function skinToCode(s) { s = skinClamp(s); const p = (v) => String(v).padStart(2, '0'); return 'SKIN-' + p(s.head) + '-' + p(s.torso) + '-' + p(s.shoes); }
 function skinFromCode(str) {
     const m = /^\s*SKIN-(\d{1,2})-(\d{1,2})-(\d{1,2})\s*$/i.exec(String(str || ''));
@@ -46425,6 +46830,7 @@ function skinEnsureSlots(model) {
     const D = u.skinDims;
     const mkSlot = (parent, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
     const sk = { pack: -1, head: mkSlot(u.upperBody, 0, D.headY, 0), torso: mkSlot(u.upperBody, 0, D.torsoY, 0), shoes: [mkSlot(u.legKnees[0], 0, -D.lowerLegLen, 0), mkSlot(u.legKnees[1], 0, -D.lowerLegLen, 0)], mats: [] };
+    sk.head.scale.setScalar(BODY.headK); for (const g of sk.shoes) g.scale.set(BODY.shoeK, 1, BODY.shoeK);   // 頭と靴のスキンは、昔の大きさ(頭の半径0.40)で作ってある
     u.firstPersonHiddenParts.push(sk.head, sk.torso);
     u.skin = sk;
     return sk;
@@ -47908,6 +48314,7 @@ for (const k in BOT_ARMORY) {
 }
 
 BOT_ARMORY.dagger.bulletKey = 'dagger';
+BOT_ARMORY.candycane = Object.assign({}, BOT_ARMORY.sickle, { slot: 'gift' });   // 当たりの確認用(ボットは選ばない)
 
 function botArmoryOf(slot) { return Object.keys(BOT_ARMORY).filter((k) => BOT_ARMORY[k].slot === slot); }
 
@@ -48037,13 +48444,14 @@ const P2P_DEAD_MS = 7000;          // ホストがいなくなった判定(中�
 const P2P_DEAD_CLIENT_MS = 12000;  // 参加者を外すまで。スマホの一瞬の切り替えや電波切れで負けにしない
 const P2P_TV_MS = 200;   // TV用
 const P2P_RELAY_FLUSH_MS = 100;
-const P2P_MELEE_KINDS = { knife: 1, sickle: 1, katana: 1, fist: 1, dagger: 1, gunblade: 1, chainsaw: 1, trowel: 1, lance: 1, shield: 1 };
+const P2P_MELEE_KINDS = { knife: 1, sickle: 1, candycane: 1, katana: 1, fist: 1, dagger: 1, gunblade: 1, chainsaw: 1, trowel: 1, lance: 1, shield: 1, banhammer: 1, glitchblade: 1, lt_banhammer: 1, lt_glitchblade: 1 };
 const P2P_MELEE_RANGE = 12;
 const P2P_RANGED_RANGE = 700;
 const P2P_DMG_RATE = 800, P2P_DMG_BURST = 1200;   // per sec
 const P2P_HIT_RATE = 40, P2P_HIT_BURST = 60;
 // 1回の当たりで出せるダメージの最大。表の値より大きくまとめて送る武器は、ここに必ず書く(抜けるとホストが黙って削る)
 function maxHitOf(kind) {
+    if (CHT[kind]) return CHT[kind].cap;
     if (kind === 'shotgun') return Math.ceil(WEAPON_DAMAGE.shotgun.head * SHOTGUN_PELLET_COUNT);
     if (kind === 'knife') return KNIFE_CONFIG.damageBack;
     if (kind === 'cooler') return COOLER.splashDamage;
@@ -48623,6 +49031,7 @@ class P2pSession {
         if (victim !== from && teams[victim] === teams[from]) return null;
         if (this.forced[victim]) return null;
         const wk = (typeof v.weaponKind === 'string') ? v.weaponKind.slice(0, 24) : '';
+        if (isCheatWeapon(wk) && !chtMayUse(from, wk)) return null;   // チート武器は、使ってよい人の分だけ
         let amt = Number(v.amount);
         if (!isFinite(amt) || amt < 0) amt = 0;
         const adminShooter = (from === this.me) ? adminReal() : !!(remoteMeta[from] && remoteMeta[from].ad);
@@ -52210,6 +52619,7 @@ const QM_MODES = [
     { id: '2v1', name: '2v1', desc: '2人 対 1人', need: 3, fb: 'forest' }
 ];
 QM_MODES.unshift({ id: RANK_MODE, name: 'ランク 1v1', desc: 'ベータ・点数の近い相手と真剣勝負', need: 2, fb: 'station' });
+QM_MODES.push({ id: 'ch1v1', ev: 1, name: 'チートランブル 1v1', desc: 'チート武器でタイマン・普通の武器も使える', need: 2, fb: 'classic' }, { id: 'ch2v2', ev: 1, name: 'チートランブル 2v2', desc: 'チート武器で2人チーム・普通の武器も使える', need: 4, fb: 'station' });   // 管理者が開催している間だけ出る
 const QM_OFFLINE = [
     { id: 'range', name: '射撃場', desc: '的当てと武器の試し撃ち', fb: 'bridge' },
     { id: 'bot', name: 'ボット対戦', desc: 'ボットとデュエル', fb: 'forest' }
@@ -52245,7 +52655,9 @@ function qmBuildMenu() {
     };
     const on = document.getElementById('pm-online'), off = document.getElementById('pm-offline');
     if (!on || !off) return;
-    for (const m of QM_MODES) on.appendChild(mk(m, true));
+    const ev = document.getElementById('pm-cheat-cards') || on;
+    for (const m of QM_MODES) { const c = mk(m, true); if (m.ev) c.classList.add('cheat'); (m.ev ? ev : on).appendChild(c); }
+    qmCheatRow();
     for (const m of QM_OFFLINE) off.appendChild(mk(m, false));
 }
 
@@ -52282,6 +52694,7 @@ function qmOnCard(id) {
 }
 
 function qmStart(id) {
+    if (isCheatMode(id) && !chtEv.on) { lobbyDrinkToast('チートランブルは、今は開催していません'); return; }
     if (!QM_MODE_BY_ID[id] || duel.active || gameMode !== 'lobby') return;
     if (!onlineEnabled || !myPresenceRef) { lobbyDrinkToast('オンラインに接続されていないため、マッチングできません'); return; }
     qm.mode = id; qm.since = Date.now();
@@ -53097,7 +53510,7 @@ function subscribeRoomChat(roomId) {
     unsubscribeRoomChat();
     if (!fbDb || !roomId) return;
     chatRef = fbDb.ref('rooms/' + roomId + '/chat');
-    chatRoomIdNow = roomId; ngWatch();
+    chatRoomIdNow = roomId; ngWatch(); chtWatch();
     chatJoinTime = Date.now();
     chatLogEl.innerHTML = '';
     const shownKeys = new Set();
@@ -53265,6 +53678,7 @@ function handleRemoteEvent(data) {
 
     if (data.type === 'elv') { elvRemote(data); return; }
     if (data.type === 'kc' || data.type === 'cam') { secRemote(data); return; }
+    if (gameMode === 'lobby' && !lbaFrom(data.from)) return;   // ロビーで武器を使えるのは本物の管理者だけ
     if (data.type === 'detonate') { handleRemoteDetonateEvent(data); return; }
 
     if (data.type === 'place') { handleRemotePlaceEvent(data); return; }
@@ -53606,6 +54020,7 @@ const REMOTE_WEAPON_EVENT_HANDLERS = {
         }
     }
 };
+REMOTE_WEAPON_EVENT_HANDLERS.candycane = REMOTE_WEAPON_EVENT_HANDLERS.sickle;
 
 function handleRemoteGunEvent(entry, gunData, data) {
     const isSniperRifle = (data.weaponKind === 'sniper');
@@ -54386,7 +54801,7 @@ function updateGlockInspect(delta) {
             return;
         }
     }
-    const busy = !held || gameMode === 'lobby' || equipAnim.state !== 'idle' || quickAction.active
+    const busy = !held || lbaNo() || equipAnim.state !== 'idle' || quickAction.active
         || reloadAnim.active || g.firing || state.adsActive
         || pvp.isDown || duelFreezeMovement || !state.onGround || !!player.userData.walkMoving;
     if (busy) { st.idleT = 0; st.armed = true; return; }
@@ -54656,7 +55071,7 @@ function updateRevolverInspect(delta) {
         }
     }
 
-    const busy = !held || gameMode === 'lobby' || equipAnim.state !== 'idle' || quickAction.active
+    const busy = !held || lbaNo() || equipAnim.state !== 'idle' || quickAction.active
         || revolverReloadAnim.active || g.reloading || g.firing || g.fanning || isRevolverFanning()
         || pvp.isDown || duelFreezeMovement || !state.onGround || !!player.userData.walkMoving;
     if (busy) { st.idleT = 0; st.armed = true; return; }
@@ -57229,6 +57644,7 @@ function animateFrame() {
             if (isHolding('rpg')) effectiveMoveSpeed *= RPG7_CONFIG.moveSpeedMul;
             effectiveMoveSpeed *= rpgBlastSpeedMult();
             effectiveMoveSpeed *= chainsawSpeedMult();
+            effectiveMoveSpeed *= chtSpeedMult();
             if (adminState.fly) effectiveMoveSpeed = MOVE_SPEED * ADMIN_FLY_MOVE_MUL;
             effectiveMoveSpeed *= adminMoveSpeedMul();
             const step = effectiveMoveSpeed * delta * Math.min(1, moveLen);
@@ -57341,7 +57757,7 @@ function animateFrame() {
 
     if (state.onGround) state.airJumpsUsed = 0;
 
-    const terrainNowY = floorBaseAt(player.position.x, player.position.z);
+    const terrainNowY = gameMode === 'lobby' ? 0 : floorBaseAt(player.position.x, player.position.z);
     if (wasOnGround && state.onGround && cameraStepPrevY !== null && !rocketRide.p) {
 
         const dy = (player.position.y - prevFootY) - (terrainNowY - cameraStepPrevTerrainY);
@@ -57356,8 +57772,7 @@ function animateFrame() {
 
     player.userData.aimPitchPivot.rotation.x = 0;
 
-    player.userData.gunAimPitch =
-        (!state.thirdPerson && ironSightConfigOf(equippedGunKind())) ? adsBlend * state.pitch : 0;
+    player.userData.gunAimPitch = 0;   // のぞく姿勢も水平で作る。視点の上下は applyFpViewRig が腕ごと回す
     if (state.thirdPerson) {
 
         if (lobbySeat.active && lobbySeat.seat) player.rotation.y = lobbySeat.seat.yaw;
@@ -57402,6 +57817,7 @@ function animateFrame() {
     updateCooler(delta);
     updateExo(delta);
     updateErifle(delta);
+    updateCheat(delta);
     updateOrbital(delta);
     updateWarpTrails(delta);
     updateLance(delta);
@@ -57414,6 +57830,7 @@ function animateFrame() {
     if (!duel.active) { const cdE = _duelCdEl || (_duelCdEl = document.getElementById('duel-round-countdown')); if (cdE && cdE.style.display !== 'none') cdE.style.display = 'none'; }
     if (srv.on) srvUpdate(delta); else updateBotMatch(delta);
     updateLowHpGlow();
+    lbaTick(delta);
     updatePerfHud();
     updateSlotCooldownRings();
     updateRemoteMedkitActions(delta);
@@ -57522,6 +57939,7 @@ function animateFrame() {
     updateFlareZones(delta);
     updateEnemyReveals(delta);
     updateFxParticles(delta);
+    updateImpacts(delta);
     updateBladeTrails(delta);
     gfxRetireFlush();
     updateMuzzleFlashes(delta);
@@ -57638,6 +58056,7 @@ function animateFrame() {
     secRenderCams(delta);
     updateFinisherHolo(delta);
     updateXmas(delta);
+    updateXmasGift(delta);
     updateSkinShop(delta);
 
     if (lobbyShadowBakePending && gameMode === 'lobby') bakeLobbyShadows();
@@ -58295,6 +58714,7 @@ function banShow() {
 }
 function banHit(until, info) {
     if (!(until > fsvNow())) return;
+    if (!ban.on && gameMode === 'lobby' && document.getElementById('cht-ban')) { setTimeout(() => banHit(until, info), 400); return; }
     ban.until = until; ban.info = info || {}; adminFx.kickedUntil = Infinity;   // Reconnect が通るまでは、どの道からもつながらない
     if (ban.on) { banShow(); return; }
     ban.on = true;
@@ -58519,7 +58939,7 @@ function updateAdminHitboxDebug() {
         if (!o) {
             const dummy = m.userData.dummyRoot;
             const isHead = m.userData.hitPart === 'head' || (dummy && dummy.userData.headHit === m);
-            o = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({
+            o = new THREE.Mesh(m.userData.hitGeo || m.geometry, new THREE.MeshBasicMaterial({
                 color: isHead ? 0xff3355 : 0xffd400, wireframe: true, depthTest: false, transparent: true, opacity: 0.85
             }));
             o.matrixAutoUpdate = false;
@@ -58540,15 +58960,16 @@ const adminEspEls = new Map();
 const _espTop = new THREE.Vector3(), _espFoot = new THREE.Vector3();
 function updateAdminEsp() {
     let layer = document.getElementById('admin-esp');
-    const on = adminState.esp && localIsAdmin;
+    const on = (adminState.esp && localIsAdmin) || chtWallOn(), espT = chtEspTargets();
+    if (layer) { layer.classList.toggle('cht', chtWallOn()); layer.classList.toggle('lite', isLiteCheat(cht.wallKey)); }
     if (!on) { if (layer) layer.style.display = 'none'; return; }
     if (!layer) { layer = document.createElement('div'); layer.id = 'admin-esp'; document.body.appendChild(layer); }
     layer.style.display = '';
     const W = window.innerWidth, H = window.innerHeight;
     const seen = new Set();
     camera.updateMatrixWorld(true);
-    for (const id in remotePlayers) {
-        const e = remotePlayers[id];
+    for (const id in espT) {
+        const e = espT[id];
         if (!e.mesh || e.isDown || e.remoteGameMode !== gameMode) continue;
         _espTop.copy(e.mesh.position); _espTop.y += 2.05;
         _espFoot.copy(e.mesh.position);
@@ -59275,9 +59696,869 @@ function showAdminAnnounce(text, fromName) {
     adminAnnounceTimer = setTimeout(() => { el.style.display = 'none'; }, 5000);
 }
 
+// ============================================================
+// チート武器(赤と ライム版)
+//   どの武器も「武器を先に置いて、両手をIKで持つ所に付ける」方式。updatePlayerBodyPose の分岐は使わない
+//   武器の座標: 原点=持つ所の近く、+Z=前、+Y=上、-X=射手から見て右。単位はメートル
+//   当たりは撃った側が判定する。続けて当たる武器は、0.12秒ごとにまとめて送る(1回の上限は CHT[武器].cap)
+// ============================================================
+const CHT = {
+    //  cap: 1回に送れるダメージの上限(ホストの maxHitOf が見る) / speed: 持っている時の移動速度
+    eyelaser:    { cap: 60, speed: 1.00, equip: 0.45, auto: 1, tick: 0.10, body: 13, head: 18, range: 140, heatUp: 1 / 3.2, cool: 1 / 2.2 },
+    minigun:     { cap: 15, speed: 0.72, equip: 0.95, auto: 1, tick: 0.05, body: 10, head: 14, spinUp: 0.55, heatUp: 1 / 6.0, cool: 1 / 2.6 },
+    flamer:      { cap: 70, speed: 0.92, equip: 0.75, auto: 1, tick: 0.10, body: 12, head: 12, range: 9.5, cos: Math.cos(0.27), burn: 4, burnSec: 2.0, heatUp: 1 / 4.5, cool: 1 / 2.4 },
+    redpistol:   { cap: 200, speed: 1.00, equip: 0.55, mag: 2, perRound: 1, tick: 0.55, body: 200, head: 200, rangeRefill: 1.6 },
+    aimbot:      { cap: 14, speed: 1.05, equip: 0.45, auto: 1, tick: 0.115, body: 13, head: 13, mag: 28, reload: 1.35, range: 48, cos: Math.cos(0.36) },
+    banhammer:   { cap: 200, speed: 0.95, equip: 0.80, swing: 1.02, rest: 0.45, hitAt: 0.47, body: 200, head: 200, range: 3.3, cos: 0.55 },
+    glitchblade: { cap: 60, speed: 1.22, equip: 0.35, swing: 0.36, hitAt: 0.13, body: 55, head: 55, range: 3.5, cos: 0.35, blink: 8.0, blinkCd: 3.0 },
+    wallhack:    { cap: 0, speed: 1.00, equip: 0.35, use: 0.42, sec: 8, cd: 20 },
+    godmode:     { cap: 0, speed: 1.00, equip: 0.35, use: 0.42, sec: 3, cd: 24 },
+    // ライム版: みんな用。的に撃ち続けた時の毎秒ダメージ(冷却・リロード込み)は、赤のだいたい半分(ミニガン 182→99、グリッチブレード 138→84)。バンハンマーは追放しない
+    lt_eyelaser:    { cap: 40, speed: 0.96, equip: 0.50, auto: 1, tick: 0.10, body: 9, head: 12, range: 90, heatUp: 1 / 2.4, cool: 1 / 2.6 },
+    lt_minigun:     { cap: 10, speed: 0.68, equip: 1.05, auto: 1, tick: 0.05, body: 6.5, head: 9, spinUp: 0.80, heatUp: 1 / 4.5, cool: 1 / 3.0 },
+    lt_flamer:      { cap: 50, speed: 0.90, equip: 0.80, auto: 1, tick: 0.10, body: 9, head: 9, range: 7.5, cos: Math.cos(0.24), burn: 3, burnSec: 1.5, heatUp: 1 / 3.6, cool: 1 / 2.8 },
+    lt_redpistol:   { cap: 150, speed: 1.00, equip: 0.60, mag: 2, tick: 0.75, body: 70, head: 150, reload: 2.3 },
+    lt_aimbot:      { cap: 9, speed: 1.00, equip: 0.50, auto: 1, tick: 0.13, body: 8, head: 8, mag: 22, reload: 1.80, range: 30, cos: Math.cos(0.20) },
+    lt_banhammer:   { cap: 90, speed: 0.92, equip: 0.85, swing: 1.02, rest: 0.70, hitAt: 0.47, body: 90, head: 90, range: 2.9, cos: 0.65 },
+    lt_glitchblade: { cap: 36, speed: 1.12, equip: 0.40, swing: 0.36, rest: 0.09, hitAt: 0.13, body: 36, head: 36, range: 3.0, cos: 0.45, blink: 5.5, blinkCd: 5.5 },
+    lt_wallhack:    { cap: 0, speed: 1.00, equip: 0.35, use: 0.42, sec: 4, cd: 26 },
+    lt_godmode:     { cap: 0, speed: 1.00, equip: 0.35, use: 0.42, sec: 1.5, cd: 30 }
+};
+// 色: 赤の武器なら red、ライム版 ならライム。ライム版 のバンハンマーだけは無色(白)
+function chtC(k, red, lime) { return !isLiteCheat(k) ? red : k === 'lt_banhammer' ? 0xe9edf0 : lime; }
+const CHT_FLUSH = 0.12;
+for (const k of CHT_LIST) {
+    const c = CHT[k]; WEAPON_DAMAGE[k] = { body: c.body || 0, head: c.head || 0 };
+    EQUIP_DRAW_DURATION_BY_ITEM[k] = c.equip;
+}
+BULLET_CONFIG.minigun = { speed: 210, gravity: -2.6, range: 130, tracerLen: 2.3, tracerRadius: 0.024, color: 0xff4a3a };
+BULLET_CONFIG.redpistol = { speed: 260, gravity: -0.6, range: 220, tracerLen: 3.4, tracerRadius: 0.045, color: 0xff1430 };
+WEAPON_SPREAD.eyelaser = WEAPON_SPREAD.flamer = WEAPON_SPREAD.aimbot = { base: 0, move: 0, run: 0, air: 0, crouch: 1, ads: 1, bloom: 0, bloomMax: 0, recover: 1 };
+WEAPON_SPREAD.minigun = { base: 0.013, move: 0.008, run: 0.014, air: 0.030, crouch: 0.70, ads: 1, bloom: 0.0016, bloomMax: 0.016, recover: 0.09 };
+WEAPON_SPREAD.redpistol = { base: 0.002, move: 0.006, run: 0.014, air: 0.020, crouch: 0.60, ads: 1, bloom: 0, bloomMax: 0, recover: 1 };
+for (const k of ['minigun', 'redpistol']) BULLET_CONFIG['lt_' + k] = Object.assign({}, BULLET_CONFIG[k], { color: 0xb4ff1e });
+for (const k of ['eyelaser', 'flamer', 'aimbot', 'minigun', 'redpistol']) { WEAPON_SPREAD['lt_' + k] = WEAPON_SPREAD[k]; weaponBloom[k] = weaponBloom['lt_' + k] = 0; SHIELD_BLOCKABLE_WEAPONS.push(k, 'lt_' + k); }   // メレーは盾を貫く(ほかのメレーと同じ)
+Object.assign(WEAPON_SLOT_ICONS, {
+    eyelaser: '<circle cx="18" cy="26" r="9" fill="currentColor"/><circle cx="46" cy="26" r="9" fill="currentColor"/><path d="M18 26 L8 58 M46 26 L56 58" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>',
+    minigun: '<path d="M4 24 H22 V42 H4Z M22 24 H60 V28 H22Z M22 31 H60 V35 H22Z M22 38 H60 V42 H22Z M8 42 H16 V56 H8Z" fill="currentColor"/>',
+    flamer: '<path d="M4 30 H42 V38 H4Z M10 38 H18 V54 H10Z M24 40 H40 V52 H24Z M44 34 Q50 20 62 22 Q56 32 62 44 Q50 48 44 34Z" fill="currentColor"/>',
+    redpistol: '<path d="M6 18 H58 V26 H6Z M6 28 H58 V36 H6Z M8 36 H24 L18 58 H4Z" fill="currentColor"/>',
+    aimbot: '<path d="M6 34 H44 V44 H6Z M10 44 H22 L18 60 H6Z" fill="currentColor"/><circle cx="44" cy="18" r="11" fill="none" stroke="currentColor" stroke-width="4"/><path d="M44 3 V12 M44 24 V33 M29 18 H38 M50 18 H59" stroke="currentColor" stroke-width="3"/>',
+    banhammer: '<path d="M4 8 H14 V34 H4Z M50 8 H60 V34 H50Z M16 11 H48 V31 H16Z M28 33 H36 V62 H28Z" fill="currentColor"/>',
+    glitchblade: '<path d="M30 4 H38 V14 H30Z M26 15 H34 V25 H26Z M31 26 H39 V36 H31Z M27 37 H35 V44 H27Z M20 45 H44 V50 H20Z M29 51 H35 V62 H29Z" fill="currentColor"/>',
+    wallhack: '<path d="M18 4 H46 V60 H18Z" fill="none" stroke="currentColor" stroke-width="5"/><circle cx="32" cy="22" r="5" fill="currentColor"/><path d="M24 46 Q24 30 32 30 Q40 30 40 46Z" fill="currentColor"/>',
+    godmode: '<circle cx="32" cy="34" r="11" fill="currentColor"/><ellipse cx="32" cy="34" rx="27" ry="9" fill="none" stroke="currentColor" stroke-width="4"/><ellipse cx="32" cy="10" rx="13" ry="4" fill="none" stroke="currentColor" stroke-width="4"/>'
+});
+for (const k of CHT_FULL) WEAPON_SLOT_ICONS['lt_' + k] = WEAPON_SLOT_ICONS[k];
+
+// ---------- 音 ----------
+// 部品: { t:始まり, d:長さ, n:雑音か, f0→f1:高さ, q, g:大きさ, w:波形 }
+function chtSynth(parts, vol) {
+    if (!(vol > 0.02)) return;
+    gunAudio.init(); const ctx = gunAudio.ctx; if (!ctx) return; const now = ctx.currentTime;
+    for (const p of parts) {
+        const at = now + (p.t || 0), g = ctx.createGain(); let s;
+        g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(p.g * vol, at + (p.a || 0.001)); g.gain.exponentialRampToValueAtTime(0.0006, at + p.d);
+        if (p.n) {
+            s = ctx.createBufferSource(); s.buffer = getSfxNoise(ctx, p.d > 0.6 ? 'chtL' : 'chtS', p.d > 0.6 ? 1.6 : 0.6, () => Math.random() * 2 - 1);
+            const f = ctx.createBiquadFilter(); f.type = p.n; f.Q.value = p.q || 0.7; f.frequency.setValueAtTime(p.f0, at); f.frequency.exponentialRampToValueAtTime(Math.max(30, p.f1 || p.f0), at + p.d);
+            s.connect(f); f.connect(g);
+        } else { s = ctx.createOscillator(); s.type = p.w || 'sine'; s.frequency.setValueAtTime(p.f0, at); s.frequency.exponentialRampToValueAtTime(Math.max(20, p.f1 || p.f0), at + p.d); s.connect(g); }
+        g.connect(gunAudio.destination); s.start(at); s.stop(at + p.d + 0.02);
+    }
+}
+const CHT_SND = {
+    laserOn: [{ w: 'sawtooth', f0: 1900, f1: 420, d: 0.16, g: 0.20 }, { n: 'highpass', f0: 4200, f1: 2500, d: 0.09, g: 0.4 }],
+    laser:   [{ w: 'sawtooth', f0: 312, f1: 300, d: 0.17, g: 0.10, a: 0.02 }, { w: 'square', f0: 618, f1: 606, d: 0.17, g: 0.045, a: 0.02 }, { n: 'bandpass', f0: 3200, f1: 2800, q: 2, d: 0.15, g: 0.10, a: 0.02 }],
+    mini:    [{ n: 'highpass', f0: 2400, f1: 1500, d: 0.035, g: 0.75 }, { n: 'lowpass', f0: 3000, f1: 260, d: 0.10, g: 0.95 }, { f0: 150, f1: 46, d: 0.085, g: 0.8 }],
+    spin:    [{ w: 'triangle', f0: 210, f1: 250, d: 0.14, g: 0.14, a: 0.03 }, { n: 'bandpass', f0: 1500, f1: 1700, q: 5, d: 0.13, g: 0.16, a: 0.03 }],
+    flame:   [{ n: 'lowpass', f0: 900, f1: 620, d: 0.26, g: 0.55, a: 0.05 }, { n: 'bandpass', f0: 2300, f1: 1500, q: 0.8, d: 0.22, g: 0.16, a: 0.04 }],
+    death:   [{ n: 'highpass', f0: 2500, f1: 1500, d: 0.06, g: 1.4 }, { n: 'lowpass', f0: 6000, f1: 160, d: 0.45, g: 2.0 }, { f0: 190, f1: 28, d: 0.55, g: 2.4 }, { w: 'sawtooth', f0: 880, f1: 55, d: 0.6, g: 0.30, t: 0.02 }, { n: 'lowpass', f0: 1300, f1: 140, d: 1.4, g: 0.45, a: 0.06, t: 0.04 }],
+    aim:     [{ n: 'highpass', f0: 3000, f1: 2000, d: 0.03, g: 0.7 }, { n: 'lowpass', f0: 3600, f1: 400, d: 0.09, g: 0.9 }, { w: 'square', f0: 1300, f1: 700, d: 0.05, g: 0.12 }],
+    lock:    [{ w: 'square', f0: 1760, f1: 1760, d: 0.05, g: 0.10 }, { w: 'square', f0: 2349, f1: 2349, d: 0.07, g: 0.10, t: 0.06 }],
+    magOut:  [{ n: 'bandpass', f0: 2100, f1: 900, q: 2, d: 0.08, g: 0.7 }], magIn: [{ n: 'bandpass', f0: 1500, f1: 500, q: 1.5, d: 0.09, g: 1.0 }, { f0: 220, f1: 90, d: 0.06, g: 0.5 }],
+    dry:     [{ n: 'bandpass', f0: 2600, f1: 1800, q: 3, d: 0.04, g: 0.6 }],
+    over:    [{ n: 'highpass', f0: 5200, f1: 2600, d: 0.7, g: 0.42, a: 0.02 }, { w: 'square', f0: 520, f1: 260, d: 0.22, g: 0.10 }],
+    whoosh:  [{ n: 'bandpass', f0: 420, f1: 1100, q: 0.9, d: 0.30, g: 0.9, a: 0.14 }],
+    slam:    [{ f0: 120, f1: 26, d: 0.55, g: 2.6 }, { n: 'lowpass', f0: 1800, f1: 120, d: 0.45, g: 1.6 }, { n: 'bandpass', f0: 760, f1: 420, q: 3, d: 0.3, g: 0.5 }],
+    ban:     [{ w: 'square', f0: 392, f1: 392, d: 0.14, g: 0.16 }, { w: 'square', f0: 311, f1: 311, d: 0.14, g: 0.16, t: 0.15 }, { w: 'square', f0: 196, f1: 185, d: 0.5, g: 0.2, t: 0.30 }],
+    slash:   [{ n: 'bandpass', f0: 1200, f1: 4200, q: 1.1, d: 0.16, g: 0.8, a: 0.05 }, { w: 'sawtooth', f0: 180, f1: 420, d: 0.17, g: 0.16, a: 0.04 }],
+    blink:   [{ w: 'square', f0: 220, f1: 2400, d: 0.13, g: 0.16 }, { w: 'square', f0: 2100, f1: 160, d: 0.18, g: 0.12, t: 0.10 }],
+    wall:    [{ f0: 700, f1: 1400, d: 0.35, g: 0.35 }, { f0: 1400, f1: 1400, d: 0.5, g: 0.16, t: 0.22 }],
+    god:     [{ w: 'triangle', f0: 523, f1: 523, d: 0.7, g: 0.3 }, { w: 'triangle', f0: 659, f1: 659, d: 0.65, g: 0.3, t: 0.07 }, { w: 'triangle', f0: 784, f1: 784, d: 0.8, g: 0.3, t: 0.14 }]
+};
+function chtSound(name, mesh, vol) {   // mesh: 鳴らしている人(自分なら省略)
+    const v = (vol === undefined ? 1 : vol) * (mesh && mesh !== player ? Math.max(0, 1 - mesh.position.distanceTo(player.position) / 42) * 0.8 : 1);
+    try { chtSynth(CHT_SND[name], v); } catch (e) {}
+}
+
+// ---------- モデル ----------
+const _chtMat = {};
+function chtMats(key) {   // 'red' / 'lime' / 'none'(ライム版 のバンハンマー: 無色)
+    const set = !isLiteCheat(key) ? 'red' : key === 'lt_banhammer' ? 'none' : 'lime'; if (_chtMat[set]) return _chtMat[set];
+    const env = revolverStudioEnvMap();
+    const M = (color, metalness, roughness, k, o) => { const m = new THREE.MeshStandardMaterial(Object.assign({ color, metalness, roughness, envMap: env, envMapIntensity: k }, o)); m.userData.plasticFinished = true; return m; };
+    const B = (color) => new THREE.MeshBasicMaterial({ color });
+    if (set === 'none') { const w = M(0xd4d7da, 0.05, 0.50, 0.35, { flatShading: true }); return _chtMat.none = { ring: w, ball: w, blue: w, grip: w, stud: w }; }
+    const lime = set === 'lime', o = _chtMat[set] = {
+        red: M(0xb00d28, 0.35, 0.34, 0.55), deep: M(0x5c0717, 0.35, 0.42, 0.5), dark: M(0x17181d, 0.35, 0.46, 0.5), steel: M(0x6f757e, 0.85, 0.32, 0.9), rubber: M(0x101114, 0.0, 0.85, 0.1), gold: M(0xd9a53a, 0.9, 0.24, 1.1),
+        glow: B(0xff2038), hot: B(0xffc2c4), off: M(0x2a0a10, 0.2, 0.5, 0.3),
+        ring: M(0x7f848a, 0.25, 0.48, 0.30, { flatShading: true }), ball: M(0x5b5f63, 0.30, 0.44, 0.35, { flatShading: true }), blue: M(0x41658f, 0.20, 0.42, 0.35, { flatShading: true }), grip: M(0x1b1c1f, 0.1, 0.72, 0.25, { flatShading: true }), stud: M(0x141518, 0.2, 0.55, 0.3, { flatShading: true })
+    };
+    if (lime) for (const [n, c] of [['red', 0x78c214], ['deep', 0x35600a], ['gold', 0xd9ec7a], ['glow', 0xb4ff1e], ['hot', 0xf3ffd2], ['off', 0x18260a]]) o[n].color.setHex(c);
+    return o;
+}
+// 部品を材質ごとに1つの形へまとめる(描く回数を減らす)
+function chtKit() {
+    const by = new Map(), k = {};
+    const put = (mat, g, x, y, z, rx, ry, rz) => {
+        if (g.index) g = g.toNonIndexed();
+        g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x || 0, y || 0, z || 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx || 0, ry || 0, rz || 0)), new THREE.Vector3(1, 1, 1)));
+        if (!by.has(mat)) by.set(mat, []); by.get(mat).push(g); return k;
+    };
+    k.put = put;
+    k.box = (mat, w, h, d, x, y, z, rx, ry, rz, b) => {   // 角を落とした箱
+        b = b === undefined ? Math.min(0.006, w * 0.2, h * 0.2, d * 0.2) : b; const X = w / 2 - b, Y = h / 2 - b, s = new THREE.Shape();
+        s.moveTo(-X, -Y); s.lineTo(X, -Y); s.lineTo(X, Y); s.lineTo(-X, Y); s.closePath();
+        const g = new THREE.ExtrudeGeometry(s, { depth: d - b * 2, bevelThickness: b, bevelSize: b, bevelSegments: 1, steps: 1 }); g.translate(0, 0, -(d / 2 - b));
+        return put(mat, g, x, y, z, rx, ry, rz);
+    };
+    k.tube = (mat, r0, r1, len, x, y, z, seg, open) => { const g = new THREE.CylinderGeometry(r1, r0, len, seg || 18, 1, !!open); g.rotateX(Math.PI / 2); return put(mat, g, x, y, z); };   // Z向き。r0=手前 r1=先
+    k.bar = (mat, r, len, x, y, z, seg, rx, rz) => put(mat, new THREE.CylinderGeometry(r, r, len, seg || 14), x, y, z, rx, 0, rz);                                                    // Y向き
+    k.side = (mat, r, len, x, y, z, seg) => put(mat, new THREE.CylinderGeometry(r, r, len, seg || 14), x, y, z, 0, 0, Math.PI / 2);                                                     // X向き
+    k.done = (parent) => { for (const [mat, gs] of by) { const m = new THREE.Mesh(mergeSimpleGeometries(gs), mat); m.castShadow = true; parent.add(m); } by.clear(); return parent; };
+    return k;
+}
+function chtWrap(key, extra) {
+    const w = new THREE.Group(), body = new THREE.Group(); w.add(body);
+    const muzzle = new THREE.Object3D(); body.add(muzzle);
+    w.userData = Object.assign({ isCheat: key, rightHanded: true, ownViewRig: true, isRifle: false, body, muzzleLightHost: muzzle, muzzleLightLocalPos: new THREE.Vector3(0, 0, 0.3), _muzzleLocal: new THREE.Vector3(0, 0, 0.3) }, extra || {});
+    return w;
+}
+function chtMuzzle(w, x, y, z) { w.userData.muzzleLightLocalPos.set(x, y, z); w.userData._muzzleLocal.set(x, y, z); }
+function chtGrip(K, m, y, z, tilt) {   // ピストル型の握り
+    K.box(m.rubber, 0.034, 0.115, 0.046, 0, y, z, tilt || 0.24, 0, 0, 0.008);
+    K.box(m.dark, 0.012, 0.010, 0.060, 0, y + 0.012, z + 0.050).box(m.dark, 0.012, 0.040, 0.008, 0, y + 0.030, z + 0.078, -0.25);
+    K.box(m.steel, 0.008, 0.030, 0.009, 0, y + 0.036, z + 0.044, 0.25);
+}
+
+function buildMinigunModel(key) {
+    const m = chtMats(key), w = chtWrap(key), b = w.userData.body, K = chtKit();
+    K.box(m.red, 0.112, 0.120, 0.215, 0, 0.040, 0.005, 0, 0, 0, 0.018).box(m.deep, 0.118, 0.034, 0.150, 0, 0.040, 0.010, 0, 0, 0, 0.006);
+    K.box(m.dark, 0.090, 0.090, 0.045, 0, 0.040, -0.120, 0, 0, 0, 0.012).box(m.steel, 0.060, 0.010, 0.150, 0, 0.104, 0.005);
+    K.tube(m.dark, 0.060, 0.064, 0.085, 0, 0.040, 0.150, 20).tube(m.steel, 0.066, 0.066, 0.016, 0, 0.040, 0.198, 20);
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) K.box(m.glow, 0.004, 0.006, 0.040, s * 0.0585, 0.040, -0.045 + i * 0.052, 0, 0, 0, 0.001);
+    // 弾の箱と、つながった弾の帯
+    K.box(m.dark, 0.100, 0.130, 0.165, 0.010, -0.105, 0.085, 0, 0, 0, 0.010).box(m.red, 0.104, 0.030, 0.169, 0.010, -0.085, 0.085, 0, 0, 0, 0.004).box(m.steel, 0.106, 0.008, 0.171, 0.010, -0.038, 0.085, 0, 0, 0, 0.002);
+    for (let i = 0; i < 6; i++) { const a = i / 5; K.put(m.gold, new THREE.CylinderGeometry(0.0062, 0.0062, 0.052, 8).rotateX(Math.PI / 2), 0.061 + Math.sin(a * Math.PI) * 0.026, -0.030 + a * 0.066, 0.085); }
+    // 上の取っ手と、左手の横の握り
+    K.box(m.dark, 0.014, 0.042, 0.018, 0, 0.122, -0.055).box(m.dark, 0.014, 0.042, 0.018, 0, 0.122, 0.065).box(m.rubber, 0.024, 0.020, 0.150, 0, 0.148, 0.005, 0, 0, 0, 0.006);
+    K.box(m.steel, 0.060, 0.018, 0.026, 0.088, 0.020, 0.150).bar(m.rubber, 0.0165, 0.115, 0.118, -0.018, 0.150).bar(m.dark, 0.020, 0.010, 0.118, 0.040, 0.150).bar(m.dark, 0.020, 0.010, 0.118, -0.076, 0.150);
+    chtGrip(K, m, -0.075, -0.075); K.done(b);
+    const rot = new THREE.Group(); rot.position.set(0, 0.040, 0.205); b.add(rot);
+    const R = chtKit();
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, x = Math.cos(a) * 0.036, y = Math.sin(a) * 0.036; R.tube(m.steel, 0.0118, 0.0105, 0.500, x, y, 0.250, 12).tube(m.dark, 0.0135, 0.0135, 0.020, x, y, 0.492, 12); }
+    R.tube(m.dark, 0.012, 0.012, 0.46, 0, 0, 0.235, 10);
+    for (const [z, mat, r, t] of [[0.030, m.red, 0.056, 0.026], [0.235, m.dark, 0.053, 0.014], [0.425, m.red, 0.056, 0.024]]) R.tube(mat, r, r, t, 0, 0, z, 24);
+    R.tube(m.glow, 0.0567, 0.0567, 0.005, 0, 0, 0.425, 24); R.done(rot);
+    w.userData.rotor = rot; chtMuzzle(w, 0, 0.076, 0.72); return w;
+}
+function buildFlamerModel(key) {
+    const m = chtMats(key), w = chtWrap(key), b = w.userData.body, K = chtKit();
+    // 後ろの赤い2本のタンク
+    for (const s of [-1, 1]) {
+        K.tube(m.red, 0.045, 0.045, 0.250, s * 0.047, 0.018, -0.215, 20);
+        for (const [z, f] of [[-0.340, -1], [-0.090, 1]]) K.put(m.red, new THREE.SphereGeometry(0.045, 18, 10), s * 0.047, 0.018, z);
+        for (const z of [-0.300, -0.130]) K.tube(m.dark, 0.0468, 0.0468, 0.018, s * 0.047, 0.018, z, 20);
+        K.tube(m.glow, 0.0462, 0.0462, 0.006, s * 0.047, 0.018, -0.215, 20);
+    }
+    K.box(m.dark, 0.070, 0.026, 0.200, 0, 0.062, -0.205).box(m.steel, 0.024, 0.030, 0.030, 0, 0.022, -0.045);
+    // 本体と筒
+    K.box(m.dark, 0.062, 0.070, 0.180, 0, 0.032, 0.035, 0, 0, 0, 0.012).box(m.red, 0.066, 0.026, 0.150, 0, 0.044, 0.035, 0, 0, 0, 0.005).box(m.steel, 0.020, 0.012, 0.260, 0, 0.076, 0.080);
+    K.tube(m.steel, 0.022, 0.020, 0.330, 0, 0.038, 0.285, 16).tube(m.dark, 0.036, 0.036, 0.200, 0, 0.038, 0.255, 16);
+    for (let i = 0; i < 6; i++) K.tube(m.deep, 0.0385, 0.0385, 0.012, 0, 0.038, 0.175 + i * 0.032, 16);
+    K.tube(m.red, 0.024, 0.038, 0.070, 0, 0.038, 0.470, 18).tube(m.steel, 0.039, 0.039, 0.014, 0, 0.038, 0.508, 18, true).tube(m.dark, 0.030, 0.030, 0.004, 0, 0.038, 0.504, 18);
+    // 種火のノズルと管
+    K.tube(m.gold, 0.007, 0.007, 0.190, 0, -0.008, 0.420, 10).tube(m.dark, 0.011, 0.011, 0.020, 0, -0.008, 0.520, 10);
+    K.put(m.rubber, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0.047, -0.020, -0.125], [0.066, -0.060, -0.060], [0.055, -0.052, 0.050], [0.032, 0.005, 0.100]].map((p) => new THREE.Vector3(...p))), 18, 0.0095, 8));
+    K.box(m.dark, 0.030, 0.018, 0.070, 0, -0.008, 0.225).box(m.rubber, 0.032, 0.100, 0.040, 0, -0.062, 0.225, -0.10, 0, 0, 0.008);
+    chtGrip(K, m, -0.055, -0.012); K.done(b);
+    const pilot = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.034, 8).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x66b8ff })); pilot.position.set(0, -0.008, 0.546); b.add(pilot);
+    w.userData.pilot = pilot; chtMuzzle(w, 0, 0.038, 0.53); return w;
+}
+function buildRedPistolModel(key) {
+    const m = chtMats(key), w = chtWrap(key, { gun: { magAmmo: CHT[key].mag, maxAmmo: CHT[key].mag, weaponKey: key } }), b = w.userData.body, K = chtKit();
+    K.box(m.red, 0.050, 0.094, 0.150, 0, 0.054, 0.045, 0, 0, 0, 0.010).box(m.deep, 0.054, 0.050, 0.060, 0, 0.050, -0.030, 0, 0, 0, 0.010);
+    for (const y of [0.078, 0.034]) { K.tube(m.steel, 0.0205, 0.0195, 0.150, 0, y, 0.190, 20).tube(m.red, 0.0235, 0.0235, 0.022, 0, y, 0.258, 20).tube(m.dark, 0.0125, 0.0125, 0.003, 0, y, 0.2692, 16); }
+    K.box(m.dark, 0.012, 0.014, 0.210, 0, 0.108, 0.120).box(m.glow, 0.005, 0.010, 0.006, 0, 0.118, 0.215).box(m.dark, 0.026, 0.014, 0.012, 0, 0.110, 0.012);
+    K.box(m.steel, 0.012, 0.036, 0.016, 0, 0.094, -0.058, -0.5).box(m.gold, 0.054, 0.006, 0.120, 0, 0.056, 0.055, 0, 0, 0, 0.001);
+    chtGrip(K, m, -0.040, -0.030, 0.30); K.box(m.gold, 0.036, 0.008, 0.048, 0, -0.100, -0.050, 0.30); K.done(b);
+    // 残りの弾の灯り: 銃口の中と、横の2つの窓
+    w.userData.lamps = [0.078, 0.034].map((y) => {
+        const g = new THREE.Group(), k = chtKit(); k.tube(m.glow, 0.0085, 0.0085, 0.004, 0, y, 0.2705, 12);
+        for (const s of [-1, 1]) k.box(m.glow, 0.004, 0.013, 0.050, s * 0.0255, y, 0.045, 0, 0, 0, 0.001); k.done(g); b.add(g); return g;
+    });
+    chtMuzzle(w, 0, 0.078, 0.29); return w;
+}
+function buildAimbotModel(key) {
+    const m = chtMats(key), w = chtWrap(key, { gun: { magAmmo: CHT[key].mag, maxAmmo: CHT[key].mag, weaponKey: key } }), b = w.userData.body, K = chtKit();
+    K.box(m.dark, 0.046, 0.066, 0.240, 0, 0.052, 0.055, 0, 0, 0, 0.009).box(m.red, 0.050, 0.030, 0.170, 0, 0.062, 0.050, 0, 0, 0, 0.005).box(m.steel, 0.030, 0.010, 0.200, 0, 0.090, 0.050);
+    K.tube(m.steel, 0.013, 0.013, 0.080, 0, 0.056, 0.205, 14).tube(m.dark, 0.019, 0.019, 0.030, 0, 0.056, 0.235, 14);
+    for (const s of [-1, 1]) K.box(m.glow, 0.003, 0.005, 0.120, s * 0.0255, 0.040, 0.060, 0, 0, 0, 0.001);
+    // 上の照準装置: 台・レンズ・アンテナ
+    K.box(m.dark, 0.030, 0.026, 0.060, 0, 0.108, 0.030).tube(m.steel, 0.015, 0.015, 0.012, 0, 0.110, 0.064, 14).tube(m.glow, 0.010, 0.010, 0.004, 0, 0.110, 0.071, 12);
+    K.bar(m.steel, 0.0022, 0.075, -0.016, 0.150, 0.010, 6).put(m.glow, new THREE.SphereGeometry(0.0055, 8, 6), -0.016, 0.190, 0.010);
+    chtGrip(K, m, -0.035, -0.018, 0.22); K.done(b);
+    const mag = new THREE.Group(), k = chtKit(); k.box(m.deep, 0.026, 0.120, 0.034, 0, 0, 0, 0.0).box(m.glow, 0.028, 0.004, 0.036, 0, -0.050, 0); k.done(mag); mag.position.set(0, -0.032, 0.112); b.add(mag);
+    // 回る照準の輪
+    const holo = new THREE.Group(), hm = new THREE.MeshBasicMaterial({ color: chtC(key, 0xff2a40, 0xb4ff1e), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    holo.add(new THREE.Mesh(new THREE.RingGeometry(0.026, 0.030, 28), hm)); for (let i = 0; i < 4; i++) { const q = new THREE.Mesh(new THREE.PlaneGeometry(0.004, 0.016), hm); q.position.set(Math.cos(i * Math.PI / 2) * 0.031, Math.sin(i * Math.PI / 2) * 0.031, 0); q.rotation.z = i * Math.PI / 2 + Math.PI / 2; holo.add(q); }
+    holo.position.set(0, 0.156, 0.045); b.add(holo);
+    Object.assign(w.userData, { mag, holo }); chtMuzzle(w, 0, 0.056, 0.26); return w;
+}
+function buildGlitchBladeModel(key) {
+    const m = chtMats(key), w = chtWrap(key), b = w.userData.body, K = chtKit();
+    K.bar(m.rubber, 0.0155, 0.200, 0, 0, 0, 12).bar(m.red, 0.021, 0.026, 0, -0.112, 0, 6).box(m.dark, 0.026, 0.030, 0.130, 0, 0.116, 0, 0, 0, 0, 0.008).box(m.red, 0.032, 0.014, 0.100, 0, 0.138, 0, 0, 0, 0, 0.004);
+    for (let i = 0; i < 5; i++) K.bar(m.dark, 0.0168, 0.008, 0, -0.080 + i * 0.038, 0, 12);
+    K.box(m.steel, 0.008, 0.760, 0.012, 0, 0.520, 0, 0, 0, 0, 0.002); K.done(b);
+    // 刃: ずれて点滅する光の板
+    const segs = [], n = 7, len = 0.118;
+    for (let i = 0; i < n; i++) {
+        const g = new THREE.Group(), d = i === n - 1 ? 0.034 : 0.052, k = chtKit();
+        k.box(m.glow, 0.007, len - 0.012, d, 0, 0, 0, 0, 0, 0, 0.002).box(m.hot, 0.009, len - 0.030, 0.008, 0, 0, d * 0.32, 0, 0, 0, 0.001); k.done(g);
+        g.position.set(0, 0.212 + i * len, 0); g.userData.y0 = g.position.y; b.add(g); segs.push(g);
+    }
+    w.userData.segs = segs; w.userData.glitchT = 0; return w;
+}
+// 貰ったバンハンマーのモデル(ban hammer.obj)。形はそのままで、色が無いので、位置で部品を見分けて絵と同じ色を付けている
+const CHT_HAMMER = { n: [1368,288,1332,3348,360], v: 'qNU/STD9qNU/SdACqNXRWjD9qNXRWtAC0NUIUujq0NUIUpjv0NUIUmgQ0NUIUhgV8NZ3RDD98NZ3RNAC8NaZXzD98NaZX9ACftdzS1D7ftdzS7AEftedWFD7ftedWLAEKNgIUpDoKNgIUkj0KNgIUrgLKNgIUnAXodl7Q1D7odl7Q7AEodmVYFD7odmVYLAEgNoIUpDogNoIUnAXd9vwPOjqd9vwPJjvd9vwPGgQd9vwPBgVd9sgZ+jqd9sgZ5jvd9sgZ2gQd9sgZxgV2NwIUrjA2NwIUmjF2NwIUpg62NwIUkg/f90cPpDof90cPkj0f90cPrgLf90cPnAXf930ZZDof930ZUj0f930ZbgLf930ZXAXMN8IUmC+MN8IUsDHMN8IUojhMN8IUujqMN8IUkDtMN8IUsASMN8IUhgVMN8IUngeMN8IUkA4MN8IUqBBht9IP5Doht9IP3AXht/IZJDoht/IZHAXud9BNTD9ud9BNdACud/PbjD9ud/PbtACNuAUOFD7NuAUOLAENuD8a1D7NuD8a7AEiOEIUsDHiOEIUtDViOEIUjAqiOEIUkA4juF0QLjAjuF0QGjFjuF0QJg6juF0QEg/juGcY7jAjuGcY2jFjuGcY5g6juGcY0g/OePBMTD9OePBMdACOeNPcjD9OeNPctACleOgQWC+leOgQcDHleOgQYjhleOgQejqleOgQUDtleOgQcASleOgQRgVleOgQXgeleOgQUA4leOgQaBBleNwYmC+leNwYsDHleNwYojhleNwYujqleNwYkDtleNwYsASleNwYhgVleNwYngeleNwYkA4leNwYqBB4OMIUsDH4OMIUkA4neXMQsDHneXMQtDVneXMQjAqneXMQkA4neVEYcDHneVEYdDVneVEYTAqneVEYUA4DOY+MlD7DOY+MrAEDObScVD7DObScbAEpef4Q8DHpef4Q0A4pecYYMDHpecYYEA46Op/Lejq6Op/LZjv6Op/LWgQ6Op/LRgV6OqRdujq6OqRdpjv6OqRdmgQ6OqRdhgVFOyHL5DoFOyHL0j0FOyHL7gLFOyHL3AXFOyJdJDoFOyJdEj0FOyJdLgLFOyJdHAXQO2OMZDoQO2OMXAXQO2CcpDoQO2CcnAXbO6WM7jAbO6WM2jFbO6WM5g6bO6WM0g/bO56cLjAbO56cGjFbO56cJg6bO56cEg/mO+dNWC+mO+dNcDHmO+dNYjhmO+dNejqmO+dNUDtmO+dNcASmO+dNRgVmO+dNXgemO+dNUA4mO+dNaBBmO9zbmC+mO9zbsDHmO9zbojhmO9zbujqmO9zbkDtmO9zbsASmO9zbhgVmO9zbngemO9zbkA4mO9zbqBBxPClN8DHxPClN9DVxPClNzAqxPClN0A4xPBrbMDHxPBrbNDVxPBrbDAqxPBrbEA4c/GpK1D7c/GpK7AEc/FneFD7c/FneLAE8PGtOcDH8PGtOUA48PFjasDH8PFjakA4b/L4KDD9b/L4KNACb/IYezD9b/IYe9ACoPaYpAAAoPZIqQAAoPb4rQAAoPaosgAAoPZYtwAAoPYIvAAAoPa4wAAAoPZoxQAAoPYYygAAoPbIzgAAoPZ40wAAoPYo2AAAoPbY3AAAoPaI4QAAoPY45gAAoPbo6gAAoPaY7wAAoPZI9AAAoPb4+AAAoPao/QAAoPZYAgAAoPawBAAAN/ewJzD9N/ewJ9ACN/dgfDD9N/dgfNAC4veYpFD74veYpLAE4vdIqVD74vdIqbAE4vf4rVD74vf4rbAE4veoslD74veosrAE4vdYt1D74vdYt7AE4vcIvFD74vcIvLAE4ve4wFD74ve4wLAE4vdoxVD74vdoxbAE4vcYylD74vcYyrAE4vfIzlD74vfIzrAE4vd401D74vd407AE4vco2FD74vco2LAE4vfY3FD74vfY3LAE4veI4VD74veI4bAE4vc45lD74vc45rAE4vfo6lD74vfo6rAE4veY71D74veY77AE4vdI9FD74vdI9LAE4vf4+FD74vf4+LAE4veo/VD74veo/bAE4vdYAlD74vdYArAE4vewBFD74vewBLAE+PjonwAA+PjwpgAA+PigqwAA+PhQsAAA+PgAtQAA+PiwuQAA+PhgvgAA+PgQwwAA+PjAxwAA+PhwzAAA+Pgg0QAA+PjQ1QAA+PiA2gAA+Pgw3wAA+Pjg4wAA+PiQ6AAA+PhA7QAA+Pjw8QAA+Pig9gAA+PhQ+wAA+PgAAAAA+PhgCQAA+PjgLgAAa/mGKVD7a/mGKbAEa/mKelD7a/mKerAE6fnon3z86fnon4QD6fnwpnz86fnwpoQD6fmgq3z86fmgq4QD6flQsHz86flQsIQD6fkAtXz86fkAtYQD6fmwuXz86fmwuYQD6flgvnz86flgvoQD6fkQw3z86fkQw4QD6fnAx3z86fnAx4QD6flwzHz86flwzIQD6fkg0Xz86fkg0YQD6fnQ1Xz86fnQ1YQD6fmA2nz86fmA2oQD6fkw33z86fkw34QD6fng43z86fng44QD6fmQ6Hz86fmQ6IQD6flA7Xz86flA7YQD6fnw8Xz86fnw8YQD6fmg9nz86fmg9oQD6flQ+3z86flQ+4QD6fkAAHz86fkAAIQD6flgCXz86flgCYQD6fngLnz86fngLoQDkPo4MUz/kPo4MbQA8fo4MeT98fo4MRwC/fqQMxz//fqQM+QAN/uQM0T+N/uQM7wBUPuYpOL3UPuYpB4IUPtIqeL3UPtIqR4IUPv4reL3UPv4rR4IUPuosuL3UPuosh4IUPtYt+L3UPtYtx4IUPsIvOL3UPsIvB4IUPu4wOL3UPu4wB4IUPtoxeL3UPtoxR4IUPsYyuL3UPsYyh4IUPvIzuL3UPvIzh4IUPt40+L3UPt40x4IUPso2OL3UPso2B4IUPvY3OL3UPvY3B4IUPuI4eL3UPuI4R4IUPs45uL3UPs45h4IUPvo6uL3UPvo6h4IUPuY7+L3UPuY7x4IUPtI9OL3UPtI9B4IUPv4+OL3UPv4+B4IUPuo/eL3UPuo/R4IUPtYAuL3UPtYAh4IUPuwBOL3UPuwBB4Ipfs4Maz8pfs4MVQDG/yQM7n8G/yQM0cDfPzon+n5fPzonxcGfPzwpun5fPzwphcGfPygq+n5fPygqxcGfPxQsOn5fPxQsBcGfPwAten5fPwAtRcGfPywuen5fPywuRcGfPxgvun5fPxgvhcGfPwQw+n5fPwQwxcGfPzAx+n5fPzAxxcGfPxwzOn5fPxwzBcGfPwg0en5fPwg0RcGfPzQ1en5fPzQ1RcGfPyA2un5fPyA2hcGfPww3+n5fPww3xcGfPzg4+n5fPzg4xcGfPyQ6On5fPyQ6BcGfPxA7en5fPxA7RcGfPzw8en5fPzw8RcGfPyg9un5fPyg9hcGfPxQ++n5fPxQ+xcGfPwAAOn5fPwAABcGfPxgCen5fPxgCRcGfPzgLun5fPzgLhcGrPw4MaX7rPw4MVsErfyQMxz/rfyQM+QAufyQMxv8ufyQM+UDYP04MUz/YP04MbQAkf2QM5H9kf2QM28CqP2QnQAA5P04MfH65P04MQ8F+P2QndT++P2QnSwBFP44MRT+FP44MewBRP6QMzf7RP6QM8kE1P6Qnfj91P6QnQgCHP+QM/36HP+QM638HP+QM1MDHP+QMwMFTP84MZD6TP84MWD9TP84MaACTP84MXAFAACQnaj9AACQnQAAAACQnVgCAADon/j4AADonwgHAACYpKD2AACYpGAJAADwpvj4AADwpggHAABIqaD2AABIqWAJAACgq/j4AACgqwgHAAD4raD2AAD4rWAJAABQsPj4AABQsAgHAACosqD2AACosmAJAAAAtfj4AAAAtQgHAABYt6D2AABYt2AJAACwufj4AACwuQgHAAAIvKD2AAAIvGAJAABgvvj4AABgvggHAAC4wKD2AAC4wGAJAAAQw/j4AAAQwwgHAABoxaD2AABoxWAJAADAx/j4AADAxwgHAAAYyqD2AAAYymAJAABwzPj4AABwzAgHAADIzqD2AADIzmAJAAAg0fj4AAAg0QgHAAB406D2AAB402AJAADQ1fj4AADQ1QgHAAAo2KD2AAAo2GAJAACA2vj4AACA2ggHAADY3KD2AADY3GAJAAAw3/j4AAAw3wgHAACI4aD2AACI4WAJAADg4/j4AADg4wgHAAA45qD2AAA45mAJAACQ6Pj4AACQ6AgHAADo6qD2AADo6mAJAABA7fj4AABA7QgHAACY76D2AACY72AJAADw8fj4AADw8QgHAABI9KD2AABI9GAJAACg9vj4AACg9ggHAAD4+KD2AAD4+GAJAABQ+/j4AABQ+wgHAACo/aD2AACo/WAJAAAAAPj4AAAAAAgHAABYAqD2AABYAmAJAACwBKD2AACwBGAJAABgCfj4AABgCQgHAADYJ+jqAADYJ5jvAADYJ2gQAADYJxgVAAAwKpDoAAAwKkj0AAAwKrgLAAAwKnAXAACILJDoAACILHAXAADgLrjAAADgLmjFAADgLvj4AADgLgAAAADgLggHAADgLpg6AADgLkg/AAA4MWC+AAA4McDHAAA4MYjhAAA4MejqAAA4MUDtAAA4McASAAA4MRgVAAA4MXgeAAA4MUA4AAA4MaBBAACQM8DHAACQM9DVAACQMzAqAACQM0A4AADoNcDHAADoNUA4AAAIUmC+AAAIUujqAAAIUhgVAAAIUqBBAAAobsDHAAAobkA4AACAcMDHAACAcNDVAACAcDAqAACAcEA4AADYcmC+AADYcsDHAADYcojhAADYcujqAADYckDtAADYcsASAADYchgVAADYcngeAADYckA4AADYcqBBAAAwdbjAAAAwdWjFAAAwdZg6AAAwdUg/AACId5DoAACId3AXAADgeZDoAADgeUj0AADgebgLAADgeXAXAAA4fOjqAAA4fJjvAAA4fGgQAAA4fBgVtAA4MZD6tAA4MWD9tAA4MaACtAA4MXAF5ACQM/365ACQM6385ACQM1MD5ACQMwMFLAGQnfj9LAGQnQgCvAGQMzf7vAGQM8kE7AE4MRT+7AE4MewBCAKQndT+CAKQnSwBHAI4MfH6HAI4MQ8FWAKQnQAAbwKQM5H9bwKQM28CoAI4MUz/oAI4MbQARwOQMxv8RwOQM+UDUwOQMxz/UwOQM+QAVAM4MaX7VAM4MVsEhAPon+n5hAPonxcGhAPwpun5hAPwphcGhAOgq+n5hAOgqxcGhANQsOn5hANQsBcGhAMAten5hAMAtRcGhAOwuen5hAOwuRcGhANgvun5hANgvhcGhAMQw+n5hAMQwxcGhAPAx+n5hAPAxxcGhANwzOn5hANwzBcGhAMg0en5hAMg0RcGhAPQ1en5hAPQ1RcGhAOA2un5hAOA2hcGhAMw3+n5hAMw3xcGhAPg4+n5hAPg4xcGhAOQ6On5hAOQ6BcGhANA7en5hANA7RcGhAPw8en5hAPw8RcGhAOg9un5hAOg9hcGhANQ++n5hANQ+xcGhAMAAOn5hAMAABcGhANgCen5hANgCRcGhAPgLun5hAPgLhcG5QOQM7n85QOQM0cDWwQ4Maz8WwQ4MVQDsASYpOL3sASYpB4IsARIqeL3sARIqR4IsAT4reL3sAT4rR4IsASosuL3sASosh4IsARYt+L3sARYtx4IsAQIvOL3sAQIvB4IsAS4wOL3sAS4wB4IsARoxeL3sARoxR4IsAQYyuL3sAQYyh4IsATIzuL3sATIzh4IsAR40+L3sAR40x4IsAQo2OL3sAQo2B4IsATY3OL3sATY3B4IsASI4eL3sASI4R4IsAQ45uL3sAQ45h4IsATo6uL3sATo6h4IsASY7+L3sASY7x4IsARI9OL3sARI9B4IsAT4+OL3sAT4+B4IsASo/eL3sASo/R4IsARYAuL3sARYAh4IsASwBOL3sASwBB4IyQSQM0T+yQSQM7wBAwWQMxz/AwWQM+QADwU4MeT9DwU4MRwCcAU4MUz/cAU4MbQAFwbon3z8Fwbon4QDFwbwpnz8FwbwpoQDFwagq3z8Fwagq4QDFwZQsHz8FwZQsIQDFwYAtXz8FwYAtYQDFwawuXz8FwawuYQDFwZgvnz8FwZgvoQDFwYQw3z8FwYQw4QDFwbAx3z8FwbAx4QDFwZwzHz8FwZwzIQDFwYg0Xz8FwYg0YQDFwbQ1Xz8FwbQ1YQDFwaA2nz8FwaA2oQDFwYw33z8FwYw34QDFwbg43z8Fwbg44QDFwaQ6Hz8FwaQ6IQDFwZA7Xz8FwZA7YQDFwbw8Xz8Fwbw8YQDFwag9nz8Fwag9oQDFwZQ+3z8FwZQ+4QDFwYAAHz8FwYAAIQDFwZgCXz8FwZgCYQDFwbgLnz8FwbgLoQDlQaGKVD7lQaGKbAElQaKelD7lQaKerAECAfonwAACAfwpgAACAegqwAACAdQsAAACAcAtQAACAewuQAACAdgvgAACAcQwwAACAfAxwAACAdwzAAACAcg0QAACAfQ1QAACAeA2gAACAcw3wAACAfg4wAACAeQ6AAACAdA7QAACAfw8QAACAeg9gAACAdQ+wAACAcAAAAACAdgCQAACAfgLgAAHgiYpFD7HgiYpLAEHghIqVD7HghIqbAEHgj4rVD7Hgj4rbAEHgioslD7HgiosrAEHghYt1D7HghYt7AEHggIvFD7HggIvLAEHgi4wFD7Hgi4wLAEHghoxVD7HghoxbAEHggYylD7HggYyrAEHgjIzlD7HgjIzrAEHgh401D7Hgh407AEHggo2FD7Hggo2LAEHgjY3FD7HgjY3LAEHgiI4VD7HgiI4bAEHgg45lD7Hgg45rAEHgjo6lD7Hgjo6rAEHgiY71D7HgiY77AEHghI9FD7HghI9LAEHgj4+FD7Hgj4+LAEHgio/VD7Hgio/bAEHghYAlD7HghYArAEHgiwBFD7HgiwBLAEyQiwJzD9yQiwJ9ACyQhgfDD9yQhgfNACYAmYpAAAYAlIqQAAYAn4rQAAYAmosgAAYAlYtwAAYAkIvAAAYAm4wAAAYAloxQAAYAkYygAAYAnIzgAAYAl40wAAYAko2AAAYAnY3AAAYAmI4QAAYAk45gAAYAno6gAAYAmY7wAAYAlI9AAAYAn4+AAAYAmo/QAAYAlYAgAAYAmwBAAAkQ34KDD9kQ34KNACkQ0YezD9kQ0Ye9ACEA6tOcDHEA6tOUA4EA5jasDHEA5jakA4jQ6pK1D7jQ6pK7AEjQ5neFD7jQ5neLAEPA+lN8DHPA+lN9DVPA+lNzAqPA+lN0A4PA9rbMDHPA9rbNDVPA9rbDAqPA9rbEA4aBCdNWC+aBCdNcDHaBCdNYjhaBCdNejqaBCdNUDtaBCdNcASaBCdNRgVaBCdNXgeaBCdNUA4aBCdNaBBaBBzbmC+aBBzbsDHaBBzbojhaBBzbujqaBBzbkDtaBBzbsASaBBzbhgVaBBzbngeaBBzbkA4aBBzbqBBlBGWM7jAlBGWM2jFlBGWM5g6lBGWM0g/lBF6cLjAlBF6cGjFlBF6cJg6lBF6cEg/wBKOMZDowBKOMXAXwBKCcpDowBKCcnAX7BOHL5Do7BOHL0j07BOHL7gL7BOHL3AX7BOJdJDo7BOJdEj07BOJdLgL7BOJdHAXGBV/LejqGBV/LZjvGBV/LWgQGBV/LRgVGBWRdujqGBWRdpjvGBWRdmgQGBWRdhgVWxj4Q8DHWxj4Q0A4WxgYYMDHWxgYYEA49Bk+MlD79Bk+MrAE9BnScVD79BnScbAEYxrMQsDHYxrMQtDVYxrMQjAqYxrMQkA4YxpEYcDHYxpEYdDVYxpEYTAqYxpEYUA4IBwIUsDHIBwIUkA4axygQWC+axygQcDHaxygQYjhaxygQejqaxygQUDtaxygQcASaxygQRgVaxygQXgeaxygQUA4axygQaBBaxxwYmC+axxwYsDHaxxwYojhaxxwYujqaxxwYkDtaxxwYsASaxxwYhgVaxxwYngeaxxwYkA4axxwYqBBxxzBMTD9xxzBMdACxxxPcjD9xxxPctACch50QLjAch50QGjFch50QJg6ch50QEg/ch6cY7jAch6cY2jFch6cY5g6ch6cY0g/eB4IUsDHeB4IUtDVeB4IUjAqeB4IUkA4yh8UOFD7yh8UOLAEyh/8a1D7yh/8a7AERyBBNTD9RyBBNdACRyDPbjD9RyDPbtACeiBIP5DoeiBIP3AXeiDIZJDoeiDIZHAX0CAIUmC+0CAIUsDH0CAIUojh0CAIUujq0CAIUkDt0CAIUsAS0CAIUhgV0CAIUnge0CAIUkA40CAIUqBBgSIcPpDogSIcPkj0gSIcPrgLgSIcPnAXgSL0ZZDogSL0ZUj0gSL0ZbgLgSL0ZXAXKCMIUrjAKCMIUmjFKCMIUpg6KCMIUkg/iSTwPOjqiSTwPJjviSTwPGgQiSTwPBgViSQgZ+jqiSQgZ5jviSQgZ2gQiSQgZxgVgCUIUpDogCUIUnAXXyZ7Q1D7XyZ7Q7AEXyaVYFD7XyaVYLAE2CcIUpDo2CcIUkj02CcIUrgL2CcIUnAXgihzS1D7gihzS7AEgiidWFD7giidWLAEECl3RDD9ECl3RNACECmZXzD9ECmZX9ACMCoIUujqMCoIUpjvMCoIUmgQMCoIUhgVWCo/STD9WCo/SdACWCrRWjD9WCrRWtAC', i: 'SQKtAEsCrQC3AEsCrQBtALcAbQB3ALcAbQBHAHcARwBpAHcARwBxAGkAcQB5AGkAcQCxAHkAsQC5AHkAsQBVArkAVQJRArkAVQKTA1ECkwOHA1ECkwPTA4cD0wPHA4cD0wP5A8cD+QPVA8cD+QPPA9UDzwPFA9UDzwOPA8UDjwOFA8UDjwNJAoUDSQJLAoUDRAKeAEkCngCtAEkCngBcAK0AXABtAK0AXAA2AG0ANgBHAG0ANgBmAEcAZgBxAEcAZgCoAHEAqACxAHEAqABeArEAXgJVArEAXgKmA1UCpgOTA1UCpgPoA5MD6APTA5MD6AMOBNMDDgT5A9MDDgTeA/kD3gPPA/kD3gOcA88DnAOPA88DnANEAo8DRAJJAo8DOgKQAEQCkACeAEQCkABKAJ4ASgBcAJ4ASgAkAFwAJAA2AFwAJABOADYATgBmADYATgCUAGYAlACoAGYAlABiAqgAYgJeAqgAYgKuA14CrgOmA14CrgP0A6YD9APoA6YD9AMaBOgDGgQOBOgDGgTwAw4E8APeAw4E8AOqA94DqgOcA94DqgM6ApwDOgJEApwDOwKRADoCkQCQADoCkQBLAJAASwBKAJAASwAlAEoAJQAkAEoAJQBPACQATwBOACQATwCVAE4AlQCUAE4AlQBjApQAYwJiApQAYwKvA2ICrwOuA2ICrwP1A64D9QP0A64D9QMbBPQDGwQaBPQDGwTxAxoE8QPwAxoE8QOrA/ADqwOqA/ADqwM7AqoDOwI6AqoDkQA7Ap8AOwJFAp8ASwCRAF0AkQCfAF0AJQBLADcASwBdADcATwAlAGcAJQA3AGcAlQBPAKkATwBnAKkAYwKVAF8ClQCpAF8CrwNjAqcDYwJfAqcD9QOvA+kDrwOnA+kDGwT1Aw8E9QPpAw8E8QMbBN8DGwQPBN8DqwPxA50D8QPfA50DOwKrA0UCqwOdA0UCnwBFAk8CXQCfAE8CNwBdAE8CZwA3AE8CqQBnAE8CXwKpAE8CpwNfAk8C6QOnA08CDwTpA08C3wMPBE8CnQPfA08CRQKdA08CRgKMA0oCjAOEA0oCjAPMA4QDzAPEA4QDzAP2A8QD9gPUA8QD9gPQA9QD0APGA9QD0AOQA8YDkAOGA8YDkANSAoYDUgJQAoYDUgKuAFACrgC4AFACrgBuALgAbgB4ALgAbgBEAHgARABoAHgARABqAGgAagB2AGgAagCqAHYAqgC2AHYAqgBGArYARgJKArYAPQKVA0YClQOMA0YClQPXA4wD1wPMA4wD1wMHBMwDBwT2A8wDBwThA/YD4QPQA/YD4QOfA9ADnwOQA9ADnwNXApADVwJSApADVwKhAFICoQCuAFICoQBfAK4AXwBuAK4AXwAvAG4ALwBEAG4ALwBVAEQAVQBqAEQAVQCXAGoAlwCqAGoAlwA9AqoAPQJGAqoANgKpAz0CqQOVAz0CqQPvA5UD7wPXA5UD7wMZBNcDGQQHBNcDGQTzAwcE8wPhAwcE8wOtA+EDrQOfA+EDrQNhAp8DYQJXAp8DYQKTAFcCkwChAFcCkwBNAKEATQBfAKEATQAjAF8AIwAvAF8AIwBJAC8ASQBVAC8ASQCPAFUAjwCXAFUAjwA2ApcANgI9ApcANQKoAzYCqAOpAzYCqAPuA6kD7gPvA6kD7gMYBO8DGAQZBO8DGATyAxkE8gPzAxkE8gOsA/MDrAOtA/MDrANgAq0DYAJhAq0DYAKSAGECkgCTAGECkgBMAJMATABNAJMATAAiAE0AIgAjAE0AIgBIACMASABJACMASACOAEkAjgCPAEkAjgA1Ao8ANQI2Ao8AqAM1ApQDNQI8ApQD7gOoA9YDqAOUA9YDGATuAwYE7gPWAwYE8gMYBOADGAQGBOADrAPyA54D8gPgA54DYAKsA1YCrAOeA1YCkgBgAqAAYAJWAqAATACSAF4AkgCgAF4AIgBMAC4ATABeAC4ASAAiAFQAIgAuAFQAjgBIAJYASABUAJYANQKOADwCjgCWADwClAM8AkwC1gOUA0wCBgTWA0wC4AMGBEwCngPgA0wCVgKeA0wCoABWAkwCXgCgAEwCLgBeAEwCVAAuAEwClgBUAEwCPAKWAEwCGAAxADgAMQBXADgAOABXAIoAVwCZAIoAigCZADMCmQA/AjMCMwI/ArADPwKXA7ADsAOXAwIElwPZAwIEAgTZAyQE2QMJBCQEJAQJBAQECQTjAwQEBATjA7ID4wOhA7IDsgOhA2QCoQNZAmQCZAJZAowAWQKjAIwAjACjADoAowBhADoAOgBhABgAYQAxABgABAAQABoAEAAmABoAGgAmAHoAJgCCAHoAegCCACsCggAvAisCKwIvArwDLwK0A7wDvAO0AxwEtAMQBBwEHAQQBDYEEAQqBDYENgQqBCAEKgQUBCAEIAQUBMADFAS4A8ADwAO4A2oCuANmAmoCagJmAn4AZgKGAH4AfgCGAB4AhgAqAB4AHgAqAAQAKgAQAAQABQAEABsABAAaABsAGwAaAHsAGgB6AHsAewB6ACwCegArAiwCLAIrAr0DKwK8A70DvQO8Ax0EvAMcBB0EHQQcBDcEHAQ2BDcENwQ2BCEENgQgBCEEIQQgBMEDIATAA8EDwQPAA2sCwANqAmsCawJqAn8AagJ+AH8AfwB+AB8AfgAeAB8AHwAeAAUAHgAEAAUAEQAFACcABQAbACcAJwAbAIMAGwB7AIMAgwB7ADACewAsAjACMAIsArUDLAK9A7UDtQO9AxEEvQMdBBEEEQQdBCsEHQQ3BCsEKwQ3BBUENwQhBBUEFQQhBLkDIQTBA7kDuQPBA2cCwQNrAmcCZwJrAocAawJ/AIcAhwB/ACsAfwAfACsAKwAfABEAHwAFABEABgASABwAEgAoABwAHAAoAHwAKACEAHwAfACEAC0ChAAxAi0CLQIxAr4DMQK2A74DvgO2Ax4EtgMSBB4EHgQSBDgEEgQsBDgEOAQsBCIELAQWBCIEIgQWBMIDFgS6A8IDwgO6A2wCugNoAmwCbAJoAoAAaAKIAIAAgACIACAAiAAsACAAIAAsAAYALAASAAYABwAGAB0ABgAcAB0AHQAcAH0AHAB8AH0AfQB8AC4CfAAtAi4CLgItAr8DLQK+A78DvwO+Ax8EvgMeBB8EHwQeBDkEHgQ4BDkEOQQ4BCMEOAQiBCMEIwQiBMMDIgTCA8MDwwPCA20CwgNsAm0CbQJsAoEAbAKAAIEAgQCAACEAgAAgACEAIQAgAAcAIAAGAAcAEwAHACkABwAdACkAKQAdAIUAHQB9AIUAhQB9ADICfQAuAjICMgIuArcDLgK/A7cDtwO/AxMEvwMfBBMEEwQfBC0EHwQ5BC0ELQQ5BBcEOQQjBBcEFwQjBLsDIwTDA7sDuwPDA2kCwwNtAmkCaQJtAokAbQKBAIkAiQCBAC0AgQAhAC0ALQAhABMAIQAHABMAOQBaABkAWgA0ABkAiwCcADkAnABaADkANAJCAosAQgKcAIsAsQOaAzQCmgNCAjQCAwTcA7ED3AOaA7EDJQQMBAMEDATcAwMEBQTmAyUE5gMMBCUEswOkAwUEpAPmAwUEZQJcArMDXAKkA7MDjQCmAGUCpgBcAmUCOwBkAI0AZACmAI0AGQA0ADsANABkADsAEQAnAAwAJwAUAAwAEgARAA0AEQAMAA0AKAASABUAEgANABUAJwAoABQAKAAVABQAJwCDAEAAgwByAEAAKAAnAEEAJwBAAEEAhAAoAHMAKABBAHMAgwCEAHIAhABzAHIAgwAwArIAMAIbAbIAhACDALMAgwCyALMAMQKEABwBhACzABwBMAIxAhsBMQIcARsBMAK1Ax8DtQOIAx8DMQIwAiADMAIfAyADtgMxAokDMQIgA4kDtQO2A4gDtgOJA4gDtQMRBMgDEQT6A8gDtgO1A8kDtQPIA8kDEgS2A/sDtgPJA/sDEQQSBPoDEgT7A/oDEQQrBCYEKwQuBCYEEgQRBCcEEQQmBCcELAQSBC8EEgQnBC8EKwQsBC4ELAQvBC4EKwQVBDAEFQQoBDAELAQrBDEEKwQwBDEEFgQsBCkELAQxBCkEFQQWBCgEFgQpBCgEFQS5A/wDuQPKA/wDFgQVBP0DFQT8A/0DugMWBMsDFgT9A8sDuQO6A8oDugPLA8oDuQNnAooDZwIhA4oDugO5A4sDuQOKA4sDaAK6AyIDugOLAyIDZwJoAiEDaAIiAyEDZwKHAB0BhwC0AB0BaAJnAh4BZwIdAR4BiABoArUAaAIeAbUAhwCIALQAiAC1ALQAhwArAHQAKwBCAHQAiACHAHUAhwB0AHUALACIAEMAiAB1AEMAKwAsAEIALABDAEIAKwARABYAEQAOABYALAArABcAKwAWABcAEgAsAA8ALAAXAA8AEQASAA4AEgAPAA4AQwKdAEECnQCbAEECnQBbAJsAWwBZAJsAWwA1AFkANQAzAFkANQBlADMAZQBjADMAZQCnAGMApwClAGMApwBdAqUAXQJbAqUAXQKlA1sCpQOjA1sCpQPnA6MD5wPlA6MD5wMNBOUDDQQLBOUDDQTdAwsE3QPbAwsE3QObA9sDmwOZA9sDmwNDApkDQwJBApkDQwKdAEMCnQCdAEMCnQBbAJ0AWwBbAJ0AWwA1AFsANQA1AFsANQBlADUAZQBlADUAZQCnAGUApwCnAGUApwBdAqcAXQJdAqcAXQKlA10CpQOlA10CpQPnA6UD5wPnA6UD5wMNBOcDDQQNBOcDDQTdAw0E3QPdAw0E3QObA90DmwObA90DmwNDApsDQwJDApsDSAKsAEMCrACdAEMCrABsAJ0AbABbAJ0AbABGAFsARgA1AFsARgBwADUAcABlADUAcACwAGUAsACnAGUAsABUAqcAVAJdAqcAVAKSA10CkgOlA10CkgPSA6UD0gPnA6UD0gP4A+cD+AMNBOcD+APOAw0EzgPdAw0EzgOOA90DjgObA90DjgNIApsDSAJDApsDSwK3AEgCtwCsAEgCtwB3AKwAdwBsAKwAdwBpAGwAaQBGAGwAaQB5AEYAeQBwAEYAeQC5AHAAuQCwAHAAuQBRArAAUQJUArAAUQKHA1QChwOSA1QChwPHA5IDxwPSA5IDxwPVA9ID1QP4A9ID1QPFA/gDxQPOA/gDxQOFA84DhQOOA84DhQNLAo4DSwJIAo4DPgKWA0AClgOYA0AClgPYA5gD2APaA5gD2AMIBNoDCAQKBNoDCATiAwoE4gPkAwoE4gOgA+QDoAOiA+QDoANYAqIDWAJaAqIDWAKiAFoCogCkAFoCogBgAKQAYABiAKQAYAAwAGIAMAAyAGIAMABWADIAVgBYADIAVgCYAFgAmACaAFgAmAA+ApoAPgJAApoAPgKWAz4ClgOWAz4ClgPYA5YD2APYA5YD2AMIBNgDCAQIBNgDCATiAwgE4gPiAwgE4gOgA+IDoAOgA+IDoANYAqADWAJYAqADWAKiAFgCogCiAFgCogBgAKIAYABgAKIAYAAwAGAAMAAwAGAAMABWADAAVgBWADAAVgCYAFYAmACYAFYAmAA+ApgAPgI+ApgARwKNAz4CjQOWAz4CjQPNA5YDzQPYA5YDzQP3A9gD9wMIBNgD9wPRAwgE0QPiAwgE0QORA+IDkQOgA+IDkQNTAqADUwJYAqADUwKvAFgCrwCiAFgCrwBvAKIAbwBgAKIAbwBFAGAARQAwAGAARQBrADAAawBWADAAawCrAFYAqwCYAFYAqwBHApgARwI+ApgASgKEA0cChAONA0cChAPEA40DxAPNA40DxAPUA80D1AP3A80D1APGA/cDxgPRA/cDxgOGA9EDhgORA9EDhgNQApEDUAJTApEDUAK4AFMCuACvAFMCuAB4AK8AeABvAK8AeABoAG8AaABFAG8AaAB2AEUAdgBrAEUAdgC2AGsAtgCrAGsAtgBKAqsASgJHAqsAEAAYACYAGAA4ACYAJgA4AIIAOACKAIIAggCKAC8CigAzAi8CLwIzArQDMwKwA7QDtAOwAxAEsAMCBBAEEAQCBCoEAgQkBCoEKgQkBBQEJAQEBBQEFAQEBLgDBASyA7gDuAOyA2YCsgNkAmYCZgJkAoYAZAKMAIYAhgCMACoAjAA6ACoAKgA6ABAAOgAYABAAGQATADkAEwApADkAOQApAIsAKQCFAIsAiwCFADQChQAyAjQCNAIyArEDMgK3A7EDsQO3AwMEtwMTBAMEAwQTBCUEEwQtBCUEJQQtBAUELQQXBAUEBQQXBLMDFwS7A7MDswO7A2UCuwNpAmUCZQJpAo0AaQKJAI0AjQCJADsAiQAtADsAOwAtABkALQATABkAMQBNAlcAVwBNApkAmQBNAj8CPwJNApcDlwNNAtkD2QNNAgkECQRNAuMD4wNNAqEDoQNNAlkCWQJNAqMAowBNAmEAYQBNAjEAWgBOAjQAnABOAloAQgJOApwAmgNOAkIC3ANOApoDDAROAtwD5gNOAgwEpANOAuYDXAJOAqQDpgBOAlwCZABOAqYANABOAmQASgFMARkBTAEaARkBsAGyAUoBsgFMAUoBKgI5ArABOQKyAbABtgK4AioCuAI5AioCHAMeA7YCHgO4ArYCOAM5AxwDOQMeAxwDGwMdAzgDHQM5AzgDtQK3AhsDtwIdAxsDKQI3ArUCNwK3ArUCrwGxASkCsQE3AikCSQFLAa8BSwGxAa8BGQEaAUkBGgFLAUkBOAIaAboBGgFOAboBTAE4AlABOAK6AVABGgFMAU4BTAFQAU4BOAJMAcMBTAGCAcMBsgE4ArQBOALDAbQBTAGyAYIBsgG0AYIBOAKyAc4BsgG/Ac4BOQI4As8BOALOAc8BsgE5Ar8BOQLPAb8BOAI5AnACOQJxAnACuAI4An8COAJwAn8COQK4AnECuAJ/AnECOAK4AnsCuAKKAnsCHgM4ArwCOAJ7ArwCuAIeA4oCHgO8AooCOAIeA4QCHgPuAoQCOQM4AvACOAKEAvACHgM5A+4COQPwAu4COAI5A4MCOQPvAoMCHQM4Au0COAKDAu0COQMdA+8CHQPtAu8COAIdA3oCHQO7AnoCtwI4AokCOAJ6AokCHQO3ArsCtwKJArsCOAK3Am8CtwJ+Am8CNwI4Am4COAJvAm4CtwI3An4CNwJuAn4COAI3As0BNwLMAc0BsQE4Ar4BOALNAb4BNwKxAcwBsQG+AcwBOAKxAcIBsQGzAcIBSwE4AoEBOALCAYEBsQFLAbMBSwGBAbMBOAJLAbkBSwFPAbkBGgE4Ak0BOAK5AU0BSwEaAU8BGgFNAU8BugFOAbYBTgFSAbYBUAG6AVQBugG2AVQBTgFQAVIBUAFUAVIBVAG2AVIBwwGCAbwBggGEAbwBtAHDAbgBwwG8AbgBggG0AYQBtAG4AYQBuAG8AYQBzgG/AcoBvwHFAcoBzwHOAcsBzgHKAcsBvwHPAcUBzwHLAcUBywHKAcUBcAJxAnQCcQJ1AnQCfwJwAnkCcAJ0AnkCcQJ/AnUCfwJ5AnUCeQJ0AnUCewKKAoICigKGAoICvAJ7AroCewKCAroCigK8AoYCvAK6AoYCugKCAoYChALuAogC7gLqAogC8AKEAuwChAKIAuwC7gLwAuoC8ALsAuoC7AKIAuoCgwLvAocC7wLrAocC7QKDAukCgwKHAukC7wLtAusC7QLpAusC6QKHAusCegK7AoECuwK5AoECiQJ6AoUCegKBAoUCuwKJArkCiQKFArkChQKBArkCbwJ+AnMCfgJ4AnMCbgJvAnICbwJzAnICfgJuAngCbgJyAngCcgJzAngCzQHMAckBzAHIAckBvgHNAcQBzQHJAcQBzAG+AcgBvgHEAcgBxAHJAcgBwgGzAbsBswG3AbsBgQHCAYMBwgG7AYMBswGBAbcBgQGDAbcBgwG7AbcBuQFPAbUBTwFTAbUBTQG5AVEBuQG1AVEBTwFNAVMBTQFRAVMBUQG1AVMBvQHRAcEB0QHRAcEBwQHRAccB0QHRAccBxwHRAdIB0QHRAdIB0gHRAXcC0QHRAXcCdwLRAX0C0QHRAX0CfQLRAYAC0QHRAYACgALRAXwC0QHRAXwCfALRAXYC0QHRAXYCdgLRAdAB0QHRAdAB0AHRAcYB0QHRAcYBxgHRAcAB0QHRAcABwAHRAb0B0QHRAb0BBAG9ASABvQHBASABIAHBAYYBwQHHAYYBhgHHAdQBxwHSAdQB1AHSAYwC0gF3AowCjAJ3AvICdwJ9AvIC8gJ9AiMDfQKAAiMDIwOAAvECgAJ8AvEC8QJ8AosCfAJ2AosCiwJ2AtMBdgLQAdMB0wHQAYUB0AHGAYUBhQHGAR8BxgHAAR8BHwHAAQQBwAG9AQQBvgAEAdkABAEgAdkA2QAgAVYBIAGGAVYBVgGGAdYBhgHUAdYB1gHUAb4C1AGMAr4CvgKMAjsDjALyAjsDOwPyAmoD8gIjA2oDagMjAzoDIwPxAjoDOgPxAr0C8QKLAr0CvQKLAtUBiwLTAdUB1QHTAVUB0wGFAVUBVQGFAdgAhQEfAdgA2AAfAb4AHwEEAb4ABQG+ACIBvgDZACIBIgHZAIgB2QBWAYgBiAFWAdgBVgHWAdgB2AHWAY4C1gG+Ao4CjgK+AvQCvgI7A/QC9AI7AyQDOwNqAyQDJANqA/MCagM6A/MC8wI6A40COgO9Ao0CjQK9AtcBvQLVAdcB1wHVAYcB1QFVAYcBhwFVASEBVQHYACEBIQHYAAUB2AC+AAUBvwAFAdsABQEiAdsA2wAiAVgBIgGIAVgBWAGIAdoBiAHYAdoB2gHYAcAC2AGOAsACwAKOAj0DjgL0Aj0DPQP0AmsD9AIkA2sDawMkAzwDJAPzAjwDPAPzAr8C8wKNAr8CvwKNAtkBjQLXAdkB2QHXAVcB1wGHAVcBVwGHAdoAhwEhAdoA2gAhAb8AIQEFAb8ABgG/ACQBvwDbACQBJAHbAIoB2wBYAYoBigFYAdwBWAHaAdwB3AHaAZAC2gHAApACkALAAvYCwAI9A/YC9gI9AyUDPQNrAyUDJQNrA/UCawM8A/UC9QI8A48CPAO/Ao8CjwK/AtsBvwLZAdsB2wHZAYkB2QFXAYkBiQFXASMBVwHaACMBIwHaAAYB2gC/AAYBwAAGAd0ABgEkAd0A3QAkAVoBJAGKAVoBWgGKAd4BigHcAd4B3gHcAcIC3AGQAsICwgKQAj8DkAL2Aj8DPwP2AmwD9gIlA2wDbAMlAz4DJQP1Aj4DPgP1AsEC9QKPAsECwQKPAt0BjwLbAd0B3QHbAVkB2wGJAVkBWQGJAdwAiQEjAdwA3AAjAcAAIwEGAcAABwHAACYBwADdACYBJgHdAIwB3QBaAYwBjAFaAeABWgHeAeAB4AHeAZIC3gHCApICkgLCAvgCwgI/A/gC+AI/AyYDPwNsAyYDJgNsA/cCbAM+A/cC9wI+A5ECPgPBApECkQLBAt8BwQLdAd8B3wHdAYsB3QFZAYsBiwFZASUBWQHcACUBJQHcAAcB3ADAAAcBwQAHAd8ABwEmAd8A3wAmAVwBJgGMAVwBXAGMAeIBjAHgAeIB4gHgAcQC4AGSAsQCxAKSAkEDkgL4AkEDQQP4Am0D+AImA20DbQMmA0ADJgP3AkADQAP3AsMC9wKRAsMCwwKRAuEBkQLfAeEB4QHfAVsB3wGLAVsBWwGLAd4AiwElAd4A3gAlAcEAJQEHAcEACAHBACgBwQDfACgBKAHfAI4B3wBcAY4BjgFcAeQBXAHiAeQB5AHiAZQC4gHEApQClALEAvoCxAJBA/oC+gJBAycDQQNtAycDJwNtA/kCbQNAA/kC+QJAA5MCQAPDApMCkwLDAuMBwwLhAeMB4wHhAY0B4QFbAY0BjQFbAScBWwHeACcBJwHeAAgB3gDBAAgBwgAIAeEACAEoAeEA4QAoAV4BKAGOAV4BXgGOAeYBjgHkAeYB5gHkAcYC5AGUAsYCxgKUAkMDlAL6AkMDQwP6Am4D+gInA24DbgMnA0IDJwP5AkIDQgP5AsUC+QKTAsUCxQKTAuUBkwLjAeUB5QHjAV0B4wGNAV0BXQGNAeAAjQEnAeAA4AAnAcIAJwEIAcIACQHCACoBwgDhACoBKgHhAJAB4QBeAZABkAFeAegBXgHmAegB6AHmAZYC5gHGApYClgLGAvwCxgJDA/wC/AJDAygDQwNuAygDKANuA/sCbgNCA/sC+wJCA5UCQgPFApUClQLFAucBxQLlAecB5wHlAY8B5QFdAY8BjwFdASkBXQHgACkBKQHgAAkB4ADCAAkBwwAJAeMACQEqAeMA4wAqAWABKgGQAWABYAGQAeoBkAHoAeoB6gHoAcgC6AGWAsgCyAKWAkUDlgL8AkUDRQP8Am8D/AIoA28DbwMoA0QDKAP7AkQDRAP7AscC+wKVAscCxwKVAukBlQLnAekB6QHnAV8B5wGPAV8BXwGPAeIAjwEpAeIA4gApAcMAKQEJAcMACgHDACwBwwDjACwBLAHjAJIB4wBgAZIBkgFgAewBYAHqAewB7AHqAZgC6gHIApgCmALIAv4CyAJFA/4C/gJFAykDRQNvAykDKQNvA/0CbwNEA/0C/QJEA5cCRAPHApcClwLHAusBxwLpAesB6wHpAZEB6QFfAZEBkQFfASsBXwHiACsBKwHiAAoB4gDDAAoBxAAKAeUACgEsAeUA5QAsAWIBLAGSAWIBYgGSAe4BkgHsAe4B7gHsAcoC7AGYAsoCygKYAkcDmAL+AkcDRwP+AnAD/gIpA3ADcAMpA0YDKQP9AkYDRgP9AskC/QKXAskCyQKXAu0BlwLrAe0B7QHrAWEB6wGRAWEBYQGRAeQAkQErAeQA5AArAcQAKwEKAcQACwHEAC4BxADlAC4BLgHlAJQB5QBiAZQBlAFiAfABYgHuAfAB8AHuAZoC7gHKApoCmgLKAgADygJHAwADAANHAyoDRwNwAyoDKgNwA/8CcANGA/8C/wJGA5kCRgPJApkCmQLJAu8ByQLtAe8B7wHtAZMB7QFhAZMBkwFhAS0BYQHkAC0BLQHkAAsB5ADEAAsBxQALAecACwEuAecA5wAuAWQBLgGUAWQBZAGUAfIBlAHwAfIB8gHwAcwC8AGaAswCzAKaAkkDmgIAA0kDSQMAA3EDAAMqA3EDcQMqA0gDKgP/AkgDSAP/AssC/wKZAssCywKZAvEBmQLvAfEB8QHvAWMB7wGTAWMBYwGTAeYAkwEtAeYA5gAtAcUALQELAcUADAHFADABxQDnADABMAHnAJYB5wBkAZYBlgFkAfQBZAHyAfQB9AHyAZwC8gHMApwCnALMAgIDzAJJAwIDAgNJAysDSQNxAysDKwNxAwEDcQNIAwEDAQNIA5sCSAPLApsCmwLLAvMBywLxAfMB8wHxAZUB8QFjAZUBlQFjAS8BYwHmAC8BLwHmAAwB5gDFAAwBxgAMAekADAEwAekA6QAwAWYBMAGWAWYBZgGWAfYBlgH0AfYB9gH0Ac4C9AGcAs4CzgKcAksDnAICA0sDSwMCA3IDAgMrA3IDcgMrA0oDKwMBA0oDSgMBA80CAQObAs0CzQKbAvUBmwLzAfUB9QHzAWUB8wGVAWUBZQGVAegAlQEvAegA6AAvAcYALwEMAcYADQHGADIBxgDpADIBMgHpAJgB6QBmAZgBmAFmAfgBZgH2AfgB+AH2AZ4C9gHOAp4CngLOAgQDzgJLAwQDBANLAywDSwNyAywDLANyAwMDcgNKAwMDAwNKA50CSgPNAp0CnQLNAvcBzQL1AfcB9wH1AZcB9QFlAZcBlwFlATEBZQHoADEBMQHoAA0B6ADGAA0BxwANAesADQEyAesA6wAyAWgBMgGYAWgBaAGYAfoBmAH4AfoB+gH4AdAC+AGeAtAC0AKeAk0DngIEA00DTQMEA3MDBAMsA3MDcwMsA0wDLAMDA0wDTAMDA88CAwOdAs8CzwKdAvkBnQL3AfkB+QH3AWcB9wGXAWcBZwGXAeoAlwExAeoA6gAxAccAMQENAccADgHHADQBxwDrADQBNAHrAJoB6wBoAZoBmgFoAfwBaAH6AfwB/AH6AaAC+gHQAqACoALQAgYD0AJNAwYDBgNNAy0DTQNzAy0DLQNzAwUDcwNMAwUDBQNMA58CTAPPAp8CnwLPAvsBzwL5AfsB+wH5AZkB+QFnAZkBmQFnATMBZwHqADMBMwHqAA4B6gDHAA4ByAAOAe0ADgE0Ae0A7QA0AWoBNAGaAWoBagGaAf4BmgH8Af4B/gH8AdIC/AGgAtIC0gKgAk8DoAIGA08DTwMGA3QDBgMtA3QDdAMtA04DLQMFA04DTgMFA9ECBQOfAtEC0QKfAv0BnwL7Af0B/QH7AWkB+wGZAWkBaQGZAewAmQEzAewA7AAzAcgAMwEOAcgADwHIADYByADtADYBNgHtAJwB7QBqAZwBnAFqAQACagH+AQACAAL+AaIC/gHSAqICogLSAggD0gJPAwgDCANPAy4DTwN0Ay4DLgN0AwcDdANOAwcDBwNOA6ECTgPRAqECoQLRAv8B0QL9Af8B/wH9AZsB/QFpAZsBmwFpATUBaQHsADUBNQHsAA8B7ADIAA8ByQAPAe8ADwE2Ae8A7wA2AWwBNgGcAWwBbAGcAQICnAEAAgICAgIAAtQCAAKiAtQC1AKiAlEDogIIA1EDUQMIA3UDCAMuA3UDdQMuA1ADLgMHA1ADUAMHA9MCBwOhAtMC0wKhAgECoQL/AQECAQL/AWsB/wGbAWsBawGbAe4AmwE1Ae4A7gA1AckANQEPAckAEAHJADgByQDvADgBOAHvAJ4B7wBsAZ4BngFsAQQCbAECAgQCBAICAqQCAgLUAqQCpALUAgoD1AJRAwoDCgNRAy8DUQN1Ay8DLwN1AwkDdQNQAwkDCQNQA6MCUAPTAqMCowLTAgMC0wIBAgMCAwIBAp0BAQJrAZ0BnQFrATcBawHuADcBNwHuABAB7gDJABABygAQAfEAEAE4AfEA8QA4AW4BOAGeAW4BbgGeAQYCngEEAgYCBgIEAtYCBAKkAtYC1gKkAlMDpAIKA1MDUwMKA3YDCgMvA3YDdgMvA1IDLwMJA1IDUgMJA9UCCQOjAtUC1QKjAgUCowIDAgUCBQIDAm0BAwKdAW0BbQGdAfAAnQE3AfAA8AA3AcoANwEQAcoAEQHKADoBygDxADoBOgHxAKAB8QBuAaABoAFuAQgCbgEGAggCCAIGAqYCBgLWAqYCpgLWAgwD1gJTAwwDDANTAzADUwN2AzADMAN2AwsDdgNSAwsDCwNSA6UCUgPVAqUCpQLVAgcC1QIFAgcCBwIFAp8BBQJtAZ8BnwFtATkBbQHwADkBOQHwABEB8ADKABEBywARAfMAEQE6AfMA8wA6AXABOgGgAXABcAGgAQoCoAEIAgoCCgIIAtgCCAKmAtgC2AKmAlUDpgIMA1UDVQMMA3cDDAMwA3cDdwMwA1QDMAMLA1QDVAMLA9cCCwOlAtcC1wKlAgkCpQIHAgkCCQIHAm8BBwKfAW8BbwGfAfIAnwE5AfIA8gA5AcsAOQERAcsAEgHLADwBywDzADwBPAHzAKIB8wBwAaIBogFwAQwCcAEKAgwCDAIKAqgCCgLYAqgCqALYAg4D2AJVAw4DDgNVAzEDVQN3AzEDMQN3Aw0DdwNUAw0DDQNUA6cCVAPXAqcCpwLXAgsC1wIJAgsCCwIJAqEBCQJvAaEBoQFvATsBbwHyADsBOwHyABIB8gDLABIBzAASAfUAEgE8AfUA9QA8AXIBPAGiAXIBcgGiAQ4CogEMAg4CDgIMAtoCDAKoAtoC2gKoAlcDqAIOA1cDVwMOA3gDDgMxA3gDeAMxA1YDMQMNA1YDVgMNA9kCDQOnAtkC2QKnAg0CpwILAg0CDQILAnEBCwKhAXEBcQGhAfQAoQE7AfQA9AA7AcwAOwESAcwAEwHMAD4BzAD1AD4BPgH1AKQB9QByAaQBpAFyARACcgEOAhACEAIOAqoCDgLaAqoCqgLaAhAD2gJXAxADEANXAzIDVwN4AzIDMgN4Aw8DeANWAw8DDwNWA6kCVgPZAqkCqQLZAg8C2QINAg8CDwINAqMBDQJxAaMBowFxAT0BcQH0AD0BPQH0ABMB9ADMABMBzQATAfcAEwE+AfcA9wA+AXQBPgGkAXQBdAGkARICpAEQAhICEgIQAtwCEAKqAtwC3AKqAlkDqgIQA1kDWQMQA3kDEAMyA3kDeQMyA1gDMgMPA1gDWAMPA9sCDwOpAtsC2wKpAhECqQIPAhECEQIPAnMBDwKjAXMBcwGjAfYAowE9AfYA9gA9Ac0APQETAc0AFAHNAEABzQD3AEABQAH3AKYB9wB0AaYBpgF0ARQCdAESAhQCFAISAqwCEgLcAqwCrALcAhID3AJZAxIDEgNZAzMDWQN5AzMDMwN5AxEDeQNYAxEDEQNYA6sCWAPbAqsCqwLbAhMC2wIRAhMCEwIRAqUBEQJzAaUBpQFzAT8BcwH2AD8BPwH2ABQB9gDNABQBzgAUAfkAFAFAAfkA+QBAAXYBQAGmAXYBdgGmARYCpgEUAhYCFgIUAt4CFAKsAt4C3gKsAlsDrAISA1sDWwMSA3oDEgMzA3oDegMzA1oDMwMRA1oDWgMRA90CEQOrAt0C3QKrAhUCqwITAhUCFQITAnUBEwKlAXUBdQGlAfgApQE/AfgA+AA/Ac4APwEUAc4AFQHOAEIBzgD5AEIBQgH5AKgB+QB2AagBqAF2ARgCdgEWAhgCGAIWAq4CFgLeAq4CrgLeAhQD3gJbAxQDFANbAzQDWwN6AzQDNAN6AxMDegNaAxMDEwNaA60CWgPdAq0CrQLdAhcC3QIVAhcCFwIVAqcBFQJ1AacBpwF1AUEBdQH4AEEBQQH4ABUB+ADOABUBzwAVAfsAFQFCAfsA+wBCAXgBQgGoAXgBeAGoARoCqAEYAhoCGgIYAuACGAKuAuAC4AKuAl0DrgIUA10DXQMUA3sDFAM0A3sDewM0A1wDNAMTA1wDXAMTA98CEwOtAt8C3wKtAhkCrQIXAhkCGQIXAncBFwKnAXcBdwGnAfoApwFBAfoA+gBBAc8AQQEVAc8AFgHPAEQBzwD7AEQBRAH7AKoB+wB4AaoBqgF4ARwCeAEaAhwCHAIaArACGgLgArACsALgAhYD4AJdAxYDFgNdAzUDXQN7AzUDNQN7AxUDewNcAxUDFQNcA68CXAPfAq8CrwLfAhsC3wIZAhsCGwIZAqkBGQJ3AakBqQF3AUMBdwH6AEMBQwH6ABYB+gDPABYB0AAWAf0AFgFEAf0A/QBEAXoBRAGqAXoBegGqAR4CqgEcAh4CHgIcAuICHAKwAuIC4gKwAl8DsAIWA18DXwMWA3wDFgM1A3wDfAM1A14DNQMVA14DXgMVA+ECFQOvAuEC4QKvAh0CrwIbAh0CHQIbAnkBGwKpAXkBeQGpAfwAqQFDAfwA/ABDAdAAQwEWAdAAFwHQAEYB0AD9AEYBRgH9AKwB/QB6AawBrAF6ASACegEeAiACIAIeArICHgLiArICsgLiAhgD4gJfAxgDGANfAzYDXwN8AzYDNgN8AxcDfANeAxcDFwNeA7ECXgPhArECsQLhAh8C4QIdAh8CHwIdAqsBHQJ5AasBqwF5AUUBeQH8AEUBRQH8ABcB/ADQABcB0QAXAf8AFwFGAf8A/wBGAXwBRgGsAXwBfAGsASICrAEgAiICIgIgAuQCIAKyAuQC5AKyAmEDsgIYA2EDYQMYA30DGAM2A30DfQM2A2ADNgMXA2ADYAMXA+MCFwOxAuMC4wKxAiECsQIfAiECIQIfAnsBHwKrAXsBewGrAf4AqwFFAf4A/gBFAdEARQEXAdEAGAHRAEgB0QD/AEgBSAH/AK4B/wB8Aa4BrgF8ASQCfAEiAiQCJAIiArQCIgLkArQCtALkAhoD5AJhAxoDGgNhAzcDYQN9AzcDNwN9AxkDfQNgAxkDGQNgA7MCYAPjArMCswLjAiMC4wIhAiMCIwIhAq0BIQJ7Aa0BrQF7AUcBewH+AEcBRwH+ABgB/gDRABgB0gAYAQEBGAFIAQEBAQFIAX4BSAGuAX4BfgGuASYCrgEkAiYCJgIkAuYCJAK0AuYC5gK0AmMDtAIaA2MDYwMaA34DGgM3A34DfgM3A2IDNwMZA2IDYgMZA+UCGQOzAuUC5QKzAiUCswIjAiUCJQIjAn0BIwKtAX0BfQGtAQABrQFHAQABAAFHAdIARwEYAdIA0wDSAAMB0gABAQMBAwEBAYABAQF+AYABgAF+ASgCfgEmAigCKAImAugCJgLmAugC6ALmAmUD5gJjA2UDZQNjA38DYwN+A38DfwN+A2QDfgNiA2QDZANiA+cCYgPlAucC5wLlAicC5QIlAicCJwIlAn8BJQJ9AX8BfwF9AQIBfQEAAQIBAgEAAdMAAAHSANMA0wDTAAMB0wADAQMBAwEDAYABAwGAAYABgAGAASgCgAEoAigCKAIoAugCKALoAugC6ALoAmUD6AJlA2UDZQNlA38DZQN/A38DfwN/A2QDfwNkA2QDZANkA+cCZAPnAucC5wLnAicC5wInAicCJwInAn8BJwJ/AX8BfwF/AQIBfwECAQIBAgECAdMAAgHTANMAGQHTAEoB0wADAUoBSgEDAbABAwGAAbABsAGAASoCgAEoAioCKgIoArYCKALoArYCtgLoAhwD6AJlAxwDHANlAzgDZQN/AzgDOAN/AxsDfwNkAxsDGwNkA7UCZAPnArUCtQLnAikC5wInAikCKQInAq8BJwJ/Aa8BrwF/AUkBfwECAUkBSQECARkBAgHTABkB0QHRAdEB0QHRAdEB0QHRAdEB0QHRAdEB0QHRAdEB0QHRAdEB0QHRAdEB0QHRAdEB0QHRAdEB0QHRAdEB0QHRAdEB0QHRAdEBDAAUAAAAFAAIAAAADQAMAAEADAAAAAEAFQANAAkADQABAAkAFAAVAAgAFQAJAAgAAQAAAAkAAAAIAAkAQAByADwAcgBQADwAQQBAAD0AQAA8AD0AcwBBAFEAQQA9AFEAcgBzAFAAcwBRAFAAPQA8AFEAPABQAFEAsgAbAboAGwHUALoAswCyALsAsgC6ALsAHAGzANUAswC7ANUAGwEcAdQAHAHVANQAuwC6ANUAugDUANUAHwOIA2YDiAOAA2YDIAMfA2cDHwNmA2cDiQMgA4EDIANnA4EDiAOJA4ADiQOBA4ADZwNmA4EDZgOAA4EDyAP6A+oD+gP+A+oDyQPIA+sDyAPqA+sD+wPJA/8DyQPrA/8D+gP7A/4D+wP/A/4D6wPqA/8D6gP+A/8DJgQuBDIELgQ6BDIEJwQmBDMEJgQyBDMELwQnBDsEJwQzBDsELgQvBDoELwQ7BDoEMwQyBDsEMgQ6BDsEMAQoBDwEKAQ0BDwEMQQwBD0EMAQ8BD0EKQQxBDUEMQQ9BDUEKAQpBDQEKQQ1BDQEPQQ8BDUEPAQ0BDUE/APKAwAEygPsAwAE/QP8AwEE/AMABAEEywP9A+0D/QMBBO0DygPLA+wDywPtA+wDAQQABO0DAATsA+0DigMhA4IDIQNoA4IDiwOKA4MDigOCA4MDIgOLA2kDiwODA2kDIQMiA2gDIgNpA2gDgwOCA2kDggNoA2kDHQG0ANYAtAC8ANYAHgEdAdcAHQHWANcAtQAeAb0AHgHXAL0AtAC1ALwAtQC9ALwA1wDWAL0A1gC8AL0AdABCAFIAQgA+AFIAdQB0AFMAdABSAFMAQwB1AD8AdQBTAD8AQgBDAD4AQwA/AD4AUwBSAD8AUgA+AD8AFgAOAAoADgACAAoAFwAWAAsAFgAKAAsADwAXAAMAFwALAAMADgAPAAIADwADAAIACwAKAAMACgACAAMA' };
+let _chtHammerGeo = null;
+function chtHammerGeos() {
+    if (_chtHammerGeo) return _chtHammerGeo;
+    const un = (s) => { const t = atob(s), a = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) a[i] = t.charCodeAt(i); return a.buffer; };
+    const v = new Int16Array(un(CHT_HAMMER.v)), ix = new Uint16Array(un(CHT_HAMMER.i)), S = 0.106 / 6000; let o = 0;
+    return _chtHammerGeo = CHT_HAMMER.n.map((n) => {
+        const p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const q = ix[o + i] * 3; p[i * 3] = v[q] * S; p[i * 3 + 1] = v[q + 1] * S + 0.25; p[i * 3 + 2] = v[q + 2] * S; } o += n;
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.computeVertexNormals(); return g;
+    });
+}
+function buildBanHammerModel(key) {
+    const m = chtMats(key), w = chtWrap(key), b = w.userData.body;
+    chtHammerGeos().forEach((g, i) => { const q = new THREE.Mesh(g, [m.ring, m.ball, m.blue, m.grip, m.stud][i]); q.castShadow = true; b.add(q); });
+    return w;
+}
+// 目から出るレーザー: 手には何も持たない。光る目を顔に付ける(自分の画面では見えない)
+function buildLaserEyesModel(key) {
+    const m = chtMats(key), w = chtWrap(key), b = w.userData.body;
+    for (const s of [-1, 1]) {
+        const e = new THREE.Mesh(new THREE.SphereGeometry(0.052, 14, 10), m.glow); e.scale.set(1.15, 0.75, 0.6); e.position.set(s * 0.125, 0, 0); b.add(e);
+        const c = new THREE.Mesh(new THREE.SphereGeometry(0.026, 12, 8), m.hot); c.scale.set(1.2, 0.8, 0.8); c.position.set(s * 0.125, 0, 0.022); b.add(c);
+    }
+    const ray = new THREE.Group(); for (const s of [-1, 1]) for (const [r, mat] of [[0.020, m.glow], [0.009, m.hot]]) { const q = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.62, 10).rotateX(Math.PI / 2), mat); q.position.set(s * 0.125, 0, 0.33); ray.add(q); }
+    b.add(ray); w.userData.photoRay = ray;   // 写真と飾り用のビーム。持っている時は隠す
+    return w;
+}
+const _chtScreen = {};
+function chtScreenTex(key) {
+    if (_chtScreen[key]) return _chtScreen[key]; const C = isLiteCheat(key) ? ['#0a1203', '#2f5a0a', '#9be81a', '#e6ffb0', '#c2ff5a', '#10200a'] : ['#16030a', '#5c0c1c', '#ff2a44', '#ffb3bc', '#ff6a7c', '#fff'];
+    const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d', { alpha: false });
+    x.fillStyle = C[0]; x.fillRect(0, 0, 128, 256); x.strokeStyle = C[1]; x.lineWidth = 1; for (let i = 0; i <= 8; i++) { x.beginPath(); x.moveTo(i * 16, 0); x.lineTo(i * 16, 256); x.stroke(); } for (let i = 0; i <= 16; i++) { x.beginPath(); x.moveTo(0, i * 16); x.lineTo(128, i * 16); x.stroke(); }
+    x.fillStyle = C[2]; for (const [px, py, s] of [[44, 118, 1], [92, 96, 0.55]]) { x.beginPath(); x.arc(px, py - 36 * s, 12 * s, 0, 7); x.fill(); x.fillRect(px - 13 * s, py - 22 * s, 26 * s, 38 * s); x.fillRect(px - 12 * s, py + 17 * s, 10 * s, 30 * s); x.fillRect(px + 2 * s, py + 17 * s, 10 * s, 30 * s); x.strokeStyle = C[3]; x.lineWidth = 2; x.strokeRect(px - 20 * s, py - 54 * s, 40 * s, 106 * s); }
+    x.fillStyle = C[2]; x.fillRect(0, 0, 128, 26); x.fillStyle = C[5]; x.font = '900 15px sans-serif'; x.textAlign = 'center'; x.fillText('WALLHACK', 64, 19); x.fillStyle = C[4]; x.font = '900 24px sans-serif'; x.fillText('ON', 64, 222);
+    return _chtScreen[key] = new THREE.CanvasTexture(c);
+}
+function buildWallhackModel(key) {
+    const m = chtMats(key), w = chtWrap(key), b = w.userData.body, K = chtKit();
+    K.box(m.dark, 0.082, 0.160, 0.012, 0, 0.060, 0, 0, 0, 0, 0.004).box(m.red, 0.086, 0.030, 0.014, 0, 0.124, 0.0005, 0, 0, 0, 0.003).box(m.red, 0.086, 0.014, 0.014, 0, -0.012, 0.0005, 0, 0, 0, 0.003).tube(m.steel, 0.010, 0.010, 0.006, 0.022, 0.122, 0.009, 14).tube(m.glow, 0.006, 0.006, 0.003, 0.022, 0.122, 0.0125, 12); K.done(b);
+    const s = new THREE.Mesh(new THREE.PlaneGeometry(0.070, 0.140), new THREE.MeshBasicMaterial({ map: chtScreenTex(key) })); s.rotation.y = Math.PI; s.position.set(0, 0.060, -0.0066); b.add(s);
+    return w;
+}
+function buildGodModeModel(key) {
+    const m = chtMats(key), w = chtWrap(key), b = w.userData.body, K = chtKit();
+    K.bar(m.dark, 0.034, 0.014, 0, 0, 0, 8).bar(m.gold, 0.030, 0.006, 0, 0.010, 0, 16); K.done(b);
+    const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.036, 1), m.glow); orb.position.y = 0.090; b.add(orb);
+    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.020, 1), m.hot); core.position.set(0, 0.098, -0.022); b.add(core);
+    const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.066, 0.0042, 8, 36), m.gold), r2 = new THREE.Mesh(new THREE.TorusGeometry(0.054, 0.0034, 8, 32), m.red); r1.position.y = r2.position.y = 0.090; r1.rotation.x = 1.25; r2.rotation.set(0.4, 0.8, 0); b.add(r1, r2);
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.0052, 8, 32).rotateX(Math.PI / 2), m.gold); halo.position.y = 0.172; b.add(halo);
+    Object.assign(w.userData, { orb, r1, r2, halo }); return w;
+}
+const CHT_BUILD = { eyelaser: buildLaserEyesModel, minigun: buildMinigunModel, flamer: buildFlamerModel, redpistol: buildRedPistolModel, aimbot: buildAimbotModel, banhammer: buildBanHammerModel, glitchblade: buildGlitchBladeModel, wallhack: buildWallhackModel, godmode: buildGodModeModel };
+const CHT_MADE = {};   // もう作った、手に持つモデル
+for (const k of CHT_LIST) {
+    // 手に持つモデルは、初めて使う時に作る(開催していない時に、読み込みを遅くしない)
+    let made = null; Object.defineProperty(HELD_WEAPON_MODELS, k, { enumerable: false, configurable: true, get() { if (!made) { made = CHT_MADE[k] = CHT_BUILD[chtBase(k)](k); made.userData.weaponKey = k; } return made; } });
+    WEAPON_REGISTRY[k] = { key: k, isRifle: false, buildModel: () => CHT_BUILD[chtBase(k)](k), scale: 1, armStretch: 1.0, drawPoseConfig: AR_DRAW_POSE_CONFIG, aimPoseConfig: Object.assign({ poseSpeed: 14 }, AR_DRAW_POSE_CONFIG) };   // 腕は下のIKが毎フレーム決める
+    REMOTE_WEAPON_EVENT_HANDLERS[k] = chtRemoteEvent;
+}
+Object.assign(WEAPON_PHOTO_VIEWS, { eyelaser: { dir: [-0.55, 0.30, 0.80], tilt: false }, wallhack: { dir: [-0.35, 0.10, -1.0], tilt: false }, godmode: { dir: [-0.4, 0.25, -1.0], tilt: false }, banhammer: { dir: [-1.0, 0.12, 0.35], tilt: false } });
+for (const k of CHT_FULL) if (WEAPON_PHOTO_VIEWS[k]) WEAPON_PHOTO_VIEWS['lt_' + k] = WEAPON_PHOTO_VIEWS[k];
+
+// ---------- 状態 ----------
+const cht = { hold: false, acc: 0, spin: 0, heat: 0, over: false, pend: {}, flushT: 0, burn: {}, cd: {}, wallUntil: 0, wallKey: '', godKey: '', godUntil: 0, lock: null, lockT: 0, last: 0, rel: -1, evT: 0, sndT: 0, uiT: '', shot: 0, blinkT: 0 };
+function chtHeld() { const g = player.userData.heldGun; return (g && g.userData.isCheat) || null; }
+function chtGunKind() { const k = chtHeld(); return k && WEAPON_SPREAD[k] ? k : null; }
+function chtSpeedMult() { const k = chtHeld(); return k ? CHT[k].speed * (chtBase(k) === 'minigun' && cht.spin > 0.3 ? 0.80 : 1) : 1; }
+function chtWallOn() { return performance.now() < cht.wallUntil && !pvp.isDown; }
+function chtGodOn() { return performance.now() < cht.godUntil && !pvp.isDown; }
+function chtCanAct() { return !pvp.isDown && !duelFreezeMovement && equipAnim.state === 'idle' && !grappledStunned() && !isFrozenSelf() && !lbaNo() && chtMine(chtHeld()); }
+function chtState(mesh) {   // 見た目の状態(自分も相手も同じ形)
+    const d = mesh.userData;
+    return d.cht || (d.cht = { key: '', sp: new Float64Array(12), run: 0, walk: 0, breath: 0, sway: [0, 0], yaw: null, pit: 0, air: 0, ground: true, swing: -1, side: 1, use: -1, rel: -1, fire: 0, spin: 0, rot: 0, aim: null, kick: 0, beam: null });
+}
+function chtResetRound() {   // ラウンドの始め・復活した時
+    cht.hold = false; cht.acc = cht.spin = cht.heat = 0; cht.over = false; cht.pend = {}; cht.burn = {}; cht.rel = -1; cht.lock = null; cht.wallUntil = cht.godUntil = 0;
+    for (const k in cht.cd) cht.cd[k] = 0;
+    const st = player.userData.cht; if (st) { st.swing = st.use = st.rel = -1; st.fire = st.spin = 0; }
+    for (const k in CHT_MADE) { const g = CHT_MADE[k].userData.gun; if (g) g.magAmmo = g.maxAmmo; }
+}
+function chtCooldown(item) {   // スロットの輪
+    const c = CHT[item], cd = cht.cd[item] || 0;
+    if (c.blinkCd) return [cd, c.blinkCd]; if (c.cd) return [cd, c.cd]; if (chtBase(item) === 'banhammer') return [cd, c.swing + c.rest];
+    return null;
+}
+
+// ---------- 当たり ----------
+function chtSend(id, part, kind, amount) {
+    if (!onlineEnabled || !fbDb || !currentRoomId || !(amount > 0)) return;
+    fbDb.ref('rooms/' + currentRoomId + '/hits/' + noteMyHitOn(id)).push().set({ from: localPlayerId, part, weaponKind: kind, amount: Math.round(amount * 10) / 10, ts: Date.now() });
+}
+function chtHitPlayer(id, part, kind, amount, batch) {
+    const e = remotePlayers[id]; if (!e || e.isDown || e.remoteGameMode !== gameMode || isTeammate(id)) return false;
+    const head = part === 'head', at = (head ? e.mesh.userData.head : e.mesh.userData.torso).getWorldPosition(new THREE.Vector3());
+    if (head) playHeadshotSound(); else playBodyHitSound();
+    spawnDamagePopup(at, amount, head, damagePopupStackKey(kind, remotePopupTargetKey(id)));
+    if (kind === 'banhammer' && lbaMe()) lbaBan(id);
+    if (!batch) { chtSend(id, part, kind, amount); return true; }
+    const k = kind + '|' + id, p = cht.pend[k] || (cht.pend[k] = { id, kind, n: 0, head: true }); p.n += amount; p.head = p.head && head; return true;
+}
+function chtFlush() { for (const k in cht.pend) { const p = cht.pend[k]; delete cht.pend[k]; chtSend(p.id, p.head ? 'head' : 'body', p.kind, Math.min(p.n, CHT[p.kind].cap)); } }
+function chtEye() { return player.position.clone().add(new THREE.Vector3(0, EYE_HEIGHT, 0)); }
+// 近くの敵(的も)を { id | dummy, pos, dist, dot } で返す。dir から cos までの角度で、壁越しは除く
+function chtTargets(range, cos, dir, flat) {
+    const eye = chtEye(), out = [], v = new THREE.Vector3(), d = dir.clone(); if (flat) { d.y = 0; d.normalize(); }
+    const see = (o, pos, r) => {
+        v.copy(pos).sub(eye); const dist = flat ? Math.hypot(v.x, v.z) : v.length(); if (dist > range + r || (flat && Math.abs(v.y) > 2.4)) return;
+        if (flat) v.y = 0; v.normalize(); const dot = v.dot(d); if (dot < cos && dist > r + 0.35) return;
+        if (isBlockedByWall(eye, pos)) return; out.push(Object.assign(o, { pos: pos.clone(), dist, dot }));
+    };
+    const p = new THREE.Vector3();
+    for (const t of dummyTargets) if (!(t.userData.respawnTimer > 0) && t.visible !== false) see({ dummy: t }, t.userData.bodyHit.getWorldPosition(p), 0.35);
+    for (const id in remotePlayers) { const e = remotePlayers[id]; if (e && e.mesh && e.mesh.visible && !e.isDown && e.remoteGameMode === gameMode && !isTeammate(id) && !e.spawnProt) see({ id }, e.mesh.userData.torso.getWorldPosition(p), 0.35); }
+    return out;
+}
+function chtHitTarget(t, kind, amount, batch) { if (t.id) chtHitPlayer(t.id, 'body', kind, amount, batch); else { playBodyHitSound(); applyDirectDamageToDummy(t.dummy, amount, t.pos, kind); } }
+
+// ---------- 撃つ・使う ----------
+function chtTryFire() {   // 押した瞬間。撃てたら true
+    const k = chtHeld(); if (!k || !chtCanAct()) return false;
+    const c = CHT[k], kb = chtBase(k), st = chtState(player), now = performance.now() / 1000;
+    if (state.isRunning) state.runHoldTime = Math.min(state.runHoldTime, RUN_POSE_DELAY - RUN_CARRY_FIRE_HOLD);
+    if (c.auto) return true;   // 押している間、updateCheat が撃つ
+    if (kb === 'redpistol') {
+        const gd = HELD_WEAPON_MODELS[k].userData, g = gd.gun;
+        if (now - cht.last < c.tick || cht.rel >= 0) return false; cht.last = now;
+        if (g.magAmmo <= 0) { chtSound('dry'); return false; }
+        chtMuzzle(player.userData.heldGun, 0, g.magAmmo === 2 ? 0.078 : 0.034, 0.29);
+        const shot = fireBulletShot(gd, k); broadcastFireEvent(k, bulletShotPayload(shot));
+        if (!adminState.infAmmo) g.magAmmo--;
+        chtSound('death'); triggerMuzzleFlashFX(gd); chtKick(st, [0.10, 0.5, -2.6, 4.6, 0.3, 0.8]); crosshairKick = 16; triggerCameraShake(0.10); updateAmmoUI(); return true;
+    }
+    if (kb === 'banhammer' || kb === 'glitchblade') {
+        if (st.swing >= 0 || (kb === 'banhammer' ? cht.cd[k] > 0 : now - cht.last < c.swing + (c.rest || 0))) return false; cht.last = now;
+        st.swing = 0; st.hit = false; st.side = -st.side; if (kb === 'banhammer') cht.cd[k] = c.swing + c.rest;
+        chtSound(kb === 'banhammer' ? 'whoosh' : 'slash'); broadcastFireEvent(k, { sd: st.side }); return true;
+    }
+    if (cht.cd[k] > 0 || st.use >= 0) { gunAudio.playDryClick(); return false; }
+    st.use = 0; cht.cd[k] = c.cd; broadcastFireEvent(k, { u: 1 });
+    if (kb === 'wallhack') { cht.wallKey = k; cht.wallUntil = performance.now() + (c.sec + 0.2) * 1000; chtSound('wall'); }
+    else { cht.godKey = k; cht.godUntil = performance.now() + c.sec * 1000; warpIframeUntil = Math.max(warpIframeUntil, Date.now() + c.sec * 1000); chtSound('god'); }   // 無敵そのものは、ワープ石の無敵と同じ仕組み(通信も同じ)
+    return true;
+}
+function chtAds() {   // 右クリック・構えるボタン
+    const k = chtHeld(); if (!k) return false;
+    if (chtBase(k) === 'glitchblade') chtBlink();
+    return true;
+}
+function chtReload() {
+    const k = chtHeld(), g = k && player.userData.heldGun.userData.gun; if (!g || cht.rel >= 0 || g.magAmmo >= g.maxAmmo || !chtCanAct()) return;
+    if (CHT[k].perRound && duel.active) { chtSound('dry'); return; }   // 試合では、そのラウンドは2発だけ
+    cht.rel = 0; chtState(player).rel = 0; chtSound('magOut'); broadcastReloadEvent(k, false);
+}
+// グリッチブレードの瞬間移動: 向いている方へ、壁に当たるまで進む
+function chtBlink() {
+    const k = chtHeld(), c = CHT[k]; if (!chtCanAct() || cht.cd[k] > 0) return;
+    const a = player.position.clone(), fx = Math.sin(state.yaw), fz = Math.cos(state.yaw); let left = c.blink;
+    while (left > 0) { const s = Math.min(0.2, left), x = player.position.x, z = player.position.z; tryMove(fx * s, fz * s); left -= s; if (Math.hypot(player.position.x - x, player.position.z - z) < s * 0.35) break; }
+    if (a.distanceTo(player.position) < 0.5) { player.position.copy(a); return; }
+    cht.cd[k] = c.blinkCd; cht.blinkT = 0.22; state.velocityY = Math.max(0, state.velocityY);
+    chtBlinkFx(a, player.position, k); chtSound('blink'); broadcastFireEvent(k, { b: [a.x, a.y, a.z, player.position.x, player.position.y, player.position.z].map((v) => +v.toFixed(2)) });
+}
+function chtBlinkFx(a, b, k) {
+    const d = b.clone().sub(a), n = 26; for (let i = 0; i < n; i++) { const p = a.clone().addScaledVector(d, i / n); p.x += (Math.random() - 0.5) * 0.5; p.z += (Math.random() - 0.5) * 0.5; p.y += Math.random() * 1.7; fxSpawn('spark', p, new THREE.Vector3((Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8), 0.25 + Math.random() * 0.25, 0.035 + Math.random() * 0.035, Math.random() < 0.3 ? chtC(k, 0xffd0d4, 0xf3ffd2) : chtC(k, 0xff1c38, 0xa8f51a), { drag: 2, fade: 1.6 }); }
+}
+function chtMeleeHit(k, st) {
+    const c = CHT[k], dir = currentAimForward(), L = chtTargets(c.range, c.cos, dir, true);
+    if (chtBase(k) === 'banhammer') {
+        const at = player.position.clone().add(new THREE.Vector3(Math.sin(state.yaw) * 1.7, 0.06, Math.cos(state.yaw) * 1.7));
+        chtSlamFx(at, L.length > 0, k); chtSound('slam'); triggerCameraShake(0.35); chtKick(st, [0, 0.4, 0.5, 2.2, 0, 0]);
+        const best = L.sort((a, b) => a.dist - b.dist)[0];   // 1回で追放できるのは1人だけ
+        if (best) { chtHitTarget(best, k, c.body); if (!isLiteCheat(k)) chtBanPopup(best.pos); }
+        broadcastFireEvent(k, { sl: [+at.x.toFixed(2), +at.y.toFixed(2), +at.z.toFixed(2)], h: best ? 1 : 0 }); return;
+    }
+    for (const t of L) { chtHitTarget(t, k, c.body); for (let i = 0; i < 6; i++) fxSpawn('spark', t.pos, new THREE.Vector3((Math.random() - 0.5) * 5, Math.random() * 4, (Math.random() - 0.5) * 5), 0.25, 0.03, chtC(k, 0xff2a44, 0xb4ff1e), { drag: 3, gravity: -6 }); }
+    if (L.length) { triggerCameraShake(0.06); chtKick(st, [0, 0, 0.5, 0, 0, 0.6]); }
+}
+function chtSlamFx(at, big, k) {
+    chtRing(at, big ? 5.2 : 3.4, chtC(k, 0xff1c38, 0xa8f51a));
+    for (let i = 0; i < (big ? 34 : 18); i++) { const a = Math.random() * 6.28, s = 2 + Math.random() * (big ? 6 : 4); fxSpawn('spark', at, new THREE.Vector3(Math.cos(a) * s, 1 + Math.random() * 4, Math.sin(a) * s), 0.35 + Math.random() * 0.3, 0.04, Math.random() < 0.4 ? chtC(k, 0xffc2c4, 0xf3ffd2) : chtC(k, 0xff2038, 0xb4ff1e), { drag: 1.6, gravity: -11 }); }
+    for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28; fxSpawn('dust', at, new THREE.Vector3(Math.cos(a) * 2.2, 0.5, Math.sin(a) * 2.2), 0.6, 0.22, 0x8a8480, { grow: 2.2, drag: 2.4, fade: 0.5 }); }
+}
+// レーザーの当たり: 体か頭か壁までを調べる
+const CHT_AIM_FAR = 140;
+function chtLaserTrace(k) {
+    const eye = chtEye(), dir = currentAimForward(), t = findAimTarget(dir, k);
+    if (t && t.distance <= CHT[k].range) return { p: eye.addScaledVector(dir, t.distance), t };
+    const q = resolveAimPoint(eye, dir); if (q.distanceTo(eye) > CHT_AIM_FAR) q.sub(eye).setLength(CHT_AIM_FAR).add(eye); return { p: q, t: null };
+}
+function chtTick(k, c, st) {   // 押している間の1回分
+    const kb = chtBase(k);
+    if (kb === 'eyelaser') {
+        const r = chtLaserTrace(k); st.aim = r.p; st.fire = 0.16;
+        if (r.t) { const a = r.t.part === 'head' ? c.head : c.body; if (r.t.kind === 'player') chtHitPlayer(r.t.remoteId, r.t.part, k, a, true); else applyDamageToDummy(r.t.dummy, r.t.part, k, r.t.distance); }
+        crosshairKick = Math.max(crosshairKick, 2);
+    } else if (kb === 'minigun') {
+        const gd = player.userData.heldGun.userData, shot = fireBulletShot(gd, k); addWeaponBloom(k); st.fire = 0.12;
+        if (cht.shot++ % 2 === 0) { triggerMuzzleFlashFX(gd); broadcastFireEvent(k, bulletShotPayload(shot)); }
+        chtSound('mini', null, 0.62); chtKick(st, [(Math.random() - 0.5) * 0.10, (Math.random() - 0.5) * 0.10, -0.34, 0.16, (Math.random() - 0.5) * 0.12, (Math.random() - 0.5) * 0.3]);
+        state.pitch = Math.min(1.3, state.pitch + 0.0016); state.yaw += (Math.random() - 0.5) * 0.0022; crosshairKick = Math.max(crosshairKick, 4); triggerCameraShake(0.028);
+    } else if (kb === 'flamer') {
+        st.fire = 0.16; const until = performance.now() + c.burnSec * 1000;
+        for (const t of chtTargets(c.range, c.cos, currentAimForward(), false)) { chtHitTarget(t, k, Math.max(5, Math.round(c.body * (1 - 0.45 * Math.max(0, t.dist - 4) / 5.5))), true); cht.burn[t.id || t.dummy.uuid] = { k, id: t.id, dummy: t.dummy, until, next: performance.now() + 500 }; }
+        crosshairKick = Math.max(crosshairKick, 5);
+    } else if (kb === 'aimbot') {
+        const gd = player.userData.heldGun.userData, g = gd.gun; if (cht.rel >= 0) return; if (g.magAmmo <= 0) { if (performance.now() / 1000 - cht.last > 0.3) { cht.last = performance.now() / 1000; chtSound('dry'); } return; }
+        const L = cht.lock, eye = chtEye(), dir = currentAimForward(); let end;
+        if (L) { end = L.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.16, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.16)); chtHitTarget(L, k, c.body); }
+        else { const t = findAimTarget(dir, k); if (t && t.distance <= c.range) { end = eye.clone().addScaledVector(dir, t.distance); if (t.kind === 'player') chtHitPlayer(t.remoteId, t.part, k, c.body); else applyDamageToDummy(t.dummy, t.part, k, t.distance); } else { end = resolveAimPoint(eye, dir); spawnBulletImpact(end, chtC(k, 0xff5a5a, 0xc2ff5a)); } }
+        if (!adminState.infAmmo) g.magAmmo--; cht.last = performance.now() / 1000;
+        chtTracer(computeMuzzleWorldPos(gd), end, k); triggerMuzzleFlashFX(gd); chtSound('aim', null, 0.8); broadcastFireEvent(k, { e: [+end.x.toFixed(2), +end.y.toFixed(2), +end.z.toFixed(2)] });
+        chtKick(st, [(Math.random() - 0.5) * 0.1, 0.05, -0.55, 0.75, (Math.random() - 0.5) * 0.3, 0]); crosshairKick = Math.max(crosshairKick, 5); updateAmmoUI();
+    }
+}
+function updateCheat(delta) {
+    const k = chtHeld(), kb = k && chtBase(k), c = k && CHT[k], st = player.userData.cht, dt = Math.min(0.1, delta), now = performance.now();
+    for (const q in cht.cd) if (cht.cd[q] > 0) cht.cd[q] = Math.max(0, cht.cd[q] - delta);
+    if (cht.blinkT > 0) cht.blinkT -= delta;
+    updateChtTracers(delta);
+    // 燃え残り: 離れても少しの間、燃え続ける
+    for (const q in cht.burn) {
+        const b = cht.burn[q]; if (now >= b.next) { b.next += 500; if (b.id) chtHitPlayer(b.id, 'body', b.k, CHT[b.k].burn, true); else if (!(b.dummy.userData.respawnTimer > 0)) applyDirectDamageToDummy(b.dummy, CHT[b.k].burn, b.dummy.userData.bodyHit.getWorldPosition(new THREE.Vector3()), b.k); }
+        const m = b.id ? (remotePlayers[b.id] || {}).mesh : b.dummy; if (now > b.until || !m || pvp.isDown || (b.id ? remotePlayers[b.id].isDown : b.dummy.userData.respawnTimer > 0)) { delete cht.burn[q]; continue; }
+        if (Math.random() < delta * 26) fxSpawn('fire', m.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.5, 0.4 + Math.random() * 1.1, (Math.random() - 0.5) * 0.5)), new THREE.Vector3(0, 1.5, 0), 0.35, 0.10 + Math.random() * 0.08, Math.random() < 0.5 ? chtC(b.k, 0xffb347, 0xc8ff3a) : chtC(b.k, 0xff5a1f, 0x6fd018), { fade: 0.9 });
+    }
+    cht.flushT += delta; if (cht.flushT >= CHT_FLUSH) { cht.flushT = 0; chtFlush(); }
+    const act = k && chtCanAct(), want = act && cht.hold && c.auto && !cht.over;
+    // 熱くなる武器(弾は減らない)。限界まで行くと、冷え切るまで撃てない
+    const hot = k && c.heatUp, was = cht.over;
+    const spun = kb === 'minigun' ? (cht.spin = Math.max(0, Math.min(1, cht.spin + (want ? dt : -dt * 1.2) / c.spinUp))) >= 1 : (cht.spin = 0, true);
+    if (kb === 'minigun' && want && !spun && now - cht.sndT > 110) { cht.sndT = now; chtSound('spin', null, 0.4 + cht.spin); }
+    if (want && spun) {
+        if (hot && !adminState.infAmmo) { cht.heat += c.heatUp * dt; if (cht.heat >= 1) { cht.heat = 1; cht.over = true; chtSound('over'); } }
+        if (cht.acc <= 0 && kb === 'eyelaser' && st && st.fire <= 0) chtSound('laserOn');
+        cht.acc += dt; let guard = 6; while (cht.acc >= c.tick && guard-- > 0) { cht.acc -= c.tick; chtTick(k, c, chtState(player)); }
+        if (state.isRunning) state.runHoldTime = Math.min(state.runHoldTime, RUN_POSE_DELAY - RUN_CARRY_FIRE_HOLD);
+        if ((kb === 'eyelaser' || kb === 'flamer')) {
+            if (now - cht.sndT > 125) { cht.sndT = now; chtSound(kb === 'eyelaser' ? 'laser' : 'flame'); }
+            if (now - cht.evT > 140) { cht.evT = now; const f = currentAimForward(), p = kb === 'eyelaser' && st && st.aim; broadcastFireEvent(k, p ? { e: [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)] } : { d: [+f.x.toFixed(2), +f.y.toFixed(2), +f.z.toFixed(2)] }); }
+            if (kb === 'eyelaser' && st) st.aim = chtLaserTrace(k).p;   // 光の先は毎フレーム合わせる
+        }
+    } else {
+        cht.acc = Math.min(c && c.tick || 0, cht.acc + dt); cht.heat = Math.max(0, cht.heat - (hot ? c.cool : 0.5) * dt); if (cht.over && cht.heat <= 0) cht.over = false;
+    }
+    if (was !== cht.over) updateAmmoUI();
+    // エイムボット: 前にいる敵へ、勝手に狙いを付ける
+    let lock = null;
+    if (kb === 'aimbot' && act) { let s = -9; for (const t of chtTargets(c.range, c.cos, currentAimForward(), false)) { const v = t.dot - t.dist * 0.0012 + (cht.lock && (cht.lock.id || cht.lock.dummy) === (t.id || t.dummy) ? 0.012 : 0); if (v > s) { s = v; lock = t; } } if (lock && (!cht.lock || (cht.lock.id || cht.lock.dummy) !== (lock.id || lock.dummy))) chtSound('lock', null, 0.7); }
+    cht.lock = lock; chtLockUi();
+    if (cht.rel >= 0) {
+        if (!act || !(kb === 'aimbot' || kb === 'redpistol')) { cht.rel = -1; if (st) st.rel = -1; }
+        else { const dur = c.reload || c.rangeRefill, b = cht.rel < dur * 0.62; cht.rel += delta; if (b && cht.rel >= dur * 0.62) { chtSound('magIn'); if (st) chtKick(st, [0, 0.35, 0, 0.6, 0, 0]); } if (cht.rel >= dur) { cht.rel = -1; if (st) st.rel = -1; const g = player.userData.heldGun.userData.gun; g.magAmmo = g.maxAmmo; updateAmmoUI(); } }
+    }
+    if (st && k && st.swing >= 0) { if (!st.hit && st.swing >= c.hitAt) { st.hit = true; if (act) chtMeleeHit(k, st); } }
+    if (k) { const t = chtAmmoText(k); if (t !== cht.uiT) { cht.uiT = t; updateAmmoUI(); } } else cht.uiT = '';
+    chtStatusUi(); chtSync();
+}
+
+// ---------- 光と炎 ----------
+const _chtGlowTex = {};
+function chtGlowTex(key) {   // 黒地に描いた丸い光(加算で使う)
+    if (_chtGlowTex[key]) return _chtGlowTex[key]; const L = isLiteCheat(key); const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d', { alpha: false }); fillAdditiveCanvasBlack(x, 64, 64);
+    const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#ffffff'); g.addColorStop(0.18, L ? '#d2ff7a' : '#ff8a92'); g.addColorStop(0.45, L ? '#3c6e08' : '#7a0c1c'); g.addColorStop(1, '#000000'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    return _chtGlowTex[key] = new THREE.CanvasTexture(c);
+}
+function chtBeamMake(key) {   // 目2つ分のビームと、先の光
+    const g = new THREE.Group(), rays = [];
+    for (let s = 0; s < 2; s++) for (const [r, color, op, add] of [[0.052, chtC(key, 0xb00a1e, 0x4f9a08), 0.55, true], [0.024, chtC(key, 0xff1830, 0xa6f514), 0.95, false], [0.0095, chtC(key, 0xffe4e4, 0xf7ffe0), 1, false]]) {
+        const m = new THREE.Mesh(erifleBeamGeo(), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, fog: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending }));
+        m.userData.r = r; m.userData.s = s; m.frustumCulled = false; m.raycast = () => {}; m.renderOrder = 6; g.add(m); rays.push(m);
+    }
+    const tip = new THREE.Sprite(new THREE.SpriteMaterial({ map: chtGlowTex(key), blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); tip.raycast = () => {}; g.add(tip); scene.add(g);
+    return { g, rays, tip, key };
+}
+const _chtA = new THREE.Vector3(), _chtB = new THREE.Vector3(), _chtUp = new THREE.Vector3(0, 1, 0);
+function chtBeamDraw(st, mesh, dt) {
+    if (st.beam && st.beam.key !== st.key) chtDispose(mesh);
+    const on = chtBase(st.key) === 'eyelaser' && st.fire > 0 && st.aim && mesh.visible !== false; if (!on) { if (st.beam) st.beam.g.visible = false; return; }
+    const B = st.beam || (st.beam = chtBeamMake(st.key)), fp = mesh === player && !state.thirdPerson, yaw = mesh.rotation.y, rx = Math.cos(yaw), rz = -Math.sin(yaw), T = performance.now() / 1000;
+    B.g.visible = true; let base;
+    if (fp) base = computeRenderEyeWorld(); else { base = mesh.userData.head.getWorldPosition(new THREE.Vector3()); base.y += 0.04; }
+    _chtB.copy(st.aim).sub(base).normalize();
+    for (const m of B.rays) {
+        const s = m.userData.s ? 1 : -1, o = fp ? 0.115 : 0.125;
+        _chtA.set(base.x + rx * s * o, base.y - (fp ? 0.085 : 0), base.z + rz * s * o).addScaledVector(_chtB, fp ? 0.05 : 0.40);
+        const d = st.aim.clone().sub(_chtA), len = Math.max(0.05, d.length()), r = m.userData.r * (fp ? 0.62 : 1) * (0.88 + 0.12 * Math.sin(T * 90 + s)) * Math.min(1, st.fire / 0.06);
+        m.position.copy(_chtA); m.quaternion.setFromUnitVectors(_chtUp, d.normalize()); m.scale.set(r, len, r);
+    }
+    B.tip.position.copy(st.aim).addScaledVector(_chtB, -0.06); B.tip.scale.setScalar(0.62 + 0.14 * Math.sin(T * 70));
+    if (Math.random() < dt * 60) fxSpawn('spark', st.aim, new THREE.Vector3((Math.random() - 0.5) * 4, Math.random() * 3.4, (Math.random() - 0.5) * 4), 0.3, 0.022, Math.random() < 0.4 ? chtC(st.key, 0xffd2a0, 0xf3ffd2) : chtC(st.key, 0xff2a3c, 0xb4ff1e), { gravity: -9, drag: 1 });
+}
+function chtFlameDraw(st, gun, mesh, dt) {
+    if (chtBase(st.key) !== 'flamer' || st.fire <= 0 || !st.dir) return;
+    const at = computeMuzzleWorldPos(gun.userData), fp = mesh === player && !state.thirdPerson, L = isLiteCheat(st.key); st.flameN = (st.flameN || 0) + dt * 95;
+    if (isBlockedByWall(chtFlameEye(mesh), at)) { st.flameN = 0; return; }
+    while (st.flameN >= 1) {
+        st.flameN--; const v = st.dir.clone(), sp = 0.20; v.x += (Math.random() - 0.5) * sp; v.y += (Math.random() - 0.5) * sp + 0.03; v.z += (Math.random() - 0.5) * sp;
+        const c = Math.random(); fxSpawn('fire', at.clone().addScaledVector(st.dir, Math.random() * 0.3 - 0.28), v.multiplyScalar(17 + Math.random() * 5), 0.42 + Math.random() * 0.20, (fp ? 0.045 : 0.06) + Math.random() * 0.04, L ? (c < 0.25 ? 0xf6ffc8 : c < 0.6 ? 0xb8f52a : c < 0.9 ? 0x6cc814 : 0x2c7a10) : c < 0.25 ? 0xfff0b0 : c < 0.6 ? 0xffa030 : c < 0.9 ? 0xff5418 : 0xd01818, { grow: 9, drag: 1.7, gravity: 1.6, fade: 0.85 });
+        if (Math.random() < 0.05) fxSpawn('smoke', at.clone().addScaledVector(st.dir, 5), st.dir.clone().multiplyScalar(4), 0.8, 0.3, 0x2a2624, { grow: 3, gravity: 1.5, fade: 0.3 });
+    }
+}
+function chtFlameEye(mesh) { return mesh.position.clone().add(_chtA.set(0, EYE_HEIGHT * 0.82, 0)); }
+const chtTracers = [];
+function chtTracer(a, b, k) {
+    let t = chtTracers.find((q) => q.life <= 0); if (!t) { if (chtTracers.length >= 14) t = chtTracers[0]; else { const m = new THREE.Mesh(erifleBeamGeo(), new THREE.MeshBasicMaterial({ color: 0xff3448, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.frustumCulled = false; m.raycast = () => {}; scene.add(m); t = { m, life: 0 }; chtTracers.push(t); } }
+    t.m.material.color.setHex(chtC(k, 0xff3448, 0xb4ff1e)); const d = b.clone().sub(a), l = Math.max(0.05, d.length()); t.m.position.copy(a); t.m.quaternion.setFromUnitVectors(_chtUp, d.normalize()); t.m.scale.set(0.014, l, 0.014); t.life = 0.07; t.m.visible = true;
+}
+const chtRings = [];
+function chtRing(at, size, color) {   // 地面を広がる衝撃波の輪
+    let r = chtRings.find((q) => q.life <= 0); if (!r) { if (chtRings.length >= 6) r = chtRings[0]; else { const m = new THREE.Mesh(new THREE.RingGeometry(0.80, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff1c38, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false })); m.raycast = () => {}; scene.add(m); r = { m, life: 0, size: 1 }; chtRings.push(r); } }
+    r.m.material.color.setHex(color); r.life = 0.42; r.size = size; r.m.position.copy(at); r.m.visible = true;
+}
+function updateChtTracers(dt) {
+    for (const r of chtRings) if (r.life > 0) { r.life -= dt; const u = 1 - Math.max(0, r.life) / 0.42; r.m.scale.setScalar(0.3 + r.size * (1 - (1 - u) * (1 - u))); r.m.material.opacity = 0.85 * (1 - u); if (r.life <= 0) r.m.visible = false; }
+    for (const t of chtTracers) if (t.life > 0) { t.life -= dt; t.m.material.opacity = Math.max(0, t.life / 0.07); if (t.life <= 0) t.m.visible = false; } }
+
+// ---------- 相手から届いた動き ----------
+function chtRemoteEvent(entry, gunData, data) {
+    if (!gunData.isCheat) return; const k = gunData.isCheat, kb = chtBase(k), m = entry.mesh, st = chtState(m); const V = (a) => (Array.isArray(a) && a.length >= 3 && a.every((v) => typeof v === 'number' && isFinite(v))) ? new THREE.Vector3(a[0], a[1], a[2]) : null;
+    if (st.key !== k) chtStClear(st, k);
+    if (data.type === 'reload') { st.rel = 0; chtSound('magOut', m, 0.6); return; }
+    if (data.type !== 'fire') return;
+    if (kb === 'eyelaser') { const p = V(data.e); if (!p) return; st.goal = p; if (!st.aim || st.fire <= 0) st.aim = p.clone(); st.fire = 0.30; chtSound('laser', m); }
+    else if (kb === 'flamer') { const d = V(data.d); if (!d) return; st.dir = d.normalize(); st.fire = 0.30; chtSound('flame', m); }
+    else if (kb === 'minigun') { st.fire = 0.26; spawnRemoteBulletsFromEvent(data); triggerMuzzleFlashFX(gunData); chtSound('mini', m, 0.8); chtKick(st, [0, 0, -0.4, 0.2, 0, 0]); }
+    else if (kb === 'redpistol') { spawnRemoteBulletsFromEvent(data); triggerMuzzleFlashFX(gunData); chtSound('death', m); chtKick(st, [0, 0.4, -2.2, 4.0, 0, 0.6]); }
+    else if (kb === 'aimbot') { const p = V(data.e); if (!p) return; chtTracer(computeMuzzleWorldPos(gunData), p, k); triggerMuzzleFlashFX(gunData); chtSound('aim', m); chtKick(st, [0, 0, -0.5, 0.7, 0, 0]); }
+    else if (data.sl) { const p = V(data.sl); if (p) { chtSlamFx(p, !!data.h, k); chtSound('slam', m); } }
+    else if (data.b) { const a = V(data.b), b = Array.isArray(data.b) ? V(data.b.slice(3)) : null; if (a && b) { chtBlinkFx(a, b, k); chtSound('blink', m); } }
+    else if (kb === 'banhammer' || kb === 'glitchblade') { st.swing = 0; st.side = data.sd < 0 ? -1 : 1; chtSound(kb === 'banhammer' ? 'whoosh' : 'slash', m); }
+    else { st.use = 0; chtSound(kb === 'wallhack' ? 'wall' : 'god', m, 0.7); }
+}
+function chtStClear(st, k) { st.key = k; st.swing = st.use = st.rel = -1; st.fire = st.spin = st.kick = 0; st.aim = st.dir = st.goal = null; if (st.beam) st.beam.g.visible = false; st.sp.fill(0); }
+function chtDispose(mesh) { const st = mesh && mesh.userData.cht; if (st && st.beam) { scene.remove(st.beam.g); st.beam.g.traverse((o) => { if (o.material) o.material.dispose(); }); st.beam = null; } }
+
+// ---------- 姿勢 ----------
+const _chtK = {
+    F: new THREE.Matrix4(), G: new THREE.Matrix4(), A: new THREE.Matrix4(), T: new THREE.Matrix4(), one: new THREE.Vector3(1, 1, 1), e: new THREE.Euler(),
+    p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), d: new THREE.Vector3(), x: new THREE.Vector3(), y: new THREE.Vector3(), z: new THREE.Vector3(),
+    q1: new THREE.Quaternion(), q2: new THREE.Quaternion(), q3: new THREE.Quaternion(), P: new Float64Array(6), S: new THREE.Vector3(), H: [0, 1].map(() => ({ p: new THREE.Vector3(), q: new THREE.Quaternion() }))
+};
+// 構え [左右(+左), 上下, 前後, 上向き, 左向き, 傾き]。体の座標: 一人称は目、三人称は両肩の真ん中
+// 手: ax=握っている棒の向き(手首の向きは腕に合わせて自動) / d,z=指先の向きと手の幅の向き / rig=武器ではなく体に付いている
+const CHT_REST_L = { rig: 1, fp: [0.300, -0.620, 0.240], tp: [0.300, -0.560, 0.060], d: [0, -0.85, 0.5], z: [1, 0, 0] };
+const CHT_G = { p: [0, -0.070, -0.012], d: [0.20, 0.25, 0.94], z: [0.10, -0.94, 0.30] };
+const CHT_POSE = {
+    eyelaser:    { fp: [0, 0, 0, 0, 0, 0], tp: [0, 0, 0, 0, 0, 0], eyes: 1,
+        R: { rig: 1, fp: [-0.300, -0.335, 0.480], tp: [-0.330, -0.420, 0.200], d: [0.12, 0.42, 0.90], z: [-0.92, 0.32, 0.0] }, L: { rig: 1, fp: [0.300, -0.335, 0.480], tp: [0.330, -0.420, 0.200], d: [-0.12, 0.42, 0.90], z: [-0.92, -0.32, 0.0] } },
+    minigun:     { fp: [-0.200, -0.300, 0.330, 0.020, 0.075, -0.04], tp: [-0.170, -0.330, 0.250, 0, 0.05, 0], run: [0.02, -0.06, 0.00, -0.16, 0.30, 0.10],
+        R: Object.assign({}, CHT_G, { p: [0, -0.080, -0.078] }), L: { p: [0.118, -0.018, 0.150], ax: [0, 1, 0] } },
+    flamer:      { fp: [-0.165, -0.245, 0.340, 0.030, 0.070, -0.04], tp: [-0.170, -0.220, 0.260, 0, 0.06, 0], run: [0.06, -0.08, 0.02, 0.24, 0.62, 0.16],
+        R: Object.assign({}, CHT_G, { p: [0, -0.060, -0.014] }), L: { p: [0, -0.062, 0.225], ax: [0, 1, 0.1] } },
+    redpistol:   { fp: [-0.120, -0.205, 0.500, 0.020, 0.045, -0.03], tp: [-0.110, -0.040, 0.430, 0, 0.04, 0], run: [0.02, -0.10, -0.06, 0.55, 0.50, 0.12],
+        R: Object.assign({}, CHT_G, { p: [0, -0.050, -0.034] }), L: { p: [0.034, -0.062, -0.020], d: [-0.55, 0.22, 0.80], z: [0.10, -0.94, 0.30] } },
+    aimbot:      { fp: [-0.130, -0.200, 0.480, 0.020, 0.045, -0.03], tp: [-0.120, -0.050, 0.420, 0, 0.04, 0], run: [0.02, -0.10, -0.06, 0.50, 0.50, 0.12],
+        R: Object.assign({}, CHT_G, { p: [0, -0.044, -0.022] }), L: { p: [0.034, -0.056, -0.008], d: [-0.55, 0.22, 0.80], z: [0.10, -0.94, 0.30] } },
+    banhammer:   { fp: [-0.250, -0.470, 0.520, -0.34, 0.12, 0.24], tp: [-0.150, -0.330, 0.340, -0.10, 0.10, 0.16], run: [0.04, -0.06, 0.00, 0.35, 0.10, 0.20],
+        R: { p: [0, 0.130, 0], ax: [0, -1, 0] }, L: { p: [0, -0.085, 0], ax: [0, -1, 0] } },
+    glitchblade: { fp: [-0.240, -0.300, 0.500, -0.50, 0.20, 0.38], tp: [-0.300, -0.260, 0.330, -0.55, 0.1, 0.20], run: [0.02, -0.10, -0.12, -0.35, 0.20, 0.55],
+        R: { p: [0, 0, 0], ax: [0, -1, 0] }, L: CHT_REST_L },
+    wallhack:    { fp: [-0.150, -0.230, 0.440, 0.16, 0.10, 0.04], tp: [-0.190, -0.140, 0.380, 0.1, 0.1, 0], run: [0.02, -0.14, -0.04, -0.3, 0.2, 0.2],
+        R: { p: [-0.012, -0.018, 0.050], d: [0.20, 0.95, 0.10], z: [0.96, -0.20, 0.05] }, L: CHT_REST_L },
+    godmode:     { fp: [-0.170, -0.255, 0.470, 0.05, 0.10, 0], tp: [-0.210, -0.220, 0.380, 0, 0.1, 0], run: [0.02, -0.12, -0.04, -0.2, 0.2, 0.2],
+        R: { p: [0, -0.046, -0.010], d: [0.10, 0.12, 0.98], z: [0.99, 0.0, -0.10] }, L: CHT_REST_L }
+};
+const CHT_DOWN = [0.02, -0.40, -0.14, -0.55, 0.25, -0.30];      // しまっている時に足す
+const CHT_SHOULDER = [0, -0.453, 0.180];                          // 目から見た、肩の軸の位置
+function chtEase(u, e) {
+    if (e === 'L') return u; if (e === 'S') return u * u * (3 - 2 * u); if (e === 'I') return u * u * (0.3 + 0.7 * u); if (e === 'O') return 1 - (1 - u) * (1 - u) * (1 - u); if (e === 'B') { const c = 1.35, q = u - 1; return 1 + (c + 1) * q * q * q + c * q * q; }
+    return u * u * u * (u * (u * 6 - 15) + 10);
+}
+function chtTrack(K, t, out) {   // [時刻, 6つの値, 動き方] の並び。out へ足す
+    let i = 1; while (i < K.length - 1 && t >= K[i][0]) i++; const A = K[i - 1], C = K[i], k = chtEase(Math.max(0, Math.min(1, (t - A[0]) / (C[0] - A[0]))), C[2]);
+    for (let n = 0; n < 6; n++) out[n] += A[1][n] + (C[1][n] - A[1][n]) * k;
+}
+const CHT_Z = [0, 0, 0, 0, 0, 0];
+const CHT_SWING = {
+    // 振りかぶる(頭が背中へ回るまで溜める)→ 叩きつける → 地面で弾んで止まる → 戻す
+    banhammer: [[0, CHT_Z], [0.30, [0.05, 0.30, -0.16, 1.18, -0.06, -0.10]], [0.37, [0.05, 0.32, -0.17, 1.26, -0.06, -0.12]], [0.47, [0.20, 0.08, 0.08, -1.20, 0.02, -0.18], 'I'], [0.54, [0.20, 0.12, 0.06, -1.02, 0.02, -0.16], 'O'], [0.68, [0.20, 0.08, 0.07, -1.14, 0.02, -0.17]], [1.02, CHT_Z]],
+    // 右上から左下へ / 左から右へ 交互に斬る
+    glitchR: [[0, CHT_Z], [0.07, [-0.05, 0.16, -0.06, 0.55, -0.35, -0.55]], [0.17, [0.30, -0.02, 0.10, -0.75, 0.95, 1.00], 'I'], [0.22, [0.34, -0.05, 0.08, -0.85, 1.15, 1.15], 'O'], [0.36, CHT_Z]],
+    glitchL: [[0, CHT_Z], [0.07, [0.30, 0.10, -0.04, 0.10, 0.90, 1.25]], [0.17, [-0.02, 0.04, 0.12, -0.60, -0.55, 0.55], 'I'], [0.22, [-0.06, 0.02, 0.10, -0.65, -0.75, 0.40], 'O'], [0.36, CHT_Z]],
+    use: [[0, CHT_Z], [0.12, [0.06, 0.09, 0.05, 0.10, 0.05, 0.05], 'O'], [0.28, [0.06, 0.09, 0.05, 0.12, 0.05, 0.05]], [0.42, CHT_Z]],
+    reload: [[0, CHT_Z], [0.20, [0.03, 0.03, -0.04, 0.30, 0.30, -0.30]], [0.80, [0.03, 0.03, -0.04, 0.26, 0.34, -0.34]], [1, CHT_Z]]
+};
+function chtKick(st, v) { for (let i = 0; i < 6; i++) st.sp[6 + i] += v[i]; }
+function chtSprings(st, dt) { const n = Math.max(1, Math.ceil(dt * 240)), h = dt / n; for (let s = 0; s < n; s++) for (let i = 0; i < 6; i++) { st.sp[6 + i] += (-230 * st.sp[i] - 19 * st.sp[6 + i]) * h; st.sp[i] += st.sp[6 + i] * h; } }
+const CHT_WRIST = 0.0847;   // 手首から手の中心まで
+function chtHand(D, fp, out) {   // 手の中心と向き(体の座標)
+    const k = _chtK; if (D.rig) out.p.set(...(fp ? D.fp : D.tp)); else out.p.set(...D.p).applyMatrix4(k.G);
+    if (!D.rig) k.q3.setFromRotationMatrix(k.G);
+    if (D.ax) {   // 棒を握る手: 手首は、肩から来る腕に合わせる
+        const Z = k.z.set(...D.ax).normalize().applyQuaternion(k.q3), d = k.d.copy(out.p).sub(k.S); d.y += 0.10; d.addScaledVector(Z, -d.dot(Z)); if (d.lengthSq() < 0.004) d.set(0, 0, 1).applyQuaternion(k.q3); d.normalize();
+        const Y = k.y.copy(d).negate(), X = k.x.crossVectors(Y, Z); out.q.setFromRotationMatrix(k.T.makeBasis(X, Y, Z)); return out;
+    }
+    const Y = k.y.set(-D.d[0], -D.d[1], -D.d[2]).normalize(), Z = k.z.set(...D.z); Z.addScaledVector(Y, -Z.dot(Y)).normalize(); const X = k.x.crossVectors(Y, Z);
+    out.q.setFromRotationMatrix(k.T.makeBasis(X, Y, Z)); if (!D.rig) out.q.premultiply(k.q3); return out;
+}
+function chtArm(data, i, H) {   // 腕1本のIK。肩(親=aimPitchPivot)から手首まで。届かない分だけ少し伸ばす
+    const k = _chtK, piv = data.armPivots[i], elb = data.armElbows[i], wr = data.armWrists[i], L1 = data.upperArmLen, L2 = data.lowerArmLen;
+    const S = piv.position, W = k.a.set(0, CHT_WRIST, 0).applyQuaternion(H.q).add(H.p), v = k.b.subVectors(W, S), dist = Math.max(0.05, v.length()), f = Math.max(1, Math.min(1.9, dist / ((L1 + L2) * 0.965)));
+    const a = L1 * f, b = L2 * f, D = Math.min(dist, (a + b) * 0.9995); if (v.lengthSq() < 1e-6) v.set(0, 0, 1); v.normalize();
+    const ca = Math.max(-1, Math.min(1, (a * a + D * D - b * b) / (2 * a * D))), sa = Math.sqrt(1 - ca * ca), pole = i === 0 ? k.c.set(-0.75, -0.95, -0.15) : k.c.set(0.80, -1.0, 0.05); pole.addScaledVector(v, -pole.dot(v)); if (pole.lengthSq() < 1e-4) pole.set(0, 0, -1).addScaledVector(v, v.z); pole.normalize();   // ひじは外の下へ
+    const U = k.d.copy(v).multiplyScalar(ca).addScaledVector(pole, sa), E = k.s.copy(S).addScaledVector(U, a), Fd = k.p.copy(S).addScaledVector(v, D).sub(E).normalize(), N = k.x.crossVectors(pole, v).normalize();   // ひじの曲がる軸。腕が伸び切った時・畳み切った時も決まるように、上腕と前腕の向きからは出さない
+    const Y = k.y.copy(U).negate(), Z = k.z.crossVectors(N, Y); k.q1.setFromRotationMatrix(k.T.makeBasis(N, Y, Z)); piv.quaternion.copy(k.q1);
+    const Y2 = k.y.copy(Fd).negate(), Z2 = k.z.crossVectors(N, Y2); k.q2.setFromRotationMatrix(k.T.makeBasis(N, Y2, Z2)); elb.quaternion.copy(k.q3.copy(k.q1).invert().multiply(k.q2)); wr.quaternion.copy(k.q3.copy(k.q2).invert().multiply(H.q));
+    elb.position.y = -a; wr.position.y = -b; const ua = data.upperArmMeshes[i], la = data.lowerArmMeshes[i]; ua.scale.y = la.scale.y = f; ua.position.y = -a / 2; la.position.y = -b / 2;
+}
+// 武器を、手の子のまま狙った場所へ置く。手が狙い通りに来ていない時も、本当の手の位置から逆算するのでブレない
+function chtPlaceInHand(data, o, pos, quat) {
+    const k = _chtK, M = k.T.identity(), i = HAND_IDX_RIGHT; for (const n of [data.armPivots[i], data.armElbows[i], data.armWrists[i], data.gunAttachPoints[i]]) { n.updateMatrix(); M.multiply(n.matrix); }
+    M.invert().multiply(k.A.compose(pos, quat, k.one)).decompose(o.position, o.quaternion, k.b);
+}
+function unposeCheat(mesh) {   // ほかの武器へ持ち替えた時、IKで付けたひねりを消す(毎フレームの頭で見る)
+    const d = mesh.userData; if (!d.chtOn || (d.heldGun && (d.heldGun.userData.isCheat || d.heldGun.userData.isRevolver))) return;
+    d.chtOn = false; if (d.cht) chtStClear(d.cht, '');
+    for (let i = 0; i < 2; i++) for (const o of [d.armPivots[i], d.armElbows[i], d.armWrists[i]]) o.rotation.z = 0;
+    applyArmStretch(d, d.armStretch || 1); d.aimPitchPivot.position.set(0, d.adsPivotBaseY, 0); d.aimPitchPivot.quaternion.identity();
+}
+function poseCheat(mesh, delta) {
+    const data = mesh.userData, gun = data.heldGun, key = gun && gun.userData.isCheat; if (!key) return;
+    const attach = data.gunAttachPoints[HAND_IDX_RIGHT]; if (gun.parent !== attach) return;
+    data.chtOn = true; const k = _chtK, kb = chtBase(key), u = gun.userData, W = CHT_POSE[kb], st = chtState(mesh), local = mesh === player, fp = local && !state.thirdPerson && !duelResultShow.active, dt = Math.min(0.05, delta || 0), c = CHT[key];
+    if (st.key !== key) chtStClear(st, key);
+    const entry = local ? null : findRemoteEntryByMesh(mesh), eq = local ? equipAnim : (entry && entry.equipAnim) || null, yaw = mesh.rotation.y, pitch = local && !duelResultShow.active ? state.pitch : 0;
+    // 時間を進める
+    if (st.swing >= 0) { st.swing += delta || 0; if (st.swing >= c.swing) st.swing = -1; }
+    if (st.use >= 0) { st.use += delta || 0; if (st.use >= c.use) st.use = -1; }
+    if (st.rel >= 0) { st.rel += delta || 0; if (st.rel >= (c.reload || c.rangeRefill || 1)) st.rel = -1; }
+    if (st.fire > 0) st.fire -= delta || 0;
+    if (st.goal) st.aim.lerp(st.goal, smoothK(dt, 22)); if (local) st.dir = currentAimForward();
+    // 体の座標
+    k.e.set(fp ? -pitch : -pitch * 0.75, yaw, 0, 'YXZ'); k.q.setFromEuler(k.e);
+    if (data.adsPivotBaseY === undefined) data.adsPivotBaseY = data.aimPitchPivot.position.y;
+    if (fp) { const b = -FP_CAMERA_BACK; k.p.set(mesh.position.x + Math.sin(yaw) * b, mesh.position.y + EYE_HEIGHT - FP_CAMERA_DROP - cameraSlideDrop - cameraCrouchDrop, mesh.position.z + Math.cos(yaw) * b); }
+    else { data.upperBody.updateWorldMatrix(true, false); data.upperBody.localToWorld(k.p.set(0, data.adsPivotBaseY, 0)); }
+    k.F.compose(k.p, k.q, k.one); const S = fp ? CHT_SHOULDER : CHT_Z;
+    data.upperBody.updateWorldMatrix(true, false); k.A.copy(data.upperBody.matrixWorld).invert().multiply(k.F); k.A.decompose(k.a, k.q1, k.b); data.aimPitchPivot.quaternion.copy(k.q1); data.aimPitchPivot.position.copy(k.c.set(S[0], S[1], S[2]).applyMatrix4(k.A));
+    // 武器の姿勢 = 構え + 走り + 振り + 息 + 視点の遅れ + ばね
+    const P = k.P, H0 = fp ? W.fp : W.tp, busy = st.swing >= 0 || st.use >= 0 || st.rel >= 0 || st.fire > 0, ls = local ? state : (entry && entry.localState) || {};
+    const running = W.run && !!ls.isRunning && ls.onGround !== false && !ls.sliding && (ls.runHoldTime === undefined || ls.runHoldTime >= RUN_POSE_DELAY) && !busy && (!eq || eq.state === 'idle');
+    st.run += ((running ? 1 : 0) - st.run) * smoothK(dt, running ? 7 : 16); const rk = st.run * st.run * (3 - 2 * st.run);
+    let away = 0; if (eq) { if (eq.state === 'holster') away = 1 - eq.blend; else if (eq.state === 'draw') away = 1 - chtEase(Math.min(1, eq.t / Math.max(0.01, eq.drawDuration) / 0.9), 'B'); }
+    for (let i = 0; i < 6; i++) P[i] = H0[i] + (W.run ? W.run[i] * rk : 0) + CHT_DOWN[i] * away;
+    if (st.swing >= 0) chtTrack(kb === 'banhammer' ? CHT_SWING.banhammer : st.side > 0 ? CHT_SWING.glitchR : CHT_SWING.glitchL, st.swing, P);
+    if (st.use >= 0) chtTrack(CHT_SWING.use, st.use, P);
+    if (st.rel >= 0) chtTrack(CHT_SWING.reload, st.rel / (c.reload || c.rangeRefill), P);
+    st.breath += dt; const w = data.walkPhase || 0, B = st.breath; st.walk += ((data.walkMoving ? 1 : 0) - st.walk) * smoothK(dt, 8); const bob = st.walk * (1 + rk * 1.6), hv = kb === 'minigun' || kb === 'banhammer' ? 1.5 : 1;
+    P[0] += (Math.sin(w) * 0.0055 * bob + Math.sin(B * 0.9) * 0.0012) * hv; P[1] += (-Math.abs(Math.cos(w)) * 0.0070 * bob + Math.sin(B * 1.7) * 0.0022) * hv; P[3] += Math.sin(B * 1.7 + 0.6) * 0.0040 + Math.sin(w * 2) * 0.006 * bob; P[4] += Math.sin(w) * 0.010 * bob * (1 + rk * 2); P[5] += Math.sin(w) * 0.012 * bob;
+    if (fp) {
+        if (st.yaw === null) { st.yaw = state.yaw; st.pit = state.pitch; } const dy = shortestAngleDiff(st.yaw, state.yaw), dp = state.pitch - st.pit, lim = 0.075; st.yaw = state.yaw; st.pit = state.pitch;
+        st.sway[0] = Math.max(-lim, Math.min(lim, st.sway[0] - dy * 0.55)); st.sway[1] = Math.max(-lim, Math.min(lim, st.sway[1] - dp * 0.55)); const bk = smoothK(dt, 9 / hv); st.sway[0] -= st.sway[0] * bk; st.sway[1] -= st.sway[1] * bk;
+        P[4] += st.sway[0]; P[3] += st.sway[1]; P[5] += st.sway[0] * 0.6; P[0] += st.sway[0] * 0.10;
+        const vy = state.onGround ? 0 : Math.max(-9, Math.min(7, state.velocityY)); st.air += (vy - st.air) * smoothK(dt, 10); P[1] -= st.air * 0.0028; P[3] += st.air * 0.006; if (state.onGround && !st.ground) chtKick(st, [0, -0.45, 0, -0.5, 0, 0.15]); st.ground = state.onGround;
+    }
+    chtSprings(st, dt); for (let i = 0; i < 6; i++) P[i] += st.sp[i] * (fp ? 1 : 0.8);
+    k.e.set(-P[3], P[4], P[5], 'YXZ'); k.q.setFromEuler(k.e); k.G.compose(k.p.set(P[0], P[1], P[2]), k.q, k.one); k.S.set(S[0], S[1], S[2]);
+    // 両手
+    const RH = chtHand(W.R, fp, k.H[0]), LH = chtHand(W.L, fp, k.H[1]);
+    if (W.L === CHT_REST_L) { LH.p.x += Math.sin(B * 1.3) * 0.004; LH.p.z += Math.sin(w) * 0.10 * st.walk; LH.p.y += Math.cos(w) * 0.02 * st.walk; }
+    if (W.eyes) {   // 素手: 走ると交互に振り、撃つ間は握りこぶしに力を込めて後ろへ引く
+        const f = Math.max(0, Math.min(1, st.fire / 0.1)); st.kick += (f - st.kick) * smoothK(dt, 12); for (const [h, s] of [[RH, -1], [LH, 1]]) { h.p.z += Math.sin(w) * s * 0.09 * st.walk * (1 - st.kick) - 0.10 * st.kick; h.p.y += Math.abs(Math.sin(w)) * 0.02 * st.walk + 0.05 * st.kick + (Math.random() - 0.5) * 0.006 * st.kick - away * 0.25; h.p.x += s * 0.05 * st.kick; }
+    }
+    if (st.rel >= 0 && kb === 'aimbot') {   // 左手で弾倉を抜いて、差し直す
+        const t = st.rel / c.reload, o = chtEase(Math.max(0, Math.min(1, t < 0.62 ? t / 0.20 : (0.80 - t) / 0.18))), far = Math.max(0, Math.min(1, t < 0.62 ? (t - 0.18) / 0.16 : (0.62 - t) / 0.10 + 1)), g = k.c.set(0.004, -0.080 - 0.05 * 0, 0.112).applyMatrix4(k.G); g.y -= 0.34 * chtEase(far); g.x += 0.10 * far; LH.p.lerp(g, o);
+    }
+    for (const h of k.H) h.p.sub(k.S); chtArm(data, 0, RH); chtArm(data, 1, LH);
+    if (W.eyes) {   // 光る目は顔に付ける
+        gun.visible = !fp && mesh.visible !== false; u.photoRay.visible = false; mesh.updateMatrixWorld(true); data.head.getWorldPosition(k.p); k.a.set(Math.sin(yaw), 0, Math.cos(yaw)); k.p.addScaledVector(k.a, 0.372); k.p.y += 0.04;
+        attach.updateWorldMatrix(true, false); attach.worldToLocal(k.p); gun.position.copy(k.p); attach.getWorldQuaternion(k.q2); gun.quaternion.copy(k.q2.invert()).multiply(k.q3.setFromEuler(k.e.set(0, yaw, 0, 'YXZ')));
+    } else chtPlaceInHand(data, gun, k.p.set(P[0], P[1], P[2]).sub(k.S), k.q);
+    data.gunDesiredWorldQuat = null;
+    chtParts(u, kb, st, local, dt, c); if (kb === 'eyelaser') chtBeamDraw(st, mesh, dt); else if (kb === 'flamer') { mesh.updateMatrixWorld(true); chtFlameDraw(st, gun, mesh, dt); }
+}
+// 動く部品
+function chtParts(u, key, st, local, dt, c) {
+    if (key === 'minigun') { const t = local ? cht.spin : st.fire > 0 ? 1 : 0; st.spin += (t - st.spin) * smoothK(dt, 8); st.rot += st.spin * 46 * dt; u.rotor.rotation.z = st.rot; }
+    else if (key === 'flamer') u.pilot.scale.setScalar(0.85 + Math.random() * 0.35);
+    else if (key === 'redpistol') { const n = local ? u.gun.magAmmo : 2; u.lamps[0].visible = n > 1; u.lamps[1].visible = n > 0; }
+    else if (key === 'aimbot') { u.holo.rotation.z += dt * (local && cht.lock ? 7 : 1.6); u.holo.scale.setScalar(local && cht.lock ? 0.82 : 1); const t = st.rel / c.reload, o = st.rel < 0 ? 0 : t < 0.62 ? chtEase(Math.max(0, Math.min(1, (t - 0.18) / 0.16))) : chtEase(Math.max(0, Math.min(1, (0.72 - t) / 0.10))); u.mag.position.y = -0.032 - 0.34 * o; u.mag.visible = o < 0.97; }
+    else if (key === 'glitchblade') { u.glitchT -= dt; if (u.glitchT <= 0) { u.glitchT = 0.05 + Math.random() * 0.09; const a = st.swing >= 0 ? 2.2 : 1; for (const s of u.segs) { const j = Math.random() < 0.34 * a; s.position.z = j ? (Math.random() - 0.5) * 0.05 * a : 0; s.position.x = j ? (Math.random() - 0.5) * 0.02 : 0; s.visible = Math.random() > 0.05 * a; } } }
+    else if (key === 'godmode') { const T = st.breath; u.r1.rotation.y = T * 1.6; u.r2.rotation.x = 0.4 + T * 2.1; u.orb.scale.setScalar(1 + Math.sin(T * 4) * 0.06 + (st.use >= 0 ? 0.6 * Math.sin(st.use / 0.42 * Math.PI) : 0)); u.halo.position.y = 0.172 + Math.sin(T * 2) * 0.004; }
+}
+
+// ---------- 画面 ----------
+function chtAmmoText(k) {
+    const n = WEAPON_DISPLAY_NAME[k] + '  ', c = CHT[k], kb = chtBase(k), g = c.mag && player.userData.heldGun.userData.gun;
+    if (g) return n + (cht.rel >= 0 ? 'リロード中' : g.magAmmo + ' / ' + (c.perRound ? (duel.active ? 'このラウンドは補充なし' : '2') : '∞'));
+    if (c.heatUp) return n + (cht.over ? '冷却中 ' : '熱 ') + Math.round(cht.heat * 10) * 10 + '%';
+    const cd = cht.cd[k]; if (kb === 'glitchblade') return n + (cd > 0 ? 'ブリンク ' + Math.ceil(cd) + 's' : 'ブリンク READY'); if (kb === 'banhammer') return n + (isLiteCheat(k) ? (cd > 0 ? '' : 'READY') : '当たると追放'); return n + (cd > 0 ? Math.ceil(cd) + 's' : 'READY');
+}
+function chtAmmoUi() {   // updateAmmoUI の頭で呼ぶ。チート武器なら全部ここで出す
+    const k = chtHeld(); if (!k) return false; const kb = chtBase(k), $ = (id) => document.getElementById(id), mob = isMobileDevice(), el = $('ammo-counter'), D = (id, on) => { const e = $(id); if (e) e.style.display = on && mob ? 'flex' : 'none'; };
+    updateShieldUI(); D('fire-btn', true); D('reload-btn', !!CHT[k].mag); D('bolt-btn', false); D('selector-btn', false); D('ads-btn', kb === 'glitchblade'); if (state.adsActive) setAdsActive(false);
+    const f = $('fire-btn'); if (f) f.classList.toggle('cooling', cht.over || (CHT[k].use && cht.cd[k] > 0) || (kb === 'banhammer' && cht.cd[k] > 0)); if (adsBtnEl) { adsBtnEl.classList.remove('active'); adsBtnEl.classList.toggle('cooling', kb === 'glitchblade' && cht.cd[k] > 0); }
+    if (el) { if (currentHotbarSlot >= 0) { const s = document.querySelector('#slot-bar .slot[data-slot="' + (currentHotbarSlot + 1) + '"]'); if (s && el.parentElement !== s) s.appendChild(el); } el.style.display = 'block'; el.classList.toggle('reserve-empty', cht.over || (CHT[k].mag && player.userData.heldGun.userData.gun.magAmmo <= 0) || (CHT[k].use && cht.cd[k] > 0)); el.textContent = chtAmmoText(k); }
+    return true;
+}
+const _chtS = new THREE.Vector3(); let _chtLockEl = null, _chtStatEl = null, _chtStatT = '';
+function chtLockUi() {
+    const L = cht.lock; if (!L) { if (_chtLockEl) _chtLockEl.style.display = 'none'; return; }
+    if (!_chtLockEl) { _chtLockEl = document.createElement('div'); _chtLockEl.id = 'cht-lock'; _chtLockEl.innerHTML = '<i></i><b>LOCK</b>'; document.body.appendChild(_chtLockEl); }
+    _chtLockEl.className = isLiteCheat(chtHeld()) ? 'lite' : ''; _chtS.copy(L.pos).project(camera); if (_chtS.z > 1) { _chtLockEl.style.display = 'none'; return; }
+    const s = Math.max(34, Math.min(150, 620 / Math.max(2, L.dist))); _chtLockEl.style.cssText = 'display:block;left:' + ((_chtS.x * 0.5 + 0.5) * innerWidth).toFixed(1) + 'px;top:' + ((-_chtS.y * 0.5 + 0.5) * innerHeight).toFixed(1) + 'px;width:' + s.toFixed(0) + 'px;height:' + s.toFixed(0) + 'px';
+}
+function chtStatusUi() {
+    const n = performance.now(), g = chtGodOn(), w = chtWallOn(), t = (g ? 'ゴッドモード ' + ((cht.godUntil - n) / 1000).toFixed(1) + 's' : '') + (g && w ? '　' : '') + (w ? 'ウォールハック ' + ((cht.wallUntil - n) / 1000).toFixed(0) + 's' : '');
+    if (t === _chtStatT) return; _chtStatT = t; if (!_chtStatEl) { _chtStatEl = document.createElement('div'); _chtStatEl.id = 'cht-status'; document.body.appendChild(_chtStatEl); }
+    _chtStatEl.className = (g ? 'god ' : '') + (w ? 'wall' : '') + (isLiteCheat(g ? cht.godKey : cht.wallKey) ? ' lite' : ''); _chtStatEl.innerHTML = t ? '<b>' + t + '</b>' : '';
+}
+function chtEspTargets() {   // ウォールハックで見える相手。射撃場では的も出す
+    if (!chtWallOn() || !dummyTargets.length || gameMode !== 'arena') return remotePlayers;
+    const o = Object.assign({}, remotePlayers); for (const d of dummyTargets) o['d' + d.id] = { mesh: d, name: '的', isDown: d.userData.respawnTimer > 0 || d.visible === false, remoteGameMode: gameMode }; return o;
+}
+function chtBanPopup(pos) {
+    const e = document.createElement('div'); e.className = 'cht-ban-pop'; e.textContent = 'BAN!'; camera.updateMatrixWorld(true); _chtS.copy(pos); _chtS.y += 0.7; _chtS.project(camera); e.style.left = (_chtS.x * 0.5 + 0.5) * innerWidth + 'px'; e.style.top = (-_chtS.y * 0.5 + 0.5) * innerHeight + 'px'; document.body.appendChild(e); setTimeout(() => e.remove(), 1300); chtSound('ban');
+}
+// バンハンマー(赤)で倒された: 試合中なら、画面を見せてから試合を抜ける(残った人の側は、相手が抜けた時と同じ流れになる)
+function chtBanned(fromId) {
+    const name = (remotePlayers[fromId] && remotePlayers[fromId].name) || '相手', real = duel.active && !duel.spectator, room = duel.roomId;
+    let e = document.getElementById('cht-ban'); if (e) e.remove(); e = document.createElement('div'); e.id = 'cht-ban';
+    e.innerHTML = '<div class="st">BAN</div><p></p><small></small>'; e.querySelector('p').textContent = name + ' のバンハンマーに当たりました'; e.querySelector('small').textContent = real ? 'この試合から追放されました。ロビーへ戻ります' : gameMode === 'lobby' ? (localIsAdmin ? '管理者なので、BANはされません' : '3分間、ゲームに入れません') : '試合ではないので、追放はされません';
+    document.body.appendChild(e); chtSound('ban');
+    setTimeout(() => { e.remove(); if (real && duel.active && duel.roomId === room && duel.phase !== 'matchEnd') { rankReport(false, 0); exitDuelToLobby(); lobbyDrinkToast('バンハンマーで試合から追放されました'); } }, real ? 3400 : 1600);
+}
+
+// ---------- ロビーの武器(本物の管理者だけ。接頭辞 lba*) ----------
+//   持てるのも、相手が受け付けるのも、本物の管理者(ad で mi でない)からの物だけ。ふつうの人とミニ管理者の武器は、ロビーでは今まで通り出ない
+const LBA_BAN_MS = 3 * 60000, LBA_HEAL_WAIT = 6, LBA_HEAL = 25;
+var lba = { ui: null, hurt: 0, hp: 150, sent: {} };
+function lbaMe() { return gameMode === 'lobby' && !duel.active && adminReal(); }
+function lbaNo() { return gameMode === 'lobby' && !lbaMe(); }
+function lbaFrom(id) { if (id === localPlayerId) return adminReal(); const m = remoteMeta[id]; return !!(m && m.ad && !m.mi); }
+function lbaArmed() { return gameMode === 'lobby' && currentHotbarSlot >= 0; }
+function lbaCanDraw() {   // 座っている時・たばこを吸っている時は、先に片づける
+    if (!lbaMe()) return false;
+    if (cigPen.active || cigBanActive || cigShopOpen || lobbyVendOpen || pvp.isDown) return false;
+    if (lobbySeat.active) lobbySeatStand();
+    if (cigSt.phase !== 'none') cigEnd('火を消しました', 'out');
+    return true;
+}
+function lbaUi() {   // スロットを出す・しまう
+    const on = lbaMe(); if (on === lba.ui) return; lba.ui = on; document.body.classList.toggle('lba', on);
+    if (gameMode !== 'lobby') return;
+    if (!on && (currentHotbarSlot >= 0 || player.userData.heldGun)) resetHeldWeaponAfterLoadoutChange();
+    for (const id of ['slot-bar', 'quick-bar']) { const e = document.getElementById(id); if (e) e.style.display = on ? '' : 'none'; }
+    if (on) { applyLoadoutToHotbar(); renderSlotBarIcons(); refillAllGunAmmo(); requestAnimationFrame(layoutUnderSlotBar); } updateSlotBarUI(); updateAmmoUI();
+}
+function lbaTick(delta) {
+    lbaUi(); if (gameMode !== 'lobby') return;
+    // ロビーには回復する場所が無いので、撃たれてしばらくたったら自然に戻す
+    if (pvp.isDown || pvp.hp >= pvp.maxHp) { lba.hurt = 0; lba.hp = pvp.hp; return; }
+    if (pvp.hp < lba.hp) lba.hurt = 0; else lba.hurt += delta;
+    if (lba.hurt > LBA_HEAL_WAIT) { pvp.hp = Math.min(pvp.maxHp, pvp.hp + LBA_HEAL * delta); updateHpUI(); } lba.hp = pvp.hp;
+}
+function lbaSpawn() { player.position.set(NEW_LOBBY ? NLT.spawnX : 0, NEW_LOBBY ? (lobbyHF.ready ? lobbyHFFloor(NLT.spawnX, NLT.spawnZ) : NLT.floorY) + 0.05 : 0, NEW_LOBBY ? NLT.spawnZ : 12); }
+// 投げ物の床と壁。床の高さの表を見る(壁・棚など、今の高さより高い所は壁として跳ね返す)
+function lbaFloor(x, z, y) { if (!NEW_LOBBY || !lobbyHF.ready) return 0; const v = lobbyHFRaw(x, z, lobbyHFLayer(x, y === undefined ? player.position.y : y)); return v < 250 ? lobbyHFH(v) : NLT.floorY; }
+function lbaWall(x, z, y) { if (!NEW_LOBBY || !lobbyHF.ready) return false; const v = lobbyHFRaw(x, z, lobbyHFLayer(x, y)); return v >= 250 || lobbyHFH(v) > y + 0.25; }
+// 赤いバンハンマーがロビーで当たった: 端末と、登録名で遊んでいる本人ならアカウントも、3分間BANする
+function lbaBan(id) {
+    const m = remoteMeta[id] || {}, n = (remotePlayers[id] && remotePlayers[id].name) || m.name || id, i = fsv.cur, u = m.u, t0 = Date.now();
+    if (!lbaMe() || !u || fullyOffline || (lba.sent[u] && t0 - lba.sent[u] < LBA_BAN_MS)) return;
+    if (m.ad) { showAdminToast('管理者はBANできません', 'BAN'); return; }
+    lba.sent[u] = t0;
+    const until = Math.round(fsvNow()) + LBA_BAN_MS, find = banFind(m.raw || n).then((f) => f && f.acc && f.on.some((o) => o.i === i && o.u === u) ? f.acc : null).catch(() => null);
+    // 先にアカウントを調べる(BANされた人の名前はすぐ空くので、後からだと本人か確かめられない)
+    Promise.race([find, new Promise((r) => setTimeout(() => r(null), 5000))]).then((a) => {
+        const rec = (s) => ({ k: 't', r: 'ロビーでバンハンマーに当たりました', n: String(n).slice(0, 16), t: until, m: fsv.st[s].uid, ts: { '.sv': 'timestamp' }, a });
+        const jobs = [banRest(i, 'PATCH', '', { ['bans/' + u]: until, ['banInfo/' + u]: rec(i) })];
+        if (a) jobs.push(fsvAuth(0).then(() => banRest(0, 'PATCH', '', { ['accBan/' + a]: rec(0) })));
+        return Promise.all(jobs).then(() => a);
+    }).then((a) => { const s = '「' + n + '」を3分間BANしました(' + (a ? '端末とアカウント' : '端末') + ')'; showAdminToast(s, 'BAN'); adminLogPush(s + '(バンハンマー)'); },
+        () => { delete lba.sent[u]; showAdminToast('「' + n + '」のBANを送れませんでした', 'BAN'); });
+}
+
+// ---------- 使える所・使えない所(ロードアウトの入れ替え) ----------
+function chtSync(force) {   // 使えるチート武器が変わったら、普通の武器と入れ替える
+    let ok = 0; for (let i = 0; i < CHT_LIST.length; i++) if (chtMine(CHT_LIST[i])) ok |= 1 << i;
+    if (ok === chtLo.ok && !force) return; chtLo.ok = ok; let ch = false;
+    if (!chtLo.normal) chtLo.normal = Object.assign({}, currentLoadout);
+    for (const cat of LOADOUT_CATEGORIES) {
+        const c = cat.id, now = currentLoadout[c], p = chtLo.pick[c], n = chtLo.normal[c], w = p && chtMine(p) ? p : isCheatWeapon(now) && !chtMine(now) ? (!n || isCheatWeapon(n) ? DEFAULT_LOADOUT[c] : n) : now;
+        if (w !== now) { currentLoadout[c] = w; ch = true; }
+    }
+    if (chtHeld() && !chtMine(chtHeld())) { chtResetRound(); chtFlush(); }
+    if (ch) { if (chtHeld()) resetHeldWeaponAfterLoadoutChange(); applyLoadoutToHotbar(); renderSlotBarIcons(); if (gameMode !== 'lobby' && currentHotbarSlot < 0 && !pvp.isDown && !loadoutScreenOpen) equipHotbarSlot(0); }
+    if (loadoutScreenOpen) { if (vw.on && !vw.sel) vwShow(vw.cat); else renderLoadoutScreen(); }
+    if (!chtEv.on && qm.mode && isCheatMode(qm.mode)) qmCancel();
+    qmCheatRow();
+}
+function chtSaveLoadout() {   // 普通の武器とチート武器を、別々の場所へ覚える
+    const o = chtLo.normal = chtLo.normal || {}; for (const c in currentLoadout) { const w = currentLoadout[c]; if (isCheatWeapon(w)) chtLo.pick[c] = w; else { o[c] = w; if (chtLo.pick[c] && chtMine(chtLo.pick[c])) delete chtLo.pick[c]; } if (!o[c] || isCheatWeapon(o[c])) o[c] = DEFAULT_LOADOUT[c]; }
+    try { localStorage.setItem(CHT_PICK_KEY, JSON.stringify(chtLo.pick)); } catch (e) {} return o;
+}
+try { const p = JSON.parse(localStorage.getItem(CHT_PICK_KEY) || 'null'); if (p) for (const c in CHT_WEAPONS) if (CHT_WEAPONS[c].includes(p[c])) chtLo.pick[c] = p[c]; } catch (e) {}
+chtLo.normal = Object.assign({}, currentLoadout);
+
+// ---------- 開催(管理者パネル) ----------
+//   共通の置き場の1か所。書けるのは本物の管理者だけ(ルールの ghosts と同じ)。読み方は禁止ワード(ngWatch)と同じ
+const CHT_PATH = 'rooms/_global/ghosts/cheat';
+function chtApply(v) {
+    const on = !!(v && v.on), was = chtEv.on; chtEv.on = on; if (on !== was) { chtSync(true); if (adminState.open && !isAdminPanelTyping()) renderAdminPanel(); }
+    if (on && !chtEv.told && gameMode === 'lobby' && !duel.active) { chtEv.told = true; lobbyDrinkToast('期間限定「チートランブル」開催中です'); } if (!on) chtEv.told = false;
+}
+function chtWatch() {
+    if (fullyOffline || (fbDb && fbDb.isBotLocalDb)) return;
+    if (fsv.cur === 0) { if (chtEv.ref) return; try { chtEv.ref = fsvDb(0).ref(CHT_PATH); chtEv.ref.on('value', (s) => chtApply(s.val()), () => { chtEv.ref = null; }); } catch (e) { chtEv.ref = null; } return; }
+    if (chtEv.ref) { try { chtEv.ref.off(); } catch (e) {} chtEv.ref = null; }
+    chtRead(); if (!chtEv.t) chtEv.t = setInterval(() => { if (fsv.cur !== 0 && chatRef && !document.hidden) chtRead(); }, 60000);
+}
+function chtRead() { if (Date.now() - chtEv.last < 20000) return; chtEv.last = Date.now(); fsvRest(0, CHT_PATH).then(chtApply).catch(() => {}); }
+function chtPanelHtml(act, sec) {
+    return sec('event', 'イベント', chtEv.on ? '開催中' : '開催していません') + '<div class="ap-hint">「チートランブル」: チート武器で戦う 1v1 と 2v2。開催すると、プレイ画面にモードが出て、みんながライム色のチート武器を使えます(射撃場でも)。赤いチート武器は管理者だけで、開催していなくても、どこでも使えます(ランク戦でも)。止めても、始まっている試合は最後まで続きます。</div>' + (chtEv.msg ? '<div class="ap-empty">' + adminEsc(chtEv.msg) + '</div>' : '') + act('cht-set', chtEv.on ? '0' : '1', chtEv.on ? 'チートランブルを終了する' : 'チートランブルを開催する', 'wide' + (chtEv.on ? ' red' : ' gold'));
+}
+function chtPanelAction(a, id) {
+    if (a !== 'cht-set' || !adminReal()) return; const on = id === '1';
+    if (fullyOffline || !fbAuthUid) { chtEv.msg = 'オンラインにつながっていません'; return; }
+    chtEv.msg = '保存しています…';
+    fsvAuth(0).then(() => hubDb().ref(CHT_PATH).set({ on, t: Date.now() })).then(() => { chtEv.msg = ''; chtApply({ on }); adminLogPush('チートランブル: ' + (on ? '開催' : '終了')); },
+        (e) => { chtEv.msg = /permission/i.test(String(e && (e.code || e.message))) ? 'サーバーに断られました(管理者として認識されていません。管理者のアカウントでログインしてください)' : '保存できませんでした'; showAdminToast(chtEv.msg, 'チートランブル'); }).then(() => { if (adminState.open) renderAdminPanel(); });
+}
+// プレイ画面の一番上に、開催中だけ出す段
+function qmCheatRow() { const e = document.getElementById('pm-cheat'); if (e) { e.style.display = chtEv.on ? '' : 'none'; e.parentElement.classList.toggle('ev', !!chtEv.on); } }
+
 const ADMIN_GENRES = [
     { id: 'combat', label: '戦闘' }, { id: 'move', label: '移動' }, { id: 'view', label: '視覚' }, { id: 'self', label: '自分' },
-    { id: 'notice', label: '告知' }, { id: 'all', label: '全員' }, { id: 'players', label: '個人' }, { id: 'match', label: '試合' }, { id: 'ban', label: 'BAN' }, { id: 'ng', label: '禁止語' }, { id: 'sweep', label: '掃除' }, { id: 'dm', label: 'DM' }, { id: 'qa', label: 'Q&amp;A' }, { id: 'log', label: '記録' }
+    { id: 'notice', label: '告知' }, { id: 'all', label: '全員' }, { id: 'players', label: '個人' }, { id: 'match', label: '試合' }, { id: 'event', label: 'イベント' }, { id: 'ban', label: 'BAN' }, { id: 'ng', label: '禁止語' }, { id: 'sweep', label: '掃除' }, { id: 'dm', label: 'DM' }, { id: 'qa', label: 'Q&amp;A' }, { id: 'log', label: '記録' }
 ];
 let adminPanelBuilt = false;
 let adminDmTarget = null;
@@ -59454,7 +60735,7 @@ function renderAdminPanel() {
         h += act('ghost-list', '', '進行中の試合を探す', 'wide') + '<div id="ap-ghost-list"></div>';
     }
 
-    h += banPanelHtml(act, sec) + ngPanelHtml(act, sec);
+    h += chtPanelHtml(act, sec) + banPanelHtml(act, sec) + ngPanelHtml(act, sec);
 
     h += sec('sweep', '掃除', '両方のサーバー') + '<div class="ap-empty">' + adminEsc(adminSweep.msg || '5分以上反応が無い人の残りもの(人数・名前・姿・古い試合の部屋)を消す。今いる人とアカウントは消えない') + '</div>' +
         '<div class="ap-empty">' + adminEsc(adminSweep.who || '') + '</div>' + act('who', '', '今だれを数えているか見る', 'wide') +
@@ -59543,6 +60824,7 @@ function onAdminPanelAction(a, id) {
         renderAdminPanel();
         return;
     }
+    if (a.indexOf('cht-') === 0) { chtPanelAction(a, id); renderAdminPanel(); return; }
     if (a.indexOf('ng-') === 0) { ngPanelAction(a, id); renderAdminPanel(); return; }
     if (a.indexOf('sw-') === 0) {
         const c = a.slice(3);
