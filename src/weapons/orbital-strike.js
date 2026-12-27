@@ -197,6 +197,10 @@ function buildOrbitalRodModel() {
     rodGroup.add(mesh);
     wrapper.userData = {
         isOrbital: true,
+        isHd: 'orbital',
+        body: rodGroup,
+        rightHanded: true,
+        ownViewRig: true,
         rodGroup,
         rodMesh: mesh,
         rodTip: new THREE.Vector3(0, (GY - 1) * V, (14 - GX) * V),
@@ -230,8 +234,8 @@ WEAPON_REGISTRY.orbital = {
     scale: 1,
 
     armStretch: 1.0,
-    drawPoseConfig: ORB_DRAW_POSE_CONFIG,
-    aimPoseConfig: ORB_AIM_POSE_CONFIG,
+    drawPoseConfig: REVOLVER_DRAW_POSE_CONFIG,
+    aimPoseConfig: REVOLVER_AIM_POSE_CONFIG,
     refillAmmo: refillOrbital,
     duelReserve: false,
 };
@@ -1039,48 +1043,12 @@ function advanceOrbSwing(sw, delta) {
     return crossed;
 }
 
-function orbSwingAngles(t) {
-    if (t < 0) return { rod: 0, sh: 0, el: 0 };
-    const wind = 0.1,
-        B = ORB.breakAt;
-    if (t < wind) {
-        const k = easeOutCubic(t / wind);
-        return { rod: -0.5 * k, sh: -0.2 * k, el: 0.05 * k };
-    }
-    if (t < B) {
-        const k = Math.pow((t - wind) / (B - wind), 2);
-        return { rod: -0.5 + 2.1 * k, sh: -0.2 + 0.7 * k, el: 0.05 - 0.25 * k };
-    }
-    const k = easeOutCubic(Math.min(1, (t - B) / (ORB.swingSec - B)));
-    return { rod: 1.6, sh: 0.5 * (1 - k), el: -0.2 * (1 - k) };
-}
 function updateOrbitalModelFx(model, sw, hasRod) {
     const ud = model && model.userData;
     if (!ud || !ud.isOrbital) return;
-    const a = orbSwingAngles(sw.t);
-    ud.rodGroup.rotation.x = a.rod;
     ud.rodGroup.visible = hasRod && !(sw.t >= ORB.breakAt);
 }
 
-function unposeOrbitalArms(mesh) {
-    const o = mesh.userData.orbArmOfs;
-    if (!o) return;
-    addArm(mesh.userData, o.idx, o.arr, 1, -1);
-    mesh.userData.orbArmOfs = null;
-}
-function poseOrbitalArms(mesh) {
-    const gun = mesh.userData.heldGun;
-    if (!gun || weaponKeyOfModel(gun) !== 'orbital') return;
-    const sw = mesh === player ? orbState.swing : (findRemoteEntryByMesh(mesh) || {}).orbSwing;
-    if (!sw || sw.t < 0) return;
-    const ea = mesh === player ? equipAnim : (findRemoteEntryByMesh(mesh) || {}).equipAnim;
-    if (ea && ea.state !== 'idle') return;
-    const a = orbSwingAngles(sw.t),
-        idx = weaponHandIndex(gun);
-    const arr = [a.sh, 0, a.el, 0, 0, 0];
-    addArm(mesh.userData, idx, arr, 1, 1);
-    mesh.userData.orbArmOfs = { idx, arr };
-}
 function updateOrbital(delta) {
     rodGlint.value += delta;
 

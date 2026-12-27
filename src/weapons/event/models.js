@@ -568,9 +568,13 @@ const CHT_BUILD = {
     glitchblade: buildGlitchBladeModel,
     wallhack: buildWallhackModel,
     godmode: buildGodModeModel,
+    hmg: buildHmgModel,
+    nailgun: buildNailgunModel,
+    boomerang: buildBoomerangModel,
 };
+for (const k in CHT_BUILD) CHT_BUILD[k] = wltBuilder(CHT_BUILD[k]);
 const CHT_MADE = {}; // もう作った、手に持つモデル
-for (const k of CHT_LIST) {
+for (const k of CHT_KIT) {
     // 手に持つモデルは、初めて使う時に作る(開催していない時に、読み込みを遅くしない)
     let made = null;
     Object.defineProperty(HELD_WEAPON_MODELS, k, {
@@ -596,6 +600,9 @@ for (const k of CHT_LIST) {
     REMOTE_WEAPON_EVENT_HANDLERS[k] = chtRemoteEvent;
 }
 Object.assign(WEAPON_PHOTO_VIEWS, {
+    hmg: { dir: [1.0, 0.1, 0.18], tilt: false },
+    nailgun: { dir: [1.0, 0.12, 0.25], tilt: false },
+    boomerang: { dir: [-1.0, 0.1, -0.35], tilt: false },
     eyelaser: { dir: [-0.55, 0.3, 0.8], tilt: false },
     wallhack: { dir: [-0.35, 0.1, -1.0], tilt: false },
     godmode: { dir: [-0.4, 0.25, -1.0], tilt: false },

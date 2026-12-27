@@ -769,7 +769,7 @@ function lobbyBuildArmouryRacks() {
         ['shotgun', 'ショットガン', 2.2],
         ['glock', 'ハンドガン', 1.5],
         ['revolver', 'リボルバー', 1.9],
-        ['flaregun', 'フレアガン', 1.5],
+        ['flaregun', 'フレアガン', 0.2],
     ];
     backGuns.forEach(([key, label, len], i) => {
         lobbyCreateWeaponRack(xFar + inset, backZs[i], Math.PI / 2, key, label, { length: len });

@@ -24,7 +24,7 @@ function renderLoadoutPreviewRow() {
     loadoutPreviewRowEl.innerHTML = html;
 }
 
-const LOADOUT_RARITY_RANK = { cheat: -1, lime: -0.5, xmas: -0.2, contraband: 0, prime: 1 };
+const LOADOUT_RARITY_RANK = { cheat: -1, lime: -0.5, vote: -0.4, xmas: -0.2, contraband: 0, prime: 1 };
 function loadoutDisplayOrder(weapons) {
     const rank = (w) =>
         LOADOUT_RARITY_RANK[WEAPON_RARITY[w]] !== undefined ? LOADOUT_RARITY_RANK[WEAPON_RARITY[w]] : 2;
@@ -74,7 +74,9 @@ function renderLoadoutScreen() {
                               ? ' cheat-text'
                               : WEAPON_RARITY[w] === 'lime'
                                 ? ' lime-text'
-                                : '') +
+                                : WEAPON_RARITY[w] === 'vote'
+                                  ? ' vote-text'
+                                  : '') +
                           '">' +
                           (WEAPON_DISPLAY_NAME[w] || w) +
                           '</span>'
@@ -211,15 +213,11 @@ function openLoadoutScreen() {
 
 function resetHeldWeaponAfterLoadoutChange() {
     if (currentHotbarSlot < 0 && !player.userData.heldGun) return;
-    if (typeof endKnifeToss === 'function') endKnifeToss();
     stopSickleDash();
     resetWarHornState();
     resetMedkitState();
     resetGrappleState();
     clearFlashBlind();
-    if (satchelInspectAnim.active) cancelSatchelInspect();
-    satchelInspectAnim.idleT = 0;
-    satchelInspectAnim.armed = true;
     resetShieldState();
     if (typeof stopAutoFireHold === 'function') stopAutoFireHold();
     unequipCurrent();

@@ -67,6 +67,7 @@ function updateRemotePlayers(delta) {
         const sk = remotePlayers[skid].sickleAttack;
         if (!sk) continue;
         if (sk.dashing) sk.dashT = (sk.dashT || 0) + delta;
+        stepSickleDsw(sk, delta);
         if (!sk.swinging) continue;
         sk.t += delta;
         sk.progress = Math.min(1, sk.t / SICKLE_CONFIG.swingDuration);
@@ -82,18 +83,8 @@ function updateRemotePlayers(delta) {
         if (!anim || anim.state !== 'draw') continue;
         const model = entry.weaponModel;
 
-        if (entry.tvData) anim.knifeToss = anim.flareSpin = false; // 中継の人: 投げ上げたナイフや音はロビーに出てしまうので、普通に取り出すだけ
-        if (anim.knifeToss && model) {
-            updateKnifeTossFor(entry.mesh, model, anim, entry.knifeTossState, entry.mesh.rotation.y);
-        }
-        if (anim.flareSpin && model && model.userData && model.userData.gun) {
-            updateFlareDrawSpinFor(model.userData, anim);
-        }
+        if (entry.tvData) anim.flareSpin = false; // 中継の人: 音がロビーに出てしまうので、普通に取り出すだけ
         if (stepEquipDraw(anim, delta)) {
-            if (anim.knifeToss) {
-                if (model) endKnifeTossAirborneFor(entry.mesh, model, entry.knifeTossState);
-                anim.knifeToss = false;
-            }
             anim.sickleSpin = false;
             if (anim.flareSpin) {
                 anim.flareSpin = false;

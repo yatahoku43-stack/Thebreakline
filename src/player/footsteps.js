@@ -56,6 +56,8 @@ function footstepMapDefault(x, z) {
         if (activeDuelMap === 'dock') return 'concrete';
         if (activeDuelMap === 'station') return 'concrete';
         if (activeDuelMap === 'bridge') return 'metal';
+        if (activeDuelMap === 'rooms') return 'carpet';
+        if (activeDuelMap === 'splash') return 'carpet';
         if (activeDuelMap === 'construction') return 'concrete';
         if (activeDuelMap === 'classic') return 'tile';
         return 'concrete';
@@ -68,6 +70,8 @@ function footstepSurfaceAt(pos) {
     const def = footstepMapDefault(pos.x, pos.z);
     // ロビーの地面は大きな床が1枚ずつ別の材質なので、段差の上に乗っていない限り場所ごとの標準素材で決める
     if (gameMode === 'lobby' && pos.y < 0.15) return def;
+    if (snxWet(pos)) return 'water';
+    if (isRoomsActive() || isSplashActive()) return def;
     try {
         _fsOrigin.set(pos.x, pos.y + 0.45, pos.z);
         _fsRay.set(_fsOrigin, _fsDown);
@@ -95,6 +99,8 @@ const FOOTSTEP_SURF = {
     wood: { f: 700, q: 1.3, len: 0.12, body: 105, bodyV: 0.9, hi: 1900, hiV: 0.18, gain: 1.05 },
     metal: { f: 2600, q: 2.4, len: 0.2, body: 230, bodyV: 0.35, hi: 6200, hiV: 0.55, gain: 0.95, ring: 880 },
     grass: { f: 3600, q: 0.5, len: 0.15, body: 85, bodyV: 0.2, hi: 7000, hiV: 0.12, gain: 0.55, soft: true },
+    carpet: { f: 1100, q: 0.6, len: 0.09, body: 95, bodyV: 0.45, hi: 2600, hiV: 0.08, gain: 0.7, soft: true }, // じゅうたんと、ふくらんだマット
+    water: { f: 1300, q: 0.7, len: 0.16, body: 120, bodyV: 0.3, hi: 3800, hiV: 0.2, gain: 0.8, soft: true },
     glass: { f: 3000, q: 1.6, len: 0.1, body: 220, bodyV: 0.25, hi: 6500, hiV: 0.4, gain: 0.7 },
 };
 
@@ -209,6 +215,7 @@ function playFootstepSound(surface, vol, pos, opts) {
     hn.start(now);
     hn.stop(now + 0.05);
 
+    snxStep(surface, v, out, heavy);
     // 金属は少し響く
     if (sf.ring) {
         const ro = ctx.createOscillator();
@@ -230,6 +237,7 @@ const SLIDE_SCRAPE = {
     tile: { f: 2600, q: 1.0, hi: 5600, g: 0.9 },
     wood: { f: 900, q: 1.1, hi: 2400, g: 1.0 },
     metal: { f: 3000, q: 1.6, hi: 6500, g: 1.0 },
+    carpet: { f: 1500, q: 0.6, hi: 3200, g: 0.7 },
     grass: { f: 3800, q: 0.45, hi: 7500, g: 0.7 },
     glass: { f: 3200, q: 1.4, hi: 6500, g: 0.7 },
 };

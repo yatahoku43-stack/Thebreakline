@@ -47,404 +47,500 @@ function revolverStudioEnvMap() {
     return tex;
 }
 
+// ---------- リボルバーのモデル ----------
+// 面をはっきり見せる角ばった作り。明るい青みの銀に、黒いグリップ。シリンダーは左へ振り出す
+// 座標の単位は REVOLVER_SCALE 前。原点はシリンダーの軸の真ん中、+Z=銃口、+Y=上、+X=射手から見て左
+const REV_GEO = {
+    bore: 0.19,
+    muzzleZ: 2.2,
+    cylHalf: 0.4,
+    cylR: 0.305,
+    crane: [0.2, -0.36],
+    craneAngle: -1.92, // シリンダーを支える腕の軸と、開いた時の角度
+    grip: [0, -0.9, -0.7], // 握る所。モデルの原点になる
+    trigger: [0, -0.53, -0.1],
+    finger: [0, -0.66, -0.02], // 引き金と、指で回す時の中心
+};
+function revBaker() {
+    // 面ごとに法線を持たせて、材質ごとに1つのメッシュへまとめる
+    const by = new Map(),
+        m4 = new THREE.Matrix4(),
+        e = new THREE.Euler(),
+        q = new THREE.Quaternion(),
+        one = new THREE.Vector3(1, 1, 1);
+    return {
+        add(mat, geo, pos, rot) {
+            const g = geo.index ? geo.toNonIndexed() : geo.clone();
+            g.applyMatrix4(
+                m4.compose(new THREE.Vector3(...(pos || [0, 0, 0])), q.setFromEuler(e.set(...(rot || [0, 0, 0]))), one)
+            );
+            g.computeVertexNormals();
+            if (!by.has(mat)) by.set(mat, []);
+            by.get(mat).push(g);
+        },
+        to(group) {
+            let last = null;
+            for (const [mat, l] of by) {
+                last = new THREE.Mesh(mergeSimpleGeometries(l), mat);
+                last.castShadow = true;
+                group.add(last);
+            }
+            return last;
+        },
+    };
+}
+// 角ばった回転体。[z, 半径] の並び
+function revLathe(pts, seg) {
+    const n = seg || 8,
+        g = new THREE.LatheGeometry(
+            pts.map((p) => new THREE.Vector2(Math.max(0.0001, p[1]), p[0])),
+            n
+        );
+    g.rotateX(Math.PI / 2);
+    g.rotateZ(Math.PI / n);
+    return g;
+}
+// 横から見た形 [z, y] を、幅 w の板にする(角は bv だけ落とす)
+function revSlab(pts, w, bv, hole) {
+    const V = (p) => new THREE.Vector2(p[0], p[1]),
+        s = new THREE.Shape(pts.map(V));
+    if (hole) s.holes.push(new THREE.Path(hole.map(V)));
+    const g = new THREE.ExtrudeGeometry(s, {
+        depth: w - bv * 2,
+        bevelEnabled: bv > 0,
+        bevelThickness: bv,
+        bevelSize: bv,
+        bevelOffset: -bv,
+        bevelSegments: 1,
+        curveSegments: 1,
+    });
+    g.translate(0, 0, -w / 2 + bv);
+    g.rotateY(-Math.PI / 2);
+    return g;
+}
+function revMaterials() {
+    const env = revolverStudioEnvMap();
+    const M = (color, metalness, roughness, k) => {
+        const m = new THREE.MeshStandardMaterial({ color, metalness, roughness, envMap: env, envMapIntensity: k });
+        m.userData.plasticFinished = true;
+        return m;
+    };
+    return {
+        silver: M(0xa7b2ca, 0.18, 0.52, 0.34),
+        pin: M(0x55627f, 0.25, 0.5, 0.3),
+        black: M(0x0c0e12, 0.1, 0.62, 0.16),
+        dark: M(0x15181e, 0.1, 0.8, 0.06),
+        brass: M(0xd9a63a, 0.8, 0.3, 1.0),
+        copper: M(0xb8693a, 0.7, 0.36, 0.9),
+    };
+}
+// 弾。底が原点、弾頭が+Z。head(弾頭)は撃つと消える
 function buildRevolverCartridge(brassMat, copperMat) {
-    const g = new THREE.Group();
-    const caseGeo = new THREE.CylinderGeometry(0.056, 0.056, 0.46, 14);
-    caseGeo.rotateX(Math.PI / 2);
-    const caseMesh = new THREE.Mesh(caseGeo, brassMat);
-    caseMesh.position.z = 0.23;
-    g.add(caseMesh);
-
-    const rimGeo = new THREE.CylinderGeometry(0.066, 0.066, 0.035, 14);
-    rimGeo.rotateX(Math.PI / 2);
-    const rim = new THREE.Mesh(rimGeo, brassMat);
-    rim.position.z = 0.018;
-    g.add(rim);
-
-    const headGeo = new THREE.CylinderGeometry(0.022, 0.054, 0.2, 14);
-    headGeo.rotateX(Math.PI / 2);
-    const head = new THREE.Mesh(headGeo, copperMat);
-    head.position.z = 0.55;
+    const g = new THREE.Group(),
+        b = revBaker(),
+        h = revBaker();
+    b.add(
+        brassMat,
+        revLathe([
+            [-0.03, 0.0001],
+            [-0.03, 0.092],
+            [0.005, 0.092],
+            [0.005, 0.078],
+            [0.48, 0.076],
+            [0.48, 0.06],
+            [0.47, 0.0001],
+        ])
+    );
+    b.to(g);
+    h.add(
+        copperMat,
+        revLathe([
+            [0.47, 0.07],
+            [0.56, 0.068],
+            [0.64, 0.042],
+            [0.67, 0.0001],
+        ])
+    );
+    const head = h.to(g);
     head.name = 'revBullet';
-    g.add(head);
     g.userData.bulletHead = head;
     return g;
 }
-
-function buildRevolverModel() {
-    const env = revolverStudioEnvMap();
-    const steelMat = new THREE.MeshStandardMaterial({
-        color: 0xd9dee6,
-        metalness: 0.96,
-        roughness: 0.14,
-        envMap: env,
-        envMapIntensity: 1.35,
-    });
-    const steelSatinMat = new THREE.MeshStandardMaterial({
-        color: 0xb9c0c9,
-        metalness: 0.92,
-        roughness: 0.3,
-        envMap: env,
-        envMapIntensity: 1.0,
-    });
-    const darkSteelMat = new THREE.MeshStandardMaterial({
-        color: 0x31363f,
-        metalness: 0.88,
-        roughness: 0.32,
-        envMap: env,
-        envMapIntensity: 0.8,
-    });
-    const blackMat = new THREE.MeshStandardMaterial({
-        color: 0x14171c,
-        metalness: 0.55,
-        roughness: 0.45,
-        envMap: env,
-        envMapIntensity: 0.5,
-    });
-    const brassMat = new THREE.MeshStandardMaterial({
-        color: 0xe0b23c,
-        metalness: 0.95,
-        roughness: 0.18,
-        envMap: env,
-        envMapIntensity: 1.3,
-    });
-    const copperMat = new THREE.MeshStandardMaterial({
-        color: 0xc0742f,
-        metalness: 0.85,
-        roughness: 0.28,
-        envMap: env,
-        envMapIntensity: 1.0,
-    });
-    const moonClipMat = new THREE.MeshStandardMaterial({
-        color: 0x555c66,
-        metalness: 0.9,
-        roughness: 0.38,
-        envMap: env,
-        envMapIntensity: 0.9,
-    });
-    const woodMat = new THREE.MeshStandardMaterial({
-        color: 0x4a2c13,
-        metalness: 0.03,
-        roughness: 0.56,
-        envMap: env,
-        envMapIntensity: 0.12,
-    });
-    const woodDarkMat = new THREE.MeshStandardMaterial({
-        color: 0x2e1a09,
-        metalness: 0.03,
-        roughness: 0.66,
-        envMap: env,
-        envMapIntensity: 0.1,
-    });
-    const orangeMat = new THREE.MeshStandardMaterial({
-        color: 0xff7a1a,
-        metalness: 0.1,
-        roughness: 0.4,
-        emissive: new THREE.Color(0x7a2a00),
-        emissiveIntensity: 0.35,
-    });
-
-    const revolverGroup = new THREE.Group();
-    const bodyGroup = new THREE.Group();
-    revolverGroup.add(bodyGroup);
-    const frameGroup = new THREE.Group();
-    bodyGroup.add(frameGroup);
-
-    const BARREL_BACK = 0.52,
-        BARREL_FRONT = 2.46;
-    const barrelLen = BARREL_FRONT - BARREL_BACK;
-    const barrelMidZ = (BARREL_FRONT + BARREL_BACK) / 2;
-
-    const barrelGeo = new THREE.CylinderGeometry(0.105, 0.105, barrelLen, 20);
-    barrelGeo.rotateX(Math.PI / 2);
-    const barrelMesh = new THREE.Mesh(barrelGeo, steelMat);
-    barrelMesh.position.set(0, 0.075, barrelMidZ);
-    barrelMesh.castShadow = true;
-    frameGroup.add(barrelMesh);
-
-    const boreGeo = new THREE.CylinderGeometry(0.048, 0.048, 0.1, 14);
-    boreGeo.rotateX(Math.PI / 2);
-    const bore = new THREE.Mesh(boreGeo, blackMat);
-    bore.position.set(0, 0.075, BARREL_FRONT - 0.03);
-    frameGroup.add(bore);
-
-    const ribGeo = new THREE.BoxGeometry(0.115, 0.075, barrelLen);
-    const rib = new THREE.Mesh(ribGeo, steelSatinMat);
-    rib.position.set(0, 0.205, barrelMidZ);
-    frameGroup.add(rib);
-    for (let i = 0; i < 7; i++) {
-        const slitGeo = new THREE.BoxGeometry(0.125, 0.035, 0.05);
-        const slit = new THREE.Mesh(slitGeo, blackMat);
-        slit.position.set(0, 0.205, BARREL_BACK + 0.28 + i * 0.24);
-        frameGroup.add(slit);
-    }
-
-    const lugGeo = new THREE.BoxGeometry(0.165, 0.235, barrelLen - 0.1);
-    const lug = new THREE.Mesh(lugGeo, steelMat);
-    lug.position.set(0, -0.095, barrelMidZ + 0.02);
-    lug.castShadow = true;
-    frameGroup.add(lug);
-
-    for (const sx of [-1, 1]) {
-        const chamGeo = new THREE.BoxGeometry(0.03, 0.1, barrelLen - 0.16);
-        const cham = new THREE.Mesh(chamGeo, steelSatinMat);
-        cham.position.set(sx * 0.082, -0.185, barrelMidZ + 0.02);
-        frameGroup.add(cham);
-    }
-
-    const fsGeo = new THREE.BoxGeometry(0.07, 0.15, 0.2);
-    const frontSight = new THREE.Mesh(fsGeo, blackMat);
-    frontSight.position.set(0, 0.315, BARREL_FRONT - 0.16);
-    frameGroup.add(frontSight);
-    const fsInsGeo = new THREE.BoxGeometry(0.045, 0.125, 0.045);
-    const fsIns = new THREE.Mesh(fsInsGeo, orangeMat);
-    fsIns.position.set(0, 0.325, BARREL_FRONT - 0.075);
-    frameGroup.add(fsIns);
-
-    const topStrapGeo = new THREE.BoxGeometry(0.3, 0.095, 1.18);
-    const topStrap = new THREE.Mesh(topStrapGeo, steelMat);
-    topStrap.position.set(0, 0.295, -0.06);
-    topStrap.castShadow = true;
-    frameGroup.add(topStrap);
-
-    const rsGeo = new THREE.BoxGeometry(0.22, 0.085, 0.17);
-    const rearSight = new THREE.Mesh(rsGeo, blackMat);
-    rearSight.position.set(0, 0.355, -0.6);
-    frameGroup.add(rearSight);
-    const rsNotchGeo = new THREE.BoxGeometry(0.045, 0.06, 0.18);
-    const rsNotch = new THREE.Mesh(
-        rsNotchGeo,
-        new THREE.MeshStandardMaterial({ color: 0x05070a, metalness: 0.2, roughness: 0.8 })
+// 6発をまとめて入れる道具。原点は弾の底の面、つまみは-Z
+function buildRevolverLoader(M) {
+    const g = new THREE.Group(),
+        b = revBaker();
+    b.add(
+        M.black,
+        revLathe(
+            [
+                [-0.15, 0.0001],
+                [-0.15, 0.25],
+                [-0.11, 0.3],
+                [-0.03, 0.3],
+                [-0.03, 0.0001],
+            ],
+            12
+        )
     );
-    rsNotch.position.set(0, 0.375, -0.6);
-    frameGroup.add(rsNotch);
-
-    const breechGeo = new THREE.BoxGeometry(0.33, 0.62, 0.2);
-    const breech = new THREE.Mesh(breechGeo, steelMat);
-    breech.position.set(0, 0.03, -0.64);
-    breech.castShadow = true;
-    frameGroup.add(breech);
-    const shieldGeo = new THREE.CylinderGeometry(0.29, 0.29, 0.1, 20);
-    shieldGeo.rotateX(Math.PI / 2);
-    const recoilShield = new THREE.Mesh(shieldGeo, steelSatinMat);
-    recoilShield.position.set(0, 0.075, -0.56);
-    frameGroup.add(recoilShield);
-
-    const fpGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.05, 10);
-    fpGeo.rotateX(Math.PI / 2);
-    const firingPin = new THREE.Mesh(fpGeo, blackMat);
-    firingPin.position.set(0, 0.075, -0.52);
-    frameGroup.add(firingPin);
-
-    const lowerGeo = new THREE.BoxGeometry(0.275, 0.3, 0.66);
-    const lower = new THREE.Mesh(lowerGeo, steelMat);
-    lower.position.set(0, -0.28, -0.4);
-    lower.castShadow = true;
-    frameGroup.add(lower);
-
-    const backStrapGeo = new THREE.BoxGeometry(0.26, 0.55, 0.13);
-    const backStrap = new THREE.Mesh(backStrapGeo, steelMat);
-    backStrap.position.set(0, -0.38, -0.73);
-    backStrap.rotation.x = -0.2;
-    frameGroup.add(backStrap);
-
-    const spGeo = new THREE.CylinderGeometry(0.13, 0.13, 0.03, 16);
-    spGeo.rotateY(Math.PI / 2);
-    const sidePlate = new THREE.Mesh(spGeo, steelSatinMat);
-    sidePlate.position.set(0.142, -0.22, -0.55);
-    frameGroup.add(sidePlate);
-
-    const latchGeo = new THREE.BoxGeometry(0.05, 0.13, 0.26);
-    const latchMesh = new THREE.Mesh(latchGeo, steelSatinMat);
-    latchMesh.position.set(-0.172, 0.14, -0.55);
-    frameGroup.add(latchMesh);
-    latchMesh.userData.baseZ = -0.55;
-
-    const guardWrap = new THREE.Group();
-    guardWrap.rotation.y = Math.PI / 2;
-    guardWrap.position.set(0, -0.5, -0.38);
-    frameGroup.add(guardWrap);
-    const guardGeo = new THREE.TorusGeometry(0.195, 0.035, 8, 24);
-    const guard = new THREE.Mesh(guardGeo, steelMat);
-    guard.scale.set(1.0, 0.85, 1.0);
-    guardWrap.add(guard);
-
-    const triggerPivot = new THREE.Group();
-    triggerPivot.position.set(0, -0.36, -0.4);
-    frameGroup.add(triggerPivot);
-    const triggerGeo = new THREE.BoxGeometry(0.055, 0.25, 0.075);
-    const triggerMesh = new THREE.Mesh(triggerGeo, darkSteelMat);
-    triggerMesh.position.set(0, -0.12, 0.02);
-    triggerMesh.rotation.x = -0.12;
-    triggerPivot.add(triggerMesh);
-
-    const hammerGroup = new THREE.Group();
-    hammerGroup.position.set(0, 0.1, -0.76);
-    frameGroup.add(hammerGroup);
-    const hammerBodyGeo = new THREE.BoxGeometry(0.072, 0.32, 0.12);
-    const hammerBody = new THREE.Mesh(hammerBodyGeo, darkSteelMat);
-    hammerBody.position.set(0, 0.16, -0.1);
-    hammerGroup.add(hammerBody);
-
-    const spurGeo = new THREE.BoxGeometry(0.082, 0.065, 0.2);
-    const spur = new THREE.Mesh(spurGeo, darkSteelMat);
-    spur.position.set(0, 0.325, -0.17);
-    hammerGroup.add(spur);
-
-    for (let i = 0; i < 4; i++) {
-        const gr = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.02, 0.022), blackMat);
-        gr.position.set(0, 0.362, -0.24 + i * 0.042);
-        hammerGroup.add(gr);
-    }
-
-    const CRANE_HINGE = { x: -0.215, y: 0.075, z: 0.47 };
-    const cranePivotGroup = new THREE.Group();
-    cranePivotGroup.position.set(CRANE_HINGE.x, CRANE_HINGE.y, CRANE_HINGE.z);
-    frameGroup.add(cranePivotGroup);
-
-    const craneArmGeo = new THREE.BoxGeometry(0.3, 0.19, 0.3);
-    const craneArm = new THREE.Mesh(craneArmGeo, steelMat);
-    craneArm.position.set(-CRANE_HINGE.x * 0.6, -0.02, -0.18);
-    cranePivotGroup.add(craneArm);
-
-    const cylinderSpinGroup = new THREE.Group();
-    cylinderSpinGroup.position.set(-CRANE_HINGE.x, 0, -0.47);
-    cranePivotGroup.add(cylinderSpinGroup);
-
-    const CYL_R = 0.305,
-        CYL_LEN = 0.95;
-    const cylGeo = new THREE.CylinderGeometry(CYL_R, CYL_R, CYL_LEN, 28);
-    cylGeo.rotateX(Math.PI / 2);
-    const cylinderBody = new THREE.Mesh(cylGeo, steelMat);
-    cylinderBody.castShadow = true;
-    cylinderSpinGroup.add(cylinderBody);
-
+    b.to(g);
+    const knob = new THREE.Group(),
+        k = revBaker();
+    k.add(
+        M.silver,
+        revLathe(
+            [
+                [-0.4, 0.0001],
+                [-0.4, 0.085],
+                [-0.37, 0.12],
+                [-0.23, 0.12],
+                [-0.15, 0.08],
+            ],
+            6
+        )
+    );
+    k.to(knob);
+    g.add(knob);
+    const rounds = [];
     for (let i = 0; i < REVOLVER_CHAMBERS; i++) {
-        const a = (i / REVOLVER_CHAMBERS) * Math.PI * 2;
-
-        const fa = a + Math.PI / REVOLVER_CHAMBERS;
-        const fluteGeo = new THREE.BoxGeometry(0.115, 0.035, 0.58);
-        const flute = new THREE.Mesh(fluteGeo, darkSteelMat);
-        flute.position.set(Math.cos(fa) * (CYL_R - 0.015), Math.sin(fa) * (CYL_R - 0.015), 0);
-        flute.rotation.z = fa;
-        cylinderSpinGroup.add(flute);
-
-        const holeGeo = new THREE.CylinderGeometry(0.062, 0.062, 0.06, 12);
-        holeGeo.rotateX(Math.PI / 2);
-        const hole = new THREE.Mesh(holeGeo, blackMat);
-        hole.position.set(
-            Math.cos(a) * REVOLVER_CHAMBER_RADIUS,
-            Math.sin(a) * REVOLVER_CHAMBER_RADIUS,
-            CYL_LEN / 2 - 0.02
-        );
-        cylinderSpinGroup.add(hole);
+        const a = Math.PI / 2 + (i * Math.PI) / 3,
+            c = buildRevolverCartridge(M.brass, M.copper);
+        c.position.set(Math.cos(a) * REVOLVER_CHAMBER_RADIUS, Math.sin(a) * REVOLVER_CHAMBER_RADIUS, 0);
+        g.add(c);
+        rounds.push(c);
     }
-
-    const ejectorGroup = new THREE.Group();
-    cylinderSpinGroup.add(ejectorGroup);
-
-    const rodGeo = new THREE.CylinderGeometry(0.045, 0.045, 1.45, 12);
-    rodGeo.rotateX(Math.PI / 2);
-    const ejectorRod = new THREE.Mesh(rodGeo, steelSatinMat);
-    ejectorRod.position.z = 0.6;
-    ejectorGroup.add(ejectorRod);
-
-    const rodHeadGeo = new THREE.CylinderGeometry(0.062, 0.062, 0.14, 12);
-    rodHeadGeo.rotateX(Math.PI / 2);
-    const rodHead = new THREE.Mesh(rodHeadGeo, darkSteelMat);
-    rodHead.position.z = 1.28;
-    ejectorGroup.add(rodHead);
-
-    const starGeo = new THREE.CylinderGeometry(0.195, 0.195, 0.05, REVOLVER_CHAMBERS);
-    starGeo.rotateX(Math.PI / 2);
-    const starMesh = new THREE.Mesh(starGeo, darkSteelMat);
-    starMesh.position.z = -CYL_LEN / 2 + 0.03;
-    ejectorGroup.add(starMesh);
-
-    const moonClipGroup = new THREE.Group();
-    moonClipGroup.position.z = -CYL_LEN / 2 + 0.06;
-    ejectorGroup.add(moonClipGroup);
-    const clipRingGeo = new THREE.TorusGeometry(REVOLVER_CHAMBER_RADIUS, 0.022, 8, 24);
-    const clipRing = new THREE.Mesh(clipRingGeo, moonClipMat);
-    moonClipGroup.add(clipRing);
-
-    const cartridgeMeshes = [];
-    for (let i = 0; i < REVOLVER_CHAMBERS; i++) {
-        const a = (i / REVOLVER_CHAMBERS) * Math.PI * 2;
-        const cart = buildRevolverCartridge(brassMat, copperMat);
-        cart.position.set(Math.cos(a) * REVOLVER_CHAMBER_RADIUS, Math.sin(a) * REVOLVER_CHAMBER_RADIUS, 0);
-        moonClipGroup.add(cart);
-        cartridgeMeshes.push(cart);
-    }
-
-    const gripShape = new THREE.Shape();
-    gripShape.moveTo(-0.03, 0.22);
-    gripShape.lineTo(0.14, 0.26);
-    gripShape.lineTo(0.27, -0.08);
-    gripShape.lineTo(0.32, -0.46);
-    gripShape.quadraticCurveTo(0.29, -0.71, 0.12, -0.78);
-    gripShape.quadraticCurveTo(-0.01, -0.8, -0.05, -0.62);
-    gripShape.lineTo(-0.08, -0.34);
-    gripShape.quadraticCurveTo(-0.07, -0.02, -0.03, 0.22);
-    const GRIP_DEPTH = 0.285;
-    const gripGeo = new THREE.ExtrudeGeometry(gripShape, {
-        depth: GRIP_DEPTH,
-        bevelEnabled: true,
-        bevelSegments: 3,
-        steps: 1,
-        bevelSize: 0.024,
-        bevelThickness: 0.022,
-    });
-    gripGeo.translate(0, 0, -GRIP_DEPTH / 2);
-
-    const GRIP_ANCHOR = { y: -0.5, z: -0.58 };
-    const grip = new THREE.Mesh(gripGeo, woodMat);
-    grip.position.set(0, GRIP_ANCHOR.y, GRIP_ANCHOR.z);
-    grip.rotation.y = Math.PI / 2;
-    grip.castShadow = true;
-    frameGroup.add(grip);
-
-    const GRIP_CENTER = { y: GRIP_ANCHOR.y - 0.3, z: GRIP_ANCHOR.z - 0.14 };
-
-    for (let i = 0; i < 3; i++) {
-        const grainGeo = new THREE.BoxGeometry(0.315, 0.028, 0.3 - i * 0.05);
-        const grain = new THREE.Mesh(grainGeo, woodDarkMat);
-        grain.position.set(0, GRIP_ANCHOR.y - 0.08 - i * 0.22, GRIP_ANCHOR.z - 0.16 - i * 0.02);
-        grain.rotation.x = 0.22;
-        frameGroup.add(grain);
-    }
-
-    const pinGeo = new THREE.CylinderGeometry(0.026, 0.026, 0.34, 10);
-    pinGeo.rotateZ(Math.PI / 2);
-    const gripPin = new THREE.Mesh(pinGeo, steelSatinMat);
-    gripPin.position.set(0, GRIP_ANCHOR.y - 0.28, GRIP_ANCHOR.z - 0.16);
-    frameGroup.add(gripPin);
-
-    const wrapper = new THREE.Group();
+    g.userData = { knob, rounds };
+    return g;
+}
+function buildRevolverModel() {
+    const M = revMaterials(),
+        G = REV_GEO,
+        Y = G.bore,
+        wrapper = new THREE.Group(),
+        revolverGroup = new THREE.Group(),
+        bodyGroup = new THREE.Group(),
+        frameGroup = new THREE.Group(),
+        B = revBaker();
     wrapper.add(revolverGroup);
-    wrapper.scale.setScalar(REVOLVER_SCALE);
-
-    bodyGroup.position.set(0, -GRIP_CENTER.y, -GRIP_CENTER.z);
-    wrapper.position.set(0, 0, 0);
-    wrapper.rotation.y = Math.PI;
-
-    const muzzleLightLocalPos = new THREE.Vector3(0, 0.075, BARREL_FRONT + 0.06);
-    const smokeParticles = [];
-    for (let i = 0; i < 10; i++) {
-        const pGeo = new THREE.DodecahedronGeometry(0.09, 1);
-        const pMat = new THREE.MeshBasicMaterial({ color: 0xffaa22, transparent: true, opacity: 0 });
-        const p = new THREE.Mesh(pGeo, pMat);
-        p.visible = false;
-        bodyGroup.add(p);
-        smokeParticles.push(p);
+    revolverGroup.add(bodyGroup);
+    bodyGroup.add(frameGroup);
+    bodyGroup.position.set(0, -G.grip[1], -G.grip[2]);
+    // --- 銃身: 八角。先は一段太く、黒い穴
+    B.add(
+        M.silver,
+        revLathe([
+            [0.6, 0.215],
+            [1.86, 0.215],
+        ]),
+        [0, Y, 0]
+    );
+    B.add(
+        M.silver,
+        revLathe([
+            [1.86, 0.2],
+            [1.86, 0.28],
+            [G.muzzleZ, 0.28],
+            [G.muzzleZ, 0.135],
+            [2.02, 0.13],
+        ]),
+        [0, Y, 0]
+    );
+    B.add(
+        M.dark,
+        revLathe(
+            [
+                [G.muzzleZ - 0.008, 0.136],
+                [2.04, 0.134],
+                [2.03, 0.0001],
+            ].reverse()
+        ),
+        [0, Y, 0]
+    );
+    {
+        const g = new THREE.CircleGeometry(0.135, 8);
+        g.rotateZ(Math.PI / 8);
+        B.add(M.dark, g, [0, Y, 2.1]);
+    }
+    // --- 銃身の下: 箱型の覆いと、先の細い筒
+    B.add(
+        M.silver,
+        revSlab(
+            [
+                [0.6, 0.02],
+                [1.34, 0.02],
+                [1.34, -0.24],
+                [1.28, -0.29],
+                [0.6, -0.29],
+            ],
+            0.3,
+            0.025
+        )
+    );
+    B.add(
+        M.silver,
+        revLathe([
+            [1.3, 0.13],
+            [1.74, 0.13],
+            [1.82, 0.085],
+            [1.82, 0.0001],
+        ]),
+        [0, -0.12, 0]
+    );
+    // --- フレーム(シリンダーの窓は左右へ抜けている)
+    B.add(
+        M.silver,
+        revSlab(
+            [
+                [0.72, 0.43],
+                [0.72, -0.14],
+                [0.79, -0.5],
+                [0.46, -0.6],
+                [-0.32, -0.56],
+                [-0.66, -0.36],
+                [-0.8, -0.04],
+                [-0.76, 0.16],
+                [-0.56, 0.43],
+            ].reverse(),
+            0.5,
+            0.045,
+            [
+                [0.5, -0.31],
+                [0.5, 0.32],
+                [-0.46, 0.32],
+                [-0.46, -0.31],
+            ]
+        )
+    );
+    B.add(M.dark, new THREE.BoxGeometry(0.44, 0.66, 0.02), [0, 0, 0.5]);
+    B.add(M.dark, new THREE.BoxGeometry(0.44, 0.66, 0.02), [0, 0, -0.46]);
+    for (const s of [-1, 1]) {
+        // 丸いピン
+        B.add(M.pin, new THREE.CylinderGeometry(0.058, 0.058, 0.04, 8), [s * 0.258, -0.45, 0.56], [0, 0, Math.PI / 2]);
+        B.add(M.pin, new THREE.CylinderGeometry(0.052, 0.052, 0.04, 8), [s * 0.206, -1.42, -0.66], [0, 0, Math.PI / 2]);
+    }
+    B.add(M.pin, new THREE.CylinderGeometry(0.058, 0.058, 0.04, 8), [-0.258, 0.02, -0.58], [0, 0, Math.PI / 2]);
+    // --- 引き金を囲む輪
+    B.add(
+        M.silver,
+        revSlab(
+            [
+                [0.22, -0.54],
+                [0.18, -0.74],
+                [0.04, -0.84],
+                [-0.24, -0.82],
+                [-0.36, -0.6],
+                [-0.31, -0.56],
+                [-0.21, -0.75],
+                [0.02, -0.77],
+                [0.12, -0.69],
+                [0.15, -0.54],
+            ].reverse(),
+            0.12,
+            0.012
+        )
+    );
+    // --- 照準
+    B.add(
+        M.black,
+        revSlab(
+            [
+                [2.15, Y + 0.24],
+                [2.13, Y + 0.38],
+                [2.02, Y + 0.38],
+                [1.9, Y + 0.24],
+            ],
+            0.085,
+            0.01
+        )
+    );
+    B.add(M.black, new THREE.BoxGeometry(0.2, 0.075, 0.11), [0, 0.46, -0.47]);
+    // --- グリップ: 角を大きく落とした黒い塊。真ん中で折れて、下が少し広い
+    B.add(
+        M.black,
+        revSlab(
+            [
+                [-0.3, -0.52],
+                [-0.45, -0.92],
+                [-0.4, -1.52],
+                [-0.88, -1.62],
+                [-0.99, -1.02],
+                [-0.84, -0.42],
+                [-0.79, -0.06],
+                [-0.62, -0.14],
+            ].reverse(),
+            0.4,
+            0.085
+        )
+    );
+    B.to(frameGroup);
+    // --- 撃鉄・引き金・ラッチ
+    const hammerGroup = new THREE.Group();
+    hammerGroup.position.set(0, 0.02, -0.64);
+    {
+        const b = revBaker();
+        b.add(
+            M.black,
+            revSlab(
+                [
+                    [-0.07, 0],
+                    [0.05, 0],
+                    [0.09, 0.36],
+                    [0.02, 0.46],
+                    [-0.2, 0.49],
+                    [-0.22, 0.41],
+                    [-0.08, 0.36],
+                ],
+                0.12,
+                0.012
+            )
+        );
+        b.to(hammerGroup);
+    }
+    frameGroup.add(hammerGroup);
+    const triggerPivot = new THREE.Group();
+    triggerPivot.position.set(...G.trigger);
+    {
+        const b = revBaker();
+        b.add(
+            M.pin,
+            revSlab(
+                [
+                    [-0.045, 0],
+                    [-0.025, -0.13],
+                    [0.02, -0.22],
+                    [0.06, -0.21],
+                    [0.03, -0.11],
+                    [0.04, 0],
+                ],
+                0.075,
+                0.008
+            )
+        );
+        b.to(triggerPivot);
+    }
+    frameGroup.add(triggerPivot);
+    const latchMesh = new THREE.Group();
+    {
+        const b = revBaker();
+        b.add(M.pin, new THREE.CylinderGeometry(0.062, 0.062, 0.05, 8), null, [0, 0, Math.PI / 2]);
+        b.to(latchMesh);
+    }
+    latchMesh.position.set(0.262, 0.02, -0.58);
+    latchMesh.userData.baseZ = -0.58;
+    frameGroup.add(latchMesh);
+    // --- シリンダー: 腕(crane)の軸で左へ倒れる
+    const cranePivotGroup = new THREE.Group(),
+        cylinderSpinGroup = new THREE.Group(),
+        ejectorGroup = new THREE.Group(),
+        cx = -G.crane[0],
+        cy = -G.crane[1];
+    cranePivotGroup.position.set(G.crane[0], G.crane[1], 0);
+    bodyGroup.add(cranePivotGroup);
+    {
+        const b = revBaker(),
+            a = Math.atan2(cy, cx);
+        b.add(M.pin, new THREE.BoxGeometry(0.46, 0.15, 0.06), [cx * 0.5, cy * 0.5, 0.45], [0, 0, a]);
+        b.add(
+            M.pin,
+            revLathe([
+                [0.41, 0.0001],
+                [0.41, 0.11],
+                [0.485, 0.11],
+                [0.485, 0.0001],
+            ]),
+            [cx, cy, 0]
+        );
+        b.add(
+            M.pin,
+            revLathe([
+                [0.41, 0.0001],
+                [0.41, 0.075],
+                [0.9, 0.075],
+                [0.9, 0.0001],
+            ])
+        );
+        b.to(cranePivotGroup);
+    }
+    cylinderSpinGroup.position.set(cx, cy, 0);
+    cranePivotGroup.add(cylinderSpinGroup);
+    cylinderSpinGroup.add(ejectorGroup);
+    {
+        // 角を落とした六角の筒。角の所に弾が入る
+        const s = new THREE.Shape(),
+            b = revBaker();
+        for (let i = 0; i < 6; i++)
+            for (const d of [-13, 13]) {
+                const a = ((90 + i * 60 + d) * Math.PI) / 180,
+                    x = Math.cos(a) * G.cylR,
+                    y = Math.sin(a) * G.cylR;
+                i || d > 0 ? s.lineTo(x, y) : s.moveTo(x, y);
+            }
+        const g = new THREE.ExtrudeGeometry(s, {
+            depth: G.cylHalf * 2 - 0.05,
+            bevelEnabled: true,
+            bevelThickness: 0.025,
+            bevelSize: 0.025,
+            bevelOffset: -0.025,
+            bevelSegments: 1,
+        });
+        g.translate(0, 0, -G.cylHalf + 0.025);
+        b.add(M.silver, g);
+        for (let i = 0; i < REVOLVER_CHAMBERS; i++) {
+            const a = Math.PI / 2 + (i * Math.PI) / 3,
+                c = new THREE.CircleGeometry(0.08, 8),
+                x = Math.cos(a) * REVOLVER_CHAMBER_RADIUS,
+                y = Math.sin(a) * REVOLVER_CHAMBER_RADIUS;
+            b.add(M.dark, c, [x, y, G.cylHalf + 0.002]);
+            b.add(M.dark, c, [x, y, -G.cylHalf - 0.002], [0, Math.PI, 0]);
+        }
+        b.to(cylinderSpinGroup);
+    }
+    {
+        const b = revBaker();
+        b.add(
+            M.pin,
+            revLathe([
+                [0.38, 0.0001],
+                [0.38, 0.045],
+                [1.12, 0.045],
+                [1.12, 0.07],
+                [1.24, 0.07],
+                [1.24, 0.0001],
+            ])
+        );
+        b.add(
+            M.pin,
+            revLathe(
+                [
+                    [-0.425, 0.0001],
+                    [-0.425, 0.105],
+                    [-0.395, 0.105],
+                ],
+                6
+            )
+        );
+        b.to(ejectorGroup);
+    }
+    const moonClipGroup = new THREE.Group(),
+        cartridgeMeshes = [];
+    moonClipGroup.position.z = -G.cylHalf;
+    ejectorGroup.add(moonClipGroup);
+    for (let i = 0; i < REVOLVER_CHAMBERS; i++) {
+        const a = Math.PI / 2 + (i * Math.PI) / 3,
+            c = buildRevolverCartridge(M.brass, M.copper);
+        c.position.set(Math.cos(a) * REVOLVER_CHAMBER_RADIUS, Math.sin(a) * REVOLVER_CHAMBER_RADIUS, 0);
+        moonClipGroup.add(c);
+        cartridgeMeshes.push(c);
     }
 
+    wrapper.scale.setScalar(REVOLVER_SCALE);
+    wrapper.rotation.y = Math.PI;
     wrapper.userData = {
         isRifle: false,
         isRevolver: true,
-
         rightHanded: true,
         oneHanded: true,
+        ownViewRig: true,
         revolverGroup,
         bodyGroup,
         frameGroup,
@@ -452,22 +548,17 @@ function buildRevolverModel() {
         cylinderSpinGroup,
         ejectorGroup,
         moonClipGroup,
-        craneArm,
-        craneBaseX: CRANE_HINGE.x,
         cartridgeMeshes,
         hammerGroup,
         triggerPivot,
-        triggerMesh,
         latchMesh,
-        barrelMesh,
-        brassMat,
-        copperMat,
-        moonClipMat,
-        muzzleLightLocalPos,
+        revMats: M,
+        brassMat: M.brass,
+        copperMat: M.copper,
+        muzzleLightLocalPos: new THREE.Vector3(0, Y, G.muzzleZ + 0.06),
+        _muzzleLocal: new THREE.Vector3(0, Y, G.muzzleZ + 0.1),
         muzzleLightHost: bodyGroup,
-        smokeParticles,
-        cylLen: CYL_LEN,
-
+        smokeParticles: [],
         gun: {
             chambers: Array(REVOLVER_CHAMBERS).fill('LIVE'),
             currentChamber: 0,
@@ -479,24 +570,16 @@ function buildRevolverModel() {
             clipIn: true,
             craneOpen: 0,
             cylinderAngle: 0,
+            spin: 0,
             ejectPush: 0,
             latchPush: 0,
             hammerCock: 0,
             triggerPull: 0,
-            barrelTilt: 0,
-            recoilKick: 0,
             firing: false,
             reloading: false,
             fanning: false,
             lastFireTime: -999,
         },
     };
-
-    wrapper.traverse((o) => {
-        if (o.isMesh && o.material && !Array.isArray(o.material)) {
-            o.material.userData = o.material.userData || {};
-            o.material.userData.plasticFinished = true;
-        }
-    });
     return wrapper;
 }

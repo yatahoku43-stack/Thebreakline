@@ -65,7 +65,10 @@ function chtWatch() {
     chtRead();
     if (!chtEv.t)
         chtEv.t = setInterval(() => {
-            if (fsv.cur !== 0 && chatRef && !document.hidden) chtRead();
+            if (fsv.cur !== 0 && chatRef && !document.hidden) {
+                chtRead();
+                wvWatch();
+            }
         }, 60000);
 }
 function chtRead() {
@@ -85,7 +88,8 @@ function chtPanelHtml(act, sec) {
             chtEv.on ? '0' : '1',
             chtEv.on ? 'チートランブルを終了する' : 'チートランブルを開催する',
             'wide' + (chtEv.on ? ' red' : ' gold')
-        )
+        ) +
+        wvPanelHtml(act)
     );
 }
 function chtPanelAction(a, id) {

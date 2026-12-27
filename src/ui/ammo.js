@@ -30,7 +30,9 @@ function updateAmmoUI() {
     const throwKindNow = heldThrowableKind();
     const isThrowableEquippedNow = !!throwKindNow;
 
+    const isKar98kEquippedNow = isHolding('kar98k');
     const equipped =
+        isKar98kEquippedNow ||
         isGlockEquipped ||
         isBurstEquippedNow ||
         isDmrEquippedNow ||
@@ -292,6 +294,10 @@ function updateAmmoUI() {
         g = heldRifleModel.userData.gun;
         inChamber = g.chambered ? 1 : 0;
         capText = g.maxAmmo + 1;
+    } else if (isKar98kEquippedNow) {
+        g = heldKar98kModel.userData.gun;
+        inChamber = g.chambered ? 1 : 0;
+        capText = g.maxAmmo;
     } else if (isShotgunEquippedNow) {
         g = heldShotgunModel.userData.gun;
         inChamber = g.chamber === 'LIVE' ? 1 : 0;

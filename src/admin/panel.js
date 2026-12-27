@@ -642,6 +642,11 @@ function onAdminPanelAction(a, id) {
         renderAdminPanel();
         return;
     }
+    if (a.indexOf('wv-') === 0) {
+        wvPanelAction(a, id);
+        renderAdminPanel();
+        return;
+    }
     if (a.indexOf('cht-') === 0) {
         chtPanelAction(a, id);
         renderAdminPanel();
@@ -939,16 +944,3 @@ function updateAdminPanel(delta) {
     }
 }
 syncAdminPanelVisibility();
-
-const raycaster = new THREE.Raycaster();
-let collidableMeshes = getCollidableMeshes();
-
-setGameMode('lobby');
-
-animate();
-
-window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-});

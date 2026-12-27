@@ -97,6 +97,10 @@ function buildExogunModel() {
     ringCenter.visible = false;
     wrapper.userData = {
         isExogun: true,
+        isHd: 'exogun',
+        body: bodyGroup,
+        rightHanded: true,
+        ownViewRig: true,
         tiltGroup,
         kickGroup,
         bodyGroup,
@@ -136,9 +140,9 @@ WEAPON_REGISTRY.exogun = {
     buildModel: buildExogunModel,
     scale: 1,
 
-    armStretch: UZI_ARM_STRETCH,
-    drawPoseConfig: UZI_DRAW_POSE_CONFIG,
-    aimPoseConfig: UZI_AIM_POSE_CONFIG,
+    armStretch: 1.0,
+    drawPoseConfig: REVOLVER_DRAW_POSE_CONFIG,
+    aimPoseConfig: REVOLVER_AIM_POSE_CONFIG,
     refillAmmo: roundRefillExo,
     duelReserve: false,
 };
@@ -307,7 +311,8 @@ function computeExoLaunch() {
         pos = eye.clone().addScaledVector(fwd, Math.max(0.05, wallHits[0].distance - 0.2));
     return { pos, vel: dir.multiplyScalar(EXO.speed) };
 }
-function tryFireExo() {
+function tryFireExo(due) {
+    // due: 押しっぱなしの時の、撃つはずだった時刻(秒)
     if (!isExoHeldNow() || equipAnim.state !== 'idle' || pvp.isDown || duelFreezeMovement || grappledStunned())
         return false;
     if (exoState.rel.t >= 0) return false;
@@ -319,10 +324,9 @@ function tryFireExo() {
             gunAudio.playDryClick();
             g.lastFireTime = now;
         }
-        triggerExoReload();
         return false;
     }
-    g.lastFireTime = now;
+    g.lastFireTime = due || now;
     g.magAmmo--;
     const start = computeExoLaunch();
     const pr = spawnProjectile('exo', start.pos, start.vel, localPlayerId, true);
@@ -406,7 +410,6 @@ function updateExoModelFx(model, st, delta) {
         else if (p < S.holdEnd) k = 1;
         else k = 1 - easeInOutQuad((p - S.holdEnd) / (1 - S.holdEnd));
     }
-    ud.tiltGroup.rotation.set(-S.pitch * k, S.yaw * k, S.roll * k);
     if (ud.kickT > 0) ud.kickT = Math.max(0, ud.kickT - delta);
     const kk = ud.kickT / 0.14;
     ud.kickGroup.rotation.x = -0.12 * kk;

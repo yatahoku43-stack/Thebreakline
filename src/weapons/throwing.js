@@ -465,6 +465,7 @@ function updateProjectiles(delta) {
         p.life += delta;
 
         const r = stepProjectile(p, delta);
+        snxBounce(p, r);
         p.mesh.position.copy(p.pos);
         p.mesh.rotation.x += p.spin.x * delta;
         p.mesh.rotation.y += p.spin.y * delta;

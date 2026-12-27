@@ -108,12 +108,13 @@ function broadcastEvent(type, weaponKind, extra) {
 }
 function broadcastFireEvent(weaponKind, extra) {
     crpShot(weaponKind, extra);
+    if (!extra || !extra.ins) gmoHit();
     if (state.isRunning) state.runHoldTime = Math.min(state.runHoldTime, RUN_POSE_DELAY - RUN_CARRY_FIRE_HOLD);
     broadcastEvent('fire', weaponKind, extra);
 }
 
 function broadcastReloadEvent(weaponKind, chamberWasLive) {
-    broadcastEvent('reload', weaponKind, { chamberWasLive: !!chamberWasLive });
+    broadcastEvent('reload', weaponKind, Object.assign({ chamberWasLive: !!chamberWasLive }, magzNow()));
 }
 function broadcastBoltEvent() {
     broadcastEvent('bolt', 'sniper');
@@ -172,8 +173,16 @@ function handleRemoteEvent(data) {
 
     if (data.type === 'fire' && entry.localState && entry.localState.isRunning)
         entry.localState.runHoldTime = Math.min(entry.localState.runHoldTime, RUN_POSE_DELAY - RUN_CARRY_FIRE_HOLD);
-    const handler = REMOTE_WEAPON_EVENT_HANDLERS[data.weaponKind] || handleRemoteGunEvent;
-    handler(entry, gunData, data);
+    if (data.ins && HD[entry.weaponKey] && HD[entry.weaponKey].step) {
+        hdPlay(entry.mesh, 'inspect');
+        return;
+    }
+    snxAs(entry, () => {
+        // この間に鳴る音は、相手の場所から
+        if (gmoRemoteEvent(entry, data)) return;
+        const handler = REMOTE_WEAPON_EVENT_HANDLERS[data.weaponKind] || handleRemoteGunEvent;
+        handler(entry, gunData, data);
+    });
 }
 
 const REMOTE_WEAPON_EVENT_HANDLERS = {
@@ -183,24 +192,18 @@ const REMOTE_WEAPON_EVENT_HANDLERS = {
     },
 
     gunblade(entry, gunData, data) {
-        const a = entry.gunbladeAnim || (entry.gunbladeAnim = newGunbladeAnim());
-        if (data.type === 'fire') {
-            a.reloadT = -1;
-            if (data.dashStart) {
-                playGunbladeSwingSound(entry.mesh.position, 0.7);
-            } else if (data.g) {
-                a.kick = 1;
-                a.flashT = 0.05;
-                playGunbladeShotSound(entry.mesh.position);
-                spawnRemoteBulletsFromEvent(data);
-            } else {
-                a.side = data.stage === 1 ? -1 : 1;
-                a.swingT = 0;
-                playGunbladeSwingSound(entry.mesh.position, 0.8);
-            }
-        } else if (data.type === 'reload') {
-            a.reloadT = 0;
-        }
+        if (data.type !== 'fire' || hdOf(entry.mesh) !== 'gunblade') return;
+        const st = hdState(entry.mesh);
+        if (data.ins) hdPlay(entry.mesh, 'inspect');
+        else if (data.dashStart) {
+            hdPlay(entry.mesh, 'dash');
+            playGunbladeSwingSound(entry.mesh.position, 0.7);
+        } else if (data.g) {
+            gbShotMotion(entry.mesh, true);
+            st.blT = 1;
+            playGunbladeShotSound(entry.mesh.position);
+            spawnRemoteBulletsFromEvent(data);
+        } else hdPlay(entry.mesh, 's' + (data.stage === 1 ? 1 : data.stage === 2 ? 2 : 0));
     },
 
     dagger(entry, gunData, data) {
@@ -220,6 +223,10 @@ const REMOTE_WEAPON_EVENT_HANDLERS = {
 
     chainsaw(entry, gunData, data) {
         if (data.type !== 'fire') return;
+        if (data.ins) {
+            hdPlay(entry.mesh, 'inspect');
+            return;
+        }
         const st = entry.chainsaw || (entry.chainsaw = newChainsawAnimState());
         if (st.mode === 'start' || st.mode === 'boost') return;
         st.mode = 'swing';
@@ -230,6 +237,7 @@ const REMOTE_WEAPON_EVENT_HANDLERS = {
 
     knife(entry, gunData, data) {
         if (data.type !== 'fire') return;
+        gunAudio.playFistWhoosh();
         if (data.thrust) {
             entry.knifeThrust.active = true;
             entry.knifeThrust.t = 0;
@@ -242,12 +250,6 @@ const REMOTE_WEAPON_EVENT_HANDLERS = {
     },
 
     satchel(entry, gunData, data) {
-        if (data.type === 'fire' && data.ins) {
-            startRemoteSatchelInspect(entry);
-            return;
-        }
-        if (entry.satchelInspect && entry.satchelInspect.active)
-            resetSatchelInspectState(entry.satchelInspect, entry.mesh, entry);
         if (data.type === 'fire' && data.detonateSwitch) {
             entry.satchelDetonateAnim.active = true;
             entry.satchelDetonateAnim.t = 0;
@@ -258,12 +260,17 @@ const REMOTE_WEAPON_EVENT_HANDLERS = {
 
     katana(entry, gunData, data) {
         if (data.type !== 'fire') return;
+        if (data.ins) {
+            hdPlay(entry.mesh, 'inspect');
+            return;
+        }
         if (data.parry) {
             if (entry.katanaParry) {
                 entry.katanaParry.active = true;
                 entry.katanaParry.t = 0;
             }
         } else {
+            gunAudio.playFistWhoosh();
             entry.katanaAttack.swinging = true;
             entry.katanaAttack.t = 0;
             entry.katanaAttack.progress = 0;
@@ -278,6 +285,7 @@ const REMOTE_WEAPON_EVENT_HANDLERS = {
         }
         cancelRemoteFistInspect(entry);
         if (data.type !== 'fire') return;
+        gunAudio.playFistWhoosh();
         entry.fistAttack.punching = true;
         entry.fistAttack.t = 0;
         entry.fistAttack.progress = 0;
@@ -286,6 +294,7 @@ const REMOTE_WEAPON_EVENT_HANDLERS = {
 
     shield(entry, gunData, data) {
         if (data.type !== 'fire') return;
+        gunAudio.playFistWhoosh();
         entry.shieldBash.bashing = true;
         entry.shieldBash.bashT = 0;
         entry.shieldBash.bashProgress = 0;
@@ -320,6 +329,8 @@ const REMOTE_WEAPON_EVENT_HANDLERS = {
         if (data.dashStart) {
             entry.sickleAttack.dashing = true;
             entry.sickleAttack.dashT = 0;
+            entry.sickleAttack.dsw = 0;
+            if (entry.mesh) playSickleSwingSound(2, entry.mesh.position);
         } else if (data.dashEnd) {
             entry.sickleAttack.dashing = false;
         } else {
@@ -338,7 +349,7 @@ const REMOTE_WEAPON_EVENT_HANDLERS = {
             runUziFireAnimation(gunData);
             spawnRemoteBulletsFromEvent(data);
         } else if (data.type === 'reload') {
-            startRemoteUziReload(entry, gunData);
+            /* リロードは gmoRemoteEvent が受け取る */
         }
     },
     wildcat(entry, gunData, data) {
@@ -348,7 +359,7 @@ const REMOTE_WEAPON_EVENT_HANDLERS = {
             runWildcatFireAnimation(gunData);
             spawnRemoteBulletsFromEvent(data);
         } else if (data.type === 'reload') {
-            startRemoteWildcatReload(entry, gunData, !!data.chamberWasLive);
+            /* リロードは gmoRemoteEvent が受け取る */
         }
     },
 
@@ -361,11 +372,6 @@ const REMOTE_WEAPON_EVENT_HANDLERS = {
     },
 
     glock(entry, gunData, data) {
-        if (data.type === 'fire' && data.ins) {
-            startRemoteGlockInspect(entry, gunData);
-            return;
-        }
-        cancelRemoteGlockInspect(entry, gunData);
         handleRemoteGunEvent(entry, gunData, data);
     },
 
@@ -375,20 +381,21 @@ const REMOTE_WEAPON_EVENT_HANDLERS = {
             return;
         }
 
-        cancelRemoteRevolverInspect(entry, gunData);
+        revStop(entry.mesh);
         if (data.type === 'fire') {
             const rg = gunData.gun;
 
             rg.currentChamber = (rg.currentChamber + 1) % REVOLVER_CHAMBERS;
             rg.fanning = !!data.fan;
+            rg.lastFireTime = performance.now() / 1000;
             if (data.dry) {
                 gunAudio.playDryClick();
-                runRevolverFireAnimation(gunData, !!data.fan, true);
+                revFireMotion(entry.mesh, gunData, !!data.fan, true);
             } else {
                 gunAudio.playGunshot();
                 triggerMuzzleFlashFX(gunData);
                 rg.chambers[rg.currentChamber] = 'SPENT';
-                runRevolverFireAnimation(gunData, !!data.fan, false);
+                revFireMotion(entry.mesh, gunData, !!data.fan, false);
                 spawnRemoteBulletsFromEvent(data);
             }
         } else if (data.type === 'reload') {
@@ -429,7 +436,7 @@ const REMOTE_WEAPON_EVENT_HANDLERS = {
         a.active = true;
         a.t = 0;
         a.kind = 'swing';
-        a.stage = (data.stage | 0) & 1;
+        a.stage = Math.max(0, data.stage | 0) % 3;
         gunAudio.playFistWhoosh();
     },
     orbital(entry, gunData, data) {
@@ -528,11 +535,12 @@ const REMOTE_WEAPON_EVENT_HANDLERS = {
         }
     },
     flaregun(entry, gunData, data) {
-        if (data.type === 'fire') {
+        if (data.type === 'fire' && data.ins) hdPlay(entry.mesh, 'inspect');
+        else if (data.type === 'fire') {
             playFlareShotSound();
             triggerMuzzleFlashFX(gunData);
-            runFlareRecoilAnimation(gunData);
             gunData.gun.chamber = 'SPENT';
+            flareFireMotion(entry.mesh, gunData);
 
             if (typeof data.px === 'number' && typeof data.vx === 'number') {
                 spawnProjectile(
@@ -544,7 +552,7 @@ const REMOTE_WEAPON_EVENT_HANDLERS = {
                 );
             }
         } else if (data.type === 'reload') {
-            startRemoteFlareReload(entry, gunData);
+            hdPlay(entry.mesh, 'reload');
         }
     },
 };
@@ -586,102 +594,5 @@ function handleRemoteGunEvent(entry, gunData, data) {
         } else {
             startRemoteReload(entry, isSniperRifle, !!data.chamberWasLive, isAR);
         }
-    }
-}
-
-function startRemoteFlareReload(entry, gunData) {
-    const st = entry.flareReload;
-    if (!st) return;
-    st.active = true;
-    st.phaseIndex = 0;
-    st.phase = FLARE_RELOAD_PHASES[0].name;
-    st.t = 0;
-    st.progress = 0;
-    st.ejected = false;
-    st.newShell = null;
-    st.ammoApplied = false;
-    st.closedSound = false;
-    st.spunSound = false;
-    playFlareBreakOpenSound();
-}
-
-function updateRemoteFlareReloadAnimations(delta) {
-    for (const id in remotePlayers) {
-        const entry = remotePlayers[id];
-        if (!entry || !entry.flareReload || !entry.flareReload.active) continue;
-        updateRemoteFlareReload(entry, delta);
-    }
-}
-
-function updateRemoteFlareReload(entry, delta) {
-    const st = entry.flareReload;
-    const model = entry.weaponModel;
-
-    if (!model || !model.userData || !model.userData.gun || entry.weaponKey !== 'flaregun') {
-        st.active = false;
-        st.phase = 'idle';
-        st.newShell = null;
-        setFlareHandShellVisible(entry.mesh, entry, false);
-        entry.reloadGunTilt = 0;
-        return;
-    }
-    const gunData = model.userData;
-    const g = gunData.gun;
-    const phase = FLARE_RELOAD_PHASES[st.phaseIndex];
-    st.t += delta;
-    const p = Math.min(1, st.t / phase.dur);
-    st.progress = p;
-
-    if (phase.name === 'break_open') entry.reloadGunTilt = easeInOutQuad(p) * FLARE_RELOAD_TILT_MAX;
-    else if (phase.name === 'eject' || phase.name === 'insert') entry.reloadGunTilt = FLARE_RELOAD_TILT_MAX;
-    else if (phase.name === 'snap_close') entry.reloadGunTilt = (1 - easeInOutQuad(p)) * FLARE_RELOAD_TILT_MAX;
-    else entry.reloadGunTilt = 0;
-
-    if (phase.name === 'eject' && !st.ejected && p >= 0.35) {
-        st.ejected = true;
-        ejectFlareCasing(gunData);
-    }
-    if (phase.name === 'insert' && !st.newShell) {
-        const shell = gunData.createFlareShell(false);
-        shell.position.set(0, 0.35, -0.62);
-        gunData.barrelContent.add(shell);
-        st.newShell = shell;
-        playFlareInsertSound();
-    }
-    if (phase.name === 'insert' && !st.ammoApplied && p >= 0.92) {
-        st.ammoApplied = true;
-        g.chamber = 'LIVE';
-        gunData.loadedShell = st.newShell;
-    }
-    if (phase.name === 'snap_close' && p >= 0.86 && !st.closedSound) {
-        st.closedSound = true;
-        playFlareSnapCloseSound();
-    }
-    if (phase.name === 'spin' && !st.spunSound) {
-        st.spunSound = true;
-        playFlareSpinSound();
-    }
-
-    stepFlareReloadVisual(gunData, st, entry.mesh, entry);
-
-    if (p >= 1) {
-        st.phaseIndex++;
-        st.t = 0;
-        st.progress = 0;
-        if (st.phaseIndex >= FLARE_RELOAD_PHASES.length) {
-            st.active = false;
-            st.phase = 'idle';
-            st.newShell = null;
-            setFlareHandShellVisible(entry.mesh, entry, false);
-            st.closedSound = false;
-            st.spunSound = false;
-            g.spinAngle = 0;
-            g.spinYaw = 0;
-            g.breakOpen = 0;
-            entry.reloadGunTilt = 0;
-            applyFlareTransforms(gunData);
-            return;
-        }
-        st.phase = FLARE_RELOAD_PHASES[st.phaseIndex].name;
     }
 }

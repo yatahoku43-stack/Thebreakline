@@ -7,6 +7,7 @@ const MAP_STYLE = [
     [duelStationGroup, null, 'station', 0.5],
     [duelGroundMapGroup, 0, 'ground'],
     [duelBridgeGroup, 0, 'bridge'],
+    [duelSplashGroup, 0, 'splash', 0.35],
     [arenaGroup, 0, 'range'],
 ]; // [まとまり, 床の高さ(平らな所だけ), 空, 色を寄せる強さ]
 // 灰色と黒を、ロビーの色(紺→青い鉄骨→ラベンダーの灰→白)へ寄せる。はっきり色の付いた物は変えない
@@ -167,6 +168,13 @@ mergeStaticMeshes(duelBridgeGroup, {
     label: 'ブリッジ',
     bakeColors: true,
     targetOf: (o) => (o.parent === bridgeDecorGroup ? bridgeDecorGroup : duelBridgeGroup),
+});
+mergeStaticMeshes(duelSplashGroup, {
+    cell: 24,
+    label: 'スプラッシュ',
+    bakeColors: true,
+    targetOf: (o) => (o.parent === splashDecorGroup ? splashDecorGroup : duelSplashGroup),
+    cellOf: (o) => (o.parent === splashDecorGroup ? 100000 : 0),
 });
 mergeStaticMeshes(duelGroundMapGroup, {
     cell: 45,

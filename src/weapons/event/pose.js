@@ -174,6 +174,7 @@ function chtHand(D, fp, out) {
     if (D.rig) out.p.set(...(fp ? D.fp : D.tp));
     else out.p.set(...D.p).applyMatrix4(k.G);
     if (!D.rig) k.q3.setFromRotationMatrix(k.G);
+    else k.q3.identity();
     if (D.ax) {
         // 棒を握る手: 手首は、肩から来る腕に合わせる
         const Z = k.z
@@ -218,7 +219,7 @@ function chtArm(data, i, H) {
     v.normalize();
     const ca = Math.max(-1, Math.min(1, (a * a + D * D - b * b) / (2 * a * D))),
         sa = Math.sqrt(1 - ca * ca),
-        pole = i === 0 ? k.c.set(-0.75, -0.95, -0.15) : k.c.set(0.8, -1.0, 0.05);
+        pole = i === 0 ? k.c.set(-0.75, -0.95, -0.15) : k.c.set(0.8, -1.0 + (H.el || 0), 0.05);
     pole.addScaledVector(v, -pole.dot(v));
     if (pole.lengthSq() < 1e-4) pole.set(0, 0, -1).addScaledVector(v, v.z);
     pole.normalize(); // ひじは外の下へ
@@ -259,7 +260,11 @@ function chtPlaceInHand(data, o, pos, quat) {
 function unposeCheat(mesh) {
     // ほかの武器へ持ち替えた時、IKで付けたひねりを消す(毎フレームの頭で見る)
     const d = mesh.userData;
-    if (!d.chtOn || (d.heldGun && (d.heldGun.userData.isCheat || d.heldGun.userData.isRevolver))) return;
+    if (
+        !d.chtOn ||
+        (d.heldGun && (d.heldGun.userData.isCheat || d.heldGun.userData.isRevolver || d.heldGun.userData.isHd))
+    )
+        return;
     d.chtOn = false;
     if (d.cht) chtStClear(d.cht, '');
     for (let i = 0; i < 2; i++) for (const o of [d.armPivots[i], d.armElbows[i], d.armWrists[i]]) o.rotation.z = 0;
@@ -303,6 +308,7 @@ function poseCheat(mesh, delta) {
         if (st.rel >= (c.reload || c.rangeRefill || 1)) st.rel = -1;
     }
     if (st.fire > 0) st.fire -= delta || 0;
+    if (VT[kb] && !local) vtAdvance(mesh, st, u, delta || 0, false);
     if (st.goal) st.aim.lerp(st.goal, smoothK(dt, 22));
     if (local) st.dir = currentAimForward();
     // 体の座標
@@ -330,7 +336,7 @@ function poseCheat(mesh, delta) {
     // 武器の姿勢 = 構え + 走り + 振り + 息 + 視点の遅れ + ばね
     const P = k.P,
         H0 = fp ? W.fp : W.tp,
-        busy = st.swing >= 0 || st.use >= 0 || st.rel >= 0 || st.fire > 0,
+        busy = st.swing >= 0 || st.use >= 0 || st.rel >= 0 || st.fire > 0 || !!st.clip,
         ls = local ? state : (entry && entry.localState) || {};
     const running =
         W.run &&
@@ -340,8 +346,7 @@ function poseCheat(mesh, delta) {
         (ls.runHoldTime === undefined || ls.runHoldTime >= RUN_POSE_DELAY) &&
         !busy &&
         (!eq || eq.state === 'idle');
-    st.run += ((running ? 1 : 0) - st.run) * smoothK(dt, running ? 7 : 16);
-    const rk = st.run * st.run * (3 - 2 * st.run);
+    const rk = rgStep(st, kb, !!running, ls, dt);
     let away = 0;
     if (eq) {
         if (eq.state === 'holster') away = 1 - eq.blend;
@@ -355,19 +360,21 @@ function poseCheat(mesh, delta) {
             st.swing,
             P
         );
-    if (st.use >= 0) chtTrack(CHT_SWING.use, st.use, P);
+    if (VT[kb]) vtPoseAdd(kb, st, P, dt, local);
+    else if (st.use >= 0) chtTrack(CHT_SWING.use, st.use, P);
     if (st.rel >= 0) chtTrack(CHT_SWING.reload, st.rel / (c.reload || c.rangeRefill), P);
     st.breath += dt;
-    const w = data.walkPhase || 0,
+    const w = rgPhase(st, data.walkPhase || 0, dt),
         B = st.breath;
     st.walk += ((data.walkMoving ? 1 : 0) - st.walk) * smoothK(dt, 8);
     const bob = st.walk * (1 + rk * 1.6),
-        hv = kb === 'minigun' || kb === 'banhammer' ? 1.5 : 1;
+        hv = kb === 'minigun' || kb === 'banhammer' || kb === 'hmg' ? 1.5 : 1;
     P[0] += (Math.sin(w) * 0.0055 * bob + Math.sin(B * 0.9) * 0.0012) * hv;
     P[1] += (-Math.abs(Math.cos(w)) * 0.007 * bob + Math.sin(B * 1.7) * 0.0022) * hv;
     P[3] += Math.sin(B * 1.7 + 0.6) * 0.004 + Math.sin(w * 2) * 0.006 * bob;
     P[4] += Math.sin(w) * 0.01 * bob * (1 + rk * 2);
     P[5] += Math.sin(w) * 0.012 * bob;
+    rgAdd(P, kb, w, rk * st.walk, fp);
     if (local && fp) {
         if (st.yaw === null) {
             st.yaw = state.yaw;
@@ -401,12 +408,18 @@ function poseCheat(mesh, delta) {
     k.G.compose(k.p.set(P[0], P[1], P[2]), k.q, k.one);
     k.S.set(S[0], S[1], S[2]);
     // 両手
-    const RH = chtHand(W.R, fp, k.H[0]),
-        LH = chtHand(W.L, fp, k.H[1]);
+    const RH = k.H[0],
+        LH = k.H[1];
+    if (VT[kb]) {
+        vtParts(u, kb, st, local, dt, mesh);
+        vtHands(kb, st, u, fp, k.H, dt);
+    } else {
+        chtHand(W.R, fp, RH);
+        chtHand(W.L, fp, LH);
+    }
     if (W.L === CHT_REST_L) {
         LH.p.x += Math.sin(B * 1.3) * 0.004;
-        LH.p.z += Math.sin(w) * 0.1 * st.walk;
-        LH.p.y += Math.cos(w) * 0.02 * st.walk;
+        rgFree(LH, w, st.walk, rk);
     }
     if (W.eyes) {
         // 素手: 走ると交互に振り、撃つ間は握りこぶしに力を込めて後ろへ引く
@@ -416,7 +429,7 @@ function poseCheat(mesh, delta) {
             [RH, -1],
             [LH, 1],
         ]) {
-            h.p.z += Math.sin(w) * s * 0.09 * st.walk * (1 - st.kick) - 0.1 * st.kick;
+            h.p.z -= Math.sin(w) * s * 0.09 * st.walk * (1 - st.kick) - 0.1 * st.kick;
             h.p.y +=
                 Math.abs(Math.sin(w)) * 0.02 * st.walk +
                 0.05 * st.kick +
@@ -514,6 +527,17 @@ function chtAmmoText(k) {
         c = CHT[k],
         kb = chtBase(k),
         g = c.mag && player.userData.heldGun.userData.gun;
+    if (VT[k] && g)
+        return n + (vtReloading() ? 'リロード中' : g.magAmmo + ' / ' + (isReserveLimited() ? duelReserve[k] : '∞'));
+    if (k === 'boomerang')
+        return (
+            n +
+            (vtB.on
+                ? vtB.ph === 'ground'
+                    ? '拾う / ' + Math.ceil(cht.cd[k] || 0) + 's'
+                    : '飛行中'
+                : vtB.n + ' / ' + c.stock + (vtB.n < c.stock ? '  +1まで ' + Math.ceil(c.regen - vtB.rt) + 's' : ''))
+        );
     if (g)
         return (
             n +

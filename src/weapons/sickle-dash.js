@@ -110,6 +110,8 @@ function startSickleDash() {
     sickleAttack.dashing = true;
     sickleAttack.dashHitCooldownLeft = 0;
     sickleAttack.dashT = 0;
+    sickleAttack.dsw = 0;
+    playSickleSwingSound(2);
     sickleAttack.dashDistLeft = SICKLE_CONFIG.dashDistance;
 
     sickleAttack.dashCooldownLeft = SICKLE_CONFIG.dashCooldown;

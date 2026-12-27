@@ -5,90 +5,6 @@ function isKnifeHeldNow() {
     return isHolding('knife');
 }
 
-function createKnifeTossState() {
-    return { airborne: false, releaseWorldPos: new THREE.Vector3(), releaseYaw: 0 };
-}
-const knifeTossState = createKnifeTossState();
-
-function updateKnifeToss() {
-    if (!isHolding('knife')) return;
-    unapplyFpViewRig(player); // 手から離れている間のナイフも水平で計算し、最後に applyFpViewRig が腕と一緒に回す
-    updateKnifeTossFor(player, heldKnifeModel, equipAnim, knifeTossState, state.yaw);
-}
-
-function updateKnifeTossFor(mesh, model, anim, tossState, yaw) {
-    if (!anim.knifeToss || anim.state !== 'draw') return;
-    const T = KNIFE_DRAW_TOSS;
-    const p = Math.min(1, anim.t / T.total);
-    const hand = mesh.userData.gunAttachPoints[weaponHandIndex(model)];
-    const inAir = p >= T.releaseP && p < T.catchP;
-    const player = mesh;
-    const heldKnifeModel = model;
-    const knifeTossState = tossState;
-
-    if (inAir && !knifeTossState.airborne) {
-        player.updateMatrixWorld(true);
-        hand.getWorldPosition(knifeTossState.releaseWorldPos);
-        knifeTossState.releaseYaw = yaw;
-        if (heldKnifeModel.parent) heldKnifeModel.parent.remove(heldKnifeModel);
-        scene.add(heldKnifeModel);
-        knifeTossState.airborne = true;
-    }
-    if (knifeTossState.airborne && inAir) {
-        const f = sampleKnifeTossFlight(p);
-        const releaseYaw = knifeTossState.releaseYaw;
-        const currentYaw = yaw;
-
-        const px = knifeTossState.releaseWorldPos.x + Math.sin(releaseYaw) * f.fwd;
-        const py = knifeTossState.releaseWorldPos.y + f.up;
-        const pz = knifeTossState.releaseWorldPos.z + Math.cos(releaseYaw) * f.fwd;
-
-        const blendStart = T.catchP - T.catchBlendP;
-        let fx = px,
-            fy = py,
-            fz = pz;
-        if (p > blendStart) {
-            player.updateMatrixWorld(true);
-            const hw = new THREE.Vector3();
-            hand.getWorldPosition(hw);
-            const k = knifeSmootherStep((p - blendStart) / T.catchBlendP);
-            fx = px + (hw.x - px) * k;
-            fy = py + (hw.y - py) * k;
-            fz = pz + (hw.z - pz) * k;
-        }
-        heldKnifeModel.position.set(fx, fy, fz);
-
-        let useYaw = releaseYaw;
-        if (p > blendStart) {
-            const k = knifeSmootherStep((p - blendStart) / T.catchBlendP);
-            let d = currentYaw - releaseYaw;
-            d = Math.atan2(Math.sin(d), Math.cos(d));
-            useYaw = releaseYaw + d * k;
-        }
-        heldKnifeModel.quaternion.setFromEuler(new THREE.Euler(f.spin, useYaw, 0, 'YXZ'));
-    }
-    if (knifeTossState.airborne && p >= T.catchP) {
-        endKnifeTossAirborneFor(mesh, model, tossState);
-    }
-}
-
-function endKnifeTossAirborneFor(mesh, model, tossState) {
-    if (!tossState.airborne) return;
-    tossState.airborne = false;
-    const hand = mesh.userData.gunAttachPoints[weaponHandIndex(model)];
-    if (model.parent) model.parent.remove(model);
-    hand.add(model);
-    model.position.set(0, 0, 0);
-    model.quaternion.identity();
-}
-function endKnifeTossAirborne() {
-    endKnifeTossAirborneFor(player, heldKnifeModel, knifeTossState);
-}
-function endKnifeToss() {
-    endKnifeTossAirborne();
-    equipAnim.knifeToss = false;
-}
-
 function tryKnifeThrust() {
     if (!isKnifeHeldNow()) return;
     if (knifeThrust.active || knifeThrust.cooldownLeft > 0) return;
@@ -101,7 +17,7 @@ function tryKnifeThrust() {
     knifeThrust.hitDone = false;
     knifeThrust.sweep = meleeSweepNew();
     knifeThrust.cooldownLeft = KNIFE_CONFIG.thrustCooldown;
-    gunAudio.playMechanicalSnap(true);
+    gunAudio.playFistWhoosh();
     broadcastFireEvent('knife', { thrust: true });
     updateKnifeThrustUI();
 }
@@ -121,7 +37,7 @@ function tryKnifeSwing() {
     knifeSwing.hitDone = false;
     knifeSwing.sweep = meleeSweepNew();
     knifeSwing.cooldownLeft = KNIFE_CONFIG.cooldown;
-    gunAudio.playMechanicalSnap(false);
+    gunAudio.playFistWhoosh();
     broadcastFireEvent('knife');
 }
 
@@ -180,6 +96,11 @@ function updateKnifeSwing(delta) {
 
 function resolveKnifeSweepHit(hit) {
     crosshairKick = 8;
+    {
+        const st = hdState(player);
+        st.hs = 0.035;
+        chtKick(st, [0, 0, -0.45, 0.4, 0, 0]);
+    }
     if (hit.kind === 'player') {
         applyKnifeDamageToRemotePlayer(hit.remoteId, hit.part, hit.distance, false);
     } else {
@@ -189,12 +110,18 @@ function resolveKnifeSweepHit(hit) {
 
 function resolveKnifeThrustSweepHit(hit) {
     crosshairKick = 10;
+    {
+        const st = hdState(player);
+        st.hs = 0.06;
+        chtKick(st, [0, 0, -0.45, 0.4, 0, 0]);
+    }
     if (hit.kind === 'player') {
         applyKnifeDamageToRemotePlayer(hit.remoteId, hit.part, hit.distance, true);
     } else if (isBackstabDummy(hit.dummy)) {
         const hitMesh = hit.part === 'head' ? hit.dummy.userData.headHit : hit.dummy.userData.bodyHit;
         const wp = new THREE.Vector3();
         hitMesh.getWorldPosition(wp);
+        playHeadshotSound();
         applyDirectDamageToDummy(hit.dummy, KNIFE_CONFIG.damageBack, wp, 'knife');
     } else {
         applyDamageToDummy(hit.dummy, hit.part, 'knife', hit.distance);
@@ -223,6 +150,7 @@ function resolveKnifeThrustHit() {
         const hitMesh = target.part === 'head' ? target.dummy.userData.headHit : target.dummy.userData.bodyHit;
         const wp = new THREE.Vector3();
         hitMesh.getWorldPosition(wp);
+        playHeadshotSound();
         applyDirectDamageToDummy(target.dummy, KNIFE_CONFIG.damageBack, wp, 'knife');
     } else {
         applyDamageToDummy(target.dummy, target.part, 'knife', target.distance);
@@ -263,6 +191,9 @@ function applyKnifeDamageToRemotePlayer(remoteId, part, distance, allowBackstab)
     const backstab = !!allowBackstab && isBackstab(remoteId);
     const isHeadshot = part === 'head';
     const amount = backstab ? KNIFE_CONFIG.damageBack : Math.round(computeWeaponDamage('knife', part, distance));
+
+    if (isHeadshot || backstab) playHeadshotSound();
+    else playBodyHitSound();
 
     const hitMesh = isHeadshot ? entry.mesh.userData.head : entry.mesh.userData.torso;
     const worldPos = new THREE.Vector3();
@@ -382,15 +313,44 @@ function bladeTrailStep(mesh, model, on, delta) {
     t.geo.setDrawRange(0, Math.max(0, (n / 2 - 1) * 6));
 }
 function bladeTrailOn(sk) {
-    return !!sk && (sk.dashing || (sk.swinging && sk.progress > 0.24 && sk.progress < 0.76));
+    const d = sickleDsw(sk);
+    return (
+        !!sk &&
+        (d >= 0 ? d > 0.12 && d < 0.76 : sk.dashing || (sk.swinging && sk.progress > 0.24 && sk.progress < 0.76))
+    );
+}
+const GB_EDGE = [new THREE.Vector3(0, 0.07, 0.93), new THREE.Vector3(0, -0.055, 0.42)],
+    _gbTr = { userData: { sickleGroup: null, edge: GB_EDGE } };
+function hdTrails(delta) {
+    // ガンブレードの刃の軌跡(鎌と同じ帯)
+    const one = (m, vis) => {
+        const k = hdOf(m);
+        if (!k || !(HD[k].edge || k === 'gunblade')) return;
+        const st = hdState(m),
+            C = hdClip(st),
+            on = vis && !!(C && C.cut && st.t > C.cut[0] && st.t < C.cut[1]);
+        _gbTr.userData.sickleGroup = m.userData.heldGun.userData.body;
+        _gbTr.userData.edge = HD[k].edge || GB_EDGE;
+        bladeTrailStep(m, _gbTr, on, delta);
+    };
+    one(player, player.visible);
+    for (const id in remotePlayers) {
+        const e = remotePlayers[id];
+        if (e.mesh) one(e.mesh, e.mesh.visible && !e.isDown);
+    }
 }
 function updateBladeTrails(delta) {
     const g = player.userData.heldGun;
-    bladeTrailStep(player, g, !!(g && g.userData.isSickle && player.visible && bladeTrailOn(sickleAttack)), delta);
+    bladeTrailStep(
+        player,
+        g,
+        !!(g && g.userData.isSickle && player.visible && bladeTrailOn(sickleAttack)),
+        hdOf(player) ? 0 : delta
+    );
     for (const id in remotePlayers) {
         const e = remotePlayers[id],
             m = e.weaponModel;
-        if (e.mesh)
+        if (e.mesh && !hdOf(e.mesh))
             bladeTrailStep(
                 e.mesh,
                 m,
@@ -398,6 +358,7 @@ function updateBladeTrails(delta) {
                 delta
             );
     }
+    hdTrails(delta);
     for (const [k, t] of bladeTrails)
         if (k !== player && !k.parent) {
             scene.remove(t.m);

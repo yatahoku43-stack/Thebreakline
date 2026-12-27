@@ -143,8 +143,14 @@ function buildFlareGunModel() {
     }
 
     const loadedShell = createFlareShell(false);
-    loadedShell.position.set(0, 0.35, 0.01);
+    loadedShell.position.set(0, 0.35, -0.005);
     barrelContent.add(loadedShell);
+    for (const s of [-1, 1]) {
+        const h = new THREE.Mesh(new THREE.CircleGeometry(0.262, 16), new THREE.MeshBasicMaterial({ color: 0x0b0707 }));
+        h.position.set(0, 0.35, 0.55 + s * (0.675 + 0.003));
+        if (s < 0) h.rotation.y = Math.PI;
+        barrelContent.add(h);
+    }
 
     const spinPivot = new THREE.Group();
     spinPivot.position.set(0, FLARE_SPIN_PIVOT_LOCAL.y, FLARE_SPIN_PIVOT_LOCAL.z);
@@ -191,6 +197,10 @@ function buildFlareGunModel() {
         smokeParticles,
         isRifle: false,
         isFlareGun: true,
+        isHd: 'flaregun',
+        rightHanded: true,
+        ownViewRig: true,
+        body: flareGroup,
 
         oneHanded: true,
 

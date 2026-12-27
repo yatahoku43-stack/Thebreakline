@@ -49,14 +49,14 @@ function snapToAimPose(gunModel, poseConfig, rightHandAttach, armStretch, mesh) 
 }
 
 function isWeaponReloading() {
-    if (cht.rel >= 0) return true;
+    if (cht.rel >= 0 || vtReloading()) return true;
     if (reloadAnim.active) return true;
     if (shotgunAction.active && shotgunAction.kind === 'reload') return true;
     if (flareReloadAnim.active) return true;
     if (revolverReloadAnim.active) return true;
-    if (wildcatReloadAnim.active) return true;
-    if (uziReload.active) return true;
     if (glReload.active) return true;
+    if (isHolding('sniper') && awmReloading()) return true;
+    if (isHolding('kar98k') && k98Reloading()) return true;
     return false;
 }
 
@@ -103,15 +103,13 @@ function equipHotbarSlot(slotIndex) {
 
 function beginHolsterOrDrawTo(targetSlot, instant) {
     if (player.userData.heldGun) {
-        if (typeof endKnifeToss === 'function') endKnifeToss();
         stopSickleDash();
 
         stopRevolverFanning();
-        if (revolverReloadAnim.active) abortRevolverReload();
+        if (revolverReloadAnim.active || revolverInspectAnim.active) abortRevolverReload();
 
-        if (wildcatReloadAnim.active) abortWildcatReload();
         resetWildcatRecoil();
-        if (uziReload.active) cancelUziReload();
+        cancelUziReload();
         if (glReload.active) cancelGlReload();
 
         if (shieldState.bashing) {
@@ -183,11 +181,10 @@ function beginDrawSlot(slotIndex, instant) {
     equipAnim.blend = instant ? 1 : 0;
     equipAnim.pendingSlot = -1;
     equipAnim.drawDuration = EQUIP_DRAW_DURATION_BY_ITEM[item] ?? EQUIP_DRAW_DURATION_DEFAULT;
+    if (!instant) snxEquip(item);
 
-    equipAnim.knifeToss = instant ? false : isKnife;
-    knifeTossState.airborne = false;
     equipAnim.sickleSpin = false;
-    equipAnim.flareSpin = instant ? false : item === 'flaregun';
+    equipAnim.flareSpin = false;
     equipAnim.flareSpinSound = false;
     if (isSickle) sickleAttack.stage = 0;
     if (isKatana) {
@@ -225,11 +222,10 @@ function updateEquipAnimation(delta) {
         equipAnim.t += delta;
         const p = Math.min(1, equipAnim.t / equipAnim.drawDuration);
 
-        equipAnim.blend = equipAnim.knifeToss ? 1 : 1 - Math.pow(1 - p, 3);
+        equipAnim.blend = 1 - Math.pow(1 - p, 3);
         if (p >= 1) {
             equipAnim.blend = 1;
             equipAnim.state = 'idle';
-            if (equipAnim.knifeToss) endKnifeToss();
             if (equipAnim.sickleSpin) equipAnim.sickleSpin = false;
             if (equipAnim.flareSpin) {
                 equipAnim.flareSpin = false;
@@ -258,6 +254,7 @@ function unequipCurrent() {
         player.userData.heldGun = null;
     }
 
+    if (reloadAnim.active && reloadAnim.gunData && reloadAnim.gunData.isWildcat) abortWildcatReload();
     if (reloadAnim.active) {
         if (reloadAnim.phase === 'slide_rack' && reloadAnim.gunData) {
             completeReloadRackInstantly(
@@ -289,7 +286,6 @@ function unequipCurrent() {
         if (rifleSpareMagModel.parent) rifleSpareMagModel.parent.remove(rifleSpareMagModel);
         if (arSpareMagModel.parent) arSpareMagModel.parent.remove(arSpareMagModel);
         if (burstSpareMagModel.parent) burstSpareMagModel.parent.remove(burstSpareMagModel);
-        if (dmrSpareMagModel.parent) dmrSpareMagModel.parent.remove(dmrSpareMagModel);
     }
 
     if (rifleBoltAnim.active) {
@@ -324,8 +320,6 @@ function unequipCurrent() {
     }
 
     if (flareReloadAnim.active) abortFlareReload();
-
-    if (typeof endKnifeToss === 'function') endKnifeToss();
 
     knifeSwing.active = false;
     knifeSwing.progress = 0;

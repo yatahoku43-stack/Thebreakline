@@ -41,8 +41,8 @@ const WEAPON_REGISTRY = {
         buildModel: buildFlareGunModel,
         scale: FLARE_SCALE,
         armStretch: 1.0,
-        drawPoseConfig: PISTOL_DRAW_POSE_CONFIG,
-        aimPoseConfig: AIM_POSE_CONFIG,
+        drawPoseConfig: REVOLVER_DRAW_POSE_CONFIG,
+        aimPoseConfig: REVOLVER_AIM_POSE_CONFIG,
     },
     rpg: {
         key: 'rpg',
@@ -82,7 +82,7 @@ const WEAPON_REGISTRY = {
         refillAmmo: roundRefillAR,
         duelReserve: true,
         isRifle: true,
-        buildModel: buildARModel,
+        buildModel: buildArBaseModel, // 下で新しい形に差し替える
         scale: AR_SCALE,
         armStretch: AR_ARM_STRETCH,
         drawPoseConfig: AR_DRAW_POSE_CONFIG,
@@ -94,8 +94,8 @@ const WEAPON_REGISTRY = {
         buildModel: buildKnifeModel,
         scale: KNIFE_SCALE,
         armStretch: KNIFE_ARM_STRETCH,
-        drawPoseConfig: KNIFE_DRAW_POSE_CONFIG,
-        aimPoseConfig: KNIFE_AIM_POSE_CONFIG,
+        drawPoseConfig: REVOLVER_DRAW_POSE_CONFIG,
+        aimPoseConfig: REVOLVER_AIM_POSE_CONFIG,
     },
     sickle: {
         key: 'sickle',
@@ -121,9 +121,8 @@ const WEAPON_REGISTRY = {
         buildModel: buildShieldModel,
         scale: SHIELD_SCALE,
         armStretch: SHIELD_ARM_STRETCH,
-        drawPoseConfig: SHIELD_DRAW_POSE_CONFIG,
-        aimPoseConfig: SHIELD_TP_AIM_POSE_CONFIG,
-        aimPoseConfigFp: SHIELD_AIM_POSE_CONFIG,
+        drawPoseConfig: REVOLVER_DRAW_POSE_CONFIG,
+        aimPoseConfig: REVOLVER_AIM_POSE_CONFIG,
     },
     katana: {
         key: 'katana',
@@ -131,9 +130,8 @@ const WEAPON_REGISTRY = {
         buildModel: buildKatanaModel,
         scale: KATANA_SCALE,
         armStretch: KATANA_ARM_STRETCH,
-        drawPoseConfig: KATANA_DRAW_POSE_CONFIG,
-        aimPoseConfig: KATANA_TP_AIM_POSE_CONFIG,
-        aimPoseConfigFp: KATANA_AIM_POSE_CONFIG,
+        drawPoseConfig: REVOLVER_DRAW_POSE_CONFIG,
+        aimPoseConfig: REVOLVER_AIM_POSE_CONFIG,
     },
     fist: {
         key: 'fist',
@@ -143,9 +141,9 @@ const WEAPON_REGISTRY = {
 
         buildDisplayModel: buildFistDisplayModel,
         scale: FIST_SCALE,
-        armStretch: FIST_ARM_STRETCH,
-        drawPoseConfig: FIST_DRAW_POSE_CONFIG,
-        aimPoseConfig: FIST_AIM_POSE_CONFIG,
+        armStretch: 1.0,
+        drawPoseConfig: REVOLVER_DRAW_POSE_CONFIG,
+        aimPoseConfig: REVOLVER_AIM_POSE_CONFIG,
     },
 };
 
@@ -318,9 +316,12 @@ function buildEnergyPistolModel() {
 
     wrapper.userData = {
         isEnergyPistol: true,
+        isHd: 'epistol',
+        body: body,
+        rightHanded: true,
+        ownViewRig: true,
         spinGroup,
         kickGroup,
-        body,
         flash,
         muzzleLocal: new THREE.Vector3(0, 0.088, 0.245),
         gun: {

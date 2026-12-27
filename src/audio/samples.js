@@ -61,7 +61,7 @@ function playSfx(name, opts) {
         src.buffer = b;
         g.gain.value = SFX_VOL[name] * far * (o.vol || 1);
         src.connect(g);
-        g.connect(gunAudio.destination);
+        g.connect(o.pos ? gunAudio.destination : gunAudio.dry);
         src.start(ctx.currentTime, from);
         const h = {
             name,
@@ -191,7 +191,7 @@ function playBodyHitSound() {
         const g = ctx.createGain();
         g.gain.value = 1;
         src.connect(g);
-        g.connect(gunAudio.destination);
+        g.connect(gunAudio.dry);
         src.start(ctx.currentTime);
     } catch (e) {}
 }

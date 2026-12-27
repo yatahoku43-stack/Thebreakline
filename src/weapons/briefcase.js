@@ -13,6 +13,10 @@ function buildBriefcaseMini(key) {
         box.makeEmpty();
         lay.traverse((o) => {
             if (o.isMesh && o.geometry) {
+                if (o.geometry.userData.wltParts) {
+                    wltBox(box, o);
+                    return;
+                }
                 if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
                 box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld));
             }
@@ -49,7 +53,10 @@ function buildBriefcaseMini(key) {
     mini.updateMatrixWorld(true);
     box.makeEmpty();
     mini.traverse((o) => {
-        if (o.isMesh && o.geometry) box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld));
+        if (o.isMesh && o.geometry) {
+            if (o.geometry.userData.wltParts) wltBox(box, o);
+            else box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld));
+        }
     });
     const c = box.getCenter(new THREE.Vector3());
     lay.position.set(-c.x, -box.min.y, -c.z);

@@ -87,14 +87,14 @@ function playRemoteSlideRackVisual(gunData) {
 function playRemoteReloadVisual(gunData, isRifle) {
     const magGroupRef = isRifle ? gunData.magGroup : gunData.magazineGroup;
     const MAG_SWAP_VISUAL_MS = 900;
-    gunAudio.playMechanicalSnap(false);
+    gunAudio.playMechanicalSnap(false, gunData);
     if (magGroupRef) magGroupRef.visible = false;
     setTimeout(() => {
         if (magGroupRef) {
             magGroupRef.visible = true;
             magGroupRef.position.y = 0;
         }
-        gunAudio.playMechanicalSnap(false);
+        gunAudio.playMechanicalSnap(false, gunData);
         if (isRifle) {
             playRemoteBoltCycleVisual(null, gunData);
         } else {
@@ -104,10 +104,6 @@ function playRemoteReloadVisual(gunData, isRifle) {
 }
 
 function getRemoteSpareMagModel(entry, isRifle, isAR, isBurst, isDmr) {
-    if (isAR && isDmr) {
-        if (!entry.dmrSpareMagModel) entry.dmrSpareMagModel = buildDmrSpareMagazineModel();
-        return entry.dmrSpareMagModel;
-    }
     if (isAR && isBurst) {
         if (!entry.burstSpareMagModel) entry.burstSpareMagModel = buildBurstSpareMagazineModel();
         return entry.burstSpareMagModel;
@@ -150,7 +146,7 @@ function startRemoteReload(entry, isRifle, chamberWasLive, isAR) {
 function updateRemoteReloadAnimations(delta) {
     for (const id in remotePlayers) {
         const entry = remotePlayers[id];
-        if (entry.reloadAnim.active) updateRemoteReloadAnimation(entry, delta);
+        if (entry.reloadAnim.active && !entry.reloadAnim.gmo) updateRemoteReloadAnimation(entry, delta);
     }
 }
 

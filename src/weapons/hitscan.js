@@ -1,5 +1,6 @@
 const BULLET_IMPACT_SOUND_RANGE = 38;
-function playBulletImpactSound(point, isFlesh) {
+function playBulletImpactSound(point, isFlesh, hit) {
+    if (snxImpact(point, isFlesh, hit)) return;
     const dist = player.position.distanceTo(point);
     if (dist > BULLET_IMPACT_SOUND_RANGE) return;
     const vol = Math.pow(1 - dist / BULLET_IMPACT_SOUND_RANGE, 1.6) * (isFlesh ? 0.5 : 0.34);
@@ -39,7 +40,7 @@ function playBulletImpactSound(point, isFlesh) {
 }
 
 function spawnBulletImpact(point, color, hit, vel) {
-    playBulletImpactSound(point, false);
+    playBulletImpactSound(point, false, hit);
     impBurst(point, color, hit, vel);
 }
 function spawnBulletFleshImpact(point) {
@@ -79,6 +80,7 @@ function updateBullets(delta) {
         b.pos.addScaledVector(b.vel, delta);
         const step = b.prev.distanceTo(b.pos);
         b.traveled += step;
+        snxWhiz(b);
 
         if (b.isLocalOwner) {
             const hit = findBulletHit(b.prev, b.pos, b.weaponKind);
@@ -117,6 +119,7 @@ function updateBullets(delta) {
                 } else {
                     spawnBulletImpact(hit.point, bulletConfigOf(b.weaponKind).color, hit, b.vel);
                     if (b.weaponKind === 'dagger') daggerStickAt(hit.point, b.vel);
+                    if (b.weaponKind === 'nailgun') vtNailStick(hit.point, b.vel, b.ownerId);
                     if (b.weaponKind === 'lanceThrow') lanceLandLocal(hit.point, b.vel, false);
                     if (b.pelletGroup) resolvePelletHit(b.pelletGroup, null);
                 }
@@ -128,6 +131,7 @@ function updateBullets(delta) {
             if (hit && hit.kind === 'wall') {
                 spawnBulletImpact(hit.point, bulletConfigOf(b.weaponKind).color, hit, b.vel);
                 if (b.weaponKind === 'dagger') daggerStickAt(hit.point, b.vel);
+                if (b.weaponKind === 'nailgun') vtNailStick(hit.point, b.vel, b.ownerId);
                 removeBullet(i);
                 continue;
             }
@@ -141,7 +145,11 @@ function updateBullets(delta) {
         }
 
         const dir = b.vel.clone().normalize();
-        const len = b.tracer.userData.tracerLen || b.tracer.scale.y;
+        const full = b.tracer.userData.tracerLen;
+        if (b.len === undefined) b.len = b.tracer.scale.y;
+        const len = full || Math.min(b.len, b.traveled);
+        if (!full) b.tracer.scale.y = Math.max(0.01, len); // 尾は、銃口より後ろへ伸ばさない
+        b.tracer.visible = true;
         b.tracer.position.copy(b.pos).addScaledVector(dir, -len * 0.5);
 
         b.tracer.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);

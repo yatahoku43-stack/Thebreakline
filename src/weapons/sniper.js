@@ -79,151 +79,6 @@ function sniperNeedsAutoBolt() {
     return !g.chambered && (g.casingInChamber || (g.isMagIn && g.magAmmo > 0));
 }
 
-function updateSniperAutoBolt() {
-    if (!sniperNeedsAutoBolt()) return;
-    const g = heldRifleModel.userData.gun;
-    if (g.isBolting || g.firing || reloadAnim.active) return;
-    if (equipAnim.state !== 'idle' || pvp.isDown || duelFreezeMovement) return;
-    triggerRifleBoltCycle();
-}
-function tryFireRifle() {
-    if (pvp.isDown || duelFreezeMovement) return;
-    const gunData = heldRifleModel.userData;
-    const g = gunData.gun;
-
-    if (g.firing || g.isBolting) return;
-    if (reloadAnim.active) return;
-    if (equipAnim.state !== 'idle') return;
-
-    if (!g.chambered) {
-        gunAudio.playDryClick();
-        return;
-    }
-
-    gunAudio.playGunshot();
-    triggerRifleMuzzleFlashFX(gunData);
-    runRifleFireRecoil(gunData);
-    crosshairKick = 12;
-    addWeaponBloom('sniper');
-
-    const sniperShot = fireBulletShot(gunData, 'sniper', state.adsActive ? 0 : SNIPER_HIP_SPREAD_ANGLE);
-    broadcastFireEvent('sniper', bulletShotPayload(sniperShot));
-
-    g.chambered = false;
-    g.casingInChamber = true;
-    updateAmmoUI();
-
-    if (!state.thirdPerson) {
-        fpRecoilOffset.y += 0.05;
-        fpRecoilOffset.z += 0.09;
-        fpRecoilPitch -= 0.13;
-    }
-}
-
-function triggerRifleBoltCycle() {
-    if (pvp.isDown || duelFreezeMovement) return;
-    if (!player.userData.heldGun || !isHolding('sniper')) return;
-    const gunData = heldRifleModel.userData;
-    const g = gunData.gun;
-    if (g.isBolting || reloadAnim.active || g.firing) return;
-    if (equipAnim.state !== 'idle') return;
-
-    g.isBolting = true;
-    rifleBoltAnim.active = true;
-    rifleBoltAnim.progress = 0;
-    let step = 0;
-    let slideBackPlayed = false;
-    let slideFwdPlayed = false;
-    gunAudio.playMechanicalSnap(true);
-    broadcastBoltEvent();
-
-    const startTime = performance.now();
-    const durationMs = RIFLE_BOLT_CYCLE_DURATION * 1000;
-
-    function tick(now) {
-        step = Math.min(1, (now - startTime) / durationMs);
-        rifleBoltAnim.progress = step;
-
-        if (step < 0.15) {
-            g.handleRot = 0;
-            g.boltProgress = 0;
-        } else if (step < 0.3) {
-            g.handleRot = ((step - 0.15) / 0.15) * (Math.PI / 3);
-        } else if (step < 0.56) {
-            if (!slideBackPlayed) {
-                slideBackPlayed = true;
-                gunAudio.playMechanicalSnap(true);
-            }
-            g.handleRot = Math.PI / 3;
-            const backProgress = (step - 0.3) / 0.26;
-            g.boltProgress = backProgress;
-            if (g.casingInChamber && backProgress > 0.5) {
-                g.casingInChamber = false;
-                ejectRifleCasing(gunData);
-            }
-        } else if (step < 0.64) {
-            g.handleRot = Math.PI / 3;
-            g.boltProgress = 1;
-        } else if (step < 0.8) {
-            if (!slideFwdPlayed) {
-                slideFwdPlayed = true;
-                gunAudio.playMechanicalSnap(false);
-            }
-            g.handleRot = Math.PI / 3;
-            g.boltProgress = Math.max(0, 1.0 - (step - 0.64) / 0.16);
-        } else if (step < 0.9) {
-            g.boltProgress = 0;
-            g.handleRot = Math.max(0, 1.0 - (step - 0.8) / 0.1) * (Math.PI / 3);
-        } else {
-            g.boltProgress = 0;
-            g.handleRot = 0;
-        }
-
-        applyRifleTransforms(gunData);
-
-        if (step >= 1) {
-            g.boltProgress = 0;
-            g.handleRot = 0;
-            applyRifleTransforms(gunData);
-            g.isBolting = false;
-            rifleBoltAnim.active = false;
-            rifleBoltAnim.progress = 0;
-
-            if (!g.chambered && g.isMagIn && g.magAmmo > 0) {
-                g.magAmmo--;
-                g.chambered = true;
-            }
-            gunAudio.playMechanicalSnap(false);
-            updateAmmoUI();
-            return;
-        }
-        requestAnimationFrame(tick);
-    }
-    requestAnimationFrame(tick);
-}
-
-function reloadRifle() {
-    if (pvp.isDown || duelFreezeMovement) return;
-    const gunData = heldRifleModel.userData;
-    const g = gunData.gun;
-    if (g.firing || g.isBolting || reloadAnim.active) return;
-    if (equipAnim.state !== 'idle') return;
-    if (g.isMagIn && g.magAmmo === g.maxAmmo && g.chambered) return;
-
-    if (!canReloadWithReserve(g, g.maxAmmo - g.magAmmo)) return;
-
-    reloadAnim.active = true;
-    reloadAnim.phase = 'tilt_in';
-    reloadAnim.t = 0;
-    reloadAnim.gunData = gunData;
-    reloadAnim.isRifle = true;
-    reloadAnim.isAR = false;
-    reloadAnim.releaseClicked = false;
-    reloadAnim.seatClicked = false;
-    gunAudio.playMechanicalSnap(false);
-    broadcastReloadEvent('sniper', g.chambered);
-}
-
 function easeInOutQuad(p) {
     return p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
 }
@@ -271,7 +126,7 @@ function reloadSpeedOf(gunData, rack) {
 }
 
 function updateReloadAnimation(delta) {
-    if (!reloadAnim.active) return;
+    if (!reloadAnim.active || reloadAnim.gmo) return;
     const gunData = reloadAnim.gunData;
     const g = gunData.gun;
     const isRifle = !!reloadAnim.isRifle;
@@ -289,9 +144,7 @@ function updateReloadAnimation(delta) {
     const activeSpareMag = isAR
         ? gunData.isBurst
             ? burstSpareMagModel
-            : gunData.isDmr
-              ? dmrSpareMagModel
-              : arSpareMagModel
+            : arSpareMagModel
         : isSniperRifle
           ? rifleSpareMagModel
           : spareMagModel;

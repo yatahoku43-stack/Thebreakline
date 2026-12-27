@@ -45,6 +45,7 @@ MELEE_SWEEP_CONFIG.trowel = {
     activeFrom: 0.28,
     activeTo: 0.66,
 };
+MELEE_SWEEP_CONFIG.trowel.arcs.push(MELEE_SWEEP_CONFIG.trowel.arcs[0]); // 3段目は1段目と同じ範囲
 
 const TROWEL_SCALE = 1.7;
 let _twParts = null;
@@ -122,6 +123,9 @@ function buildTrowelModel() {
     wrapper.add(g);
     wrapper.userData = {
         isTrowel: true,
+        isHd: 'trowel',
+        body: g,
+        ownViewRig: true,
         isRifle: false,
         isAR: false,
         isShotgun: false,
@@ -137,21 +141,14 @@ function isTrowelHeldNow() {
     return isHolding('trowel');
 }
 
-const TROWEL_AIM_POSE_CONFIG = mirrorYawPose(AIM_POSE_CONFIG, {
-    shoulderAngle: -1.85,
-    elbowAngle: 0.9,
-    wristAngle: 0.3,
-    shoulderYaw: 0.2,
-});
-const TROWEL_DRAW_POSE_CONFIG = mirrorYawPose(KNIFE_DRAW_POSE_CONFIG);
 WEAPON_REGISTRY.trowel = {
     key: 'trowel',
     isRifle: false,
     buildModel: buildTrowelModel,
     scale: 1,
     armStretch: 1.0,
-    drawPoseConfig: TROWEL_DRAW_POSE_CONFIG,
-    aimPoseConfig: TROWEL_AIM_POSE_CONFIG,
+    drawPoseConfig: REVOLVER_DRAW_POSE_CONFIG,
+    aimPoseConfig: REVOLVER_AIM_POSE_CONFIG,
     refillAmmo: () => {
         trowelState.wallCd = 0;
         trowelState.cd = 0;
@@ -176,63 +173,6 @@ function trowelAnimP(a) {
     return a.active ? Math.min(1, a.t / trowelAnimDur(a)) : 0;
 }
 
-function trowelKeyLerp(keys, p) {
-    if (p <= keys[0][0]) return keys[0].slice(1);
-    for (let i = 1; i < keys.length; i++) {
-        if (p <= keys[i][0]) {
-            const a = keys[i - 1],
-                b = keys[i];
-            let u = (p - a[0]) / (b[0] - a[0]);
-            u = u * u * (3 - 2 * u);
-            return a.slice(1).map((v, k) => v + (b[k + 1] - v) * u);
-        }
-    }
-    return keys[keys.length - 1].slice(1);
-}
-
-const TROWEL_SWING_KEYS = [
-    [
-        [0.0, 0, 0, 0, 0, 0, 0],
-        [0.28, -0.1, -0.95, 0.3, 0, 0, -0.35],
-        [0.62, -0.05, 0.15, -0.35, 0, 0, 0.4],
-        [1.0, 0, 0, 0, 0, 0, 0],
-    ],
-    [
-        [0.0, 0, 0, 0, 0, 0, 0],
-        [0.28, -0.1, 0.15, 0.2, 0, 0, 0.3],
-        [0.62, -0.05, -0.95, -0.35, 0, 0, -0.6],
-        [1.0, 0, 0, 0, 0, 0, 0],
-    ],
-];
-const TROWEL_BUILD_KEYS = [
-    [0.0, 0, 0, 0, 0, 0, 0],
-    [0.3, -0.4, -0.1, 0.2, 0, -0.1, 0],
-    [0.55, 0.2, 0.0, -0.2, 0, 0.1, 0],
-    [1.0, 0, 0, 0, 0, 0, 0],
-];
-function trowelArmOf(a) {
-    if (!a || !a.active) return null;
-    return trowelKeyLerp(a.kind === 'build' ? TROWEL_BUILD_KEYS : TROWEL_SWING_KEYS[a.stage & 1], trowelAnimP(a));
-}
-function unposeTrowelArms(mesh) {
-    const o = mesh.userData.trowelArmOfs;
-    if (!o) return;
-    addArm(mesh.userData, o.idx, o.arr, 1, -1);
-    mesh.userData.trowelArmOfs = null;
-}
-function poseTrowelArms(mesh) {
-    const gun = mesh.userData.heldGun;
-    if (!gun || weaponKeyOfModel(gun) !== 'trowel') return;
-    const entry = mesh === player ? null : findRemoteEntryByMesh(mesh);
-    const a = mesh === player ? trowelState.anim : entry ? entry.trowelAnim : null;
-    const ea = mesh === player ? equipAnim : entry ? entry.equipAnim : null;
-    if (ea && ea.state !== 'idle') return;
-    const arr = trowelArmOf(a);
-    if (!arr) return;
-    const idx = weaponHandIndex(gun);
-    addArm(mesh.userData, idx, arr, 1, 1);
-    mesh.userData.trowelArmOfs = { idx, arr };
-}
 function tryTrowelSwing() {
     if (!isTrowelHeldNow() || equipAnim.state !== 'idle' || pvp.isDown || duelFreezeMovement || grappledStunned())
         return false;
@@ -242,7 +182,8 @@ function tryTrowelSwing() {
     a.t = 0;
     a.kind = 'swing';
     a.stage = trowelState.nextStage;
-    trowelState.nextStage ^= 1;
+    trowelState.nextStage = (trowelState.nextStage + 1) % 3;
+    trowelState.idle = 0;
     trowelState.cd = TROWEL.cooldown;
     trowelState.sweep = meleeSweepNew();
     gunAudio.playFistWhoosh();
@@ -251,6 +192,11 @@ function tryTrowelSwing() {
 }
 function resolveTrowelSweepHit(hit) {
     crosshairKick = 8;
+    {
+        const st = hdState(player);
+        st.hs = 0.04;
+        chtKick(st, [0, 0, -0.45, 0.4, 0, 0]);
+    }
     if (hit.kind === 'player') applyTrowelDamageToRemotePlayer(hit.remoteId, hit.part, hit.distance);
     else applyDamageToDummy(hit.dummy, hit.part, 'trowel', hit.distance);
 }
@@ -712,6 +658,8 @@ function updateBrickWalls(delta) {
 }
 function updateTrowel(delta) {
     if (trowelState.cd > 0) trowelState.cd = Math.max(0, trowelState.cd - delta);
+    if (!trowelState.anim.active && trowelState.nextStage && (trowelState.idle += delta) > 0.9)
+        trowelState.nextStage = 0; // 間が空いたら1段目から
     if (trowelState.wallCd > 0) {
         trowelState.wallCd = Math.max(0, trowelState.wallCd - delta);
         if (trowelState.wallCd === 0) {

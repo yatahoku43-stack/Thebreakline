@@ -22,11 +22,11 @@ const RIFLE_BOLT_CYCLE_DURATION = 1.08;
 function applyGunTransforms(gunData) {
     const g = gunData.gun;
     gunData.slideGroup.position.z = -g.slidePos * 0.52;
-    gunData.barrelGroup.rotation.x = g.barrelTilt;
-    gunData.barrelGroup.position.y = -g.barrelTilt * 0.3;
+    gunData.barrelGroup.rotation.x = -g.barrelTilt * 0.35; // 後ろへ下がる間、銃身の先が少しだけ上を向く
+    gunData.barrelGroup.position.y = -g.barrelTilt * 0.1;
     gunData.strikerGroup.position.z = g.isCocked ? -0.08 : 0;
     if (gunData.extractorMesh) {
-        gunData.extractorMesh.position.x = g.chamber === 'LIVE' ? 0.195 : 0.18;
+        gunData.extractorMesh.position.x = g.chamber === 'LIVE' ? 0.184 : 0.176;
     }
     if (gunData.chamberRound) {
         gunData.chamberRound.visible = g.chamber === 'LIVE';
@@ -37,7 +37,7 @@ function applyGunTransforms(gunData) {
 
 function ejectRoundPhysics(gunData, isLive) {
     player.updateMatrixWorld(true);
-    const localPos = new THREE.Vector3(0.18, 0.42, 0.08);
+    const localPos = new THREE.Vector3(0.14, 0.38, -0.08);
     const worldPos = gunData.glockGroup.localToWorld(localPos.clone());
 
     let mesh;
@@ -165,11 +165,12 @@ function getMuzzleLocalPoint(gunData) {
         const mat = o.material;
         if (mat && !Array.isArray(mat) && mat.transparent && mat.opacity <= 0.01) return;
         const m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
-        const pos = o.geometry.attributes.position;
-        for (let i = 0; i < pos.count; i++) {
-            v.fromBufferAttribute(pos, i).applyMatrix4(m);
-            pts.push(v.x, v.y, v.z * dir);
-        }
+        wltEach(o, m, (pos, pm) => {
+            for (let i = 0; i < pos.count; i++) {
+                v.fromBufferAttribute(pos, i).applyMatrix4(pm);
+                pts.push(v.x, v.y, v.z * dir);
+            }
+        });
     });
     if (!pts.length) {
         gunData._muzzleLocal = hint.clone();

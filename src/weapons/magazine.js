@@ -191,6 +191,4 @@ const arSpareMagModel = buildARSpareMagazineModel();
 
 const burstSpareMagModel = buildBurstSpareMagazineModel();
 
-const dmrSpareMagModel = buildDmrSpareMagazineModel();
-
 let arAutoFireActive = null;

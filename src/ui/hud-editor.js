@@ -12,6 +12,7 @@ const HUD_CONTROLS = [
     { id: 'view', name: '視点切替', moveEl: 'view-toggle-btn' },
     { id: 'quickUtility', name: 'クイックユーティリティ', moveEl: 'quick-utility-btn' },
     { id: 'quickMelee', name: 'クイックメレー', moveEl: 'quick-melee-btn' },
+    { id: 'inspect', name: '武器を眺める', moveEl: 'inspect-btn' },
 ];
 for (const c of HUD_CONTROLS) {
     c.move = document.getElementById(c.moveEl);

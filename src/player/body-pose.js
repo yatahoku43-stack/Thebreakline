@@ -81,7 +81,7 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
         runCarryOk = false;
     }
     if (runCarryOk) {
-        if ((mesh === player && adsBlend > 0.01) || getGlockInspectStateFor(mesh)) {
+        if (mesh === player && adsBlend > 0.01) {
             runCarryOk = false;
             runCarryCut = true;
         }
@@ -120,7 +120,7 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
               : RUN_CARRY_POSE;
     const acfgBlended = runEase > 0.001 && runCarryKind !== 'dagger' ? blendEquipPose(acfg, runPoseCfg, runEase) : acfg;
     // 脚と逆に振るための値。sin>0で右脚(legHips[0])が後ろ。runSwingOf(i)>0でその腕が前
-    const runLegSw = Math.sin(data.walkPhase || 0);
+    const runLegSw = Math.sin(rgPhase(data, data.walkPhase || 0, delta));
     const runSwingOf = (i) => (i === 0 ? 1 : -1) * runLegSw;
 
     const equipBlend = meshEquipAnim ? meshEquipAnim.blend : 1;
@@ -148,9 +148,7 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
                             ? GL_ARM_STRETCH
                             : wKey === 'chainsaw'
                               ? CHAINSAW_ARM_STRETCH
-                              : wKey === 'lance'
-                                ? LANCE_ARM_STRETCH
-                                : 1.0;
+                              : 1.0;
         const stretchT = runSnap ? 1 : smoothK(delta, (acfg && acfg.poseSpeed) || 12);
         const cur = data.armStretch === undefined ? 1.0 : data.armStretch;
         // 走りの持ち方の腕の角度は元の腕の長さで決めてあるので、その間は伸びを戻す
@@ -162,9 +160,6 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
     let sickleDashActive = false;
 
     let katanaSwingActive = false;
-    let katanaBlade = null;
-
-    const csPose = wKey === 'chainsaw' ? chainsawPoseOf(mesh) : null;
 
     let fistPunchActive = false;
     let fistPunchOffOverride = null;
@@ -172,20 +167,11 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
 
     let fistInspectOffOverride = null;
 
-    let smokePinPullOffOverride = null;
-
-    let satchelDetonateOffOverride = null;
-
     let warhornCatchOffOverride = null;
 
     let medkitOffOverride = null;
 
-    let knifeBladeRoll = 0;
-
     let warhornTilt = null;
-    let satchelTilt = null;
-
-    let shieldTilt = null;
 
     if (data.isAiming) {
         const t = smoothK(delta, acfg.poseSpeed);
@@ -216,7 +202,7 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
         }
 
         {
-            const rst = rpgReloadStateOf(mesh);
+            const rst = null; // 腕は GMO.rpg の台本
             if (rst) {
                 const k = rpgReloadTiltAmount(rst.t);
                 rShoulderAngle += RPG_RELOAD_GUN.mainShoulder * k;
@@ -225,78 +211,10 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
             }
         }
 
-        let knifeSwingActive = false;
-        if (isKnifeEquipped) {
-            const kEntry = mesh === player ? null : findRemoteEntryByMesh(mesh);
-            const ks = mesh === player ? knifeSwing : kEntry ? kEntry.knifeSwing : null;
-
-            const kt = mesh === player ? knifeThrust : kEntry ? kEntry.knifeThrust : null;
-            if (kt && kt.active) {
-                const off = sampleKnifeThrust(kt.progress);
-                rShoulderAngle += off.sAng;
-                rShoulderYaw += off.sYaw;
-                rElbowAngle += off.eAng;
-                rWristAngle += off.wAng;
-                rWristRoll = off.wRoll || 0;
-                knifeBladeRoll = off.wRoll || 0;
-                knifeSwingActive = true;
-            } else if (ks && ks.active) {
-                const off = sampleKnifeSwing(ks.progress);
-                rShoulderAngle += off.sAng;
-                rShoulderYaw += off.sYaw;
-                rElbowAngle += off.eAng;
-                rWristAngle += off.wAng;
-                knifeSwingActive = true;
-            }
-        }
-
-        let satchelDetonateActive = false;
-        if (isThrowableEquipped && data.heldGun.userData.throwKind === 'satchel') {
-            const sEntry = mesh === player ? null : findRemoteEntryByMesh(mesh);
-            const sd = mesh === player ? satchelDetonateAnim : sEntry ? sEntry.satchelDetonateAnim : null;
-            if (sd && sd.active) satchelDetonateActive = true;
-        }
-
-        let knifeTossActive = false;
-        if (isKnifeEquipped && meshEquipAnim && meshEquipAnim.knifeToss && meshEquipAnim.state === 'draw') {
-            const tp = Math.min(1, meshEquipAnim.t / KNIFE_DRAW_TOSS.total);
-            const off = sampleKnifeTossArm(tp);
-            rShoulderAngle += off.sAng;
-            rShoulderYaw += off.sYaw;
-            rElbowAngle += off.eAng;
-            rWristAngle += off.wAng;
-            knifeTossActive = true;
-        }
-
         if (isKatanaEquipped) {
             const ktEntry = mesh === player ? null : findRemoteEntryByMesh(mesh);
             const kt = mesh === player ? katanaAttack : ktEntry ? ktEntry.katanaAttack : null;
-            const kp = mesh === player ? katanaParry : ktEntry ? ktEntry.katanaParry : null;
-            if (kt && kt.swinging) {
-                const off = sampleKatanaSwing(kt.stage, kt.progress);
-                rShoulderAngle += off.sAng;
-                rElbowAngle += off.eAng;
-                rWristAngle += off.wAng;
-
-                if (mesh !== player || state.thirdPerson) {
-                    rShoulderYaw += off.kx * KATANA_TP_ARM_GAIN.yaw;
-                    rShoulderAngle -= off.ky * KATANA_TP_ARM_GAIN.pitch;
-                }
-                rWristRoll = off.wRoll || 0;
-                katanaBlade = { bPitch: off.bPitch, bRoll: off.bRoll };
-                katanaSwingActive = true;
-            } else if (kp && kp.blend > 0.0001) {
-                const b = kp.blend;
-                rShoulderAngle += KATANA_PARRY_ARM.sAng * b;
-                rElbowAngle += KATANA_PARRY_ARM.eAng * b;
-                rWristAngle += KATANA_PARRY_ARM.wAng * b;
-                katanaBlade = {
-                    bPitch: KATANA_IDLE_BLADE.bPitch + (KATANA_PARRY_BLADE.bPitch - KATANA_IDLE_BLADE.bPitch) * b,
-                    bRoll: KATANA_IDLE_BLADE.bRoll + (KATANA_PARRY_BLADE.bRoll - KATANA_IDLE_BLADE.bRoll) * b,
-                };
-            } else {
-                katanaBlade = { bPitch: KATANA_IDLE_BLADE.bPitch, bRoll: KATANA_IDLE_BLADE.bRoll };
-            }
+            if (kt && kt.swinging) katanaSwingActive = true;
         }
 
         if (isFistEquipped) {
@@ -380,50 +298,9 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
         }
 
         let sickleSpinActive = false;
-        let flareSpinActive = false;
         let sickleWristRoll = 0;
 
-        const flareReloadState = getFlareReloadStateFor(mesh, isFlareEquipped);
-
-        const revolverReloadState = getRevolverReloadStateFor(mesh, isRevolverEquipped);
-        const wildcatReloadState = getWildcatReloadStateFor(mesh, isWildcatEquipped);
-        const revolverFanPhase = revolverReloadState ? null : getRevolverFanPhaseFor(mesh, isRevolverEquipped);
-
-        if (isFlareEquipped && meshEquipAnim && meshEquipAnim.flareSpin && meshEquipAnim.state === 'draw') {
-            const lift = flareDrawSpinLift(meshEquipAnim);
-            if (lift > 0) {
-                rShoulderAngle += FLARE_SPIN_ARM_OFFSET.sAng * lift;
-                rShoulderYaw += FLARE_SPIN_ARM_OFFSET.sYaw * lift;
-                rElbowAngle += FLARE_SPIN_ARM_OFFSET.eAng * lift;
-                rWristAngle += FLARE_SPIN_ARM_OFFSET.wAng * lift;
-                flareSpinActive = true;
-            }
-        }
-        if (flareReloadState) {
-            let lift = 0;
-            if (flareReloadState.phase === 'spin') lift = Math.min(1, flareReloadState.progress / 0.18);
-            else if (flareReloadState.phase === 'snap_close')
-                lift = Math.max(0, (flareReloadState.progress - 0.6) / 0.4);
-            else if (flareReloadState.phase === 'settle') lift = 1 - easeOutCubic(flareReloadState.progress);
-            if (lift > 0) {
-                rShoulderAngle += FLARE_SPIN_ARM_OFFSET.sAng * lift;
-                rShoulderYaw += FLARE_SPIN_ARM_OFFSET.sYaw * lift;
-                rElbowAngle += FLARE_SPIN_ARM_OFFSET.eAng * lift;
-                rWristAngle += FLARE_SPIN_ARM_OFFSET.wAng * lift;
-                flareSpinActive = true;
-            }
-        }
-
-        if (csPose) {
-            rShoulderAngle = csPose.main[0];
-            rShoulderYaw = csPose.main[1];
-            rElbowAngle = csPose.main[2];
-            rElbowYaw = csPose.main[3];
-            rWristAngle = csPose.main[4];
-            rWristYaw = csPose.main[5];
-        }
-
-        const glMainSt = glReloadStateOf(mesh);
+        const glMainSt = null;
         if (glMainSt) {
             const k = glMainAt(glEffT(glMainSt)),
                 P = GL_RELOAD_MAIN_POSE;
@@ -433,62 +310,6 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
             rElbowYaw += (P[3] - rElbowYaw) * k;
             rWristAngle += (P[4] - rWristAngle) * k;
             rWristYaw += (P[5] - rWristYaw) * k;
-        }
-        if (revolverReloadState && revolverReloadState.isInspect) {
-            const lift = revolverInspectLiftFor(revolverReloadState);
-            if (lift > 0) {
-                rShoulderAngle += REVOLVER_INSPECT_ARM_OFFSET.sAng * lift;
-                rShoulderYaw += REVOLVER_INSPECT_ARM_OFFSET.sYaw * lift;
-                rElbowAngle += REVOLVER_INSPECT_ARM_OFFSET.eAng * lift;
-                rWristAngle += REVOLVER_INSPECT_ARM_OFFSET.wAng * lift;
-            }
-        }
-
-        let throwActive = false;
-        if (isThrowableEquipped) {
-            const tEntry = mesh === player ? null : findRemoteEntryByMesh(mesh);
-            const ta = mesh === player ? throwAnim : tEntry ? tEntry.throwAnim : null;
-            if (ta && ta.active && ta.phase === 'pin') {
-                const off = samplePinPullOffArm(ta.progress);
-                smokePinPullOffOverride = {
-                    shoulderAngle: pcfg.offShoulderAngle + off.sAng,
-                    shoulderYaw: pcfg.offShoulderYaw + off.sYaw,
-                    elbowAngle: pcfg.offElbowAngle + off.eAng,
-                    elbowYaw: pcfg.offElbowYaw,
-                    wristAngle: pcfg.offWristAngle + off.wAng,
-                    wristYaw: pcfg.offWristYaw,
-                };
-                throwActive = true;
-            } else if (ta && ta.active) {
-                const off = sampleThrowArm(ta.progress);
-                rShoulderAngle += off.sAng;
-                rShoulderYaw += off.sYaw;
-                rElbowAngle += off.eAng;
-                rWristAngle += off.wAng;
-                throwActive = true;
-            }
-        }
-
-        if (isThrowableEquipped && data.heldGun.userData.throwKind === 'satchel') {
-            const sEntry = mesh === player ? null : findRemoteEntryByMesh(mesh);
-            const sd = mesh === player ? satchelDetonateAnim : sEntry ? sEntry.satchelDetonateAnim : null;
-            if (sd && sd.active) {
-                const off = sampleSatchelDetonate(sd.progress);
-                satchelDetonateOffOverride = {
-                    shoulderAngle: pcfg.offShoulderAngle + off.sAng,
-                    shoulderYaw: pcfg.offShoulderYaw + off.sYaw,
-                    elbowAngle: pcfg.offElbowAngle + off.eAng,
-                    elbowYaw: pcfg.offElbowYaw,
-                    wristAngle: pcfg.offWristAngle + off.wAng,
-                    wristYaw: pcfg.offWristYaw,
-                    wristRoll: off.wRoll || 0,
-                };
-            }
-        }
-
-        if (isThrowableEquipped && data.heldGun.userData.throwKind === 'satchel') {
-            const si = satchelInspectAnimFor(mesh);
-            if (si) satchelTilt = satchelInspectTiltFor(si) || SATCHEL_IDLE_TILT;
         }
 
         if (isWarHornEquipped) {
@@ -574,41 +395,14 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
             }
         }
 
-        if (isShieldEquipped) {
-            const sa = shieldAnimFor(mesh);
-            const tilt = { pitch: SHIELD_IDLE_TILT.pitch, yaw: SHIELD_IDLE_TILT.yaw, roll: SHIELD_IDLE_TILT.roll };
-            if (sa && sa.bashing) {
-                const off = sampleShieldBash(sa.bashProgress);
-                rShoulderAngle += off.sAng;
-                rElbowAngle += off.eAng;
-                tilt.yaw += off.yaw;
-                tilt.roll += off.roll;
-            }
-            shieldTilt = tilt;
-        }
-
         if (runCarryKind === 'dagger' && runEase > 0.001) {
             rShoulderAngle -= runSwingOf(mainHandIdx) * RUN_CARRY_DAGGER_SWING * runEase;
         }
 
         const rT =
-            runSnap ||
-            knifeTossActive ||
-            sickleSpinActive ||
-            sickleSwingActive ||
-            katanaSwingActive ||
-            medkitActive ||
-            csPose
+            runSnap || sickleSpinActive || sickleSwingActive || katanaSwingActive || medkitActive
                 ? 1
-                : rifleBoltPr !== null ||
-                    knifeSwingActive ||
-                    satchelDetonateActive ||
-                    throwActive ||
-                    sickleSwingActive ||
-                    sickleDashActive ||
-                    katanaSwingActive ||
-                    flareSpinActive ||
-                    fistPunchActive
+                : rifleBoltPr !== null || sickleSwingActive || sickleDashActive || katanaSwingActive || fistPunchActive
                   ? smoothK(delta, acfg.poseSpeed * 1.8)
                   : t;
 
@@ -632,13 +426,11 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
             mesh === player ? reloadAnim : remoteEntryForMesh ? remoteEntryForMesh.reloadAnim : null;
         const isReloadingThisMesh = !!(activeReloadAnim && activeReloadAnim.active);
 
-        const glockInspectSt = isReloadingThisMesh ? null : getGlockInspectStateFor(mesh);
-
         const shotgunActionSt = getShotgunActionFor(mesh, isShotgunEquipped);
         const isPumpingThisMesh = !!shotgunActionSt;
 
         let offShoulderAngle, offShoulderYaw, offElbowAngle, offElbowYaw, offWristAngle, offWristYaw;
-        if (isReloadingThisMesh || glockInspectSt) {
+        if (isReloadingThisMesh) {
             const P = isAREquipped
                 ? wKey === 'burst'
                     ? BURST_RELOAD_LEFT_HAND_POSES
@@ -646,14 +438,9 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
                 : isSniperEquipped
                   ? RIFLE_RELOAD_LEFT_HAND_POSES
                   : RELOAD_LEFT_HAND_POSES;
-            const pr = glockInspectSt ? glockInspectSt.progress : activeReloadAnim.progress || 0;
+            const pr = activeReloadAnim.progress || 0;
             let poseA, poseB, mix;
-            if (glockInspectSt) {
-                const bl = getGlockInspectLeftHandBlend(glockInspectSt);
-                poseA = bl.a;
-                poseB = bl.b;
-                mix = bl.mix;
-            } else if (activeReloadAnim.phase === 'tilt_in' || activeReloadAnim.phase === 'tilt_out') {
+            if (activeReloadAnim.phase === 'tilt_in' || activeReloadAnim.phase === 'tilt_out') {
                 poseA = null;
                 poseB = null;
                 mix = 0;
@@ -752,101 +539,24 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
             offElbowYaw = lerpKey('elbowYaw');
             offWristAngle = lerpKey('wristAngle');
             offWristYaw = lerpKey('wristYaw');
-        } else if (wildcatReloadState) {
-            const restPose = {
-                shoulderAngle: pcfg.offShoulderAngle,
-                shoulderYaw: pcfg.offShoulderYaw,
-                elbowAngle: pcfg.offElbowAngle,
-                elbowYaw: pcfg.offElbowYaw,
-                wristAngle: pcfg.offWristAngle,
-                wristYaw: pcfg.offWristYaw,
-            };
-            const bl = getWildcatReloadOffHandBlend(wildcatReloadState, restPose);
-            const key = (pose, k) => (pose ? pose[k] : restPose[k]);
-            const mixKey = (k) => {
-                const a = key(bl.a, k),
-                    b = key(bl.b, k);
-                return a + (b - a) * poseMixEase(Math.min(1, Math.max(0, bl.mix)));
-            };
-            offShoulderAngle = mixKey('shoulderAngle');
-            offShoulderYaw = mixKey('shoulderYaw');
-            offElbowAngle = mixKey('elbowAngle');
-            offElbowYaw = mixKey('elbowYaw');
-            offWristAngle = mixKey('wristAngle');
-            offWristYaw = mixKey('wristYaw');
-        } else if (revolverReloadState) {
-            const restPose = offHandIdlePoseFor(offHandIdx);
-            const bl = getRevolverReloadOffHandBlend(revolverReloadState, restPose);
-            const key = (pose, k) => (pose ? pose[k] : restPose[k]);
-            const mixKey = (k) => {
-                const a = key(bl.a, k),
-                    b = key(bl.b, k);
-                return a + (b - a) * poseMixEase(Math.min(1, Math.max(0, bl.mix)));
-            };
-            offShoulderAngle = mixKey('shoulderAngle');
-            offShoulderYaw = mixKey('shoulderYaw');
-            offElbowAngle = mixKey('elbowAngle');
-            offElbowYaw = mixKey('elbowYaw');
-            offWristAngle = mixKey('wristAngle');
-            offWristYaw = mixKey('wristYaw');
-        } else if (revolverFanPhase !== null) {
-            const P = REVOLVER_HAND_POSES_L;
-            const mix = poseMixEase(Math.min(1, Math.max(0, revolverFanPhase)));
-            const mixKey = (k) => P.fan_up[k] + (P.fan_hit[k] - P.fan_up[k]) * mix;
-            offShoulderAngle = mixKey('shoulderAngle');
-            offShoulderYaw = mixKey('shoulderYaw');
-            offElbowAngle = mixKey('elbowAngle');
-            offElbowYaw = mixKey('elbowYaw');
-            offWristAngle = mixKey('wristAngle');
-            offWristYaw = mixKey('wristYaw');
-        } else if (flareReloadState) {
-            const restPose = ONE_HAND_OFFHAND_IDLE;
-            const bl = getFlareReloadLeftHandBlend(flareReloadState, restPose);
-            const key = (pose, k) => (pose ? pose[k] : restPose[k]);
-            const mixKey = (k) => {
-                const a = key(bl.a, k),
-                    b = key(bl.b, k);
-                return a + (b - a) * poseMixEase(bl.mix);
-            };
-            offShoulderAngle = mixKey('shoulderAngle');
-            offShoulderYaw = mixKey('shoulderYaw');
-            offElbowAngle = mixKey('elbowAngle');
-            offElbowYaw = mixKey('elbowYaw');
-            offWristAngle = mixKey('wristAngle');
-            offWristYaw = mixKey('wristYaw');
-        } else if (csPose) {
-            offShoulderAngle = csPose.off[0];
-            offShoulderYaw = csPose.off[1];
-            offElbowAngle = csPose.off[2];
-            offElbowYaw = csPose.off[3];
-            offWristAngle = csPose.off[4];
-            offWristYaw = csPose.off[5];
-        } else if (glReloadStateOf(mesh)) {
-            const v = glReloadHandPose(glEffT(glReloadStateOf(mesh)));
+        } else if (null) {
+            const v = glReloadHandPose(glEffT(null));
             offShoulderAngle = v[0];
             offShoulderYaw = v[1];
             offElbowAngle = v[2];
             offElbowYaw = v[3];
             offWristAngle = v[4];
             offWristYaw = v[5];
-        } else if (uziReloadStateOf(mesh)) {
-            const v = uziReloadHandPose(uziReloadStateOf(mesh).t);
+        } else if (null) {
+            const v = crossbowReloadHandPose(null.t);
             offShoulderAngle = v[0];
             offShoulderYaw = v[1];
             offElbowAngle = v[2];
             offElbowYaw = v[3];
             offWristAngle = v[4];
             offWristYaw = v[5];
-        } else if (crossbowReloadStateOf(mesh)) {
-            const v = crossbowReloadHandPose(crossbowReloadStateOf(mesh).t);
-            offShoulderAngle = v[0];
-            offShoulderYaw = v[1];
-            offElbowAngle = v[2];
-            offElbowYaw = v[3];
-            offWristAngle = v[4];
-            offWristYaw = v[5];
-        } else if (rpgReloadStateOf(mesh)) {
-            const v = rpgReloadHandPose(rpgReloadStateOf(mesh).t);
+        } else if (null) {
+            const v = rpgReloadHandPose(null.t);
             offShoulderAngle = v[0];
             offShoulderYaw = v[1];
             offElbowAngle = v[2];
@@ -899,20 +609,6 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
             offElbowYaw = fistInspectOffOverride.elbowYaw;
             offWristAngle = fistInspectOffOverride.wristAngle;
             offWristYaw = fistInspectOffOverride.wristYaw;
-        } else if (smokePinPullOffOverride) {
-            offShoulderAngle = smokePinPullOffOverride.shoulderAngle;
-            offShoulderYaw = smokePinPullOffOverride.shoulderYaw;
-            offElbowAngle = smokePinPullOffOverride.elbowAngle;
-            offElbowYaw = smokePinPullOffOverride.elbowYaw;
-            offWristAngle = smokePinPullOffOverride.wristAngle;
-            offWristYaw = smokePinPullOffOverride.wristYaw;
-        } else if (satchelDetonateOffOverride) {
-            offShoulderAngle = satchelDetonateOffOverride.shoulderAngle;
-            offShoulderYaw = satchelDetonateOffOverride.shoulderYaw;
-            offElbowAngle = satchelDetonateOffOverride.elbowAngle;
-            offElbowYaw = satchelDetonateOffOverride.elbowYaw;
-            offWristAngle = satchelDetonateOffOverride.wristAngle;
-            offWristYaw = satchelDetonateOffOverride.wristYaw;
         } else if (medkitOffOverride) {
             offShoulderAngle = medkitOffOverride.shoulderAngle;
             offShoulderYaw = medkitOffOverride.shoulderYaw;
@@ -1006,9 +702,9 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
                 ? smoothK(delta, acfg.poseSpeed * 1.8)
                 : sickleSwingActive
                   ? 1
-                  : isPumpingThisMesh || medkitOffOverride || uziReloadStateOf(mesh) || glReloadStateOf(mesh) || csPose
+                  : isPumpingThisMesh || medkitOffOverride || null
                     ? 1
-                    : isReloadingThisMesh || flareReloadState || sickleDashActive || satchelDetonateActive
+                    : isReloadingThisMesh || sickleDashActive
                       ? smoothK(delta, acfg.poseSpeed * 1.4)
                       : t;
 
@@ -1041,36 +737,12 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
             }
             const targetLocalQuat = _poseQ.target.copy(attachWorldQuat).invert().multiply(desiredWorldQuat);
 
-            if (katanaBlade) {
-                targetLocalQuat.multiply(
-                    _poseQ.tmp.setFromEuler(_poseE.set(katanaBlade.bPitch, 0, katanaBlade.bRoll, 'ZYX'))
-                );
-            }
-
-            if (shieldTilt) {
-                targetLocalQuat.multiply(
-                    _poseQ.tmp.setFromEuler(_poseE.set(-shieldTilt.pitch, shieldTilt.yaw, shieldTilt.roll, 'YXZ'))
-                );
-            }
-
             if (warhornTilt) {
                 targetLocalQuat.multiply(
                     _poseQ.tmp.setFromEuler(
                         _poseE.set(-warhornTilt.pitch, warhornTilt.yaw, warhornTilt.roll || 0, 'YXZ')
                     )
                 );
-            }
-
-            if (satchelTilt) {
-                targetLocalQuat.multiply(
-                    _poseQ.tmp.setFromEuler(
-                        _poseE.set(-satchelTilt.pitch, satchelTilt.yaw, satchelTilt.roll || 0, 'YXZ')
-                    )
-                );
-            }
-
-            if (Math.abs(knifeBladeRoll) > 0.0001) {
-                targetLocalQuat.multiply(_poseQ.tmp.setFromAxisAngle(_AXIS_Z, knifeBladeRoll));
             }
 
             const sightBlend = mesh === player ? adsBlend : 0;
@@ -1196,12 +868,42 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
         data.legKnees[backLeg].rotation.x += (-0.38 * stepPower - data.legKnees[backLeg].rotation.x) * t2;
         return;
     }
+    const twA =
+        wKey !== 'trowel' ? null : mesh === player ? trowelState.anim : (findRemoteEntryByMesh(mesh) || {}).trowelAnim;
+    if (twA && twA.active && twA.kind === 'swing') {
+        // トロウル: 鎌と同じ体のひねり
+        const t2 = smoothK(delta, 16),
+            p = trowelAnimP(twA),
+            bt = sampleSickleBodyTwist(twA.stage, p),
+            f = twA.stage === 1 ? 1 : 0,
+            b = 1 - f,
+            w = airState.onGround ? Math.sin(p * Math.PI) * 0.5 : 0;
+        if (kvFp(mesh)) {
+            bt.twist *= SICKLE_FP_TWIST;
+            bt.roll *= SICKLE_FP_TWIST;
+        }
+        data.upperBody.rotation.y += (bt.twist - data.upperBody.rotation.y) * t2;
+        data.upperBody.rotation.x += (bt.lean - data.upperBody.rotation.x) * t2;
+        data.upperBody.rotation.z += (bt.roll - data.upperBody.rotation.z) * t2;
+        data.upperBody.position.y += (data.baseUpperBodyY - bt.drop - data.upperBody.position.y) * t2;
+        data.legHips[f].rotation.x += (0.38 * w - data.legHips[f].rotation.x) * t2;
+        data.legHips[b].rotation.x += (-0.22 * w - data.legHips[b].rotation.x) * t2;
+        data.legKnees[f].rotation.x += (-0.22 * w - data.legKnees[f].rotation.x) * t2;
+        data.legKnees[b].rotation.x += (-0.4 * w - data.legKnees[b].rotation.x) * t2;
+        return;
+    }
     if (isSickleEquipped && (sickleSwingActive || (sickleDashActive && airState.onGround))) {
         const t2 = smoothK(delta, 16);
         if (sickleSwingActive) {
             const skEntry3 = mesh === player ? null : findRemoteEntryByMesh(mesh);
             const sk3 = mesh === player ? sickleAttack : skEntry3 ? skEntry3.sickleAttack : null;
-            const bt = sampleSickleBodyTwist(sk3 ? sk3.stage : 0, sk3 ? sk3.progress : 0);
+            const dsw3 = sickleDsw(sk3),
+                prog3 = dsw3 >= 0 ? dsw3 : sk3 ? sk3.progress : 0,
+                bt = sampleSickleBodyTwist(
+                    dsw3 >= 0 ? 2 : sk3 ? sk3.stage : 0,
+                    dsw3 >= 0 ? Math.min(1, dsw3 + 0.11) : prog3
+                );
+            if (dsw3 >= 0) bt.lean += 0.22 * Math.sin(Math.PI * dsw3); // 前へ踏み込む
 
             if (kvFp(mesh)) {
                 bt.twist *= SICKLE_FP_TWIST;
@@ -1213,8 +915,8 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
             data.upperBody.rotation.z += (bt.roll - data.upperBody.rotation.z) * t2;
             data.upperBody.position.y += (data.baseUpperBodyY - bt.drop - data.upperBody.position.y) * t2;
 
-            const stepPower = airState.onGround ? Math.sin(Math.min(1, sk3 ? sk3.progress : 0) * Math.PI) * 0.5 : 0;
-            if (sk3 && sk3.stage === 2) {
+            const stepPower = airState.onGround ? Math.sin(Math.min(1, prog3) * Math.PI) * (dsw3 >= 0 ? 1.5 : 0.5) : 0;
+            if (sk3 && sk3.stage === 2 && dsw3 < 0) {
                 data.legHips[0].rotation.x += (0.3 * stepPower - data.legHips[0].rotation.x) * t2;
                 data.legHips[1].rotation.x += (0.3 * stepPower - data.legHips[1].rotation.x) * t2;
                 data.legKnees[0].rotation.x += (-0.35 * stepPower - data.legKnees[0].rotation.x) * t2;
@@ -1448,43 +1150,6 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
         data.upperBody.rotation.z += (tgtRoll - data.upperBody.rotation.z) * bf;
         data.upperBody.rotation.x += (tgtLean - data.upperBody.rotation.x) * bf;
     }
-}
-
-function applyKatanaRigOffset(mesh) {
-    const data = mesh.userData;
-    const pivot = data.aimPitchPivot;
-    if (!pivot) return;
-    if (data.adsPivotBaseY === undefined) data.adsPivotBaseY = pivot.position.y;
-    let kx = 0,
-        ky = 0;
-    if (katanaAttack.swinging) {
-        const off = sampleKatanaSwing(katanaAttack.stage, katanaAttack.progress);
-        kx = off.kx;
-        ky = off.ky;
-    } else if (katanaParry.blend > 0.0001) {
-        kx = KATANA_PARRY_ARM.kx * katanaParry.blend;
-        ky = KATANA_PARRY_ARM.ky * katanaParry.blend;
-    }
-    kx += KATANA_HAND_BASE.kx;
-    ky += KATANA_HAND_BASE.ky;
-
-    const upperQuat = new THREE.Quaternion();
-    (data.upperBody || mesh).getWorldQuaternion(upperQuat);
-    const world = new THREE.Vector3(kx, ky, 0).applyQuaternion(mesh.getWorldQuaternion(new THREE.Quaternion()));
-    const local = world.applyQuaternion(upperQuat.invert());
-    pivot.position.set(local.x, data.adsPivotBaseY + local.y, local.z);
-
-    const offIdx = 1;
-    const offShoulder = data.armPivots && data.armPivots[offIdx];
-    if (offShoulder) {
-        if (!data._katanaOffShoulderBase) data._katanaOffShoulderBase = offShoulder.position.clone();
-        offShoulder.position.set(
-            data._katanaOffShoulderBase.x - local.x,
-            data._katanaOffShoulderBase.y - local.y,
-            data._katanaOffShoulderBase.z - local.z
-        );
-    }
-    mesh.updateMatrixWorld(true);
 }
 
 function sickleRigFor(mesh) {

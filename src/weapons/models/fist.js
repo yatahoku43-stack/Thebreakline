@@ -13,14 +13,14 @@ const FIST_CONFIG = {
 const FIST_HELD_MOVE_SPEED_MULT = 1.12;
 
 const FIST_FP_RIG = { lift: 0.13, forward: 0.19 };
-const TROWEL_FP_RIG = { lift: 0.22, forward: 0.22 };
-
-const CHAINSAW_FP_RIG = { x: -0.5, lift: 0.14, forward: 0.1, yaw: 0.75, pitch: -0.3 };
 
 function buildFistModel() {
     const wrapper = new THREE.Group();
     wrapper.userData = {
         isFist: true,
+        isHd: 'fist',
+        body: wrapper,
+        ownViewRig: true,
         isKnife: false,
         isSickle: false,
         isKatana: false,

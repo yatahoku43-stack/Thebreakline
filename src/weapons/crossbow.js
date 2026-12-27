@@ -84,13 +84,10 @@ function stepCrossbowReload(st, mesh, gd, delta, isLocal) {
     if (!st.handBolt && !st.loaded && t >= T.takeBolt && gd.boltMats) {
         const hb = buildCrossbowBolt(gd.boltMats.lime, gd.boltMats.metal);
         hb.scale.setScalar(CROSSBOW_SCALE);
-        scene.add(hb);
+        hb.visible = false;
+        scene.add(hb); // 手に合わせるのは moLate
         st.handBolt = hb;
         if (isLocal) gunAudio.playMechanicalSnap(false);
-    }
-    if (st.handBolt) {
-        mesh.updateMatrixWorld(true);
-        poseCrossbowHandBolt(st, mesh, gd);
     }
 
     if (!st.loaded && t >= T.placeBolt) {
@@ -132,10 +129,6 @@ function updateCrossbow(delta) {
         stepCrossbowReload(crossbowReload, player, gd, delta, true);
         return;
     }
-
-    const g = gd.gun;
-    if (g.magAmmo <= 0 && (g.reserve > 0 || !duel.active) && performance.now() / 1000 - g.lastFireTime > 0.3)
-        triggerCrossbowReload();
 }
 
 function crossbowRevealAt(point) {
@@ -567,6 +560,7 @@ function startRemoteCrossbowReload(entry, gunData) {
     st.active = true;
     st.t = 0;
     st.loaded = false;
+    gmoPlay(entry.mesh, 'crossbow', 'rl');
     crossbowFiredVisual(gunData);
 }
 function updateRemoteCrossbowReloads(delta) {

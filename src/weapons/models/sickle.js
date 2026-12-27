@@ -20,7 +20,7 @@ function sickleHandleWave(x) {
 }
 const SICKLE_CONFIG = {
     range: 2.8,
-    cooldown: 0.3,
+    cooldown: 0.75,
     comboResetTime: 0.9,
     damageBody: 40,
     damageHead: 40,

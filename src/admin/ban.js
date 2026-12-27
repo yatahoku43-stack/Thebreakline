@@ -732,6 +732,7 @@ function updateAdminInfiniteAmmo(delta) {
     else if (key === 'launcher') empty = g.chambers.some((c) => !c);
     else if (key === 'crossbow') empty = g.magAmmo < CROSSBOW.magSize;
     else if (key === 'rpg') empty = g.magAmmo < RPG7_CONFIG.magSize;
+    else if (key === 'exogun') empty = g.magAmmo <= 0;
     if (empty && reg && reg.refillAmmo) {
         reg.refillAmmo(gd);
         adminAmmoSig = '';

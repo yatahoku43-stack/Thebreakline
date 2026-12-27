@@ -172,7 +172,7 @@ function updateStowedShieldFor(mesh, shouldShow) {
         m.rotation.y = Math.PI;
         m.scale.setScalar(0.78);
 
-        m.position.set(0, 0.8, -0.24);
+        m.position.set(0, 0.7, -0.265); // 上のふちが頭にめり込まない高さ
         data.stowedShield = m;
         (data.upperBody || mesh).add(m);
     }
@@ -184,7 +184,6 @@ function updateLocalStowedShield() {
 }
 
 function tryFireGun() {
-    if (glockInspectAnim.active) cancelGlockInspect();
     if (pvp.isDown || duelFreezeMovement) return;
     if (grappledStunned()) return;
     if (!player.userData.heldGun) return;
@@ -281,6 +280,10 @@ function tryFireGun() {
         tryFireRpg();
         return;
     }
+    if (isHolding('kar98k')) {
+        tryFireKar98k();
+        return;
+    }
     if (isHolding('crossbow')) {
         tryFireCrossbow();
         return;
@@ -371,6 +374,7 @@ function tryFireGun() {
         g.isCocked = false;
         g.chamber = 'SPENT';
         runGunRecoilAnimation(gunData);
+        gmoGunKick(player, 'glock');
         updateAmmoUI();
 
         if (!state.thirdPerson) {

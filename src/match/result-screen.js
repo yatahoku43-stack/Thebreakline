@@ -93,6 +93,7 @@ function disposeDuelResultActor(mesh) {
     if (gun && gun.parent) gun.parent.remove(gun);
     scene.remove(mesh);
     mesh.traverse((o) => {
+        if (o.userData.sharedGfx) return;
         if (o.geometry) o.geometry.dispose();
         if (o.material) {
             if (Array.isArray(o.material)) o.material.forEach((m) => m.dispose());

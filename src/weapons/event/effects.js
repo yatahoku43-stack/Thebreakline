@@ -255,6 +255,10 @@ function chtRemoteEvent(entry, gunData, data) {
             ? new THREE.Vector3(a[0], a[1], a[2])
             : null;
     if (st.key !== k) chtStClear(st, k);
+    if (VT[k]) {
+        vtRemote(entry, gunData, data, k, m, st);
+        return;
+    }
     if (data.type === 'reload') {
         st.rel = 0;
         chtSound('magOut', m, 0.6);
@@ -316,6 +320,8 @@ function chtRemoteEvent(entry, gunData, data) {
 }
 function chtStClear(st, k) {
     st.key = k;
+    st.clip = null;
+    st.boomOut = false;
     st.swing = st.use = st.rel = -1;
     st.fire = st.spin = st.kick = 0;
     st.aim = st.dir = st.goal = null;

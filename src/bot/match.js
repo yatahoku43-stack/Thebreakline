@@ -898,6 +898,8 @@ function botTakeHit(bot, d) {
         bot.frozenUntil = performance.now() + Math.min(5, +d.fz) * 1000;
         bot.frozenAdmin = false;
     }
+    if (d.weaponKind === 'nailgun' && d.sl === 1)
+        bot.slowUntil = Math.max(bot.slowUntil || 0, performance.now() + VT_NAIL.slow * 1000);
     const amt = +d.amount || 0;
     if (amt <= 0) return;
 
@@ -1009,6 +1011,7 @@ function botPhysics(bot, dt) {
     }
     let sm = 1;
     if (bot.slowUntil > performance.now()) sm = 0.5;
+    if (isSplashActive() && bot.onGround && p.y < -0.05) sm *= SPLASH.slow;
     let dx = bot.vel.x * dt * sm,
         dz = bot.vel.z * dt * sm;
     const gr = bot.grappled;

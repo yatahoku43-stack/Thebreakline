@@ -145,10 +145,18 @@ function roundRefillSniper(gunData) {
     g.casingInChamber = false;
     g.isMagIn = true;
     g.isBolting = false;
+    if (gunData === heldRifleModel.userData) awmReset(player, gunData);
+    else {
+        g.open = g.magOut = false;
+        g.lift = g.pull = 0;
+        awmApplyParts(gunData);
+    }
 }
 
 function roundRefillFlareGun(gunData) {
     const g = gunData.gun;
+    if (gunData === heldFlareGunModel.userData && flareReloadAnim.active) abortFlareReload();
+    flareShellShow(gunData, 'live');
     g.chamber = 'LIVE';
     g.magAmmo = g.maxAmmo - 1;
     g.breakOpen = 0;
@@ -159,7 +167,7 @@ function roundRefillFlareGun(gunData) {
 }
 
 function roundRefillRevolver(gunData) {
-    if (revolverReloadAnim.active) abortRevolverReload();
+    if (gunData === heldRevolverModel.userData && player.userData.rev) abortRevolverReload();
     stopRevolverFanning();
     const rv = gunData.gun;
     rv.chambers = Array(REVOLVER_CHAMBERS).fill('LIVE');
@@ -179,14 +187,13 @@ function roundRefillRevolver(gunData) {
 }
 
 function roundRefillWildcat(gunData) {
-    if (wildcatReloadAnim.active) abortWildcatReload();
+    if (isWildcatHeldNow()) abortWildcatReload();
     resetWildcatRecoil();
     const wc = gunData.gun;
     wc.magAmmo = wc.maxAmmo;
     wc.isMagIn = true;
     wc.reloading = false;
     wc.firing = false;
-    wc.magOut = 0;
     wc.boltPull = 0;
 }
 

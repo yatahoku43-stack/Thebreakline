@@ -144,9 +144,12 @@ function buildDaggerModel() {
     kickGroup.rotation.x = -DAGGER_TIP_UP;
     wrapper.userData = {
         isDagger: true,
+        isHd: 'dagger',
+        body: body,
+        rightHanded: true,
+        ownViewRig: true,
         spinGroup,
         kickGroup,
-        body,
         gun: {
             magAmmo: DAGGER.magSize,
             maxAmmo: DAGGER.magSize,
@@ -192,6 +195,6 @@ WEAPON_REGISTRY.dagger = {
     buildModel: buildDaggerModel,
     scale: 1,
     armStretch: 1.0,
-    drawPoseConfig: EPISTOL_DRAW_POSE_CONFIG,
-    aimPoseConfig: EPISTOL_AIM_POSE_CONFIG,
+    drawPoseConfig: REVOLVER_DRAW_POSE_CONFIG,
+    aimPoseConfig: REVOLVER_AIM_POSE_CONFIG,
 };

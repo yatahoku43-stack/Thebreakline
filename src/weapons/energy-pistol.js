@@ -3,12 +3,6 @@ let epistolFiringUntil = 0;
 const epistolPending = {};
 let epistolFlushT = 0;
 
-function epistolSpinAt(anim) {
-    if (!anim || anim.state !== 'draw') return 0;
-    const p = Math.min(1, anim.t / Math.max(0.01, anim.drawDuration || EPISTOL.equipDuration));
-    return Math.PI * 2 * EPISTOL.spinTurns * easeOutCubic(p);
-}
-
 function poseEpistolOffGun(mesh, delta) {
     const d = mesh.userData;
     const main = d.heldGun;
@@ -28,15 +22,17 @@ function poseEpistolOffGun(mesh, delta) {
     if (off.parent !== hand) hand.add(off);
     off.visible = main.visible !== false;
     off.scale.copy(main.scale);
-    off.position.copy(main.position);
-
-    main.getWorldQuaternion(_epQ);
-    hand.getWorldQuaternion(_epQ2);
-    off.quaternion.copy(_epQ2.invert().multiply(_epQ));
+    if (mesh === player && duelResultShow.active) {
+        // 結果の画面だけ、前の置き方
+        off.position.copy(main.position);
+        main.getWorldQuaternion(_epQ);
+        hand.getWorldQuaternion(_epQ2);
+        off.quaternion.copy(_epQ2.invert().multiply(_epQ));
+    }
 
     const entry = mesh === player ? null : findRemoteEntryByMesh(mesh);
     const anim = mesh === player ? equipAnim : entry ? entry.equipAnim : null;
-    const spin = epistolSpinAt(anim);
+    const spin = 0; // 回すのは HD.epistol の台本
 
     if (entry) {
         if (entry.epistolFiring && anim && anim.state === 'idle') {

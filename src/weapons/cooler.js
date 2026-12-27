@@ -226,11 +226,14 @@ function buildCoolerFreezeModel() {
     wrapper.scale.setScalar(COOLER_SCALE);
     wrapper.userData = {
         isCooler: true,
+        isHd: 'cooler',
+        body: g,
+        rightHanded: true,
+        ownViewRig: true,
         isRifle: false,
         isAR: false,
         isShotgun: false,
         isKnife: false,
-        rightHanded: false,
         muzzle: muzzleGlow,
         cooler,
         glowMat: glow,
@@ -273,9 +276,9 @@ WEAPON_REGISTRY.cooler = {
     buildModel: buildCoolerFreezeModel,
     scale: COOLER_SCALE,
 
-    armStretch: UZI_ARM_STRETCH,
-    drawPoseConfig: UZI_DRAW_POSE_CONFIG,
-    aimPoseConfig: UZI_AIM_POSE_CONFIG,
+    armStretch: 1.0,
+    drawPoseConfig: REVOLVER_DRAW_POSE_CONFIG,
+    aimPoseConfig: REVOLVER_AIM_POSE_CONFIG,
     refillAmmo: refillCooler,
     duelReserve: false,
 };

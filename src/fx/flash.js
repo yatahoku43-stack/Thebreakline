@@ -253,11 +253,7 @@ function refillFlareGunAmmo() {
     g.reloading = false;
     g.lastFireTime = -999;
 
-    if (gunData.loadedShell && gunData.loadedShell.parent) gunData.loadedShell.parent.remove(gunData.loadedShell);
-    const shell = gunData.createFlareShell(false);
-    shell.position.set(0, 0.35, 0.01);
-    gunData.barrelContent.add(shell);
-    gunData.loadedShell = shell;
+    flareShellShow(gunData, 'live');
     applyFlareTransforms(gunData);
     if (typeof updateAmmoUI === 'function') updateAmmoUI();
 }

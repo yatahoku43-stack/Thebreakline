@@ -32,6 +32,7 @@ function chtGunKind() {
     return k && WEAPON_SPREAD[k] ? k : null;
 }
 function chtSpeedMult() {
-    const k = chtHeld();
-    return k ? CHT[k].speed * (chtBase(k) === 'minigun' && cht.spin > 0.3 ? 0.8 : 1) : 1;
-}
+    const k = chtHeld(),
+        n = performance.now() < vtS.slowUntil ? VT_NAIL.slowMul : 1;
+    return n * (k ? CHT[k].speed * (chtBase(k) === 'minigun' && cht.spin > 0.3 ? 0.8 : 1) : 1);
+} // n: 釘を踏んだ

@@ -255,7 +255,7 @@ function setSatchelDetonatorVisible(mesh, visible, entry) {
         model.visible = false;
         return;
     }
-    const hand = data.gunAttachPoints[HAND_IDX_RIGHT];
+    const hand = data.gunAttachPoints[HAND_IDX_LEFT];
     if (model.parent !== hand) {
         if (model.parent) model.parent.remove(model);
         hand.add(model);
@@ -266,53 +266,23 @@ function setSatchelDetonatorVisible(mesh, visible, entry) {
     poseSatchelDetonatorInHand(mesh, model);
 }
 
-const SATCHEL_DETONATOR_TOSS = { start: 0.14, end: 0.52, height: 0.26 };
-const SATCHEL_DETONATOR_HOLD = {
-    offset: new THREE.Vector3(0.0, 0.035, -0.06),
-    leanForward: -0.35,
-    leanSide: -0.22,
-};
-const _detQ = new THREE.Quaternion(),
-    _detQ2 = new THREE.Quaternion(),
-    _detE = new THREE.Euler();
-const _detV = new THREE.Vector3(),
-    _detV2 = new THREE.Vector3();
+// 起爆スイッチは空いた左手に持つ。くるっと放って受け止め、親指で押す(手の動きは HD.satchel の台本 det)
 function poseSatchelDetonatorInHand(mesh, model, progress) {
-    const hand = model.parent;
-    if (!hand || !model.visible) return;
-    mesh.updateMatrixWorld(true);
-
-    const T = SATCHEL_DETONATOR_TOSS,
-        p = progress || 0;
-    let tossH = 0,
-        tossSpin = 0;
-    if (p > T.start && p < T.end) {
-        const u = (p - T.start) / (T.end - T.start);
-        tossH = 4 * T.height * u * (1 - u);
-        tossSpin = -Math.PI * 2 * easeInOutQuad(u);
+    if (!model.parent || !model.visible) return;
+    const t = (progress || 0) * SATCHEL_DETONATE_ANIM.duration,
+        u = Math.max(0, Math.min(1, (t - 0.18) / 0.26)),
+        h = 4 * 0.15 * u * (1 - u),
+        q = u * u * (3 - 2 * u) * Math.PI * 2,
+        c = 0.115; // c: 回す中心の高さ
+    model.rotation.set(Math.PI / 2 - q, 0, 0);
+    model.position.set(0, c * Math.sin(q), h + c * (1 - Math.cos(q)) - 0.03);
+    const b = model.userData.button;
+    if (b) {
+        if (b.userData.y0 === undefined) b.userData.y0 = b.position.y;
+        b.position.y =
+            b.userData.y0 -
+            0.01 * Math.max(0, Math.min(1, (t - 0.57) / 0.05)) * Math.max(0, Math.min(1, (0.8 - t) / 0.08));
     }
-
-    mesh.getWorldQuaternion(_detQ);
-    _detE.set(SATCHEL_DETONATOR_HOLD.leanForward + tossSpin, 0, SATCHEL_DETONATOR_HOLD.leanSide, 'XYZ');
-    _detQ.multiply(_detQ2.setFromEuler(_detE));
-
-    hand.getWorldPosition(_detV);
-    mesh.getWorldQuaternion(_detQ2);
-    _detV.add(_detV2.copy(SATCHEL_DETONATOR_HOLD.offset).applyQuaternion(_detQ2));
-    _detV.y += tossH;
-
-    if (tossSpin !== 0) {
-        const center = _detV2.set(0, 0.09 * SATCHEL_DETONATOR_SCALE, 0);
-        _detE.set(SATCHEL_DETONATOR_HOLD.leanForward, 0, SATCHEL_DETONATOR_HOLD.leanSide, 'XYZ');
-        const q0 = _detQ2
-            .copy(mesh.getWorldQuaternion(new THREE.Quaternion()))
-            .multiply(new THREE.Quaternion().setFromEuler(_detE));
-        _detV.add(center.clone().applyQuaternion(q0)).sub(center.applyQuaternion(_detQ));
-    }
-
-    hand.getWorldQuaternion(_detQ2);
-    model.quaternion.copy(_detQ2.invert().multiply(_detQ));
-    model.position.copy(hand.worldToLocal(_detV));
 }
 
 function myAirborneSatchels() {
@@ -321,7 +291,6 @@ function myAirborneSatchels() {
 
 function trySatchelDetonate() {
     if (!isThrowableModel(player.userData.heldGun) || player.userData.heldGun.userData.throwKind !== 'satchel') return;
-    if (satchelInspectAnim.active) cancelSatchelInspect();
     if (satchelDetonateAnim.active || satchelDetonateAnim.cooldownLeft > 0) return;
     if (equipAnim.state !== 'idle') return;
     if (pvp.isDown || duelFreezeMovement) return;
@@ -804,8 +773,8 @@ WEAPON_REGISTRY.grenade = {
     buildModel: buildGrenadeModel,
     scale: THROWABLE_SCALE,
     armStretch: THROWABLE_ARM_STRETCH,
-    drawPoseConfig: THROWABLE_DRAW_POSE_CONFIG,
-    aimPoseConfig: THROWABLE_AIM_POSE_CONFIG,
+    drawPoseConfig: REVOLVER_DRAW_POSE_CONFIG,
+    aimPoseConfig: REVOLVER_AIM_POSE_CONFIG,
 };
 WEAPON_REGISTRY.molotov = {
     key: 'molotov',
@@ -813,8 +782,8 @@ WEAPON_REGISTRY.molotov = {
     buildModel: buildMolotovModel,
     scale: THROWABLE_SCALE,
     armStretch: THROWABLE_ARM_STRETCH,
-    drawPoseConfig: THROWABLE_DRAW_POSE_CONFIG,
-    aimPoseConfig: THROWABLE_AIM_POSE_CONFIG,
+    drawPoseConfig: REVOLVER_DRAW_POSE_CONFIG,
+    aimPoseConfig: REVOLVER_AIM_POSE_CONFIG,
 };
 WEAPON_REGISTRY.smoke = {
     key: 'smoke',
@@ -822,8 +791,8 @@ WEAPON_REGISTRY.smoke = {
     buildModel: buildSmokeGrenadeModel,
     scale: THROWABLE_SCALE,
     armStretch: THROWABLE_ARM_STRETCH,
-    drawPoseConfig: THROWABLE_DRAW_POSE_CONFIG,
-    aimPoseConfig: THROWABLE_AIM_POSE_CONFIG,
+    drawPoseConfig: REVOLVER_DRAW_POSE_CONFIG,
+    aimPoseConfig: REVOLVER_AIM_POSE_CONFIG,
 };
 WEAPON_REGISTRY.flash = {
     key: 'flash',
@@ -831,8 +800,8 @@ WEAPON_REGISTRY.flash = {
     buildModel: buildFlashbangModel,
     scale: THROWABLE_SCALE,
     armStretch: THROWABLE_ARM_STRETCH,
-    drawPoseConfig: THROWABLE_DRAW_POSE_CONFIG,
-    aimPoseConfig: THROWABLE_AIM_POSE_CONFIG,
+    drawPoseConfig: REVOLVER_DRAW_POSE_CONFIG,
+    aimPoseConfig: REVOLVER_AIM_POSE_CONFIG,
 };
 WEAPON_REGISTRY.satchel = {
     key: 'satchel',
@@ -840,15 +809,15 @@ WEAPON_REGISTRY.satchel = {
     buildModel: buildSatchelModel,
     scale: THROWABLE_SCALE,
     armStretch: THROWABLE_ARM_STRETCH,
-    drawPoseConfig: THROWABLE_DRAW_POSE_CONFIG,
-    aimPoseConfig: THROWABLE_AIM_POSE_CONFIG,
+    drawPoseConfig: REVOLVER_DRAW_POSE_CONFIG,
+    aimPoseConfig: REVOLVER_AIM_POSE_CONFIG,
 };
 WEAPON_REGISTRY.warhorn = {
     key: 'warhorn',
     isRifle: false,
     buildModel: buildWarHornModel,
     scale: WARHORN_SCALE,
-    armStretch: WARHORN_ARM_STRETCH,
-    drawPoseConfig: WARHORN_DRAW_POSE_CONFIG,
-    aimPoseConfig: WARHORN_AIM_POSE_CONFIG,
+    armStretch: 1.0,
+    drawPoseConfig: REVOLVER_DRAW_POSE_CONFIG,
+    aimPoseConfig: REVOLVER_AIM_POSE_CONFIG,
 };

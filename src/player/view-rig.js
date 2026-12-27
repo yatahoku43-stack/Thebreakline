@@ -87,10 +87,6 @@ function applyFpViewRig(mesh, delta) {
     mesh.getWorldQuaternion(k.qp);
     U.quaternion.premultiply(k.qp).premultiply(k.q1).premultiply(k.qp.invert());
     U.updateMatrixWorld(true);
-    if (knifeTossState.airborne && gun && gun.parent === scene) {
-        gun.position.sub(k.eye).applyQuaternion(k.q1).add(k.eye);
-        gun.quaternion.premultiply(k.q1);
-    }
 }
 
 function updatePlayerWalkAnimation(mesh, movedDist, delta, airState) {
@@ -99,40 +95,29 @@ function updatePlayerWalkAnimation(mesh, movedDist, delta, airState) {
     unposeHq(mesh);
     unapplyFpViewRig(mesh);
     unapplyStepLagToArms(mesh);
-    unposeDaggerArms(mesh);
-    unposeGunbladeArms(mesh);
-    unposeLanceArms(mesh);
+    unposeGmo(mesh);
     unposeCheat(mesh);
-    unposeOrbitalArms(mesh);
-    unposeTrowelArms(mesh);
     unposeReactArms(mesh);
     unposeActArms(mesh);
     updatePlayerBodyPose(mesh, movedDist, delta, airState);
     poseDaggerArms(mesh, delta);
-    poseGunbladeArms(mesh, delta);
-    poseOrbitalArms(mesh);
-    poseTrowelArms(mesh);
     poseReactArms(mesh, delta);
     poseActArms(mesh, delta);
-    poseLanceArms(mesh, delta);
 
     finalizeHeldGunPose(mesh);
-    poseLanceModel(mesh);
+    poseKar98k(mesh, delta);
     poseCheat(mesh, delta);
+    poseRevolver(mesh, delta);
+    poseHd(mesh, delta);
 
-    if (mesh.userData.heldGun && mesh.userData.heldGun.userData.isWarHorn) applyWarHornRigOffset(mesh);
-
-    if (mesh.userData.heldGun && mesh.userData.heldGun.userData.throwKind === 'satchel')
-        applySatchelInspectRigOffset(mesh);
-
-    if (mesh.userData.heldGun && mesh.userData.heldGun.userData.isUzi) poseUziHandMag(mesh);
     poseEpistolOffGun(mesh, delta);
     poseDaggerOffGun(mesh);
     poseChainsaw(mesh, delta);
+    poseGmo(mesh, delta);
     applyStepLagToArms(mesh);
 
-    if (mesh.userData.heldGun && mesh.userData.heldGun.userData.isGrenadeLauncher) poseGlHandRound(mesh);
     applyFpViewRig(mesh, delta);
+    moLate(mesh);
     poseHq(mesh);
 }
 
@@ -164,9 +149,6 @@ function runCarryIsReloading(mesh, entry) {
         on(entry.glReload) ||
         on(entry.crossbowReload) ||
         on(entry.revolverReload) ||
-        on(entry.uziReload) ||
-        on(entry.flareReload) ||
-        on(entry.wildcatReload) ||
         on(entry.rpgReload) ||
         on(entry.exoReload)
     );

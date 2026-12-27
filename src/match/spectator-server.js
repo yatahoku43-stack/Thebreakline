@@ -41,7 +41,11 @@ function duelCollidersFor(name) {
                 ? groundMapColliders
                 : name === 'bridge'
                   ? bridgeColliders
-                  : classicDuelColliders;
+                  : name === 'rooms'
+                    ? roomsColliders
+                    : name === 'splash'
+                      ? splashColliders
+                      : classicDuelColliders;
 }
 
 function srvEnter() {

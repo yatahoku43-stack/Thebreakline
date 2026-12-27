@@ -129,7 +129,6 @@ function buildJumpPadModel(ghost) {
 }
 
 const JUMPPAD_HELD_SCALE = 0.17;
-const JUMPPAD_HELD_POS = { y: 0.12, z: 0.2, tilt: -0.9 };
 function buildJumpPadHeldModel() {
     const wrapper = new THREE.Group();
     const g = new THREE.Group();
@@ -137,8 +136,6 @@ function buildJumpPadHeldModel() {
     pad.position.y = -0.03;
     g.add(pad);
     g.scale.setScalar(JUMPPAD_HELD_SCALE);
-    g.position.set(0, JUMPPAD_HELD_POS.y, JUMPPAD_HELD_POS.z);
-    g.rotation.x = JUMPPAD_HELD_POS.tilt;
     wrapper.add(g);
     wrapper.userData = {
         isJumpPad: true,
@@ -147,7 +144,10 @@ function buildJumpPadHeldModel() {
         isAR: false,
         isShotgun: false,
         isKnife: false,
-        rightHanded: false,
+        isHd: 'jumppad',
+        body: g,
+        rightHanded: true,
+        ownViewRig: true,
         padGroup: g,
     };
     return applyPlasticFinish(wrapper);
@@ -167,8 +167,8 @@ WEAPON_REGISTRY.jumppad = {
     scale: 1,
 
     armStretch: THROWABLE_ARM_STRETCH,
-    drawPoseConfig: WARHORN_DRAW_POSE_CONFIG,
-    aimPoseConfig: WARHORN_AIM_POSE_CONFIG,
+    drawPoseConfig: REVOLVER_DRAW_POSE_CONFIG,
+    aimPoseConfig: REVOLVER_AIM_POSE_CONFIG,
     refillAmmo: refillJumpPad,
     duelReserve: false,
 };
@@ -350,7 +350,7 @@ function tryFireJumpPad() {
         tz: +pl.t.z.toFixed(3),
     });
     playJumpPadPlaceSound(null);
-    jumpPadKick(heldJumpPadModel);
+    hdPlay(player, 'put');
     crosshairKick = 6;
     if (!state.thirdPerson) {
         fpRecoilOffset.z += 0.03;
@@ -360,27 +360,15 @@ function tryFireJumpPad() {
     return true;
 }
 
-function jumpPadKick(model) {
-    if (model && model.userData) model.userData.kickT = 0.28;
-}
-function updateJumpPadModelFx(model, delta) {
-    const ud = model && model.userData;
-    if (!ud || !ud.padGroup) return;
-    let k = 0;
-    if (ud.kickT > 0) {
-        ud.kickT = Math.max(0, ud.kickT - delta);
-        const u = 1 - ud.kickT / 0.28;
-        k = Math.sin(u * Math.PI);
-    }
-    ud.padGroup.position.z = JUMPPAD_HELD_POS.z + 0.05 * k;
-    ud.padGroup.position.y = JUMPPAD_HELD_POS.y;
-    ud.padGroup.rotation.x = JUMPPAD_HELD_POS.tilt + 0.3 * k;
-}
-
 function handleRemoteJumpPadEvent(data) {
     if (data.from === localPlayerId) return;
     if (data.jc) {
         removeJumpPadsOwnedBy(data.from);
+        return;
+    }
+    if (data.ins) {
+        const e = remotePlayers[data.from];
+        if (e && e.weaponKey === 'jumppad') hdPlay(e.mesh, 'inspect');
         return;
     }
     if (typeof data.px !== 'number' || typeof data.vx !== 'number' || typeof data.tx !== 'number') return;
@@ -390,7 +378,7 @@ function handleRemoteJumpPadEvent(data) {
     spawnJumpPad(data.from, pos, n, t);
     playJumpPadPlaceSound(pos);
     const entry = remotePlayers[data.from];
-    if (entry && entry.weaponModel && entry.weaponKey === 'jumppad') jumpPadKick(entry.weaponModel);
+    if (entry && entry.weaponModel && entry.weaponKey === 'jumppad') hdPlay(entry.mesh, 'put');
 }
 
 function launchFromJumpPad(pad) {
@@ -430,7 +418,6 @@ function updateJumpPad(delta) {
     jumpPadT += delta;
     const parts = _jpParts;
     if (parts) parts.cyan.emissiveIntensity = 1.1 + 0.5 * Math.sin(jumpPadT * 4);
-    if (heldJumpPadModel) updateJumpPadModelFx(heldJumpPadModel, delta);
     if (jumpPadCd > 0) jumpPadCd -= delta;
     for (let i = jumpPads.length - 1; i >= 0; i--) {
         const pad = jumpPads[i];

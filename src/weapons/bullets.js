@@ -160,7 +160,7 @@ const WEAPON_SPREAD = {
         run: 0.03,
         air: 0.055,
         crouch: 0.7,
-        ads: 1.0,
+        ads: 0.5,
         bloom: 0.006,
         bloomMax: 0.045,
         recover: 0.25,
@@ -389,6 +389,7 @@ function spawnBullet(origin, dir, weaponKind, isLocalOwner, ownerId, pellets, pe
     const cfg = bulletConfigOf(weaponKind);
     const tracer = createBulletTracer(cfg);
     tracer.position.copy(origin);
+    tracer.visible = false; // 1コマ目は出さない(銃口を真ん中にして描かれるため)
     tracer.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
     scene.add(tracer);
     bullets.push({

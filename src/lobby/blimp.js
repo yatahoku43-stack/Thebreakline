@@ -483,6 +483,8 @@ function renderLobbyTv(delta) {
     setVis(duelStationGroup, map === 'station');
     setVis(duelGroundMapGroup, map === 'ground');
     setVis(duelBridgeGroup, map === 'bridge');
+    setVis(duelRoomsGroup, map === 'rooms');
+    setVis(duelSplashGroup, map === 'splash');
     setVis(player, false);
     for (const id in remotePlayers) setVis(remotePlayers[id].mesh, false);
     setVis(lobbyTv.proxyGroup, true);

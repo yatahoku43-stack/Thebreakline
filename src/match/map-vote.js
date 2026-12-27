@@ -183,6 +183,17 @@ function getDuelMapThumbnail(map) {
         } else if (map === 'bridge') {
             cam.position.set(26, 30, -44);
             cam.lookAt(0, 0, -2);
+        } else if (map === 'rooms') {
+            cam.near = 0.1;
+            cam.fov = 72;
+            cam.updateProjectionMatrix();
+            cam.position.set(-17.6, 1.75, 1.2);
+            cam.lookAt(-6, 1.45, -9);
+        } else if (map === 'splash') {
+            cam.near = 1;
+            cam.updateProjectionMatrix();
+            cam.position.set(-19, 13, -27);
+            cam.lookAt(1, 0.4, -1);
         } else {
             cam.position.set(-22, 30, 30);
             cam.lookAt(0, 0, 0);
@@ -201,6 +212,8 @@ function getDuelMapThumbnail(map) {
         setVis(duelStationGroup, map === 'station');
         setVis(duelGroundMapGroup, map === 'ground');
         setVis(duelBridgeGroup, map === 'bridge');
+        setVis(duelRoomsGroup, map === 'rooms');
+        setVis(duelSplashGroup, map === 'splash');
         setVis(lobbyGroup, false);
         if (typeof arenaGroup !== 'undefined') setVis(arenaGroup, false);
         setVis(player, false);
@@ -317,6 +330,8 @@ function duelVoteCardBackground(option) {
     if (option === 'dock') return 'linear-gradient(160deg, #6fb7e6, #2f6fa8)';
     if (option === 'station') return 'linear-gradient(160deg, #f0a878, #8a5a7a)';
     if (option === 'ground') return 'linear-gradient(160deg, #7ccf52, #8d5fd6)';
+    if (option === 'rooms') return 'linear-gradient(160deg, #c79f45, #2b2210)';
+    if (option === 'splash') return 'linear-gradient(160deg, #7fd3f2, #f8cf30)';
     if (option === 'bridge') return 'linear-gradient(160deg, #8fbfe0, #f2c21b)';
     return option === 'forest'
         ? 'linear-gradient(160deg, #2c6b3a, #173d22)'

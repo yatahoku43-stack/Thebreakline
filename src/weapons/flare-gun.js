@@ -15,10 +15,10 @@ const FLARE = {
     revealDuration: 6.0,
 
     fireCooldown: 0.25,
-    reloadDuration: 2.0,
+    reloadDuration: 0.75,
 };
 
-const FLARE_BREAK_ANGLE = -Math.PI * 0.3;
+const FLARE_BREAK_ANGLE = Math.PI * 0.3; // 筒は銃口が下がり、後ろの口が上を向く
 
 const FLARE_RELOAD_TILT_MAX = 0.55;
 
@@ -230,29 +230,6 @@ function applyFlareTransforms(gunData) {
     gunData.hammerGroup.rotation.x = g.chamber === 'LIVE' ? -0.4 : 0.1;
 }
 
-function runFlareRecoilAnimation(gunData) {
-    const g = gunData.gun;
-    g.firing = true;
-    const start = performance.now();
-    const duration = 220;
-    function step(now) {
-        const p = (now - start) / duration;
-        if (p < 0.3) {
-            g.barrelTilt = (p / 0.3) * 0.22;
-        } else if (p <= 1.0) {
-            g.barrelTilt = (1 - (p - 0.3) / 0.7) * 0.22;
-        } else {
-            g.barrelTilt = 0;
-            g.firing = false;
-            applyFlareTransforms(gunData);
-            return;
-        }
-        applyFlareTransforms(gunData);
-        requestAnimationFrame(step);
-    }
-    requestAnimationFrame(step);
-}
-
 function computeFlareMuzzleStart() {
     const fwd = new THREE.Vector3(
         Math.sin(state.yaw) * Math.cos(state.pitch),
@@ -261,7 +238,7 @@ function computeFlareMuzzleStart() {
     );
     const right = new THREE.Vector3(Math.sin(state.yaw - Math.PI / 2), 0, Math.cos(state.yaw - Math.PI / 2));
     const eye = player.position.clone().add(new THREE.Vector3(0, EYE_HEIGHT - 0.1, 0));
-    const pos = eye.clone().addScaledVector(fwd, 0.7).addScaledVector(right, -0.16);
+    const pos = eye.clone().addScaledVector(fwd, 0.7).addScaledVector(right, 0.13);
     raycaster.set(eye, pos.clone().sub(eye).normalize());
     const wallHits = raycaster.intersectObjects(collidableMeshes, false);
     const dist = pos.distanceTo(eye);

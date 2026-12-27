@@ -17,7 +17,7 @@ const WEAPON_DAMAGE = {
 
     revolver: { body: 29, head: 39 },
 
-    wildcat: { body: 10, head: 13 },
+    wildcat: { body: 8, head: 12 }, // 0.06秒ごとなので、近距離で毎秒 133.3 / 200
 
     crossbow: { body: 45, head: 75 },
 
@@ -61,9 +61,9 @@ const REVOLVER_FALLOFF = {
 
 const WILDCAT_FALLOFF = {
     start: 3.4,
-    end: 25,
-    minBody: 2.2,
-    minHead: 2.9,
+    end: 15,
+    minBody: 1.5,
+    minHead: 2,
 };
 
 const UZI_FALLOFF = {
@@ -77,6 +77,12 @@ function computeWeaponDamage(weaponKind, part, distance) {
     const wd = WEAPON_DAMAGE[weaponKind];
     const base = part === 'head' ? wd.head : wd.body;
 
+    const far = CHT[weaponKind] && CHT[weaponKind].far;
+    if (far && typeof distance === 'number') {
+        const m = part === 'head' ? far.head : far.body,
+            t = Math.max(0, Math.min(1, (distance - far.start) / (far.end - far.start)));
+        return Math.round((base - (base - m) * t) * 10) / 10;
+    }
     if (weaponKind === 'revolver' || weaponKind === 'wildcat' || weaponKind === 'uzi' || weaponKind === 'dmr') {
         if (typeof distance !== 'number') return base;
         const rf =

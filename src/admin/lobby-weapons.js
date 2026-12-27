@@ -178,7 +178,8 @@ function lbaBan(id, w) {
 function chtSync(force) {
     // 使えるチート武器が変わったら、普通の武器と入れ替える
     let ok = 0;
-    for (let i = 0; i < CHT_LIST.length; i++) if (chtMine(CHT_LIST[i])) ok |= 1 << i;
+    const all = CHT_LIST.concat(VT_LIST);
+    for (let i = 0; i < all.length; i++) if (chtMine(all[i])) ok |= 1 << i;
     if (ok === chtLo.ok && !force) return;
     chtLo.ok = ok;
     let ch = false;
@@ -206,7 +207,8 @@ function chtSync(force) {
         chtFlush();
     }
     if (ch) {
-        if (chtHeld()) resetHeldWeaponAfterLoadoutChange();
+        const h = heldWeaponKey();
+        if (h && !Object.values(currentLoadout).includes(h)) resetHeldWeaponAfterLoadoutChange();
         applyLoadoutToHotbar();
         renderSlotBarIcons();
         if (gameMode !== 'lobby' && currentHotbarSlot < 0 && !pvp.isDown && !loadoutScreenOpen) equipHotbarSlot(0);

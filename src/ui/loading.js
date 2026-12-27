@@ -222,6 +222,8 @@ function skipHiddenMapMatrices() {
         duelGroundMapGroup,
         duelStationGroup,
         duelDockGroup,
+        duelRoomsGroup,
+        duelSplashGroup,
     ];
     for (const g of roots) {
         if (!g || g.userData.hiddenMatrixSkip) continue;

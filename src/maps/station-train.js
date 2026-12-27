@@ -263,17 +263,3 @@ function updateStationTrain(delta) {
         }
     }
 }
-
-function isConstructionActive() {
-    return gameMode === 'duelArena' && activeDuelMap === 'construction';
-}
-
-function isSkyArenaActive() {
-    return gameMode === 'duelArena' && activeDuelMap === 'classic';
-}
-function duelGroundAt(x, z) {
-    if (isGroundMapActive()) return groundMapStandAt(x, z);
-    if (isSkyArenaActive()) return skyArenaStandAt(x, z);
-    if (isBridgeActive()) return bridgeStandAt(x, z);
-    return isConstructionActive() ? 0 : floorBaseAt(x, z);
-}

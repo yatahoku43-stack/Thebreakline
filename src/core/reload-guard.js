@@ -124,7 +124,7 @@ function playHeadshotSound() {
         const g = ctx.createGain();
         g.gain.value = 1;
         src.connect(g);
-        g.connect(gunAudio.destination);
+        g.connect(gunAudio.dry);
         src.start(ctx.currentTime);
     } catch (e) {}
 }

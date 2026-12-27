@@ -171,6 +171,7 @@ function updateRemotePlayerTarget(id, data) {
     if (entry.epistolFiring && entry.localState && entry.localState.isRunning)
         entry.localState.runHoldTime = Math.min(entry.localState.runHoldTime, RUN_POSE_DELAY - RUN_CARRY_FIRE_HOLD);
     entry.chainsawRev = !!(s & NET_FLAG_CHAINSAW_REV);
+    if (entry.weaponKey === 'gunblade' && entry.mesh) hdState(entry.mesh).blT = s & NET_FLAG_GB_GUN ? 0 : 1;
     entry.adminInvis = !!(s & NET_FLAG_ADMIN_INVIS);
     entry.spawnProt = !!(s & NET_FLAG_SPAWN_PROT);
     const wasFrozen = entry.frozen;
@@ -233,21 +234,26 @@ function applyRemoteWeapon(entry, weaponKey) {
     entry.throwAnim.active = false;
     entry.throwAnim.progress = 0;
     if (entry.daggerAnim) resetDaggerAnim(entry.daggerAnim);
-    if (entry.gunbladeAnim) resetGunbladeAnim(entry.gunbladeAnim);
 
     if (entry.shotgunAction && entry.shotgunAction.active) finishShotgunAction(entry.shotgunAction, null);
 
-    if (entry.revolverReload && entry.revolverReload.active) {
-        entry.revolverReload.active = false;
-        entry.revolverReload.phase = 'idle';
-        entry.reloadGunTilt = 0;
-        if (entry.mesh) setRevolverHandClipVisible(entry.mesh, false);
-    }
-    if (entry.glockInspect && entry.glockInspect.active) {
-        entry.glockInspect.active = false;
-        entry.glockInspect.phase = 'idle';
-        entry.reloadGunTilt = 0;
-    }
+    if (entry.revolverReload) entry.revolverReload.active = false;
+    if (entry.mesh) revStop(entry.mesh);
+    for (const k of ['k98', 'awm']) {
+        const st = data[k];
+        if (st) {
+            st.clip = null;
+            st.boltIn = -1;
+            st.q = false;
+            k98DropProp(st);
+            st.sp.fill(0);
+            if (st.stuck) {
+                if (st.stuck.parent) st.stuck.parent.remove(st.stuck);
+                st.stuck = null;
+            }
+            if (st.thumb) st.thumb.visible = false;
+        }
+    } // 手に持っていた弾やマガジンを残さない
     if (entry.warhornInspect && entry.warhornInspect.active)
         resetWarHornInspectState(entry.warhornInspect, entry.mesh, entry.weaponModel);
     if (entry.medkitAction && entry.medkitAction.active) finishMedkitAction(entry.medkitAction, entry.mesh);
@@ -261,38 +267,15 @@ function applyRemoteWeapon(entry, weaponKey) {
         entry.glReload.active = false;
         cleanupGlReloadProps(entry.glReload);
     }
-    if (entry.uziReload) {
-        entry.uziReload.active = false;
-        removeUziHandMag(entry.uziReload);
-    }
     if (entry.exoReload) entry.exoReload.t = -1;
     if (entry.orbSwing) entry.orbSwing.t = -1;
     if (entry.trowelAnim) entry.trowelAnim.active = false;
-    if (entry.revolverInspect && entry.revolverInspect.active) {
-        entry.revolverInspect.active = false;
-        entry.revolverInspect.phase = 'idle';
-        entry.reloadGunTilt = 0;
-    }
-    if (entry.wildcatReload && entry.wildcatReload.active) {
-        entry.wildcatReload.active = false;
-        entry.wildcatReload.phase = 'idle';
-        entry.reloadGunTilt = 0;
-    }
-    if (entry.flareReload && entry.flareReload.active) {
-        entry.flareReload.active = false;
-        entry.flareReload.phase = 'idle';
-        entry.flareReload.newShell = null;
-        setFlareHandShellVisible(entry.mesh, entry, false);
-        entry.reloadGunTilt = 0;
-    }
 
     if (entry.satchelDetonateAnim && entry.satchelDetonateAnim.active) {
         entry.satchelDetonateAnim.active = false;
         entry.satchelDetonateAnim.progress = 0;
         setSatchelDetonatorVisible(entry.mesh, false, entry);
     }
-    if (entry.satchelInspect && entry.satchelInspect.active)
-        resetSatchelInspectState(entry.satchelInspect, entry.mesh, entry);
     if (entry.spareMagModel && entry.spareMagModel.parent) entry.spareMagModel.parent.remove(entry.spareMagModel);
     if (entry.rifleSpareMagModel && entry.rifleSpareMagModel.parent)
         entry.rifleSpareMagModel.parent.remove(entry.rifleSpareMagModel);
@@ -300,17 +283,10 @@ function applyRemoteWeapon(entry, weaponKey) {
         entry.arSpareMagModel.parent.remove(entry.arSpareMagModel);
     if (entry.burstSpareMagModel && entry.burstSpareMagModel.parent)
         entry.burstSpareMagModel.parent.remove(entry.burstSpareMagModel);
-    if (entry.dmrSpareMagModel && entry.dmrSpareMagModel.parent)
-        entry.dmrSpareMagModel.parent.remove(entry.dmrSpareMagModel);
 
-    if (entry.knifeTossState && entry.knifeTossState.airborne) {
-        entry.knifeTossState.airborne = false;
-        if (entry.weaponModel && entry.weaponModel.parent === scene) scene.remove(entry.weaponModel);
-    }
     if (entry.equipAnim) {
         entry.equipAnim.state = 'idle';
         entry.equipAnim.blend = 1;
-        entry.equipAnim.knifeToss = false;
         entry.equipAnim.sickleSpin = false;
         entry.equipAnim.flareSpin = false;
         entry.equipAnim.flareSpinSound = false;
@@ -334,9 +310,8 @@ function applyRemoteWeapon(entry, weaponKey) {
     anim.t = 0;
     anim.blend = 0;
     anim.drawDuration = EQUIP_DRAW_DURATION_BY_ITEM[weaponKey] ?? EQUIP_DRAW_DURATION_DEFAULT;
-    anim.knifeToss = weaponKey === 'knife';
     anim.sickleSpin = false;
-    anim.flareSpin = weaponKey === 'flaregun';
+    anim.flareSpin = false;
     anim.flareSpinSound = false;
 
     const wcfg = WEAPON_REGISTRY[weaponKey];
@@ -373,51 +348,12 @@ const REMOTE_WEAPON_STATE_FACTORIES = {
     rpg: () => ({ rpgReload: { active: false, t: 0, inserted: false, spare: null } }),
 
     launcher: () => ({ glReload: { active: false, t: 0 } }),
-    flaregun: () => ({
-        flareReload: {
-            active: false,
-            phaseIndex: 0,
-            phase: 'idle',
-            t: 0,
-            progress: 0,
-            ejected: false,
-            newShell: null,
-            ammoApplied: false,
-        },
-    }),
 
-    revolver: () => ({
-        revolverReload: {
-            active: false,
-            phases: null,
-            phaseIndex: 0,
-            phase: 'idle',
-            t: 0,
-            progress: 0,
-            wasEmpty: false,
-            ejected: false,
-            clipApplied: false,
-        },
-    }),
-
-    uzi: () => ({ uziReload: { active: false, t: 0, handMag: null } }),
-    wildcat: () => ({
-        wildcatReload: {
-            active: false,
-            phases: null,
-            phaseIndex: 0,
-            phase: 'idle',
-            t: 0,
-            progress: 0,
-            isFlip: true,
-            dropped: false,
-        },
-    }),
+    revolver: () => ({ revolverReload: { active: false } }),
 
     knife: () => ({
         knifeSwing: { active: false, progress: 0, t: 0 },
         knifeThrust: { active: false, progress: 0, t: 0 },
-        knifeTossState: createKnifeTossState(),
     }),
 
     sickle: () => ({ sickleAttack: { stage: 0, swinging: false, progress: 0, t: 0, dashing: false, dashT: 0 } }),
@@ -432,8 +368,6 @@ const REMOTE_WEAPON_STATE_FACTORIES = {
 
     dagger: () => ({ daggerAnim: newDaggerAnim() }),
 
-    gunblade: () => ({ gunbladeAnim: newGunbladeAnim() }),
-
     exogun: () => ({ exoReload: { t: -1 } }),
 
     orbital: () => ({ orbSwing: { t: -1 }, orbGone: 0 }),
@@ -444,10 +378,7 @@ const REMOTE_WEAPON_STATE_FACTORIES = {
         shieldOnBack: false,
     }),
 
-    satchel: () => ({
-        satchelDetonateAnim: { active: false, progress: 0, t: 0 },
-        satchelInspect: makeSatchelInspectState(),
-    }),
+    satchel: () => ({ satchelDetonateAnim: { active: false, progress: 0, t: 0 } }),
 
     warhorn: () => ({ warhornBlow: { blowing: false, progress: 0, t: 0 }, warhornInspect: makeWarHornInspectState() }),
 
@@ -489,7 +420,6 @@ function despawnRemotePlayer(id) {
     if (entry.grapple) endRemoteGrapple(entry);
     if (entry.crossbowReload) removeCrossbowHandBolt(entry.crossbowReload);
     if (entry.glReload) cleanupGlReloadProps(entry.glReload);
-    if (entry.uziReload) removeUziHandMag(entry.uziReload);
     if (entry.weaponModel) {
         entry.mesh.userData.gunAttachPoints[weaponHandIndex(entry.weaponModel)].remove(entry.weaponModel);
     }
@@ -501,8 +431,6 @@ function despawnRemotePlayer(id) {
         entry.arSpareMagModel.parent.remove(entry.arSpareMagModel);
     if (entry.burstSpareMagModel && entry.burstSpareMagModel.parent)
         entry.burstSpareMagModel.parent.remove(entry.burstSpareMagModel);
-    if (entry.dmrSpareMagModel && entry.dmrSpareMagModel.parent)
-        entry.dmrSpareMagModel.parent.remove(entry.dmrSpareMagModel);
 
     if (entry.satchelDetonatorModel && entry.satchelDetonatorModel.parent)
         entry.satchelDetonatorModel.parent.remove(entry.satchelDetonatorModel);
@@ -539,8 +467,7 @@ function despawnRemotePlayer(id) {
         entry.spareMagModel,
         entry.rifleSpareMagModel,
         entry.arSpareMagModel,
-        entry.burstSpareMagModel,
-        entry.dmrSpareMagModel
+        entry.burstSpareMagModel
     );
     if (entry.mesh) entry.mesh.userData.remoteEntry = null;
     delete remotePlayers[id];

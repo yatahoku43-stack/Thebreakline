@@ -1,265 +1,325 @@
 function buildGlockModel() {
-    const glockGroup = new THREE.Group();
-
-    const polymerMat = new THREE.MeshStandardMaterial({ color: 0x181d26, roughness: 0.55, metalness: 0.1 });
-    const gripMat = new THREE.MeshStandardMaterial({ color: 0x11151b, roughness: 0.6, metalness: 0.1 });
-    const steelMat = new THREE.MeshStandardMaterial({ color: 0x2e3c4e, roughness: 0.45, metalness: 0.2 });
-    const pinMat = new THREE.MeshStandardMaterial({ color: 0x8e97c4, roughness: 0.4, metalness: 0.2 });
-
-    const sidePrism = (mat, pts, w) => {
-        const sh = new THREE.Shape();
-        sh.moveTo(pts[0][0], pts[0][1]);
-        for (let i = 1; i < pts.length; i++) sh.lineTo(pts[i][0], pts[i][1]);
-        const g = new THREE.ExtrudeGeometry(sh, { depth: w, bevelEnabled: false });
-        g.rotateY(-Math.PI / 2);
-        g.translate(w / 2, 0, 0);
-        const m = new THREE.Mesh(g, mat);
-        m.castShadow = true;
-        return m;
-    };
-
-    const frontPrism = (mat, pts, z0, depth) => {
-        const sh = new THREE.Shape();
-        sh.moveTo(pts[0][0], pts[0][1]);
-        for (let i = 1; i < pts.length; i++) sh.lineTo(pts[i][0], pts[i][1]);
-        const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false });
-        const m = new THREE.Mesh(g, mat);
-        m.position.z = z0;
-        m.castShadow = true;
-        return m;
+    const G = GLK_GEO,
+        K = GLK_COLORS,
+        T = (color, r) =>
+            Object.assign(new THREE.MeshStandardMaterial({ color, roughness: r, metalness: 0.06 }), {
+                userData: { plasticFinished: true },
+            });
+    const M = {
+        slide: T(K.slide, 0.5),
+        frame: T(K.frame, 0.66),
+        grip: T(K.grip, 0.7),
+        plate: T(K.plate, 0.66),
+        black: T(K.black, 0.62),
+        pin: T(K.pin, 0.42),
+        hole: new THREE.MeshBasicMaterial({ color: 0x030406, side: THREE.DoubleSide }),
+        dot: new THREE.MeshBasicMaterial({ color: 0xcfd6f2 }),
     };
     const barrelHeatMaterial = new THREE.MeshStandardMaterial({
-        color: 0x0c0f14,
-        roughness: 0.3,
-        metalness: 0.3,
+        color: 0x24272d,
+        roughness: 0.4,
+        metalness: 0.06,
         emissive: new THREE.Color(0xff2200),
         emissiveIntensity: 0,
     });
-    const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x101318, roughness: 0.35, metalness: 0.85 });
-    const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.18, metalness: 0.96 });
-    const tipMat = new THREE.MeshStandardMaterial({ color: 0xc87d32, roughness: 0.25, metalness: 0.88 });
-    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.1, metalness: 0.98 });
-
-    const frameGroup = new THREE.Group();
-
-    const grip = sidePrism(
-        gripMat,
-        [
-            [0.217, -0.087],
-            [-0.007, -1.317],
-            [-0.5, -1.305],
-            [-0.585, -1.2],
-            [-0.36, 0.017],
-        ],
-        0.35
-    );
-    frameGroup.add(grip);
-
-    const upperFrame = sidePrism(
-        polymerMat,
-        [
-            [-0.825, 0.11],
-            [-0.825, -0.12],
-            [-0.74, -0.21],
-            [0.93, -0.21],
-            [1.03, -0.11],
-            [1.03, 0.11],
-        ],
-        0.39
-    );
-    frameGroup.add(upperFrame);
-
-    for (const sx of [-1, 1]) {
-        const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.02, 8), pinMat);
-        pin.rotation.z = Math.PI / 2;
-        pin.position.set(sx * 0.2, -0.07, -0.16);
-        frameGroup.add(pin);
-    }
-
-    const railGeo = new THREE.BoxGeometry(0.33, 0.08, 0.65);
-    const rail = new THREE.Mesh(railGeo, polymerMat);
-    rail.position.set(0, -0.19, 0.68);
-    frameGroup.add(rail);
-
-    const triggerGeo = new THREE.BoxGeometry(0.06, 0.22, 0.08);
-    const triggerBlade = new THREE.Mesh(triggerGeo, darkMetalMat);
-    triggerBlade.position.set(0, -0.14, 0.12);
-    triggerBlade.rotation.x = -0.2;
-    frameGroup.add(triggerBlade);
-
-    const safetyTabGeo = new THREE.BoxGeometry(0.02, 0.12, 0.04);
-    const safetyTab = new THREE.Mesh(safetyTabGeo, new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.3 }));
-    safetyTab.position.set(0, -0.14, 0.14);
-    frameGroup.add(safetyTab);
-
-    glockGroup.add(frameGroup);
-
-    const barrelGroup = new THREE.Group();
-
-    const tubeGeo = new THREE.CylinderGeometry(0.085, 0.085, 1.08, 8);
-    const barrelMesh = new THREE.Mesh(tubeGeo, barrelHeatMaterial);
-    barrelMesh.rotation.x = Math.PI / 2;
-    barrelMesh.position.set(0, 0.16, 0.53);
-    barrelMesh.castShadow = true;
-    barrelGroup.add(barrelMesh);
-
-    const chamberGeo = new THREE.BoxGeometry(0.26, 0.24, 0.38);
-    const chamberBlock = new THREE.Mesh(chamberGeo, barrelHeatMaterial);
-    chamberBlock.position.set(0, 0.16, -0.2);
-    barrelGroup.add(chamberBlock);
-
-    const chamberRound = build9mmRoundForGun(brassMat, tipMat);
-    chamberRound.position.set(0, 0.16, GLOCK_CHAMBER_ROUND_Z);
-    barrelGroup.add(chamberRound);
-
-    const muzzleCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.16, 8), darkMetalMat);
-    muzzleCollar.rotation.x = Math.PI / 2;
-    muzzleCollar.position.set(0, 0.16, 1.11);
-    muzzleCollar.castShadow = true;
-    barrelGroup.add(muzzleCollar);
-    const muzzleBore = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.072, 0.072, 0.02, 8),
-        new THREE.MeshStandardMaterial({ color: 0x020305, roughness: 0.9 })
-    );
-    muzzleBore.rotation.x = Math.PI / 2;
-    muzzleBore.position.set(0, 0.16, 1.186);
-    barrelGroup.add(muzzleBore);
-
-    glockGroup.add(barrelGroup);
-
-    const recoilSpringGroup = new THREE.Group();
-    const springRodGeo = new THREE.CylinderGeometry(0.03, 0.03, 1.15, 12);
-    const springRod = new THREE.Mesh(springRodGeo, chromeMat);
-    springRod.rotation.x = Math.PI / 2;
-    springRod.position.set(0, -0.02, 0.32);
-    recoilSpringGroup.add(springRod);
-
-    const coilGeo = new THREE.TorusGeometry(0.055, 0.012, 8, 30, Math.PI * 16);
-    const coil = new THREE.Mesh(coilGeo, chromeMat);
-    coil.rotation.x = Math.PI / 2;
-    coil.position.set(0, -0.02, 0.32);
-    recoilSpringGroup.add(coil);
-
-    glockGroup.add(recoilSpringGroup);
-
-    const slideGroup = new THREE.Group();
-
-    const SX = 0.185,
-        SC = 0.065;
-    const slideSection = [
-        [-SX, 0.01],
-        [SX, 0.01],
-        [SX, 0.37 - SC],
-        [SX - SC, 0.37],
-        [-SX + SC, 0.37],
-        [-SX, 0.37 - SC],
-    ];
-    slideGroup.add(frontPrism(steelMat, slideSection, -0.84, 0.48));
-    slideGroup.add(frontPrism(steelMat, slideSection, 0.0, 1.04));
-    slideGroup.add(
-        frontPrism(
-            steelMat,
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.18, metalness: 0.96 }),
+        tipMat = new THREE.MeshStandardMaterial({ color: 0xc87d32, roughness: 0.25, metalness: 0.88 });
+    const grp = () => new THREE.Group(),
+        glockGroup = grp(),
+        frameGroup = grp(),
+        barrelGroup = grp(),
+        recoilSpringGroup = grp(),
+        slideGroup = grp(),
+        strikerGroup = grp(),
+        magazineGroup = grp();
+    const both = (f) => {
+            f(-1);
+            f(1);
+        },
+        Y = G.boreY;
+    // --- フレーム: 上の長い塊(前の下と後ろの下を斜めに落とす)とグリップ
+    const F = revBaker();
+    F.add(
+        M.frame,
+        revSlab(
             [
-                [-SX, 0.2],
-                [-0.07, 0.2],
-                [-0.07, 0.37],
-                [-SX + SC, 0.37],
-                [-SX, 0.37 - SC],
+                [1.05, 0.052],
+                [1.056, -0.12],
+                [0.96, -0.25],
+                [-0.44, -0.25],
+                [-0.54, -0.11],
+                [-0.56, 0.052],
             ],
-            -0.36,
-            0.36
+            0.392,
+            0.012
         )
     );
-    for (const [w, h, d, x, y, z] of [
-        [0.185, 0.19, 0.36, -0.0925, 0.105, -0.18],
-        [0.185, 0.07, 0.36, 0.0925, 0.045, -0.18],
-    ]) {
-        const part = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), steelMat);
-        part.position.set(x, y, z);
-        part.castShadow = true;
-        slideGroup.add(part);
-    }
-
-    for (const sx of [-1, 1])
-        for (const gz of [0.3, 0.43, 0.56]) {
-            const bar = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.22, 0.055), darkMetalMat);
-            bar.position.set(sx * (SX + 0.009), 0.17, gz);
-            slideGroup.add(bar);
-        }
-
-    const extractorGeo = new THREE.BoxGeometry(0.04, 0.08, 0.18);
-    const extractorMesh = new THREE.Mesh(extractorGeo, pinMat);
-    extractorMesh.position.set(0.18, 0.22, -0.45);
-    slideGroup.add(extractorMesh);
-
-    const rearSight = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 0.06), darkMetalMat);
-    rearSight.position.set(0, 0.39, -0.72);
-    rearSight.visible = false;
-    slideGroup.add(rearSight);
-    for (const sx of [-1, 1]) {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.06, 0.08), darkMetalMat);
-        post.position.set(sx * 0.075, 0.4, -0.72);
-        slideGroup.add(post);
-        const dot = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.024, 0.024, 0.012, 8),
-            new THREE.MeshStandardMaterial({ color: 0xd9e1ff, roughness: 0.4 })
+    F.add(
+        M.grip,
+        revSlab(
+            [
+                [0.112, -0.2],
+                [0.098, -0.42],
+                [0.046, -0.68],
+                [0.008, -0.93],
+                [0.018, -1.205],
+                [-0.5, -1.215],
+                [-0.488, -0.93],
+                [-0.43, -0.68],
+                [-0.412, -0.42],
+                [-0.425, -0.2],
+            ],
+            0.35,
+            0.014
+        )
+    );
+    both((s) => {
+        // 横の長い板と、青紫のピン
+        F.add(
+            M.plate,
+            revSlab(
+                [
+                    [0.06, -0.04],
+                    [0.02, 0.02],
+                    [-0.535, 0.02],
+                    [-0.535, -0.09],
+                    [-0.49, -0.15],
+                    [0.02, -0.15],
+                    [0.06, -0.1],
+                ],
+                0.03,
+                0.006
+            ),
+            [s * 0.196, 0, 0]
         );
-        dot.rotation.x = Math.PI / 2;
-        dot.position.set(sx * 0.075, 0.405, -0.72 - 0.042);
-        slideGroup.add(dot);
+        F.add(
+            M.pin,
+            new THREE.CylinderGeometry(0.046, 0.046, 0.03, 8),
+            [s * 0.206, -0.066, -0.022],
+            [0, 0, Math.PI / 2]
+        );
+    });
+    F.to(frameGroup);
+    // --- 銃身と、前へ突き出た太い八角の輪(中は空洞)
+    const barrelMesh = new THREE.Mesh(
+        revLathe([
+            [-0.25, 0.0001],
+            [-0.25, 0.125],
+            [0.18, 0.125],
+            [0.2, 0.095],
+            [1.04, 0.095],
+        ]),
+        barrelHeatMaterial
+    );
+    barrelMesh.position.y = Y;
+    barrelMesh.castShadow = true;
+    barrelGroup.add(barrelMesh);
+    const N = revBaker();
+    N.add(
+        M.black,
+        revLathe([
+            [1.0, 0.0001],
+            [1.0, 0.15],
+            [1.196, 0.15],
+            [G.muzzleZ, 0.138],
+            [G.muzzleZ, 0.104],
+            [1.08, 0.098],
+        ]),
+        [0, Y, 0]
+    );
+    {
+        const g = new THREE.CircleGeometry(0.106, 8);
+        g.rotateZ(Math.PI / 8);
+        N.add(M.hole, g, [0, Y, 1.1]);
     }
-    const frontSight = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.09, 0.07), darkMetalMat);
-    frontSight.position.set(0, 0.39, 0.92);
-    slideGroup.add(frontSight);
-
-    const strikerGroup = new THREE.Group();
-    const strikerPinGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.45, 10);
-    const strikerPinMesh = new THREE.Mesh(strikerPinGeo, chromeMat);
-    strikerPinMesh.rotation.x = Math.PI / 2;
-    strikerPinMesh.position.set(0, 0.19, -0.5);
-    strikerGroup.add(strikerPinMesh);
-    slideGroup.add(strikerGroup);
-
-    glockGroup.add(slideGroup);
-
-    const magazineGroup = new THREE.Group();
-    const magBodyGeo = new THREE.BoxGeometry(0.29, 1.3, 0.5);
-    const magBody = new THREE.Mesh(magBodyGeo, darkMetalMat);
-    magBody.position.set(0, -0.68, -0.18);
-    magBody.rotation.x = 0.18;
-    magazineGroup.add(magBody);
-
-    const magBaseGeo = new THREE.BoxGeometry(0.4, 0.1, 0.66);
-    const magBase = new THREE.Mesh(magBaseGeo, gripMat);
-    magBase.position.set(0, -1.3, -0.29);
-    magBase.rotation.x = 0.18;
-    magazineGroup.add(magBase);
-
-    glockGroup.add(magazineGroup);
-
+    N.to(barrelGroup);
+    const chamberRound = grp();
+    {
+        const B = revBaker();
+        B.add(
+            brassMat,
+            revLathe([
+                [-0.15, 0.0001],
+                [-0.15, 0.07],
+                [0.13, 0.07],
+                [0.13, 0.0001],
+            ])
+        );
+        B.add(
+            tipMat,
+            revLathe([
+                [0.12, 0.064],
+                [0.19, 0.052],
+                [0.25, 0.0001],
+            ])
+        );
+        B.to(chamberRound);
+    }
+    chamberRound.position.set(0, Y, GLOCK_CHAMBER_ROUND_Z);
+    barrelGroup.add(chamberRound);
+    {
+        const B = revBaker();
+        B.add(M.pin, new THREE.CylinderGeometry(0.034, 0.034, 1.15, 8), [0, 0.085, 0.42], [Math.PI / 2, 0, 0]);
+        B.to(recoilSpringGroup);
+    }
+    // --- スライド: 前の箱・切り欠きの低い所・後ろの箱
+    const S = revBaker(),
+        W = 0.37,
+        zF = G.slideF,
+        zR = G.slideR,
+        b = G.slideB,
+        t = G.slideT;
+    S.add(
+        M.slide,
+        revSlab(
+            [
+                [zF, t],
+                [zF, b],
+                [zR, b],
+                [zR, t],
+                [G.portR - 0.03, t],
+                [G.portR, t - 0.02],
+                [G.portR + 0.03, 0.215],
+                [G.portF, 0.215],
+                [G.portF, t - 0.018],
+                [G.portF + 0.016, t],
+            ],
+            W,
+            0.01
+        )
+    );
+    // 切り欠きの中。横の壁の内側をくり抜いたように見せる黒い底
+    S.add(M.hole, new THREE.BoxGeometry(0.29, 0.006, G.portF - G.portR - 0.06), [
+        0,
+        0.2165,
+        (G.portF + G.portR) / 2 + 0.012,
+    ]);
+    both((s) => {
+        for (const z of [0.405, 0.545, 0.685])
+            S.add(
+                M.black,
+                revSlab(
+                    [
+                        [z + 0.04, 0.345],
+                        [z + 0.04, 0.125],
+                        [z - 0.04, 0.105],
+                        [z - 0.04, 0.335],
+                    ],
+                    0.03,
+                    0.005
+                ),
+                [s * 0.188, 0, 0]
+            );
+    });
+    // 前の照準: 前が切り立ち、後ろへ2段で下がる山
+    S.add(
+        M.black,
+        revSlab(
+            [
+                [1.0, 0.412],
+                [0.93, 0.512],
+                [0.85, 0.512],
+                [0.74, 0.48],
+                [0.66, 0.412],
+            ],
+            0.072,
+            0.008
+        )
+    );
+    // 後ろの照準: 角ばった2つの塊。横に青紫のピン、後ろに白い点
+    both((s) => {
+        S.add(
+            M.black,
+            revSlab(
+                [
+                    [-0.33, 0.412],
+                    [-0.345, 0.484],
+                    [-0.385, 0.512],
+                    [-0.5, 0.512],
+                    [-0.535, 0.48],
+                    [-0.535, 0.412],
+                ],
+                0.106,
+                0.008
+            ),
+            [s * 0.103, 0, 0]
+        );
+        S.add(
+            M.pin,
+            new THREE.CylinderGeometry(0.036, 0.036, 0.026, 8),
+            [s * 0.154, 0.462, -0.44],
+            [0, 0, Math.PI / 2]
+        );
+        S.add(
+            M.dot,
+            new THREE.CylinderGeometry(0.017, 0.017, 0.008, 8),
+            [s * 0.09, 0.474, -0.536],
+            [Math.PI / 2, 0, 0]
+        );
+    });
+    S.add(M.black, new THREE.BoxGeometry(0.24, 0.03, 0.18), [0, 0.425, -0.44]);
+    S.add(M.dot, new THREE.CylinderGeometry(0.015, 0.015, 0.008, 8), [0, 0.448, 0.655], [Math.PI / 2, 0, 0]);
+    S.add(M.black, new THREE.BoxGeometry(0.25, 0.25, 0.02), [0, 0.225, zR - 0.004]);
+    S.to(slideGroup);
+    const extractorMesh = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.05, 0.15), M.black);
+    extractorMesh.position.set(0.18, 0.26, -0.36);
+    slideGroup.add(extractorMesh);
+    {
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.06, 8), M.pin);
+        m.rotation.x = Math.PI / 2;
+        m.position.set(0, 0.25, zR + 0.05);
+        strikerGroup.add(m);
+        slideGroup.add(strikerGroup);
+    }
+    const dot = (z) => {
+            const m = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.004, 0.004), M.black);
+            m.position.set(0, G.sightY, z);
+            m.visible = false;
+            slideGroup.add(m);
+            return m;
+        },
+        adsRearSight = dot(G.rearZ),
+        adsFrontSight = dot(G.frontZ);
+    // --- 弾倉: グリップの中の筒と、すき間をあけて下に付く底板
+    {
+        const B = revBaker(),
+            P = [0, -0.62, -0.195],
+            R = [G.rake, 0, 0];
+        B.add(M.black, new THREE.BoxGeometry(0.27, 1.26, 0.44), P, R);
+        B.add(
+            M.plate,
+            revSlab(
+                [
+                    [0.05, -1.236],
+                    [0.066, -1.262],
+                    [0.036, -1.372],
+                    [-0.47, -1.386],
+                    [-0.544, -1.29],
+                    [-0.53, -1.248],
+                ],
+                0.372,
+                0.018
+            )
+        );
+        B.to(magazineGroup);
+    }
+    glockGroup.add(frameGroup, barrelGroup, recoilSpringGroup, slideGroup, magazineGroup);
     glockGroup.position.set(0, 0.2, 0);
-
-    const wrapper = new THREE.Group();
+    const wrapper = grp();
     wrapper.add(glockGroup);
-
     wrapper.scale.setScalar(GLOCK_SCALE);
-
-    const GRIP_LOCAL = { y: -0.65 + 0.2, z: -0.18 };
-    wrapper.position.set(0, -GRIP_LOCAL.y * GLOCK_SCALE, -GRIP_LOCAL.z * GLOCK_SCALE);
+    wrapper.position.set(0, 0.45 * GLOCK_SCALE, 0.18 * GLOCK_SCALE);
     wrapper.rotation.y = Math.PI;
-
-    const muzzleLightLocalPos = new THREE.Vector3(0, 0.32, 1.25);
-
     const smokeParticles = [];
     for (let i = 0; i < 10; i++) {
-        const pGeo = new THREE.DodecahedronGeometry(0.09, 1);
-        const pMat = new THREE.MeshBasicMaterial({ color: 0xffaa22, transparent: true, opacity: 0 });
-        const p = new THREE.Mesh(pGeo, pMat);
+        const p = new THREE.Mesh(
+            new THREE.DodecahedronGeometry(0.09, 1),
+            new THREE.MeshBasicMaterial({ color: 0xffaa22, transparent: true, opacity: 0 })
+        );
         p.visible = false;
         glockGroup.add(p);
         smokeParticles.push(p);
     }
-
     wrapper.userData = {
         glockGroup,
         frameGroup,
@@ -268,19 +328,17 @@ function buildGlockModel() {
         slideGroup,
         magazineGroup,
         chamberRound,
-
-        adsRearSight: rearSight,
-        adsFrontSight: frontSight,
+        adsRearSight,
+        adsFrontSight,
         strikerGroup,
         extractorMesh,
         barrelMesh,
         barrelHeatMaterial,
         brassMat,
         tipMat,
-        muzzleLightLocalPos,
+        muzzleLightLocalPos: new THREE.Vector3(0, Y, G.muzzleZ + 0.04),
         muzzleLightHost: glockGroup,
         smokeParticles,
-
         gun: {
             chamber: 'LIVE',
             magAmmo: 17,
@@ -295,6 +353,5 @@ function buildGlockModel() {
             firing: false,
         },
     };
-
     return applyPlasticFinish(wrapper);
 }

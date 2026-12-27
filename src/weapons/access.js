@@ -63,6 +63,23 @@ for (const k of CHT_FULL) {
     WEAPON_RARITY['lt_' + k] = 'lime';
     WEAPON_DISPLAY_NAME['lt_' + k] = CHT_NAMES[k];
 }
+// --- 武器投票の候補。投票の間だけ、射撃場とボット戦で使える(本物の管理者はいつでも)。対人の試合では使えない
+const VT_NAMES = { kar98k: 'Kar98k', hmg: 'ヘビーマシンガン', nailgun: 'ネイルガン', boomerang: 'ブーメラン' };
+const VT_WEAPONS = { primary: ['kar98k', 'hmg'], secondary: ['nailgun'], melee: [], utility: ['boomerang'] };
+const VT_LIST = Object.keys(VT_NAMES),
+    VT_KIT = VT_LIST.slice(1);
+for (const c in VT_WEAPONS) CHT_WEAPONS[c] = CHT_WEAPONS[c].concat(VT_WEAPONS[c]);
+for (const k of VT_LIST) {
+    WEAPON_RARITY[k] = 'vote';
+    WEAPON_DISPLAY_NAME[k] = VT_NAMES[k];
+}
+var wv = { on: false, res: '', r: '', mine: '', c: null, ref: null, t: 0, last: 0, msg: '', told: '' };
+function isVoteWeapon(w) {
+    return WEAPON_RARITY[w] === 'vote';
+}
+function vtRule(ad, mini) {
+    return (wv.on || (!!ad && !mini)) && (!duel.active || botMatch.active);
+}
 var chtEv = { on: false, ref: null, t: 0, last: 0, msg: '', told: false };
 var chtLo = { ok: -1, normal: null, pick: {} }; // 普通の武器の組み合わせと、チート武器の選択(別々に覚える)
 const CHT_PICK_KEY = 'breakline_cheat_pick_v1';
@@ -70,8 +87,9 @@ function isLiteCheat(w) {
     return WEAPON_RARITY[w] === 'lime';
 }
 function isCheatWeapon(w) {
-    return WEAPON_RARITY[w] === 'cheat' || WEAPON_RARITY[w] === 'lime';
-}
+    const r = WEAPON_RARITY[w];
+    return r === 'cheat' || r === 'lime' || r === 'vote';
+} // 使える所が決まっている武器(普通の装備とは別に覚える)
 function chtBase(w) {
     return isLiteCheat(w) ? w.slice(3) : CHT_HAM.includes(w) ? 'banhammer' : w;
 } // 形と動きの名前
@@ -83,6 +101,7 @@ function chtOpen() {
 } // みんなが ライム版 を使える所か
 function chtRule(w, ad, mini) {
     // ad:管理者か(ミニも含む) mini:ミニ管理者か
+    if (isVoteWeapon(w)) return vtRule(ad, mini);
     if (duel.active && duel.mode === RANK_MODE) return !!ad && !mini; // ランク戦は本物の管理者だけ(点数もふつうに動く)
     if (isLiteCheat(w)) return chtOpen() || (ad && !mini);
     return !!ad && (!mini || w === 'banhammer');
@@ -95,6 +114,67 @@ function chtMayUse(id, w) {
     const m = remoteMeta[id];
     return chtRule(w, !!(m && m.ad), !!(m && m.mi));
 } // ad は、サーバーのルールが本物かどうかを確かめている
+
+// ===== 武器を眺める(画面右上の虫眼鏡ボタン。PCは T キー) =====
+// 眺める動きがある武器の一覧。on=眺めている途中か、stop=やめる。start がある武器は自分で始める。無い武器は、毎フレームの更新が inspTake() を見て始める
+const KEY_INSPECT = 't';
+const INSP_OF = {
+    warhorn: { on: () => warhornInspectAnim.active, stop: () => cancelWarHornInspect() },
+    fist: { on: () => fistInspectAnim.active, stop: () => cancelFistInspect() },
+    shotgun: {
+        on: () => shotgunAction.active && shotgunAction.kind === 'inspect',
+        stop: () => abortLocalShotgunAction(),
+    },
+    revolver: { on: () => revolverInspectAnim.active, stop: () => cancelRevolverInspect() },
+};
+const insp = { until: 0, ui: '' };
+function inspKey() {
+    const k = currentHotbarSlot >= 0 ? HOTBAR_ITEMS[currentHotbarSlot] : null;
+    return k && INSP_OF[k] && player.userData.heldGun ? k : null;
+}
+function inspBusy() {
+    return (
+        lbaNo() ||
+        equipAnim.state !== 'idle' ||
+        quickAction.active ||
+        state.adsActive ||
+        state.isRunning ||
+        state.sliding ||
+        pvp.isDown ||
+        duelFreezeMovement ||
+        !state.onGround
+    );
+}
+function inspPress() {
+    // もう一度押すと、やめる
+    const k = inspKey();
+    if (!k || isLoadoutScreenOpen()) return;
+    const o = INSP_OF[k];
+    if (o.on()) {
+        insp.until = 0;
+        o.stop();
+        return;
+    }
+    if (inspBusy()) return;
+    if (o.start) o.start();
+    else insp.until = performance.now() + 250;
+}
+function inspTake() {
+    if (performance.now() > insp.until) return false;
+    insp.until = 0;
+    return true;
+}
+function updateInspBtn() {
+    const k = inspKey(),
+        s = !k || pvp.isDown ? '' : INSP_OF[k].on() ? 'on' : inspBusy() ? 'dim' : 'ok';
+    if (s === insp.ui) return;
+    insp.ui = s;
+    const b = document.getElementById('inspect-btn');
+    if (!b) return;
+    b.style.display = s ? 'flex' : 'none';
+    b.classList.toggle('active', s === 'on');
+    b.classList.toggle('dim', s === 'dim');
+}
 
 function mergeSimpleGeometries(geos) {
     const names = ['position', 'normal', 'uv'].filter((n) => geos.every((g) => g.attributes[n]));

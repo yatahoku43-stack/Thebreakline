@@ -554,6 +554,7 @@ function subscribeRoomChat(roomId) {
     chatRoomIdNow = roomId;
     ngWatch();
     chtWatch();
+    wvWatch();
     chatJoinTime = Date.now();
     chatLogEl.innerHTML = '';
     sayUi.last = null;

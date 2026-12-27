@@ -159,13 +159,6 @@ const KNIFE_DRAW_POSE_CONFIG = {
     offWristAngle: 0.0,
 };
 
-const KNIFE_SWING_KEYFRAMES = [
-    { p: 0.0, sAng: 0.0, sYaw: 0.0, eAng: 0.0, wAng: 0.0 },
-    { p: 0.3, sAng: -0.55, sYaw: -0.35, eAng: 0.3, wAng: -0.2 },
-    { p: 0.6, sAng: 0.85, sYaw: 0.55, eAng: -0.55, wAng: 0.25 },
-    { p: 1.0, sAng: 0.0, sYaw: 0.0, eAng: 0.0, wAng: 0.0 },
-];
-
 function smoothK(delta, speed) {
     const k60 = Math.min(1, speed / 60);
     if (k60 >= 1) return 1;
@@ -253,61 +246,6 @@ function sampleKeysPchip(keys, fields, p) {
     return out;
 }
 
-const KNIFE_DRAW_TOSS = {
-    total: 0.6,
-    releaseP: 0.2,
-    catchP: 0.8,
-    peakHeight: 0.55,
-    forwardDist: 0.1,
-    spins: 1.0,
-    apexU: 0.44,
-    catchBlendP: 0.06,
-};
-
-const KNIFE_TOSS_ARM_KEYS = [
-    { p: 0.0, sAng: 1.1, sYaw: 0.1, eAng: -0.6, wAng: 0.4 },
-    { p: 0.2, sAng: -0.55, sYaw: 0.15, eAng: -0.35, wAng: -0.5 },
-    { p: 0.52, sAng: -0.3, sYaw: 0.1, eAng: -0.1, wAng: -0.25 },
-    { p: 0.8, sAng: 0.1, sYaw: 0.05, eAng: 0.05, wAng: 0.05 },
-    { p: 1.0, sAng: 0.0, sYaw: 0.0, eAng: 0.0, wAng: 0.0 },
-];
-function sampleKnifeTossArm(p) {
-    return sampleKeysPchip(KNIFE_TOSS_ARM_KEYS, ['sAng', 'sYaw', 'eAng', 'wAng'], p);
-}
-
-function knifeSmootherStep(x) {
-    x = Math.min(1, Math.max(0, x));
-    return x * x * x * (x * (x * 6 - 15) + 10);
-}
-
-function knifeSpinEase(x) {
-    x = Math.min(1, Math.max(0, x));
-    return 0.5 * x + 0.5 * (x * x * (3 - 2 * x));
-}
-function sampleKnifeTossFlight(p) {
-    const T = KNIFE_DRAW_TOSS;
-    const u = Math.min(1, Math.max(0, (p - T.releaseP) / (T.catchP - T.releaseP)));
-
-    const apexU = T.apexU;
-    let h;
-    if (u < apexU) {
-        const x = u / apexU;
-        h = 1 - (1 - x) * (1 - x);
-    } else {
-        const x = (u - apexU) / (1 - apexU);
-        h = 1 - x * x;
-    }
-    return {
-        up: T.peakHeight * h,
-        fwd: T.forwardDist * knifeSmootherStep(u),
-        spin: T.spins * Math.PI * 2 * knifeSpinEase(u),
-    };
-}
-
-function sampleKnifeSwing(p) {
-    return sampleKeysPchip(KNIFE_SWING_KEYFRAMES, ['sAng', 'sYaw', 'eAng', 'wAng'], p);
-}
-
 const SICKLE_AIM_POSE_CONFIG = {
     poseSpeed: 13,
     shoulderAngle: -0.906,
@@ -372,6 +310,25 @@ const SICKLE_REAP_KEYS = (() => {
         K(SICKLE_BLADE_L, big),
     ];
 })();
+// ダッシュの薙ぎ: 踏み出すと同時に右後ろへ構え、進みながら左へ大きく振り抜く。dsw は 0→1 の進み(振っていない時は -1)
+const SICKLE_DASH_SWING = 0.48;
+const SICKLE_DASH_KEYS = [
+    [0, -0.6, 0.5, 0.04, 0, 0.04],
+    [0.16, -1.4, 1, 0.14, -0.08, 0.18],
+    [0.32, -0.6, 1, 0.07, 0.08, 0.06],
+    [0.5, 0.55, 1, -0.05, 0.12, -0.14],
+    [0.68, 1.35, 1, -0.11, 0.04, -0.22],
+    [1, 1.15, 0.85, -0.04, 0, -0.08],
+].map((q) => ({ p: q[0], yaw: q[1], reach: q[2], spin: SICKLE_BLADE_L, y: q[3], z: q[4], roll: q[5] }));
+function sickleDsw(sk) {
+    return sk && !sk.swinging && sk.dsw >= 0 ? sk.dsw : -1;
+}
+function stepSickleDsw(sk, delta) {
+    if (sk.dsw >= 0) {
+        sk.dsw += delta / SICKLE_DASH_SWING;
+        if (sk.dsw >= 1 || sk.swinging) sk.dsw = -1;
+    }
+}
 const SICKLE_REAP_FIELDS = ['yaw', 'reach', 'spin', 'y', 'z', 'roll'];
 const SICKLE_REAP_JOIN = 0.24; // 振り始めのこの割合で、今の姿勢(前の振りの終わり)から滑らかにつなぐ
 const SICKLE_REAP_BACK = 9; // 振り終わってから構えへ戻る速さ
@@ -382,15 +339,17 @@ function sickleReapOf(mesh) {
 function stepSickleReap(mesh, sk, delta, anim, running) {
     const st = sickleReapOf(mesh),
         c = st.cur;
-    if (sk && sk.swinging) {
-        if (!st.from || sk.progress < st.p) st.from = c.slice();
-        st.p = sk.progress;
+    const dsw = sickleDsw(sk),
+        prog = dsw >= 0 ? dsw : sk ? sk.progress : 0;
+    if (sk && (sk.swinging || dsw >= 0)) {
+        if (!st.from || prog < st.p) st.from = c.slice();
+        st.p = prog;
         const T = sampleKeysPchip(
-                SICKLE_REAP_KEYS[Math.max(0, Math.min(2, sk.stage))],
+                dsw >= 0 ? SICKLE_DASH_KEYS : SICKLE_REAP_KEYS[Math.max(0, Math.min(2, sk.stage))],
                 SICKLE_REAP_FIELDS,
-                sk.progress
+                prog
             ),
-            u = Math.min(1, sk.progress / SICKLE_REAP_JOIN),
+            u = Math.min(1, prog / (dsw >= 0 ? 0.14 : SICKLE_REAP_JOIN)),
             k = u * u * (3 - 2 * u);
         for (let i = 0; i < 6; i++) c[i] = st.from[i] + (T[SICKLE_REAP_FIELDS[i]] - st.from[i]) * k;
     } else {
@@ -460,138 +419,6 @@ const SICKLE_DASH_BODY_CONFIG = {
     rollAmount: 0.06,
 };
 
-const KATANA_AIM_POSE_CONFIG = {
-    poseSpeed: 14,
-
-    shoulderYaw: 0.1,
-    shoulderAngle: -1.25,
-    elbowYaw: 0.0,
-    elbowAngle: 0.0,
-    wristYaw: 0.0,
-    wristAngle: -0.12,
-
-    offShoulderYaw: -0.1,
-    offShoulderAngle: -0.35,
-    offElbowYaw: 0.1,
-    offElbowAngle: 0.55,
-    offWristYaw: 0.0,
-    offWristAngle: 0.0,
-};
-
-const KATANA_TP_AIM_POSE_CONFIG = {
-    poseSpeed: 14,
-    shoulderYaw: 0.0,
-    shoulderAngle: -0.6,
-    elbowYaw: 0.0,
-    elbowAngle: 0.0,
-    wristYaw: 0.0,
-    wristAngle: 0.0,
-    offShoulderYaw: 0.0,
-    offShoulderAngle: 0.0,
-    offElbowYaw: 0.0,
-    offElbowAngle: 0.0,
-    offWristYaw: 0.0,
-    offWristAngle: 0.0,
-};
-
-const KATANA_DRAW_POSE_CONFIG = {
-    shoulderYaw: 0.0,
-    shoulderAngle: 0.0,
-    elbowYaw: 0.0,
-    elbowAngle: 0.0,
-    wristYaw: 0.0,
-    wristAngle: 0.0,
-    offShoulderYaw: 0.0,
-    offShoulderAngle: 0.0,
-    offElbowYaw: 0.0,
-    offElbowAngle: 0.0,
-    offWristYaw: 0.0,
-    offWristAngle: 0.0,
-};
-
-const KATANA_IDLE_BLADE = { bPitch: -1.1, bRoll: 0.12 };
-
-const KATANA_HAND_BASE = { kx: 0.13, ky: 0.26 };
-
-const KATANA_TP_ARM_GAIN = { yaw: 2.4, pitch: 2.2 };
-
-const KATANA_PARRY_BLADE = { bPitch: -1.55, bRoll: -1.57 };
-
-const KATANA_PARRY_ARM = { kx: 0.1, ky: 0.34, sAng: -0.14, eAng: -0.1, wAng: -0.2 };
-
-const KATANA_SWING_KEYFRAMES = [
-    [
-        { p: 0.0, kx: 0.0, ky: 0.0, sAng: 0.0, eAng: 0.0, wAng: 0.0, wRoll: 0.0, bPitch: -1.1, bRoll: 0.12 },
-        { p: 0.34, kx: -0.18, ky: 0.28, sAng: -0.1, eAng: 0.14, wAng: -0.1, wRoll: -0.15, bPitch: -1.05, bRoll: 0.75 },
-        { p: 0.52, kx: 0.16, ky: -0.02, sAng: 0.02, eAng: 0.02, wAng: 0.04, wRoll: 0.05, bPitch: -1.05, bRoll: -0.9 },
-        { p: 0.72, kx: 0.22, ky: -0.13, sAng: 0.06, eAng: -0.03, wAng: 0.09, wRoll: 0.09, bPitch: -1.05, bRoll: -2.05 },
-        { p: 1.0, kx: 0.0, ky: 0.0, sAng: 0.0, eAng: 0.0, wAng: 0.0, wRoll: 0.0, bPitch: -1.1, bRoll: 0.12 },
-    ],
-    [
-        { p: 0.0, kx: 0.0, ky: 0.0, sAng: 0.0, eAng: 0.0, wAng: 0.0, wRoll: 0.0, bPitch: -1.1, bRoll: 0.12 },
-        { p: 0.34, kx: 0.3, ky: 0.08, sAng: -0.06, eAng: 0.12, wAng: 0.1, wRoll: 0.15, bPitch: -1.05, bRoll: -1.45 },
-        { p: 0.52, kx: -0.1, ky: 0.04, sAng: 0.0, eAng: 0.0, wAng: -0.04, wRoll: -0.05, bPitch: -1.05, bRoll: 0.05 },
-        {
-            p: 0.72,
-            kx: -0.21,
-            ky: 0.03,
-            sAng: 0.01,
-            eAng: -0.04,
-            wAng: -0.09,
-            wRoll: -0.09,
-            bPitch: -1.05,
-            bRoll: 1.45,
-        },
-        { p: 1.0, kx: 0.0, ky: 0.0, sAng: 0.0, eAng: 0.0, wAng: 0.0, wRoll: 0.0, bPitch: -1.1, bRoll: 0.12 },
-    ],
-    [
-        { p: 0.0, kx: 0.0, ky: 0.0, sAng: 0.0, eAng: 0.0, wAng: 0.0, wRoll: 0.0, bPitch: -1.1, bRoll: 0.12 },
-        { p: 0.34, kx: -0.18, ky: -0.14, sAng: 0.1, eAng: 0.14, wAng: 0.1, wRoll: 0.15, bPitch: -1.05, bRoll: 2.3 },
-        { p: 0.52, kx: 0.14, ky: 0.12, sAng: -0.04, eAng: 0.0, wAng: -0.04, wRoll: -0.05, bPitch: -1.05, bRoll: 0.3 },
-        {
-            p: 0.72,
-            kx: 0.21,
-            ky: 0.22,
-            sAng: -0.08,
-            eAng: -0.05,
-            wAng: -0.09,
-            wRoll: -0.09,
-            bPitch: -1.05,
-            bRoll: -1.2,
-        },
-        { p: 1.0, kx: 0.0, ky: 0.0, sAng: 0.0, eAng: 0.0, wAng: 0.0, wRoll: 0.0, bPitch: -1.1, bRoll: 0.12 },
-    ],
-    [
-        { p: 0.0, kx: 0.0, ky: 0.0, sAng: 0.0, eAng: 0.0, wAng: 0.0, wRoll: 0.0, bPitch: -1.1, bRoll: 0.12 },
-        { p: 0.34, kx: 0.28, ky: 0.32, sAng: -0.12, eAng: 0.16, wAng: 0.12, wRoll: 0.18, bPitch: -1.05, bRoll: -0.75 },
-        { p: 0.52, kx: -0.12, ky: -0.04, sAng: 0.04, eAng: 0.02, wAng: -0.04, wRoll: -0.05, bPitch: -1.05, bRoll: 0.9 },
-        {
-            p: 0.72,
-            kx: -0.19,
-            ky: -0.15,
-            sAng: 0.08,
-            eAng: -0.04,
-            wAng: -0.09,
-            wRoll: -0.09,
-            bPitch: -1.05,
-            bRoll: 2.05,
-        },
-        { p: 1.0, kx: 0.0, ky: 0.0, sAng: 0.0, eAng: 0.0, wAng: 0.0, wRoll: 0.0, bPitch: -1.1, bRoll: 0.12 },
-    ],
-];
-KATANA_SWING_KEYFRAMES.forEach((k) => {
-    k._flatEnds = true;
-});
-const KATANA_SWING_FIELDS = ['kx', 'ky', 'sAng', 'eAng', 'wAng', 'wRoll', 'bPitch', 'bRoll'];
-
-function katanaTimeWarp(p) {
-    return p;
-}
-function sampleKatanaSwing(stage, p) {
-    const K = KATANA_SWING_KEYFRAMES[Math.max(0, Math.min(KATANA_SWING_KEYFRAMES.length - 1, stage))];
-    return sampleKeysPchip(K, KATANA_SWING_FIELDS, katanaTimeWarp(p));
-}
-
 const KATANA_BODY_TWIST_KEYFRAMES = [
     [
         { p: 0.0, twist: 0.0, lean: 0.0, roll: 0.0, drop: 0.0 },
@@ -627,7 +454,7 @@ KATANA_BODY_TWIST_KEYFRAMES.forEach((k) => {
 });
 function sampleKatanaBodyTwist(stage, p) {
     const K = KATANA_BODY_TWIST_KEYFRAMES[Math.max(0, Math.min(KATANA_BODY_TWIST_KEYFRAMES.length - 1, stage))];
-    return sampleKeysPchip(K, ['twist', 'lean', 'roll', 'drop'], katanaTimeWarp(p));
+    return sampleKeysPchip(K, ['twist', 'lean', 'roll', 'drop'], p);
 }
 
 const FIST_AIM_POSE_CONFIG = {
@@ -686,7 +513,6 @@ function sampleFistBodyTwist(p) {
     return sampleKeysPchip(FIST_BODY_TWIST_KEYFRAMES, ['twist'], p);
 }
 
-const FIST_INSPECT_IDLE_TIME = 5.0;
 const FIST_INSPECT_PHASES = [
     { name: 'r_lift', dur: 0.35 },
     { name: 'r_brush', dur: 0.9 },
@@ -833,6 +659,185 @@ function fistInspectHandPoseFor(phase, progress, mirror) {
     }
 }
 
+// ================= 走りの動き(接頭辞 rg*) =================
+// 全部の武器で共通。走り出した瞬間から構えが変わり、体が沈んで銃が一度手元へ引かれる。走っている間は、足の運びに合わせて武器の種類ごとの揺れ方をする。止まる時は、勢いで少し前へ流れてから構えへ戻る
+//   x=左右 y=上下(1歩に1回) z=前後(腕の振り) p=上向き w=左向き r=傾き、lag=足に対する遅れ(重い物ほど大きい)
+const RG_STYLE = {
+    one: {
+        x: 0.01,
+        y: 0.009,
+        z: 0.055,
+        p: 0.11,
+        w: 0.05,
+        r: 0.07,
+        lag: 0.25,
+        go: [0, -0.34, -0.55, 0.9, 0, 0.6],
+        end: [0, -0.26, 0.5, -0.8, 0, -0.4],
+    }, // 片手: 腕を振って走る
+    light: {
+        x: 0.012,
+        y: 0.01,
+        z: 0.075,
+        p: 0.16,
+        w: 0.08,
+        r: 0.1,
+        lag: 0.15,
+        go: [0, -0.3, -0.7, 1.2, 0, 0.9],
+        end: [0, -0.22, 0.6, -1.0, 0, -0.6],
+    }, // 軽い刃物: 大きく振る
+    two: {
+        x: 0.02,
+        y: 0.011,
+        z: 0.01,
+        p: 0.03,
+        w: 0.055,
+        r: 0.07,
+        lag: 0.45,
+        go: [-0.12, -0.4, -0.3, 0.7, 0.4, 0.6],
+        end: [0.08, -0.3, 0.34, -0.7, -0.2, -0.4],
+    }, // 両手の銃: 胸の前で左右へ揺れる
+    heavy: {
+        x: 0.026,
+        y: 0.018,
+        z: 0.008,
+        p: 0.045,
+        w: 0.035,
+        r: 0.05,
+        lag: 0.8,
+        go: [-0.08, -0.62, -0.22, -0.5, 0.2, 0.4],
+        end: [0.06, -0.55, 0.3, -0.9, 0, -0.3],
+    }, // 重い物: 遅れて大きく沈む
+    pole: {
+        x: 0.016,
+        y: 0.012,
+        z: 0.045,
+        p: 0.05,
+        w: 0.07,
+        r: 0.05,
+        lag: 0.45,
+        go: [0, -0.4, -0.55, 0.6, 0.3, 0.4],
+        end: [0, -0.3, 0.5, -0.6, 0, -0.3],
+    }, // 長い柄
+    dual: {
+        x: 0.008,
+        y: 0.01,
+        z: 0,
+        p: 0,
+        w: 0,
+        r: 0,
+        lag: 0.2,
+        go: [0, -0.34, -0.4, 0.8, 0, 0.3],
+        end: [0, -0.24, 0.4, -0.8, 0, -0.2],
+    }, // 左右に1つずつ: 交互の振りは別にある
+};
+const RG_OF = {
+    dmr: 'heavy',
+    sniper: 'heavy',
+    rpg: 'heavy',
+    launcher: 'heavy',
+    hmg: 'heavy',
+    minigun: 'heavy',
+    banhammer: 'heavy',
+    flamer: 'heavy',
+    chainsaw: 'heavy',
+    shield: 'heavy',
+    gunblade: 'one',
+    grappler: 'heavy',
+    ar: 'two',
+    burst: 'two',
+    wildcat: 'two',
+    shotgun: 'two',
+    crossbow: 'two',
+    erifle: 'two',
+    kar98k: 'two',
+    nailgun: 'two',
+    aimbot: 'two',
+    redpistol: 'two',
+    medkit: 'two',
+    jumppad: 'two',
+    exogun: 'two',
+    cooler: 'two',
+    knife: 'light',
+    boomerang: 'light',
+    glitchblade: 'light',
+    lance: 'pole',
+    sickle: 'pole',
+    candycane: 'pole',
+    epistol: 'dual',
+    dagger: 'dual',
+    fist: 'dual',
+    eyelaser: 'dual',
+};
+// 前からの走りの持ち方(胸に抱える・銃口を上へ)に、武器ごとの違いを足す [左右, 上下, 前後, 上向き, 左向き, 傾き]
+const RG_OFS = {
+    ar: [0, 0.01, 0.01, -0.06, 0, 0.05],
+    burst: [0, 0.01, 0.01, -0.04, 0, 0.06],
+    dmr: [0.01, -0.005, 0, -0.1, 0, 0.04],
+    wildcat: [0.01, 0.02, 0.02, 0.12, 0, 0.1],
+    shotgun: [0, 0.01, 0, 0.16, 0, 0],
+    erifle: [0, 0, 0, -0.1, 0, 0.08],
+    crossbow: [0, -0.02, 0.01, -0.26, 0, 0],
+    rpg: [0.01, -0.05, 0, -0.3, 0, 0],
+    launcher: [0, 0.035, 0.01, -0.2, 0, 0],
+    glock: [-0.02, -0.045, 0.05, -0.34, 0, -0.1],
+    uzi: [-0.01, -0.075, 0.06, -0.42, 0, -0.12],
+};
+function rgStyle(key) {
+    return RG_STYLE[RG_OF[key] || 'one'];
+}
+// 走りの割合を進める(0→1)。戻り値は、始まりと終わりをなめらかにした値
+function rgStep(st, key, running, ls, dt) {
+    const S = rgStyle(key),
+        on = !!st.rgOn,
+        v = st.run || 0;
+    if (running !== on) {
+        st.rgOn = running;
+        if (running ? v < 0.35 : v > 0.5 && !ls.isRunning && ls.onGround !== false && !ls.sliding)
+            rgKick(st, running ? S.go : S.end);
+    }
+    st.run = v + ((running ? 1 : 0) - v) * smoothK(dt, running ? 8.5 : ls.isRunning || ls.sliding ? 17 : 8.5);
+    if (!running && st.run < 0.001) st.run = 0; // 撃つ・滑る時はすばやく、止まるだけならゆっくり戻す
+    return st.run * st.run * (3 - 2 * st.run);
+}
+function rgKick(st, V) {
+    for (let i = 0; i < 6; i++) st.sp[6 + i] += V[i];
+}
+function rgAdd(P, key, w, g, fp) {
+    // 足の運びに合わせた揺れを足す。sin(w) が正の時は右足が後ろ = 右腕が前
+    if (g < 0.001) return;
+    const S = rgStyle(key),
+        s = Math.sin(w - S.lag),
+        c = Math.cos(2 * (w - S.lag)),
+        z = s * S.z * (fp ? 1 : 1.7);
+    P[0] += (s * S.x + Math.max(0, z) * 0.25) * g;
+    P[1] += (c * S.y + z * 0.35) * g;
+    P[2] += z * g;
+    P[3] += (s * S.p + c * 0.018) * g;
+    P[4] += s * S.w * g;
+    P[5] += s * S.r * g;
+}
+function rgFree(H, w, walk, rk) {
+    // 空いた左手: 右足と一緒に前へ。走る時は、ひじを曲げて大きく振る
+    const s = -Math.sin(w - 0.1),
+        g = rk * walk;
+    H.p.z += s * (0.09 + 0.08 * rk) * walk + 0.05 * rk;
+    H.p.y += (0.13 + s * 0.055 * walk) * rk + Math.cos(w) * 0.02 * walk * (1 - rk);
+    H.p.x -= (0.02 + Math.max(0, s) * 0.05) * g;
+    if (rk > 0.001) H.q.premultiply(_rgQ.setFromAxisAngle(_AXIS_X, -(0.95 + s * 0.3 * walk) * rk));
+}
+// 足の運びの数え方は、ジャンプや停止で急に0へ戻る。そのまま使うと手が1コマで十数cm飛ぶので、ずれを覚えておいて少しずつ減らす
+function rgPhase(o, w, dt) {
+    if (o.rgW !== undefined && Math.abs(w - o.rgW) > 0.9) {
+        const d = (o.rgW - w + (o.rgO || 0)) % (Math.PI * 2);
+        o.rgO = d > Math.PI ? d - Math.PI * 2 : d < -Math.PI ? d + Math.PI * 2 : d;
+    }
+    o.rgW = w;
+    o.rgO = (o.rgO || 0) * Math.exp(-9 * dt);
+    return w + o.rgO;
+}
+const _rgQ = new THREE.Quaternion(),
+    _rgV = new THREE.Vector3();
+
 // 走りの持ち方。走り出したらすぐ(RUN_POSE_DELAY)切り替える。武器の種類で3通り:
 // ・セカンダリ(拳銃など): 片手で持って銃口を上に向け、空いた手は脚と逆に振る
 // ・プライマリ(ARなど): 胸の前で両手で斜めに抱える。銃口は左上。右手でグリップ、左手で銃身
@@ -917,7 +922,7 @@ const RUN_CARRY_KIND = {
     dagger: 'dagger',
 };
 // プライマリの移り変わりで、右手がグリップを掴み終わるまでの割合(進み具合0〜1のうち)
-const RUN_CARRY_GRIP_FIRST = 0.3;
+const RUN_CARRY_GRIP_FIRST = 0.75;
 // リロードが終わってから走りの持ち方へ移り始めるまでの秒数
 const RUN_CARRY_AFTER_RELOAD = 0.3;
 // 撃った後、この秒数は走りの持ち方に戻らない(runHoldTimeを RUN_POSE_DELAY - この秒数 にして数え直す)
@@ -1212,7 +1217,6 @@ function createEquipAnimState() {
         t: 0,
         blend: 1,
         pendingSlot: -1,
-        knifeToss: false,
         sickleSpin: false,
         flareSpin: false,
         flareSpinSound: false,
@@ -1225,7 +1229,7 @@ function stepEquipDraw(anim, delta) {
     anim.t += delta;
     const p = Math.min(1, anim.t / anim.drawDuration);
 
-    anim.blend = anim.knifeToss ? 1 : 1 - Math.pow(1 - p, 3);
+    anim.blend = 1 - Math.pow(1 - p, 3);
     if (p >= 1) {
         anim.blend = 1;
         anim.state = 'idle';
@@ -1238,7 +1242,6 @@ const equipAnim = {
     t: 0,
     blend: 1,
     pendingSlot: -1,
-    knifeToss: false,
     sickleSpin: false,
     flareSpin: false,
     flareSpinSound: false,
@@ -1257,7 +1260,7 @@ const EQUIP_DRAW_DURATION_BY_ITEM = {
     dmr: 0.9, // DMR.equipDuration と同じ
     shotgun: 1.0,
     glock: 0.3,
-    flaregun: 1.5,
+    flaregun: 0.2,
     rpg: 1.0,
     knife: 0.6,
     sickle: 0.5,
@@ -1337,7 +1340,7 @@ function getRifleBoltRightHandBlend(pr) {
 }
 
 function getShotgunActionFor(mesh, isShotgunEquipped) {
-    if (!isShotgunEquipped) return null;
+    return null; // 腕は GMO.shotgun の台本
     if (mesh === player) return shotgunAction.active ? shotgunAction : null;
     const entry = findRemoteEntryByMesh(mesh);
     if (entry && entry.shotgunAction && entry.shotgunAction.active) return entry.shotgunAction;

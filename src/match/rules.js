@@ -271,6 +271,7 @@ function isReserveLimited() {
 }
 
 function resetDuelReserve() {
+    for (const k of VT_KIT) if (CHT[k].reserve) duelReserve[k] = CHT[k].reserve; // 遅れて作る武器は、下の一覧に出てこない
     for (const k in HELD_WEAPON_MODELS) {
         const reg = WEAPON_REGISTRY[k];
         if (reg && reg.duelReserve) duelReserve[k] = duelReserveCapOfGun(HELD_WEAPON_MODELS[k].userData.gun);
@@ -399,6 +400,7 @@ function applyIncomingHit(amount, isHeadshot, fromId, weaponKind, sourcePos) {
     pvp.hp = Math.max(0, pvp.hp - amount);
     updateHpUI();
     flashHitOverlay();
+    snxHurt(amount, src);
     noteDamageDirection(fromId, src);
 
     if (typeof medkitAction !== 'undefined' && medkitAction.active && medkitAction.kind === 'long')

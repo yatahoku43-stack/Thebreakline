@@ -26,7 +26,7 @@ function tryKatanaSwing() {
     katanaAttack.sweep = meleeSweepNew();
     katanaAttack.cooldownLeft = KATANA_CONFIG.cooldown;
     katanaAttack.comboIdleTime = 0;
-    gunAudio.playMechanicalSnap(false);
+    gunAudio.playFistWhoosh();
     broadcastFireEvent('katana', { stage: katanaAttack.stage });
 }
 
@@ -112,6 +112,11 @@ function updateKatanaAttack(delta) {
 
 function resolveKatanaSweepHit(hit) {
     crosshairKick = 9;
+    {
+        const st = hdState(player);
+        st.hs = 0.045;
+        chtKick(st, [0, 0, -0.45, 0.4, 0, 0]);
+    }
     if (hit.kind === 'player') {
         applyKatanaDamageToRemotePlayer(hit.remoteId, hit.part, hit.distance);
     } else {
@@ -214,7 +219,7 @@ function updateFistAttack(delta) {
 function makeFistInspectState() {
     return { isFistInspect: true, active: false, phaseIndex: 0, phase: 'idle', t: 0, progress: 0, dustSpawned: 0 };
 }
-const fistInspectAnim = Object.assign(makeFistInspectState(), { idleT: 0, armed: true });
+const fistInspectAnim = Object.assign(makeFistInspectState(), {});
 
 function getFistInspectStateFor(mesh) {
     if (mesh === player) return fistInspectAnim.active && isFistHeldNow() ? fistInspectAnim : null;
@@ -296,7 +301,6 @@ function resetFistInspectState(st) {
 
 function startFistInspect() {
     beginFistInspectState(fistInspectAnim);
-    fistInspectAnim.armed = false;
     broadcastFireEvent('fist', { ins: 1 });
 }
 function cancelFistInspect() {
@@ -333,17 +337,7 @@ function updateFistInspect(delta) {
         duelFreezeMovement ||
         !state.onGround ||
         !!player.userData.walkMoving;
-    if (busy) {
-        st.idleT = 0;
-        st.armed = true;
-        return;
-    }
-    if (!st.armed) return;
-    st.idleT += delta;
-    if (st.idleT >= FIST_INSPECT_IDLE_TIME) {
-        st.idleT = 0;
-        startFistInspect();
-    }
+    if (!busy && inspTake()) startFistInspect();
 }
 
 function startRemoteFistInspect(entry) {
@@ -370,6 +364,11 @@ function updateRemoteFistInspect(entry, delta) {
 
 function resolveFistSweepHit(hit) {
     crosshairKick = 7;
+    {
+        const st = hdState(player);
+        st.hs = 0.03;
+        chtKick(st, [0, 0, -0.9, 0, 0, 0]);
+    }
     if (hit.kind === 'player') {
         applyFistDamageToRemotePlayer(hit.remoteId, hit.part, hit.distance);
     } else {
@@ -439,6 +438,7 @@ function updateKatanaParryDeflection() {
             if (!c.isSelf && b.ownerId === c.id) continue;
             if (b.pos.distanceTo(c.pos) > rB) continue;
             deflectBulletAt(b, c.isSelf);
+            kwGuard(c);
             break;
         }
     }
@@ -450,6 +450,7 @@ function updateKatanaParryDeflection() {
             if (!c.isSelf && pr.ownerId === c.id) continue;
             if (pr.pos.distanceTo(c.pos) > rP) continue;
             deflectProjectileAt(pr, c);
+            kwGuard(c);
             break;
         }
     }
@@ -502,8 +503,10 @@ function updateSickleAttack(delta) {
         sickleAttack.swinging = false;
         sickleAttack.progress = 0;
         if (sickleAttack.dashing) stopSickleDash();
+        sickleAttack.dsw = -1;
         return;
     }
+    stepSickleDsw(sickleAttack, delta);
 
     if (sickleAttack.swinging) {
         sickleAttack.t += delta;
@@ -691,6 +694,7 @@ function shieldAbsorbDamage(amount, weaponKind, sourcePos) {
     shieldState.durability = Math.max(0, shieldState.durability - absorbed);
     shieldState.lastBlockFlash = 0.18;
     playShieldBlockSound();
+    if (isShieldGuardingFront()) shdGuardKick(absorbed);
     if (shieldState.durability <= 0 && !shieldState.broken) {
         shieldState.broken = true;
         playShieldBreakSound();

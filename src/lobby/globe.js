@@ -327,7 +327,7 @@ const HGR_RACK = {
         ['knife', 1.3],
         ['katana', 2.2],
         ['sickle', 1.4],
-        ['shield', 1.15],
+        ['shield', 0.95],
         ['fist', 1.0],
         ['grenade', 0.6],
         ['molotov', 0.65],
@@ -377,10 +377,11 @@ function lobbyBuildHangarArmoury() {
         }
         const d = lobbyCreateDisplayWeapon(key, len);
         if (d) {
-            d.rotation.y = key === 'sickle' ? 0 : Math.PI / 2;
+            d.rotation.y = key === 'sickle' || key === 'shield' ? 0 : Math.PI / 2;
             if (key === 'sickle') d.rotation.x = -Math.PI / 2;
             if (key === 'katana') d.rotation.z = 0.2;
-            d.position.z = 0.24;
+            d.position.z = key === 'shield' ? 0.36 : 0.24;
+            if (key === 'shield') d.position.y += 0.08;
             g.add(d);
         }
         const cx = (i % 4) * 256,

@@ -60,6 +60,7 @@ function chtResetRound() {
         st.swing = st.use = st.rel = -1;
         st.fire = st.spin = 0;
     }
+    vtReset();
     for (const k in CHT_MADE) {
         const g = CHT_MADE[k].userData.gun;
         if (g) g.magAmmo = g.maxAmmo;
@@ -69,6 +70,9 @@ function chtCooldown(item) {
     // スロットの輪
     const c = CHT[item],
         cd = cht.cd[item] || 0;
+    if (item === 'boomerang' && vtB.on && vtB.ph !== 'ground') return [1, 1];
+    if (item === 'boomerang' && !(cd > 0)) return [vtB.n > 0 ? 0 : c.regen - vtB.rt, c.regen];
+    if (VT_LIST.includes(item) && !c.cd) return null;
     if (c.blinkCd) return [cd, c.blinkCd];
     if (c.cd) return [cd, c.cd];
     if (chtBase(item) === 'banhammer') return [cd, c.swing + c.rest];
@@ -169,6 +173,7 @@ function chtTryFire() {
         st = chtState(player),
         now = performance.now() / 1000;
     if (state.isRunning) state.runHoldTime = Math.min(state.runHoldTime, RUN_POSE_DELAY - RUN_CARRY_FIRE_HOLD);
+    if (k === 'boomerang') return vtThrow(k, c, st);
     if (c.auto) return true; // 押している間、updateCheat が撃つ
     if (kb === 'redpistol') {
         const gd = HELD_WEAPON_MODELS[k].userData,
@@ -232,6 +237,10 @@ function chtAds() {
 function chtReload() {
     const k = chtHeld(),
         g = k && player.userData.heldGun.userData.gun;
+    if (k && VT[k]) {
+        vtReload();
+        return;
+    }
     if (!g || cht.rel >= 0 || g.magAmmo >= g.maxAmmo || !chtCanAct()) return;
     if (CHT[k].perRound && duel.active) {
         chtSound('dry');
@@ -367,6 +376,10 @@ function chtLaserTrace(k) {
 function chtTick(k, c, st) {
     // 押している間の1回分
     const kb = chtBase(k);
+    if (VT[k]) {
+        vtTick(k, c, st);
+        return;
+    }
     if (kb === 'eyelaser') {
         const r = chtLaserTrace(k);
         st.aim = r.p;
@@ -465,6 +478,7 @@ function updateCheat(delta) {
     for (const q in cht.cd) if (cht.cd[q] > 0) cht.cd[q] = Math.max(0, cht.cd[q] - delta);
     if (cht.blinkT > 0) cht.blinkT -= delta;
     updateChtTracers(delta);
+    updateVt(dt);
     // 燃え残り: 離れても少しの間、燃え続ける
     for (const q in cht.burn) {
         const b = cht.burn[q];
@@ -514,7 +528,7 @@ function updateCheat(delta) {
         chtFlush();
     }
     const act = k && chtCanAct(),
-        want = act && cht.hold && c.auto && !cht.over;
+        want = act && cht.hold && c.auto && !cht.over && !(VT[k] && vtLoading(chtState(player)));
     // 熱くなる武器(弾は減らない)。限界まで行くと、冷え切るまで撃てない
     const hot = k && c.heatUp,
         was = cht.over;

@@ -1,12 +1,13 @@
 const IRON_SIGHT_CONFIG = {
     glock: { fov: 54, eyeDist: 0.55, speed: 13 },
-    ar: { fov: 50, eyeDist: 0.6, speed: 11 },
+    ar: { fov: 50, eyeDist: 0.27, speed: 11 }, // 輪の照準なので、目を近づける
     burst: { fov: 48, eyeDist: 0.6, speed: 11 },
-    dmr: { fov: 32, eyeDist: 0.42, speed: 10 }, // 低倍率2.4倍(標準70)。スコープの筒をそのまま覗く(筒は中空で、HUDは出さない)
+    dmr: { fov: 32, eyeDist: 0.24, speed: 10 }, // 低倍率2.4倍(標準70)。スコープの筒をそのまま覗く(筒は中空で、HUDは出さない)
     shotgun: { fov: 58, eyeDist: 0.5, speed: 11 },
-    wildcat: { fov: 52, eyeDist: 0.58, speed: 14 },
+    wildcat: { fov: 52, eyeDist: 0.24, speed: 14 }, // 輪の照準なので、目を近づける
     exogun: { fov: 54, eyeDist: 0.55, speed: 12 },
-    erifle: { fov: 50, eyeDist: 0.6, speed: 11 },
+    erifle: { fov: 50, eyeDist: 0.44, speed: 11 },
+    uzi: { fov: 54, eyeDist: 0.25, speed: 14 }, // 輪の照準なので、目を近づける
 };
 function ironSightConfigOf(kind) {
     return IRON_SIGHT_CONFIG[kind] || null;
@@ -35,7 +36,6 @@ const scopeOverlayEl = document.getElementById('scope-overlay');
 const adsBtnEl = document.getElementById('ads-btn');
 
 function setAdsActive(active) {
-    if (active && glockInspectAnim.active) cancelGlockInspect();
     if (active && shotgunAction.active && shotgunAction.kind === 'inspect') abortLocalShotgunAction();
     const next = !!active && canStartAds();
     if (state.adsActive === next) return;
@@ -71,6 +71,9 @@ function getAdsSightLine(gunModel) {
     const ud = gunModel.userData;
     let line = null;
     if (ud && ud.adsRearSight && ud.adsFrontSight) {
+        const uk = ud.isUzi ? ud.kickGroup.rotation : null,
+            ux = uk ? uk.x : 0;
+        if (uk) uk.x = 0; // 撃っている最中に初めてのぞいても、跳ねていない時の線を覚える
         gunModel.updateMatrixWorld(true);
         const rear = sightTipLocal(gunModel, ud.adsRearSight);
         const front = sightTipLocal(gunModel, ud.adsFrontSight);
@@ -82,6 +85,7 @@ function getAdsSightLine(gunModel) {
 
             fix: new THREE.Quaternion().setFromUnitVectors(dir, new THREE.Vector3(0, 0, 1)),
         };
+        if (uk) uk.x = ux;
     }
     adsSightLineCache.set(gunModel, line);
     return line;

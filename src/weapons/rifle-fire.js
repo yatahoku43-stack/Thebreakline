@@ -1,5 +1,4 @@
 function reloadGun() {
-    if (glockInspectAnim.active) cancelGlockInspect();
     if (pvp.isDown || duelFreezeMovement) return;
     if (isFrozenSelf()) return;
     if (!player.userData.heldGun) return;
@@ -34,6 +33,10 @@ function reloadGun() {
     }
     if (isHolding('rpg')) {
         triggerRpgReload();
+        return;
+    }
+    if (isHolding('kar98k')) {
+        triggerKar98kReload();
         return;
     }
     if (isHolding('crossbow')) {
@@ -82,7 +85,8 @@ function reloadGun() {
     reloadAnim.gunData = gunData;
     reloadAnim.isRifle = false;
     reloadAnim.isAR = false;
-    gunAudio.playMechanicalSnap(false);
+    reloadAnim.arRack = g.chamber !== 'LIVE';
+    gmoStartReload('glock');
     broadcastReloadEvent('glock', g.chamber === 'LIVE');
 }
 
@@ -100,7 +104,7 @@ function applyARTransforms(gunData) {
 function ejectARCasing(gunData) {
     player.updateMatrixWorld(true);
 
-    const localPos = new THREE.Vector3(0.13, 0.28, -0.14);
+    const localPos = new THREE.Vector3(0.13, 0.28, gunData.isDmr ? 0.12 : -0.14); // DMR は排莢口が前にある。後ろから出すと、のぞいた時に薬きょうが目の前を通る
     const worldPos = gunData.arGroup.localToWorld(localPos.clone());
 
     const casingGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.14, 10);
@@ -206,6 +210,7 @@ function tryFireAR() {
     broadcastFireEvent('ar', bulletShotPayload(arShot));
     g.recoilKick = 1.0;
     runARRecoilAnimation(gunData);
+    gmoGunKick(player, 'ar');
     updateAmmoUI();
 
     if (!state.thirdPerson) {
@@ -252,6 +257,7 @@ function tryFireDmr() {
     broadcastFireEvent('dmr', bulletShotPayload(shot));
     g.recoilKick = 1.0;
     runARRecoilAnimation(gunData);
+    gmoGunKick(player, 'dmr');
     updateAmmoUI();
 
     if (!state.thirdPerson) {
@@ -273,6 +279,23 @@ function startAutoFireHold() {
         return;
     }
 
+    if (isHolding('lance')) {
+        // 押している間、突き続ける
+        const state = { kind: 'lance', rafId: null };
+        arAutoFireActive = state;
+        const tick = () => {
+            if (arAutoFireActive !== state) return;
+            if (!isLanceHeldNow() || pvp.isDown || duelFreezeMovement) {
+                stopAutoFireHold();
+                return;
+            }
+            tryLanceThrust();
+            state.rafId = requestAnimationFrame(tick);
+        };
+        state.rafId = requestAnimationFrame(tick);
+        return;
+    }
+
     if (isHolding('wildcat')) {
         const intervalMs = Math.round(WILDCAT.fireCooldown * 1000);
         const state = { kind: 'wildcat', intervalMs, lastFireAt: performance.now(), rafId: null };
@@ -283,7 +306,7 @@ function startAutoFireHold() {
                 stopAutoFireHold();
                 return;
             }
-            if (heldWildcatModel.userData.gun.reloading || wildcatReloadAnim.active) {
+            if (reloadAnim.active) {
                 stopAutoFireHold();
                 return;
             }
@@ -291,7 +314,7 @@ function startAutoFireHold() {
             let guard = 12;
             while (now - state.lastFireAt >= state.intervalMs && guard-- > 0) {
                 state.lastFireAt += state.intervalMs;
-                tryFireWildcat();
+                tryFireWildcat(state.lastFireAt / 1000);
             }
             state.rafId = requestAnimationFrame(tick);
         };
@@ -341,7 +364,7 @@ function startAutoFireHold() {
             let guard = 4;
             while (now - state.lastFireAt >= state.intervalMs && guard-- > 0) {
                 state.lastFireAt += state.intervalMs;
-                tryFireErifle();
+                tryFireErifle(state.lastFireAt / 1000);
             }
             state.rafId = requestAnimationFrame(tick);
         };
@@ -366,7 +389,7 @@ function startAutoFireHold() {
             let guard = 6;
             while (now - state.lastFireAt >= state.intervalMs && guard-- > 0) {
                 state.lastFireAt += state.intervalMs;
-                tryFireExo();
+                tryFireExo(state.lastFireAt / 1000);
             }
             state.rafId = requestAnimationFrame(tick);
         };
@@ -383,7 +406,7 @@ function startAutoFireHold() {
                 stopAutoFireHold();
                 return;
             }
-            if (uziReload.active) {
+            if (reloadAnim.active) {
                 stopAutoFireHold();
                 return;
             }
@@ -473,6 +496,7 @@ function reloadAR() {
     gunAudio.playMechanicalSnap(false);
     startBarrelSmoke(gunData);
 
+    gmoStartReload(isBurstNow ? 'burst' : isDmrNow ? 'dmr' : 'ar');
     broadcastReloadEvent(isBurstNow ? 'burst' : isDmrNow ? 'dmr' : 'ar', !reloadAnim.arRack);
 }
 

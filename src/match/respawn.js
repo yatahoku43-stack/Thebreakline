@@ -4,7 +4,7 @@ function respawnLocalPlayer() {
     if (typeof heldWildcatModel !== 'undefined' && heldWildcatModel) {
         heldWildcatModel.userData.gun.reloadCount = 0;
         heldWildcatModel.userData.gun.magSide = 0;
-        heldWildcatModel.userData.gun.magFlip = 0;
+        applyWildcatTransforms(heldWildcatModel.userData);
     }
     if (typeof resetWildcatRecoil === 'function') resetWildcatRecoil();
     pvp.hp = pvp.maxHp;

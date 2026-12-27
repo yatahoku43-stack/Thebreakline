@@ -232,4 +232,5 @@ setTimeout(gatePrepare, 0); // このファイルの残りを読み終わって�
 
 if (isMobileDevice()) {
     document.getElementById('slot-bar').style.top = '58px';
+    document.body.classList.add('insp-top'); // 虫眼鏡は、スロットの上の空いている所へ
 }

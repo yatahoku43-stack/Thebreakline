@@ -82,6 +82,10 @@ function buildWarpStoneModel(flying) {
     wrapper.userData = {
         isThrowable: true,
         throwKind: 'warpstone',
+        isHd: 'warpstone',
+        body: g,
+        rightHanded: true,
+        ownViewRig: true,
         isRifle: false,
         isAR: false,
         isShotgun: false,
@@ -99,8 +103,8 @@ WEAPON_REGISTRY.warpstone = {
     buildModel: () => buildWarpStoneModel(false),
     scale: THROWABLE_SCALE,
     armStretch: THROWABLE_ARM_STRETCH,
-    drawPoseConfig: THROWABLE_DRAW_POSE_CONFIG,
-    aimPoseConfig: THROWABLE_AIM_POSE_CONFIG,
+    drawPoseConfig: REVOLVER_DRAW_POSE_CONFIG,
+    aimPoseConfig: REVOLVER_AIM_POSE_CONFIG,
 };
 
 function startWarpHum(p) {

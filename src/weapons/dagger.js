@@ -153,50 +153,17 @@ function poseReactArms(mesh, delta) {
     }
 }
 
-function unposeDaggerArms(mesh) {
-    const d = mesh.userData,
-        o = d.daggerArmOfs;
-    if (!o) return;
-    for (let i = 0; i < 2; i++) {
-        const v = o[i];
-        d.armPivots[i].rotation.x -= v[0];
-        d.armPivots[i].rotation.y -= v[1];
-        d.armElbows[i].rotation.x -= v[2];
-        d.armWrists[i].rotation.x -= v[3];
-        v[0] = v[1] = v[2] = v[3] = 0;
-    }
-}
-
 function poseDaggerArms(mesh, delta) {
     const d = mesh.userData;
     const main = d.heldGun;
     if (!main || !main.userData.isDagger) return;
     const a = daggerAnimOf(mesh);
     if (!a) return;
-    const o =
-        d.daggerArmOfs ||
-        (d.daggerArmOfs = [
-            [0, 0, 0, 0],
-            [0, 0, 0, 0],
-        ]);
-    const k = sampleDaggerReload(a.rel);
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 2; i++)
         if (a.h[i] >= 0) {
             a.h[i] += delta;
             if (a.h[i] >= DAGGER.throwDur) a.h[i] = -1;
-        }
-        const th = sampleDaggerThrow(a.h[i]);
-        const out = i === HAND_IDX_RIGHT ? -1 : 1;
-        const v = o[i];
-        v[0] = (th ? th[0] : 0) + 0.3 * k;
-        v[1] = (th ? th[1] * out : 0) + 0.5 * k * out;
-        v[2] = (th ? th[2] : 0) - 0.35 * k;
-        v[3] = th ? th[3] : 0;
-        d.armPivots[i].rotation.x += v[0];
-        d.armPivots[i].rotation.y += v[1];
-        d.armElbows[i].rotation.x += v[2];
-        d.armWrists[i].rotation.x += v[3];
-    }
+        } // 腕の動きは HD.dagger
     if (a.rel >= 0) {
         const prev = a.rel;
         a.rel += delta;
@@ -241,31 +208,20 @@ function poseDaggerOffGun(mesh) {
     const hand = d.gunAttachPoints[offIdx];
     if (off.parent !== hand) hand.add(off);
     off.scale.copy(main.scale);
-    off.position.copy(main.position);
-    main.getWorldQuaternion(_dgQ);
-    hand.getWorldQuaternion(_dgQ2);
-    off.quaternion.copy(_dgQ2.invert().multiply(_dgQ));
+    if (mesh === player && duelResultShow.active) {
+        // 結果の画面だけ、前の置き方
+        off.position.copy(main.position);
+        main.getWorldQuaternion(_dgQ);
+        hand.getWorldQuaternion(_dgQ2);
+        off.quaternion.copy(_dgQ2.invert().multiply(_dgQ));
+    }
     const a = daggerAnimOf(mesh);
-    const entry = mesh === player ? null : findRemoteEntryByMesh(mesh);
-    const anim = mesh === player ? equipAnim : entry ? entry.equipAnim : null;
-
-    let spin = 0;
-    if (anim && anim.state === 'draw')
-        spin =
-            Math.PI * 2 * easeOutCubic(Math.min(1, anim.t / Math.max(0.01, anim.drawDuration || DAGGER.equipDuration)));
-    else if (a && a.rel >= DAGGER.reloadReveal)
-        spin =
-            Math.PI *
-            2 *
-            easeOutCubic(Math.min(1, (a.rel - DAGGER.reloadReveal) / (DAGGER.reloadDuration - DAGGER.reloadReveal)));
     const mainVisible = main.visible !== false;
     main.userData.body.visible = !a || a.vis[mainIdx];
     off.visible = mainVisible && (!a || a.vis[offIdx]);
 
     main.userData.body.rotation.z = mainIdx === HAND_IDX_RIGHT ? -1.2 : 1.2;
     off.userData.body.rotation.z = offIdx === HAND_IDX_RIGHT ? -1.2 : 1.2;
-    main.userData.spinGroup.rotation.x = -spin;
-    off.userData.spinGroup.rotation.x = -spin;
 }
 
 function playDaggerThrowSound(pos, vol) {

@@ -153,11 +153,14 @@ function buildGrapplerModel() {
     wrapper.scale.setScalar(GRAPPLER_SCALE);
     wrapper.userData = {
         isGrappler: true,
+        isHd: 'grappler',
+        body: g,
+        rightHanded: true,
+        ownViewRig: true,
         isRifle: false,
         isAR: false,
         isShotgun: false,
         isKnife: false,
-        rightHanded: false,
         clawGroup,
     };
     return applyPlasticFinish(wrapper);
@@ -171,9 +174,9 @@ WEAPON_REGISTRY.grappler = {
     isRifle: false,
     buildModel: buildGrapplerModel,
     scale: GRAPPLER_SCALE,
-    armStretch: GRAPPLER_ARM_STRETCH,
-    drawPoseConfig: PISTOL_DRAW_POSE_CONFIG,
-    aimPoseConfig: AIM_POSE_CONFIG,
+    armStretch: 1.0,
+    drawPoseConfig: REVOLVER_DRAW_POSE_CONFIG,
+    aimPoseConfig: REVOLVER_AIM_POSE_CONFIG,
 };
 
 const GRAPPLE_ROPE_MAT = new THREE.MeshStandardMaterial({ color: 0x23252c, roughness: 0.7, metalness: 0.2 });

@@ -1,7 +1,7 @@
 const ERIFLE = {
     dmgBody: 15,
     dmgHead: 20,
-    fireInterval: 0.38,
+    fireInterval: 0.3,
     bounces: 2,
     range: 160,
     equipDuration: 1.05,
@@ -13,142 +13,497 @@ const erifleState = { lastFire: -10 };
 function isErifleHeldNow() {
     return isHolding('erifle');
 }
+// ---------- エネルギーライフルのモデル ----------
+// 前へ行くほど太い、薄い紫がかった白の胴。横に大きな光る窓、後ろに丸い目盛り。上の背と前床は黒、肩当てはグリップと一体で穴が空いている
+const ERF_GEO = { boreY: 0.375, muzzleZ: 1.34, sightY: 0.615, rearZ: -0.075, frontZ: 1.08, hw: 0.122 };
+const ERF_COLORS = {
+    white: 0xe4e1f6,
+    pale: 0xcfcdea,
+    nose: 0xa6bbdd,
+    dark: 0x1c242b,
+    deep: 0x12171d,
+    line: 0x0b0f14,
+    teal: 0x1c6f70,
+};
+let _erfHalo = null;
+function erfHaloMat() {
+    // 窓のまわりのにじみ。黒地に明るさを描いて、足し算で重ねる
+    if (_erfHalo) return _erfHalo;
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 96;
+    const x = c.getContext('2d'),
+        im = x.createImageData(256, 96),
+        A = [58, 42],
+        B = [198, 50];
+    for (let j = 0; j < 96; j++)
+        for (let i = 0; i < 256; i++) {
+            const t = Math.max(
+                    0,
+                    Math.min(
+                        1,
+                        ((i - A[0]) * (B[0] - A[0]) + (j - A[1]) * (B[1] - A[1])) /
+                            ((B[0] - A[0]) ** 2 + (B[1] - A[1]) ** 2)
+                    )
+                ),
+                d = Math.hypot(i - A[0] - (B[0] - A[0]) * t, j - A[1] - (B[1] - A[1]) * t),
+                k = Math.max(0, 1 - d / 41),
+                v = k * k * (3 - 2 * k),
+                n = (j * 256 + i) * 4;
+            im.data[n] = 54 * v;
+            im.data[n + 1] = 150 * v;
+            im.data[n + 2] = 156 * v;
+            im.data[n + 3] = 255;
+        }
+    x.putImageData(im, 0, 0);
+    return (_erfHalo = new THREE.MeshBasicMaterial({
+        map: new THREE.CanvasTexture(c),
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+    }));
+}
 function buildEnergyRifleModel() {
-    const wrapper = new THREE.Group();
-    const kickGroup = new THREE.Group(),
+    const G = ERF_GEO,
+        K = ERF_COLORS,
+        T = (color, r) => new THREE.MeshStandardMaterial({ color, roughness: r, metalness: 0.05 }),
+        Y = G.boreY,
+        SY = G.sightY,
+        W = G.hw;
+    const M = {
+        white: T(K.white, 0.5),
+        pale: T(K.pale, 0.55),
+        nose: T(K.nose, 0.5),
+        dark: T(K.dark, 0.66),
+        deep: T(K.deep, 0.7),
+        teal: T(K.teal, 0.45),
+        line: new THREE.MeshBasicMaterial({ color: K.line }),
+        hole: new THREE.MeshBasicMaterial({ color: 0x030406, side: THREE.DoubleSide }),
+    };
+    const glow = new THREE.MeshStandardMaterial({
+        color: 0x3fa6ac,
+        emissive: 0x42b8bc,
+        emissiveIntensity: 1.5,
+        roughness: 0.25,
+        metalness: 0.05,
+    });
+    const wrapper = new THREE.Group(),
+        kickGroup = new THREE.Group(),
         body = new THREE.Group();
     wrapper.add(kickGroup);
     kickGroup.add(body);
-    const mat = (c, o) =>
-        new THREE.MeshStandardMaterial(
-            Object.assign({ color: c, roughness: 0.42, metalness: 0.05, flatShading: true }, o || {})
-        );
-    const white = mat(0xe8ebf6),
-        lilac = mat(0xd3d6ea),
-        dark = mat(0x1a2230, { roughness: 0.6 }),
-        dark2 = mat(0x26303f, { roughness: 0.55 });
-    const glow = mat(0x9ff8ff, { emissive: 0x3fe6ff, emissiveIntensity: 1.5, roughness: 0.25 });
-    const add = (geo, m, x, y, z, rx, ry, rz) => {
-        const o = new THREE.Mesh(geo, m);
-        o.position.set(x, y, z);
-        if (rx || ry || rz) o.rotation.set(rx || 0, ry || 0, rz || 0);
-        o.castShadow = true;
-        body.add(o);
-        return o;
-    };
-    const box = (m, w, h, d, x, y, z, rx) => add(new THREE.BoxGeometry(w, h, d), m, x, y, z, rx);
-
-    const prism = (m, pts, w) => {
-        const sh = new THREE.Shape();
-        sh.moveTo(pts[0][0], pts[0][1]);
-        for (let i = 1; i < pts.length; i++) sh.lineTo(pts[i][0], pts[i][1]);
-        const g = new THREE.ExtrudeGeometry(sh, { depth: w, bevelEnabled: false });
-        g.rotateY(-Math.PI / 2);
-        g.translate(w / 2, 0, 0);
-        return add(g, m, 0, 0, 0);
-    };
-
-    prism(
-        white,
-        [
-            [-0.42, 0.1],
-            [-0.42, 0.33],
-            [0.3, 0.4],
-            [0.96, 0.37],
-            [1.06, 0.26],
-            [0.96, 0.12],
-            [0.3, 0.08],
-        ],
-        0.2
+    const B = revBaker(),
+        both = (f) => {
+            f(-1);
+            f(1);
+        };
+    const seam = (pts, r) => {
+        for (let i = 1; i < pts.length; i++) {
+            const a = pts[i - 1],
+                b = pts[i],
+                dz = b[0] - a[0],
+                dy = b[1] - a[1],
+                l = Math.hypot(dz, dy);
+            both((s) =>
+                B.add(
+                    M.line,
+                    new THREE.BoxGeometry(0.006, r || 0.011, l + 0.006),
+                    [s * W, (a[1] + b[1]) / 2, (a[0] + b[0]) / 2],
+                    [-Math.atan2(dy, dz), 0, 0]
+                )
+            );
+        }
+    }; // 面の細い溝
+    // --- 白い胴: 前が太いくさび形。後ろは肩当ての上まで続く
+    B.add(
+        M.white,
+        revSlab(
+            [
+                [0.96, 0.44],
+                [0.8, 0.49],
+                [-0.06, 0.404],
+                [-0.3, 0.386],
+                [-0.7, 0.33],
+                [-0.7, 0.165],
+                [-0.56, 0.13],
+                [-0.3, 0.14],
+                [-0.12, 0.098],
+                [0.06, 0.09],
+                [0.3, 0.052],
+                [0.345, 0.106],
+                [0.9, 0.006],
+                [0.985, 0.09],
+                [0.985, 0.2],
+                [0.93, 0.235],
+                [0.93, 0.31],
+                [0.985, 0.34],
+            ],
+            W * 2,
+            0.018
+        )
     );
-
-    prism(
-        dark,
-        [
-            [-0.02, 0.385],
-            [0.95, 0.36],
-            [1.02, 0.43],
-            [-0.02, 0.455],
-        ],
-        0.12
+    B.add(
+        M.nose,
+        revSlab(
+            [
+                [1.03, 0.452],
+                [0.88, 0.484],
+                [0.86, 0.3],
+                [0.86, 0.05],
+                [1.01, 0.045],
+                [1.05, 0.11],
+                [1.05, 0.39],
+            ],
+            0.172,
+            0.022
+        )
     );
-    for (const sx of [-1, 1]) {
-        box(dark, 0.006, 0.012, 0.74, sx * 0.101, 0.315, 0.34);
-        box(dark, 0.006, 0.12, 0.012, sx * 0.101, 0.22, 0.78);
-        box(dark, 0.006, 0.012, 0.32, sx * 0.101, 0.135, -0.12);
-
-        box(dark, 0.008, 0.13, 0.66, sx * 0.102, 0.22, 0.42);
-        box(glow, 0.01, 0.09, 0.6, sx * 0.104, 0.22, 0.42);
-
-        const disk = add(
-            new THREE.CylinderGeometry(0.075, 0.075, 0.03, 10),
-            dark,
-            sx * 0.108,
-            0.22,
-            -0.18,
-            0,
-            0,
-            Math.PI / 2
-        );
-        disk.castShadow = false;
-        add(new THREE.TorusGeometry(0.05, 0.012, 6, 14), glow, sx * 0.124, 0.22, -0.18, 0, Math.PI / 2, 0);
-    }
-
-    for (const [y, len] of [
-        [0.33, 0.32],
-        [0.17, 0.26],
-    ]) {
-        box(dark, 0.14, 0.11, len, 0, y, 1.02 + len / 2);
-        add(
-            new THREE.CylinderGeometry(0.035, 0.035, 0.02, 10),
-            mat(0x06080c, { roughness: 0.9 }),
-            0,
-            y,
-            1.02 + len + 0.002,
-            Math.PI / 2,
-            0,
+    // --- 上の黒い背: 前から後ろへ下がる
+    B.add(
+        M.dark,
+        revSlab(
+            [
+                [0.93, 0.47],
+                [0.86, 0.548],
+                [0.7, 0.58],
+                [0.02, 0.492],
+                [-0.03, 0.446],
+                [-0.03, 0.395],
+                [0.8, 0.47],
+            ],
+            0.15,
+            0.014
+        )
+    );
+    B.add(
+        M.dark,
+        revSlab(
+            [
+                [-0.3, 0.38],
+                [-0.31, 0.398],
+                [-0.64, 0.352],
+                [-0.64, 0.32],
+            ],
+            0.15,
             0
-        );
-        add(new THREE.CylinderGeometry(0.022, 0.022, 0.02, 10), glow, 0, y, 1.02 + len - 0.004, Math.PI / 2, 0, 0);
-    }
-
-    box(dark, 0.12, 0.08, 0.12, 0, 0.47, 1.0);
-    const frontPost = box(dark2, 0.03, 0.04, 0.03, 0, 0.53, 1.0);
-    box(dark, 0.12, 0.04, 0.1, 0, 0.47, -0.08);
-    for (const sx of [-1, 1]) box(dark, 0.03, 0.05, 0.08, sx * 0.045, 0.515, -0.08);
-    const rearNotch = box(dark2, 0.02, 0.06, 0.02, 0, 0.52, -0.08);
-    rearNotch.visible = false;
-
-    prism(
-        dark,
+        )
+    );
+    // --- 前床の黒
+    B.add(
+        M.dark,
+        revSlab(
+            [
+                [0.345, 0.115],
+                [0.33, 0.09],
+                [0.298, 0.034],
+                [0.3, 0.018],
+                [0.9, -0.12],
+                [1.03, -0.1],
+                [1.055, 0.0],
+                [0.985, 0.075],
+                [0.9, 0.03],
+            ],
+            0.206,
+            0.016
+        )
+    );
+    // --- 溝
+    seam([
+        [0.965, 0.352],
+        [0.76, 0.326],
+        [0.7, 0.3],
+        [0.64, 0.3],
+        [-0.14, 0.268],
+    ]);
+    seam(
         [
-            [0.05, 0.09],
-            [0.86, 0.09],
-            [0.96, 0.02],
-            [0.7, -0.13],
-            [0.12, -0.13],
-            [0.05, -0.05],
+            [0.64, 0.3],
+            [0.6, 0.462],
         ],
-        0.17
+        0.009
     );
-
-    box(dark, 0.14, 0.22, 0.14, 0, -0.06, -0.08, 0.32);
-    box(dark2, 0.145, 0.03, 0.15, 0, -0.165, -0.115, 0.32);
-    const guard = add(
-        new THREE.TorusGeometry(0.07, 0.018, 6, 12, Math.PI),
-        dark,
-        0,
-        0.02,
-        0.0,
-        0,
-        Math.PI / 2,
-        Math.PI
+    seam([
+        [0.965, 0.186],
+        [0.8, 0.166],
+        [0.755, 0.18],
+    ]);
+    seam(
+        [
+            [-0.285, 0.205],
+            [-0.4, 0.18],
+            [-0.44, 0.205],
+            [-0.69, 0.18],
+        ],
+        0.01
     );
-    guard.scale.set(1, 1.05, 1);
-
-    box(glow, 0.06, 0.03, 0.01, 0, 0.25, -0.405);
-
-    const muzzleLocal = new THREE.Vector3(0, 0.33, 1.37);
+    // --- 前の2本: 上が銃口、下は飾りの棒
+    B.add(
+        M.dark,
+        revLathe([
+            [0.9, 0.066],
+            [1.12, 0.066],
+            [1.13, 0.058],
+            [G.muzzleZ - 0.01, 0.058],
+            [G.muzzleZ, 0.052],
+            [G.muzzleZ, 0.034],
+            [G.muzzleZ - 0.12, 0.034],
+        ]),
+        [0, Y, 0]
+    );
+    {
+        const g = new THREE.CircleGeometry(0.036, 8);
+        g.rotateZ(Math.PI / 8);
+        B.add(M.hole, g, [0, Y, G.muzzleZ - 0.09]);
+    }
+    B.add(
+        M.dark,
+        revLathe([
+            [0.9, 0.0001],
+            [0.9, 0.06],
+            [1.21, 0.06],
+            [1.222, 0.05],
+            [1.222, 0.0001],
+        ]),
+        [0, 0.165, 0]
+    );
+    // --- 前の照準: 筒から立ち上がる、二股の台と真ん中の柱
+    B.add(
+        M.dark,
+        revSlab(
+            [
+                [1.19, 0.42],
+                [1.15, 0.47],
+                [1.12, 0.56],
+                [1.03, 0.56],
+                [1.01, 0.47],
+                [0.96, 0.43],
+            ],
+            0.092,
+            0.01
+        )
+    );
+    both((s) =>
+        B.add(
+            M.dark,
+            revSlab(
+                [
+                    [1.126, 0.545],
+                    [1.15, 0.64],
+                    [1.118, 0.66],
+                    [1.04, 0.64],
+                    [1.026, 0.545],
+                ],
+                0.022,
+                0
+            ),
+            [s * 0.044, 0, 0]
+        )
+    );
+    B.add(
+        M.deep,
+        revSlab(
+            [
+                [1.088, 0.55],
+                [1.084, SY],
+                [1.076, SY],
+                [1.072, 0.55],
+            ],
+            0.012,
+            0
+        )
+    );
+    both((s) =>
+        B.add(M.deep, new THREE.CylinderGeometry(0.02, 0.02, 0.012, 8), [s * 0.056, 0.596, 1.085], [0, 0, Math.PI / 2])
+    );
+    // --- 後ろの照準: 四角い枠(上が空いている)
+    B.add(
+        M.dark,
+        revSlab(
+            [
+                [0.02, 0.47],
+                [0.0, 0.545],
+                [-0.15, 0.545],
+                [-0.18, 0.39],
+                [-0.02, 0.41],
+            ],
+            0.11,
+            0.01
+        )
+    );
+    both((s) =>
+        B.add(
+            M.dark,
+            revSlab(
+                [
+                    [-0.01, 0.53],
+                    [-0.03, 0.62],
+                    [-0.05, 0.64],
+                    [-0.11, 0.64],
+                    [-0.13, 0.53],
+                ],
+                0.024,
+                0
+            ),
+            [s * 0.05, 0, 0]
+        )
+    );
+    // --- 丸い目盛りと、下の白い突起、後ろの白い羽根
+    both((s) => {
+        const cyl = (m, r, h, x) =>
+            B.add(m, new THREE.CylinderGeometry(r, r, h, 10), [s * x, 0.262, -0.215], [0, 0, Math.PI / 2]);
+        cyl(M.dark, 0.106, 0.04, W + 0.008);
+        cyl(M.teal, 0.082, 0.01, W + 0.03);
+        B.add(
+            M.pale,
+            revSlab(
+                [
+                    [-0.15, 0.15],
+                    [-0.18, 0.112],
+                    [-0.215, 0.1],
+                    [-0.25, 0.112],
+                    [-0.28, 0.15],
+                ],
+                0.02,
+                0.004
+            ),
+            [s * (W + 0.002), 0, 0]
+        );
+    });
+    // --- グリップと肩当て: 穴の空いた1つの黒い枠。穴の上と後ろに白い縁
+    B.add(
+        M.dark,
+        revSlab(
+            [
+                [0.02, 0.115],
+                [0.012, -0.02],
+                [-0.01, -0.2],
+                [-0.045, -0.29],
+                [-0.19, -0.345],
+                [-0.7, -0.33],
+                [-0.7, 0.18],
+                [-0.2, 0.18],
+            ],
+            0.138,
+            0.018,
+            [
+                [-0.186, 0.06],
+                [-0.196, -0.17],
+                [-0.25, -0.232],
+                [-0.56, -0.222],
+                [-0.596, -0.06],
+                [-0.5, 0.06],
+            ]
+        )
+    );
+    B.add(
+        M.white,
+        revSlab(
+            [
+                [-0.18, 0.076],
+                [-0.206, 0.02],
+                [-0.232, 0.066],
+                [-0.496, 0.066],
+                [-0.6, -0.058],
+                [-0.566, -0.226],
+                [-0.596, -0.236],
+                [-0.634, -0.05],
+                [-0.52, 0.1],
+                [-0.18, 0.112],
+            ],
+            0.152,
+            0.004
+        )
+    );
+    B.add(
+        M.dark,
+        revSlab(
+            [
+                [-0.69, 0.372],
+                [-0.69, -0.36],
+                [-0.752, -0.372],
+                [-0.752, 0.384],
+            ],
+            0.186,
+            0.012
+        )
+    );
+    B.add(
+        M.deep,
+        revSlab(
+            [
+                [0.082, 0.1],
+                [0.07, 0.0],
+                [0.05, -0.012],
+                [0.05, 0.1],
+            ],
+            0.03,
+            0
+        )
+    ); // 引き金
+    B.to(body);
+    // --- 光る所: 大きな窓・目盛りの輪・後ろの角
+    const N = revBaker();
+    both((s) => {
+        N.add(
+            glow,
+            revSlab(
+                [
+                    [0.735, 0.268],
+                    [0.762, 0.24],
+                    [0.754, 0.158],
+                    [0.716, 0.13],
+                    [0.11, 0.148],
+                    [0.082, 0.172],
+                    [0.086, 0.214],
+                    [0.112, 0.238],
+                ],
+                0.012,
+                0
+            ),
+            [s * W, 0, 0]
+        );
+        {
+            const g = new THREE.RingGeometry(0.03, 0.05, 8);
+            g.rotateY((s * Math.PI) / 2);
+            N.add(glow, g, [s * (W + 0.0365), 0.262, -0.215]);
+        }
+        N.add(
+            glow,
+            revSlab(
+                [
+                    [-0.6, 0.292],
+                    [-0.584, 0.268],
+                    [-0.6, 0.24],
+                    [-0.648, 0.236],
+                    [-0.662, 0.26],
+                    [-0.648, 0.286],
+                ],
+                0.01,
+                0
+            ),
+            [s * W, 0, 0]
+        );
+    });
+    N.to(body);
+    both((s) => {
+        const g = new THREE.PlaneGeometry(1.02, 0.36);
+        g.rotateY((s * Math.PI) / 2);
+        if (s > 0) {
+            const u = g.attributes.uv;
+            for (let i = 0; i < u.count; i++) u.setX(i, 1 - u.getX(i));
+        }
+        const m = new THREE.Mesh(g, erfHaloMat());
+        m.position.set(s * (W + 0.0035), 0.204, 0.42);
+        body.add(m);
+    });
+    const dot = (z) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.004, 0.004), M.line);
+        m.position.set(0, SY, z);
+        m.visible = false;
+        body.add(m);
+        return m;
+    };
     wrapper.scale.setScalar(AR_SCALE);
     wrapper.userData = {
         isErifle: true,
@@ -159,10 +514,10 @@ function buildEnergyRifleModel() {
         rightHanded: false,
         kickGroup,
         bodyGroup: body,
-        muzzleLocal,
+        muzzleLocal: new THREE.Vector3(0, Y, G.muzzleZ + 0.02),
         glowMat: glow,
-        adsRearSight: rearNotch,
-        adsFrontSight: frontPost,
+        adsRearSight: dot(G.rearZ),
+        adsFrontSight: dot(G.frontZ),
         gun: { lastFireTime: 0, magAmmo: Infinity, maxAmmo: Infinity, reserve: Infinity, reloading: false },
         kickT: 0,
     };
@@ -380,12 +735,13 @@ function playErifleShotSound(pos) {
     src.start(now);
 }
 
-function tryFireErifle() {
+function tryFireErifle(due) {
+    // due: 押しっぱなしの時の、撃つはずだった時刻(秒)。今の時刻で数えると、コマの刻みで「まだ早い」と断られ、1発まるごと抜ける
     if (!isErifleHeldNow() || equipAnim.state !== 'idle' || pvp.isDown || duelFreezeMovement || grappledStunned())
         return false;
     const now = performance.now() / 1000;
     if (now - erifleState.lastFire < ERIFLE.fireInterval - 0.005) return false;
-    erifleState.lastFire = now;
+    erifleState.lastFire = due || now;
     const eye = player.position.clone().add(new THREE.Vector3(0, EYE_HEIGHT, 0));
     const dir = currentAimForward();
     const tr = erifleTrace(eye, dir);

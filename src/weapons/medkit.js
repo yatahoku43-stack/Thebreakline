@@ -178,18 +178,22 @@ function buildMedkitModel() {
     tab.position.set(0, MK.lidH * 0.3, -D / 2 - 0.01);
     lidBody.add(tab);
 
-    kit.position.copy(MEDKIT_GRIP_SIDE_POS);
     kit.rotation.x = -0.35;
     const wrapper = new THREE.Group();
     wrapper.add(kit);
     wrapper.userData = {
         isMedkit: true,
+        isHd: 'medkit',
+        body: kit,
+        rightHanded: true,
+        ownViewRig: true,
         isThrowable: false,
         isRifle: false,
         isAR: false,
         isShotgun: false,
         isKnife: false,
-        rightHanded: false,
+        gripBottomPos: new THREE.Vector3(),
+        gripSidePos: new THREE.Vector3(), // 箱の真ん中を、持つ場所の基準にする
         kitGroup: kit,
         lidGroup,
         kitBandage,
@@ -317,9 +321,9 @@ WEAPON_REGISTRY.medkit = {
     isRifle: false,
     buildModel: buildMedkitModel,
     scale: 1,
-    armStretch: MEDKIT_ARM_STRETCH,
-    drawPoseConfig: MEDKIT_DRAW_POSE_CONFIG,
-    aimPoseConfig: MEDKIT_AIM_POSE_CONFIG,
+    armStretch: 1.0,
+    drawPoseConfig: REVOLVER_DRAW_POSE_CONFIG,
+    aimPoseConfig: REVOLVER_AIM_POSE_CONFIG,
 };
 
 const MEDKIT_FP_RIG = {
@@ -516,7 +520,11 @@ const MEDKIT_EVENTS = {
         const L = d.lowerArmLen * (d.armStretch || 1);
 
         const inv = elbow.getWorldQuaternion(new THREE.Quaternion()).invert();
-        const n = new THREE.Vector3(0, 1, 0).applyQuaternion(inv);
+        const n = new THREE.Vector3(
+            -Math.sin(mesh.rotation.y) * 0.57,
+            0.82,
+            -Math.cos(mesh.rotation.y) * 0.57
+        ).applyQuaternion(inv); // padStick: 手前の上の面に貼る(HD.medkit.late と同じ向き)
         n.y = 0;
         if (n.lengthSq() < 1e-6) n.set(0, 0, 1);
         n.normalize();

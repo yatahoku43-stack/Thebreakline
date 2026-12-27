@@ -116,12 +116,15 @@ function buildWarHornModel() {
     wrapper.add(g);
     wrapper.userData = {
         isWarHorn: true,
+        isHd: 'warhorn',
+        body: g,
+        ownViewRig: true,
         isThrowable: false,
         isRifle: false,
         isAR: false,
         isShotgun: false,
         isKnife: false,
-        rightHanded: false,
+        rightHanded: true,
         hornGroup: g,
     };
     return applyPlasticFinish(wrapper);
@@ -488,8 +491,6 @@ function stopWarHornBlow() {
 
 function resetWarHornState() {
     if (warhornInspectAnim.active) resetWarHornInspectState(warhornInspectAnim, player, heldWarHornModel);
-    warhornInspectAnim.idleT = 0;
-    warhornInspectAnim.armed = true;
     warhornState.blowing = false;
     warhornState.t = 0;
     warhornState.progress = 0;
@@ -500,50 +501,6 @@ function resetWarHornState() {
     updateWarHornUI();
 }
 
-function applyShieldRigOffset(mesh) {
-    const data = mesh.userData;
-    const pivot = data.aimPitchPivot;
-    if (!pivot) return;
-    if (data.adsPivotBaseY === undefined) data.adsPivotBaseY = pivot.position.y;
-    const anim = shieldAnimFor(mesh);
-    let hx = SHIELD_FP_RIG.hx,
-        hy = SHIELD_FP_RIG.hy,
-        hz = SHIELD_FP_RIG.hz;
-
-    const blend = mesh === player ? equipAnim.blend : 1;
-    hx *= blend;
-    hy *= blend;
-    hz *= blend;
-    if (anim && anim.bashing) {
-        const off = sampleShieldBash(anim.bashProgress);
-        hx += off.hx;
-        hy += off.hy;
-        hz += off.hz;
-    }
-    const upperQuat = new THREE.Quaternion();
-    (data.upperBody || mesh).getWorldQuaternion(upperQuat);
-    const world = new THREE.Vector3(hx, hy, hz).applyQuaternion(mesh.getWorldQuaternion(new THREE.Quaternion()));
-    const local = world.applyQuaternion(upperQuat.invert());
-    pivot.position.set(local.x, data.adsPivotBaseY + local.y, local.z);
-
-    const offShoulder = data.armPivots && data.armPivots[HAND_IDX_RIGHT];
-    if (offShoulder) {
-        if (!data._shieldOffShoulderBase) data._shieldOffShoulderBase = offShoulder.position.clone();
-        offShoulder.position.set(
-            data._shieldOffShoulderBase.x - local.x,
-            data._shieldOffShoulderBase.y - local.y,
-            data._shieldOffShoulderBase.z - local.z
-        );
-    }
-}
-
-function shieldAnimFor(mesh) {
-    if (mesh === player) return shieldState;
-    const entry = findRemoteEntryByMesh(mesh);
-    return entry ? entry.shieldBash : null;
-}
-
-const WARHORN_INSPECT_IDLE_TIME = 5.0;
 const WARHORN_INSPECT_PHASES = [
     { name: 'wh_bring', dur: 0.6 },
     { name: 'wh_look', dur: 1.35 },
@@ -581,7 +538,7 @@ function makeWarHornInspectState() {
         toPos: new THREE.Vector3(),
     };
 }
-const warhornInspectAnim = Object.assign(makeWarHornInspectState(), { idleT: 0, armed: true });
+const warhornInspectAnim = Object.assign(makeWarHornInspectState(), {});
 
 function warhornInspectAnimFor(mesh) {
     if (mesh === player) return warhornInspectAnim.active && isWarHornHeldNow() ? warhornInspectAnim : null;
@@ -751,7 +708,6 @@ function advanceWarHornInspect(st, mesh, model, delta) {
 
 function startWarHornInspect() {
     beginWarHornInspectState(warhornInspectAnim);
-    warhornInspectAnim.armed = false;
     broadcastFireEvent('warhorn', { ins: 1 });
 }
 function cancelWarHornInspect() {
@@ -779,19 +735,8 @@ function updateWarHornInspect(delta) {
         warhornState.blowing ||
         pvp.isDown ||
         duelFreezeMovement ||
-        !state.onGround ||
-        !!player.userData.walkMoving;
-    if (busy) {
-        st.idleT = 0;
-        st.armed = true;
-        return;
-    }
-    if (!st.armed) return;
-    st.idleT += delta;
-    if (st.idleT >= WARHORN_INSPECT_IDLE_TIME) {
-        st.idleT = 0;
-        startWarHornInspect();
-    }
+        inspBusy();
+    if (!busy && inspTake()) startWarHornInspect();
 }
 
 function startRemoteWarHornInspect(entry, gunData) {
@@ -861,3 +806,70 @@ function applyWarHornRigOffset(mesh) {
         );
     }
 }
+
+function warhornAnimFor(mesh) {
+    if (mesh === player) return warhornState;
+    const entry = findRemoteEntryByMesh(mesh);
+    return entry ? entry.warhornBlow : null;
+}
+
+function playWarHornSound(pos, isSelf) {
+    let vol = 0.55;
+    if (!isSelf) {
+        const dist = player.position.distanceTo(pos);
+        if (dist > WARHORN_SOUND_RANGE) return;
+        vol = Math.pow(1 - dist / WARHORN_SOUND_RANGE, 1.4) * 0.5;
+        if (vol < 0.01) return;
+    }
+    gunAudio.init();
+    const ctx = gunAudio.ctx;
+    const now = ctx.currentTime;
+    const start = now + 0.19;
+    const dur = WARHORN.blowDuration;
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.0001, start);
+    master.gain.exponentialRampToValueAtTime(vol, start + 0.1);
+    master.gain.setValueAtTime(vol, start + dur * 0.72);
+    master.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    master.connect(gunAudio.destination);
+
+    const partials = [
+        [1, 1.0],
+        [2, 0.55],
+        [3, 0.3],
+        [4, 0.14],
+    ];
+    for (const [mult, amp] of partials) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+
+        osc.frequency.setValueAtTime(128 * mult, start);
+        osc.frequency.linearRampToValueAtTime(146 * mult, start + 0.18);
+        osc.frequency.setValueAtTime(146 * mult, start + dur * 0.8);
+        osc.frequency.linearRampToValueAtTime(138 * mult, start + dur);
+        g.gain.value = amp;
+        osc.connect(g);
+        g.connect(master);
+        osc.start(start);
+        osc.stop(start + dur + 0.05);
+    }
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = getSfxNoise(ctx, 'warhornBreath', 0.35, sfxDecay(0.3));
+    const nf = ctx.createBiquadFilter();
+    nf.type = 'bandpass';
+    nf.frequency.value = 900;
+    nf.Q.value = 0.8;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(vol * 0.28, start);
+    ng.gain.exponentialRampToValueAtTime(0.0001, start + 0.34);
+    noise.connect(nf);
+    nf.connect(ng);
+    ng.connect(gunAudio.destination);
+    noise.start(start);
+}
+const WARHORN_SOUND_RANGE = 70;
+const heldGrenadeModel = buildGrenadeModel();
+const heldMolotovModel = buildMolotovModel();
+const heldSmokeModel = buildSmokeGrenadeModel();

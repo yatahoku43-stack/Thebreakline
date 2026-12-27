@@ -2,36 +2,6 @@ const THROWABLE_SCALE = 0.45;
 
 const THROWABLE_ARM_STRETCH = 1.0;
 
-const THROWABLE_AIM_POSE_CONFIG = {
-    poseSpeed: 13,
-    shoulderYaw: 0.25,
-    shoulderAngle: -0.95,
-    elbowYaw: 0.4,
-    elbowAngle: 1.05,
-    wristYaw: 0.05,
-    wristAngle: -0.1,
-    offShoulderYaw: 0.1,
-    offShoulderAngle: -0.3,
-    offElbowYaw: -0.1,
-    offElbowAngle: 0.5,
-    offWristYaw: 0.0,
-    offWristAngle: 0.0,
-};
-
-const THROWABLE_DRAW_POSE_CONFIG = {
-    shoulderYaw: 0.1,
-    shoulderAngle: -0.2,
-    elbowYaw: 0.1,
-    elbowAngle: 0.2,
-    wristYaw: 0.0,
-    wristAngle: 0.0,
-    offShoulderYaw: 0.05,
-    offShoulderAngle: -0.1,
-    offElbowYaw: 0.0,
-    offElbowAngle: 0.15,
-    offWristYaw: 0.0,
-    offWristAngle: 0.0,
-};
 const THROWABLE_CONFIG = {
     grenade: { key: 'grenade', maxCount: 2, cooldown: 0.9 },
     molotov: { key: 'molotov', maxCount: 2, cooldown: 0.9 },
@@ -122,19 +92,6 @@ const SATCHEL_DETONATE_ANIM = {
     maxHoldDelay: 3.0,
 };
 
-const SATCHEL_DETONATE_KEYFRAMES = [
-    { p: 0.0, sAng: 0.0, sYaw: 0.0, eAng: 0.0, wAng: 0.0, wRoll: 0.0 },
-    { p: 0.14, sAng: -1.3, sYaw: 0.0, eAng: -0.55, wAng: -0.1, wRoll: 0.0 },
-    { p: 0.2, sAng: -1.48, sYaw: 0.0, eAng: -0.45, wAng: -0.25, wRoll: 0.0 },
-    { p: 0.46, sAng: -1.36, sYaw: 0.02, eAng: -0.58, wAng: -0.05, wRoll: 0.0 },
-    { p: 0.52, sAng: -1.32, sYaw: 0.02, eAng: -0.62, wAng: -0.1, wRoll: 0.0 },
-    { p: 0.62, sAng: -1.5, sYaw: 0.02, eAng: -0.5, wAng: -0.08, wRoll: 0.0 },
-    { p: 0.78, sAng: -1.36, sYaw: 0.0, eAng: -0.55, wAng: -0.1, wRoll: 0.0 },
-    { p: 1.0, sAng: 0.0, sYaw: 0.0, eAng: 0.0, wAng: 0.0, wRoll: 0.0 },
-];
-function sampleSatchelDetonate(p) {
-    return sampleKeysPchip(SATCHEL_DETONATE_KEYFRAMES, ['sAng', 'sYaw', 'eAng', 'wAng', 'wRoll'], p);
-}
 const MOLOTOV = {
     radius: 3.8,
     fireDuration: 5.5,
@@ -175,28 +132,6 @@ const PIN_PULL_ANIM = {
     duration: 0.42,
     pullTime: 0.24,
 };
-
-const PIN_PULL_OFF_ARM_KEYS = [
-    { p: 0.0, sAng: 0.0, sYaw: 0.0, eAng: 0.0, wAng: 0.0 },
-    { p: 0.35, sAng: -0.55, sYaw: 0.35, eAng: 0.9, wAng: 0.1 },
-    { p: 0.55, sAng: -0.2, sYaw: 0.55, eAng: 0.35, wAng: -0.55 },
-    { p: 0.8, sAng: 0.05, sYaw: 0.2, eAng: 0.55, wAng: -0.1 },
-    { p: 1.0, sAng: 0.0, sYaw: 0.0, eAng: 0.0, wAng: 0.0 },
-];
-function samplePinPullOffArm(p) {
-    return sampleKeysPchip(PIN_PULL_OFF_ARM_KEYS, ['sAng', 'sYaw', 'eAng', 'wAng'], p);
-}
-
-const THROW_ARM_KEYS = [
-    { p: 0.0, sAng: 0.0, sYaw: 0.0, eAng: 0.0, wAng: 0.0 },
-    { p: 0.3, sAng: 1.25, sYaw: -0.25, eAng: -0.85, wAng: -0.35 },
-    { p: 0.48, sAng: -0.75, sYaw: 0.2, eAng: 0.5, wAng: 0.45 },
-    { p: 0.7, sAng: -0.35, sYaw: 0.1, eAng: 0.25, wAng: 0.2 },
-    { p: 1.0, sAng: 0.0, sYaw: 0.0, eAng: 0.0, wAng: 0.0 },
-];
-function sampleThrowArm(p) {
-    return sampleKeysPchip(THROW_ARM_KEYS, ['sAng', 'sYaw', 'eAng', 'wAng'], p);
-}
 
 const SATCHEL_HELD_SCALE = THROWABLE_SCALE * 1.35;
 const SATCHEL_MODEL_SCALE = SATCHEL_HELD_SCALE * 1.5;
@@ -252,6 +187,10 @@ function buildSatchelModel(placed) {
     wrapper.userData = {
         isThrowable: true,
         throwKind: 'satchel',
+        isHd: 'satchel',
+        body: g,
+        rightHanded: true,
+        ownViewRig: true,
         isRifle: false,
         isAR: false,
         isShotgun: false,
@@ -317,10 +256,14 @@ function getSatchelGlowMaterial() {
     });
 
     _satchelGlowMat.color.multiplyScalar(3.5);
+    _satchelGlowMat.userData.wltShared = true; // 点滅は、置いてある全部で1つ
     return _satchelGlowMat;
 }
 function getSatchelLampMaterial() {
-    if (!_satchelLampMat) _satchelLampMat = new THREE.MeshBasicMaterial({ color: 0x5a1010, toneMapped: false });
+    if (!_satchelLampMat) {
+        _satchelLampMat = new THREE.MeshBasicMaterial({ color: 0x5a1010, toneMapped: false });
+        _satchelLampMat.userData.wltShared = true;
+    }
     return _satchelLampMat;
 }
 
@@ -420,6 +363,10 @@ function buildGrenadeModel() {
     wrapper.userData = {
         isThrowable: true,
         throwKind: 'grenade',
+        isHd: 'grenade',
+        body: g,
+        rightHanded: true,
+        ownViewRig: true,
         isRifle: false,
         isAR: false,
         isShotgun: false,
@@ -486,6 +433,10 @@ function buildMolotovModel() {
     wrapper.userData = {
         isThrowable: true,
         throwKind: 'molotov',
+        isHd: 'molotov',
+        body: g,
+        rightHanded: true,
+        ownViewRig: true,
         isRifle: false,
         isAR: false,
         isShotgun: false,
@@ -636,6 +587,10 @@ function buildPinCanisterModel(kind) {
     wrapper.userData = {
         isThrowable: true,
         throwKind: kind,
+        isHd: kind,
+        body: g,
+        rightHanded: true,
+        ownViewRig: true,
         isRifle: false,
         isAR: false,
         isShotgun: false,

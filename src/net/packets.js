@@ -242,6 +242,14 @@ function activateFullSync(roomId) {
         applyIncomingHit(data.amount, data.part === 'head', data.from, data.weaponKind);
         if (data.weaponKind === 'cooler' && +data.fz > 0 && !isDuelSpawnProtected() && !adminState.god)
             startFrozenSelf(Math.min(5, +data.fz));
+        if (
+            data.weaponKind === 'nailgun' &&
+            data.sl === 1 &&
+            chtMayUse(data.from, 'nailgun') &&
+            !isDuelSpawnProtected() &&
+            !adminState.god
+        )
+            vtSlowed();
     });
     subscribeAdminCommands(roomId);
     subscribeAdminBanners();
@@ -396,6 +404,7 @@ const NET_FINISHER_SHIFT = 22;
 const NET_FLAG_FROZEN = 1 << 20;
 const NET_FLAG_SPAWN_PROT = 1 << 19;
 const NET_FLAG_SITTING = 1 << 28;
+const NET_FLAG_GB_GUN = 1 << 29; // ガンブレード: 次に撃てる(銃の構え)
 function encodeMoveAxis(v) {
     const clamped = Math.max(-1, Math.min(1, v || 0));
     return (Math.round(clamped * 7) + 7) & 0x0f;
@@ -408,7 +417,8 @@ function decodeMoveAxis(q) {
 const WEAPON_NET_CODES_TAIL = ['dmr'].concat(
     CHT_LIST.filter((w) => !CHT_HAM.includes(w)),
     ['candycane'],
-    CHT_HAM
+    CHT_HAM,
+    VT_LIST
 ); // 新しい武器はいつも最後に足す(番号がずれないように)
 const WEAPON_NET_CODES = (() => {
     const list = [];
@@ -497,6 +507,7 @@ function sendLocalStateIfDue(delta) {
     if (hasShieldEquipped() && !isShieldHeldNow()) s |= NET_FLAG_SHIELD_BACK;
     if (isEpistolFiringNow()) s |= NET_FLAG_EPISTOL_FIRING;
     if (isChainsawRevving()) s |= NET_FLAG_CHAINSAW_REV;
+    if (isGunbladeHeldNow() && gbGunMode()) s |= NET_FLAG_GB_GUN;
     if (localIsAdmin && adminState.invis) s |= NET_FLAG_ADMIN_INVIS;
     if (isDuelSpawnProtected() || Date.now() < warpIframeUntil) s |= NET_FLAG_SPAWN_PROT;
     if (isFrozenSelf()) s |= NET_FLAG_FROZEN;

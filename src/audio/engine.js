@@ -103,6 +103,7 @@ class GunAudioEngine {
             this.masterGain.gain.value = getSfxVolumeGain();
             this.masterGain.connect(this.ctx.destination);
             registerSfxMasterGain(this.masterGain);
+            snxInit(this);
         }
         if (this.ctx.state === 'suspended') {
             this.ctx.resume();
@@ -110,7 +111,7 @@ class GunAudioEngine {
     }
 
     get destination() {
-        return this.masterGain || this.ctx.destination;
+        return snxDest(this);
     }
 
     playGunshot() {
@@ -133,7 +134,7 @@ class GunAudioEngine {
 
         noise.connect(filter);
         filter.connect(gain);
-        gain.connect(this.masterGain);
+        gain.connect(this.destination);
 
         const subOsc = this.ctx.createOscillator();
         const subGain = this.ctx.createGain();
@@ -145,7 +146,7 @@ class GunAudioEngine {
         subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
 
         subOsc.connect(subGain);
-        subGain.connect(this.masterGain);
+        subGain.connect(this.destination);
 
         noise.start(now);
         subOsc.start(now);
@@ -170,7 +171,7 @@ class GunAudioEngine {
 
         noise.connect(filter);
         filter.connect(gain);
-        gain.connect(this.masterGain);
+        gain.connect(this.destination);
 
         noise.start(now);
     }
@@ -189,7 +190,7 @@ class GunAudioEngine {
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
 
         osc.connect(gain);
-        gain.connect(this.masterGain);
+        gain.connect(this.destination);
 
         osc.start(now);
         osc.stop(now + 0.035);
@@ -208,7 +209,7 @@ class GunAudioEngine {
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
 
         osc.connect(gain);
-        gain.connect(this.masterGain);
+        gain.connect(this.destination);
 
         osc.start(now);
         osc.stop(now + 0.08);
@@ -235,7 +236,7 @@ class GunAudioEngine {
 
         noise.connect(filter);
         filter.connect(gain);
-        gain.connect(this.masterGain);
+        gain.connect(this.destination);
 
         noise.start(now);
     }
@@ -256,29 +257,9 @@ class GunAudioEngine {
         gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.07);
         osc.connect(filter);
         filter.connect(gain);
-        gain.connect(this.masterGain);
+        gain.connect(this.destination);
         osc.start(now);
         osc.stop(now + 0.08);
     }
 }
 const gunAudio = new GunAudioEngine();
-
-function build9mmRoundForGun(brassMat, tipMat) {
-    const group = new THREE.Group();
-    const casingGeo = new THREE.CylinderGeometry(0.068, 0.068, 0.28, 16);
-    const casing = new THREE.Mesh(casingGeo, brassMat);
-    casing.rotation.x = Math.PI / 2;
-    group.add(casing);
-
-    const tipGeo = new THREE.ConeGeometry(0.067, 0.15, 16);
-    const tip = new THREE.Mesh(tipGeo, tipMat);
-    tip.rotation.x = -Math.PI / 2;
-    tip.position.z = 0.21;
-    group.add(tip);
-
-    return group;
-}
-
-const GLOCK_SCALE = 0.22;
-
-const GLOCK_CHAMBER_ROUND_Z = -0.34;

@@ -214,7 +214,6 @@ function forceEmptyHands() {
         player.userData.heldGun.parent.remove(player.userData.heldGun);
     }
 
-    if (typeof endKnifeToss === 'function') endKnifeToss();
     if (heldKnifeModel.parent) heldKnifeModel.parent.remove(heldKnifeModel);
     knifeSwing.active = false;
     knifeSwing.progress = 0;
@@ -364,7 +363,7 @@ function setGameMode(mode) {
                 (lobbyHF.ready ? lobbyHFFloor(NLT.spawnX, NLT.spawnZ) : NLT.floorY) + 0.05,
                 NLT.spawnZ
             );
-            state.yaw = nlYaw(Math.PI);
+            state.yaw = LOBBY_HANGAR && wvLive() ? Math.PI : nlYaw(Math.PI);
             state.pitch = -0.12;
         } // 十字路の真ん中、ポッド通路の方を向いて
         else player.position.set(0, 0, 12);

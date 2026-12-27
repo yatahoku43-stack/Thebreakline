@@ -1245,6 +1245,34 @@ const CHT = {
         blink: 5.5,
         blinkCd: 5.5,
     },
+    // 武器投票の候補(vt*)。Kar98k の本体は K98 の表
+    kar98k: { cap: 100, vote: 1 },
+    hmg: {
+        cap: 14,
+        speed: 0.82,
+        equip: 1.05,
+        auto: 1,
+        tick: 0.08,
+        body: 11,
+        head: 14,
+        mag: 100,
+        reserve: 100,
+        far: { start: 8, end: 35, body: 4, head: 5 },
+    }, // far: 離れると下がる威力
+    nailgun: { cap: 13, speed: 1.0, equip: 0.5, auto: 1, tick: 0.12, body: 10, head: 13, mag: 24, reserve: 72 },
+    boomerang: {
+        cap: 35,
+        speed: 1.0,
+        equip: 0.35,
+        use: 0.42,
+        cd: 12,
+        body: 25,
+        head: 25,
+        out: 25,
+        back: 35,
+        stock: 3,
+        regen: 8,
+    }, // stock: 続けて投げられる回数。regen 秒ごとに1回戻る
     lt_wallhack: { cap: 0, speed: 1.0, equip: 0.35, use: 0.42, sec: 4, cd: 26 },
     lt_godmode: { cap: 0, speed: 1.0, equip: 0.35, use: 0.42, sec: 1.5, cd: 30 },
 };
@@ -1254,7 +1282,8 @@ function chtC(k, red, lime) {
     return !isLiteCheat(k) ? red : k === 'lt_banhammer' ? 0xe9edf0 : lime;
 }
 const CHT_FLUSH = 0.12;
-for (const k of CHT_LIST) {
+const CHT_KIT = CHT_LIST.concat(VT_KIT); // この仕組みで動く武器(チート武器と、投票の候補)
+for (const k of CHT_KIT) {
     const c = CHT[k];
     WEAPON_DAMAGE[k] = { body: c.body || 0, head: c.head || 0 };
     EQUIP_DRAW_DURATION_BY_ITEM[k] = c.equip;
@@ -1283,6 +1312,32 @@ WEAPON_SPREAD.minigun = {
     bloomMax: 0.016,
     recover: 0.09,
 };
+BULLET_CONFIG.hmg = { speed: 230, gravity: -2.6, range: 160, tracerLen: 2.8, tracerRadius: 0.024, color: 0xffb648 };
+BULLET_CONFIG.nailgun = { speed: 64, gravity: -8.5, range: 60, tracerLen: 0.42, tracerRadius: 0.012, color: 0xe6eef4 };
+WEAPON_SPREAD.hmg = {
+    base: 0.04,
+    move: 0.012,
+    run: 0.07,
+    air: 0.08,
+    crouch: 1,
+    ads: 1,
+    bloom: 0,
+    bloomMax: 0,
+    recover: 1,
+}; // base は updateVt が毎フレーム決める(撃ち続けるほど小さくなる)
+WEAPON_SPREAD.nailgun = {
+    base: 0.007,
+    move: 0.01,
+    run: 0.018,
+    air: 0.034,
+    crouch: 0.65,
+    ads: 1,
+    bloom: 0.0022,
+    bloomMax: 0.02,
+    recover: 0.16,
+};
+weaponBloom.hmg = weaponBloom.nailgun = 0;
+SHIELD_BLOCKABLE_WEAPONS.push('hmg', 'nailgun', 'boomerang');
 WEAPON_SPREAD.redpistol = {
     base: 0.002,
     move: 0.006,
@@ -1302,6 +1357,11 @@ for (const k of ['eyelaser', 'flamer', 'aimbot', 'minigun', 'redpistol']) {
     SHIELD_BLOCKABLE_WEAPONS.push(k, 'lt_' + k);
 } // メレーは盾を貫く(ほかのメレーと同じ)
 Object.assign(WEAPON_SLOT_ICONS, {
+    hmg: '<path d="M2 26 H12 V22 H40 V26 H62 V30 H40 V34 H30 V46 H18 V36 H12 V38 H2Z M42 32 H46 V44 H42Z" fill="currentColor"/><path d="M16 38 Q8 42 8 52" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="2.5 2"/>',
+    nailgun:
+        '<path d="M6 16 H40 V32 H26 L20 54 H8 L13 32 H6Z M42 21 H54 V27 H42Z M54 23 H62 V25 H54Z" fill="currentColor"/><path d="M46 30 L28 50" stroke="currentColor" stroke-width="6"/>',
+    boomerang:
+        '<path d="M8 50 Q32 -14 56 50" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round"/>',
     eyelaser:
         '<circle cx="18" cy="26" r="9" fill="currentColor"/><circle cx="46" cy="26" r="9" fill="currentColor"/><path d="M18 26 L8 58 M46 26 L56 58" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>',
     minigun:

@@ -257,12 +257,12 @@ const BOT_ARMORY = {
         fire: 'beam',
         mag: Infinity,
         res: 0,
-        interval: 0.38,
+        interval: 0.3,
         auto: true,
         ideal: [8, 45],
         max: 120,
         burstFar: 24,
-        tr: [0.3, 0.38],
+        tr: [0.3, 0.34],
     },
 
     glock: {
@@ -400,7 +400,7 @@ const BOT_ARMORY = {
         cd: TROWEL.cooldown,
         dmg: TROWEL.damage,
         hitDelay: 0.25,
-        stages: 2,
+        stages: 3,
         ideal: [0, 1.9],
     },
     chainsaw: {
@@ -421,7 +421,7 @@ const BOT_ARMORY = {
         dmg: 15,
         hits: LANCE.thrustCount,
         hitGap: LANCE.thrustDur,
-        hitDelay: 0.14,
+        hitDelay: LANCE.thrustDur * 0.5,
         stages: 1,
         ideal: [0, 2.0],
         lance: true,

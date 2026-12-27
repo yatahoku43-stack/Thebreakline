@@ -34,12 +34,12 @@ const SCOPE_FOV_LERP_SPEED = 14;
 const RUN_INPUT_THRESHOLD = 0.65;
 
 // 走り出してから走りの持ち方へ移り始めるまでの秒数
-const RUN_POSE_DELAY = 0.5;
+const RUN_POSE_DELAY = 0.03;
 // 走りの持ち方への移り変わりにかかる秒数。入る / 走るのをやめて戻る / 撃つ・ADS・スライディングで戻る。
 // どれもsmoothstepで動き始めと終わりをなめらかにする。撃つ・ADS・スライディングは素早く、でも一瞬では終わらない長さ
-const RUN_POSE_ENTER_SEC = 0.6;
-const RUN_POSE_RELEASE_SEC = 0.6;
-const RUN_POSE_CUT_SEC = 0.35;
+const RUN_POSE_ENTER_SEC = 0.42;
+const RUN_POSE_RELEASE_SEC = 0.42;
+const RUN_POSE_CUT_SEC = 0.24;
 
 const SLIDE_START_SPEED = 14.0;
 

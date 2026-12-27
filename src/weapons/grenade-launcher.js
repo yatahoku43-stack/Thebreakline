@@ -79,7 +79,7 @@ function runGlFireAnimation(gd) {
     function step(now) {
         if (g.fireAnimToken !== token) return;
         const p = Math.min(1, (now - start) / 260);
-        g.kick = p < 0.15 ? (p / 0.15) * 0.16 : Math.max(0, 1 - (p - 0.15) / 0.6) * 0.16;
+        g.kick = p < 0.15 ? (p / 0.15) * 0.05 : Math.max(0, 1 - (p - 0.15) / 0.6) * 0.05;
 
         const q = Math.max(0, Math.min(1, (p - 0.35) / 0.5));
         g.cylAngle = fromA + dA * (q * q * (3 - 2 * q));
@@ -116,7 +116,6 @@ function tryFireGl() {
             gunAudio.playDryClick();
             g.lastFireTime = nowSec;
         }
-        triggerGlReload();
         return;
     }
     g.lastFireTime = nowSec;
@@ -136,6 +135,7 @@ function tryFireGl() {
     playGlShotSound(null);
     triggerMuzzleFlashFX(gd);
     runGlFireAnimation(gd);
+    gmoGunKick(player, 'launcher');
     crosshairKick = 14;
     if (!state.thirdPerson) {
         fpRecoilOffset.y += 0.035;
@@ -324,6 +324,7 @@ function triggerGlReload() {
     }
     beginGlReloadState(glReload, heldGlModel.userData, true);
     broadcastReloadEvent('launcher', false);
+    gmoPlay(player, 'launcher', glReload.skipClip ? 'rlE' : 'rl');
 }
 
 function beginGlReloadState(st, gd, isLocal) {
@@ -384,6 +385,7 @@ function glEase(u) {
     return u * u * (3 - 2 * u);
 }
 function glTiltAt(t) {
+    return 0; // 傾きは GMO.launcher の台本
     const T = GL_RELOAD_T;
     const k =
         t < T.tiltIn
@@ -402,6 +404,7 @@ function glMainAt(t) {
 }
 
 function glHoldAt(t) {
+    return 0;
     const T = GL_RELOAD_T;
     if (t < T.holdIn0) return 0;
     if (t < T.holdIn1) return glEase((t - T.holdIn0) / (T.holdIn1 - T.holdIn0));
@@ -435,16 +438,10 @@ function stepGlReload(st, mesh, gd, delta, isLocal) {
         clip.visible = false;
         if (!st.handClip) {
             st.handClip = buildGlMoonClip(gd.clipMat);
+            st.handClip.scale.setScalar(GL_SCALE);
+            st.handClip.visible = false;
             scene.add(st.handClip);
         }
-        mesh.updateMatrixWorld(true);
-        gd.cylGroup.getWorldQuaternion(_glQ);
-        mesh.userData.gunAttachPoints[HAND_IDX_RIGHT].getWorldPosition(_glP);
-        _glAxis.set(0, 0, 1).applyQuaternion(_glQ);
-        st.handClip.position.copy(_glP).addScaledVector(_glAxis, 0.045 * GL_SCALE);
-        st.handClip.quaternion.copy(_glQ);
-        st.handClip.scale.setScalar(GL_SCALE);
-        st.handClip.visible = mesh.visible !== false;
     }
     if (!st.skipClip && !st.clipOn && t >= T.clipSeat) {
         st.clipOn = true;
@@ -505,6 +502,7 @@ function stepGlReload(st, mesh, gd, delta, isLocal) {
         const willLoad = li < st.loadCount;
         if (willLoad && li >= st.loaded && lt >= T.roundTake && lt < T.roundSeat && !st.handRound) {
             st.handRound = buildGlRoundModel(gd.roundMats);
+            st.handRound.visible = false;
             scene.add(st.handRound);
         }
         if (willLoad && li >= st.loaded && lt >= T.roundSeat) {
@@ -565,18 +563,7 @@ function cancelGlReload() {
     updateAmmoUI();
 }
 function updateGl(delta) {
-    if (!glReload.active) {
-        if (isGlHeldNow() && !pvp.isDown) {
-            const g = heldGlModel.userData.gun;
-            if (
-                g.magAmmo <= 0 &&
-                (g.reserve > 0 || !duel.active) &&
-                performance.now() / 1000 - g.lastFireTime > GL.fireCooldown
-            )
-                triggerGlReload();
-        }
-        return;
-    }
+    if (!glReload.active) return;
     if (!isGlHeldNow() || pvp.isDown) {
         cancelGlReload();
         return;
@@ -601,7 +588,10 @@ function roundRefillGl(gd) {
 
 function startRemoteGlReload(entry, gd) {
     if (!entry.glReload) entry.glReload = { active: false, t: 0 };
-    if (gd) beginGlReloadState(entry.glReload, gd, false);
+    if (gd) {
+        beginGlReloadState(entry.glReload, gd, false);
+        gmoPlay(entry.mesh, 'launcher', entry.glReload.skipClip ? 'rlE' : 'rl');
+    }
 }
 function updateRemoteGlReloads(delta) {
     for (const id in remotePlayers) {

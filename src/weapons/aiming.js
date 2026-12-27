@@ -24,6 +24,7 @@ function equippedGunKind() {
     if (g === heldDaggerModel) return 'dagger';
     if (g === heldExoModel) return 'exogun';
     if (g === heldErifleModel) return 'erifle';
+    if (g === heldKar98kModel) return 'kar98k';
     return null;
 }
 

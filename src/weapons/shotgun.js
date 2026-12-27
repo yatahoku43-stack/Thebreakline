@@ -2,13 +2,14 @@ function runShotgunRecoilAnimation(gunData, onComplete) {
     const g = gunData.gun;
     g.firing = true;
     let start = performance.now();
-    const duration = 160;
+    const duration = 160,
+        tilt = 0.045 + (gunData === heldShotgunModel.userData ? 0.095 * adsBlend : 0); // 残りの跳ね上がりは GMO.shotgun.kick
     function step(now) {
         let p = (now - start) / duration;
         if (p < 0.35) {
-            g.barrelTilt = Math.min((p / 0.35) * 0.14, 0.14);
+            g.barrelTilt = Math.min((p / 0.35) * tilt, tilt);
         } else if (p <= 1.0) {
-            g.barrelTilt = (1 - (p - 0.35) / 0.65) * 0.14;
+            g.barrelTilt = (1 - (p - 0.35) / 0.65) * tilt;
         } else {
             g.barrelTilt = 0;
             g.firing = false;
@@ -117,8 +118,6 @@ function buildShotgunInspectSteps(chamberLive) {
     );
     return steps;
 }
-const SHOTGUN_INSPECT_IDLE_TIME = 5.0;
-const shotgunInspectIdle = { t: 0, armed: true };
 
 function getShotgunLooseShell(gunData) {
     if (!gunData.looseShell) {
@@ -161,10 +160,10 @@ function ejectShotgunHull(gunData) {
 
 const SHOTGUN_ACTION_EVENTS = {
     pumpBack(st, gunData) {
-        gunAudio.playMechanicalSnap(true);
+        gunAudio.playMechanicalSnap(true, gunData);
     },
     pumpFwd(st, gunData) {
-        gunAudio.playMechanicalSnap(false);
+        gunAudio.playMechanicalSnap(false, gunData);
     },
 
     eject(st, gunData) {
@@ -177,7 +176,7 @@ const SHOTGUN_ACTION_EVENTS = {
 
     chamber(st, gunData, isLocal) {
         const g = gunData.gun;
-        gunAudio.playMechanicalSnap(false);
+        gunAudio.playMechanicalSnap(false, gunData);
         if (!isLocal) {
             g.chamber = 'LIVE';
             return;
@@ -207,7 +206,7 @@ const SHOTGUN_ACTION_EVENTS = {
         const g = gunData.gun;
         if (gunData.looseShell) gunData.looseShell.visible = false;
         st.carry = null;
-        gunAudio.playMechanicalSnap(false);
+        gunAudio.playMechanicalSnap(false, gunData);
         g.chamber = 'LIVE';
         g.spentInChamber = false;
         if (isLocal) {
@@ -233,7 +232,7 @@ const SHOTGUN_ACTION_EVENTS = {
             fromRotX: Math.PI / 2,
             lift: 0,
         };
-        gunAudio.playMechanicalSnap(false);
+        gunAudio.playMechanicalSnap(false, gunData);
     },
 
     tossUp(st, gunData, isLocal, mesh) {
@@ -261,7 +260,7 @@ const SHOTGUN_ACTION_EVENTS = {
         const g = gunData.gun;
         if (gunData.looseShell) gunData.looseShell.visible = false;
         st.carry = null;
-        gunAudio.playMechanicalSnap(false);
+        gunAudio.playMechanicalSnap(false, gunData);
         if (isLocal && g.magAmmo < g.maxAmmo - 1) {
             g.magAmmo++;
             duelReserveConsume(g, 1);
@@ -319,7 +318,7 @@ function updateShotgunCarry(st, gunData, mesh, delta) {
                 gunData.gun.chamberShellHidden = false;
                 applyShotgunTransforms(gunData);
                 st.carry = null;
-                gunAudio.playMechanicalSnap(false);
+                gunAudio.playMechanicalSnap(false, gunData);
             } else {
                 st.carry = { mode: 'hand', t: 0, fromPos: loose.position.clone(), fromRotX: Math.PI / 2, lift: c.lift };
             }
@@ -337,6 +336,7 @@ function startShotgunShellFlight(st, gunData, mesh, target, dur, h, turns) {
 
 function beginShotgunAction(st, kind, steps) {
     st.active = true;
+    st.clip = sgClip(kind, steps);
     st.kind = kind;
     st.steps = steps;
     st.idx = 0;
@@ -366,13 +366,7 @@ function advanceShotgunAction(st, gunData, delta, isLocal, mesh) {
     const e = step.ease === 'in' ? u * u * u : step.ease === 'out' ? 1 - (1 - u) * (1 - u) * (1 - u) : easeInOutQuad(u);
     st.handMix = st.handFrom === st.handTo ? 1 : e;
     if (step.slide !== undefined) g.slidePos = st.fromSlide + (step.slide - st.fromSlide) * e;
-    if (step.roll !== undefined) st.roll = st.fromRoll + (step.roll - st.fromRoll) * e;
-    if (step.rig !== undefined) {
-        for (const k of SHOTGUN_RIG_KEYS)
-            st.rig[k] = st.fromRig[k] + ((step.rig ? step.rig[k] : 0) - st.fromRig[k]) * e;
-    }
 
-    g.pumpTilt = g.slidePos * 0.05;
     applyShotgunTransforms(gunData);
     updateShotgunCarry(st, gunData, mesh, delta);
     if (u >= 1) {
@@ -415,6 +409,7 @@ function finishShotgunAction(st, gunData) {
 function startLocalShotgunAction(kind, steps) {
     const gunData = heldShotgunModel.userData;
     beginShotgunAction(shotgunAction, kind, steps);
+    gmoPlay(player, 'shotgun', shotgunAction.clip);
     gunData.gun.pumping = kind === 'pump';
     gunData.gun.reloading = kind === 'reload';
 }
@@ -465,7 +460,6 @@ function updateShotgunAction(delta) {
     }
     reloadGunTilt = st.roll;
 
-    const idle = shotgunInspectIdle;
     const busy =
         st.active ||
         lbaNo() ||
@@ -475,26 +469,12 @@ function updateShotgunAction(delta) {
         state.adsActive ||
         pvp.isDown ||
         duelFreezeMovement ||
-        !state.onGround ||
-        !!player.userData.walkMoving;
-    if (busy) {
-        if (!(st.active && st.kind === 'inspect')) {
-            idle.t = 0;
-            idle.armed = true;
-        }
-        return;
-    }
-    if (!idle.armed) return;
-    idle.t += delta;
-    if (idle.t >= SHOTGUN_INSPECT_IDLE_TIME) {
-        idle.t = 0;
-        startShotgunInspect();
-    }
+        inspBusy();
+    if (!busy && inspTake()) startShotgunInspect();
 }
 function startShotgunInspect() {
     const g = heldShotgunModel.userData.gun;
     if (shotgunAction.active) return;
-    shotgunInspectIdle.armed = false;
     const live = g.chamber === 'LIVE';
     startLocalShotgunAction('inspect', buildShotgunInspectSteps(live));
     broadcastFireEvent('shotgun', { ins: 1, live: live ? 1 : 0 });
@@ -556,6 +536,7 @@ function startRemoteShotgunAction(entry, gunData, kind, steps) {
     if (!st || !gunData || !gunData.isShotgun) return;
     if (st.active) finishShotgunAction(st, gunData);
     beginShotgunAction(st, kind, steps);
+    gmoPlay(entry.mesh, 'shotgun', st.clip);
 }
 
 function tryFireShotgun() {
@@ -584,6 +565,7 @@ function tryFireShotgun() {
             return [yp.yaw, yp.pitch];
         }),
     });
+    gmoGunKick(player, 'shotgun');
     g.chamber = 'EMPTY';
     g.spentInChamber = true;
     g.recoilKick = 1.0;

@@ -175,11 +175,13 @@ function animateFrame() {
             effectiveMoveSpeed *= lanceSpeedMult();
             effectiveMoveSpeed *= coolerThawSpeedMult();
             effectiveMoveSpeed *= crossbowSpeedMult();
+            effectiveMoveSpeed *= k98SpeedMult();
             effectiveMoveSpeed *= glSpeedMult();
             if (isHolding('rpg')) effectiveMoveSpeed *= RPG7_CONFIG.moveSpeedMul;
             effectiveMoveSpeed *= rpgBlastSpeedMult();
             effectiveMoveSpeed *= chainsawSpeedMult();
             effectiveMoveSpeed *= chtSpeedMult();
+            effectiveMoveSpeed *= mapSpeedMult();
             if (adminState.fly) effectiveMoveSpeed = MOVE_SPEED * ADMIN_FLY_MOVE_MUL;
             effectiveMoveSpeed *= adminMoveSpeedMul();
             const step = effectiveMoveSpeed * delta * Math.min(1, moveLen);
@@ -216,6 +218,7 @@ function animateFrame() {
     updateSniperScopeUi(delta);
 
     updateCrosshairVisual(delta, movedDist);
+    updateCdr();
 
     const ironCfgNow = ironSightConfigOf(adsCapableKind());
     const adsSpeedNow = ironCfgNow ? ironCfgNow.speed : SCOPE_FOV_LERP_SPEED;
@@ -355,7 +358,6 @@ function animateFrame() {
     }
 
     updateEquipAnimation(delta);
-    updateKnifeToss();
     updateKnifeSwing(delta);
     updateSickleAttack(delta);
     updateKatanaAttack(delta);
@@ -381,6 +383,8 @@ function animateFrame() {
     updateLance(delta);
     updateRemoteLancePulls(delta);
     updateRangeJumpPads(delta);
+    updateMaps2(delta);
+    updateSnx();
     updateRangeMovingDummies(delta);
     updateRangeBots(delta);
     updateRangeBotRoom();
@@ -505,14 +509,14 @@ function animateFrame() {
     updateLobbyDrinkVisual();
 
     updateReloadAnimation(delta);
-    updateSniperAutoBolt();
-    updateFlareDrawSpin();
-    updateFlareReloadAnimation(delta);
-    updateRemoteFlareReloadAnimations(delta);
+    updateSniperAutoBolt(delta);
+    updateHd(delta);
+    updateFlareReloadAnimation();
     updateRpgReload(delta);
     updateRpgBlast(delta);
     updateRemoteRpgReloads(delta);
     updateCrossbow(delta);
+    updateKar98k(delta);
     updateGl(delta);
     updateEpistol(delta);
     updateDagger(delta);
@@ -532,19 +536,13 @@ function animateFrame() {
     updateRemoteCrossbowReloads(delta);
     updateRevolverReloadAnimation(delta);
     updateRevolverInspect(delta);
-    updateGlockInspect(delta);
     updateWarHornInspect(delta);
-    updateSatchelInspect(delta);
     updateShotgunAction(delta);
     updateRemoteShotgunActions(delta);
     updateRemoteRevolverReloadAnimations(delta);
-    updateRevolverEjectedClips(delta);
-    updateWildcatReloadAnimation(delta);
-    updateRemoteWildcatReloadAnimations(delta);
-    updateWildcatDroppedMags(delta);
+    updateGmo(delta);
+    updateInspBtn();
     updateWildcatRecoil(delta);
-    updateUzi(delta);
-    updateRemoteUziReloads(delta);
 
     updateDummyTargets(delta);
     updateDamagePopups(delta);
@@ -622,6 +620,7 @@ function animateFrame() {
     if (sec.built) facUpdate(delta);
     updateXmasGift(delta);
     updateSkinShop(delta);
+    updateWv(delta);
 
     if (lobbyShadowBakePending && gameMode === 'lobby') bakeLobbyShadows();
     updateRangeLayers();

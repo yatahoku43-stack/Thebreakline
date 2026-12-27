@@ -65,7 +65,6 @@ function tryFireRpg() {
     if (nowSec - g.lastFireTime < RPG7_CONFIG.fireCooldown) return;
     if (g.magAmmo <= 0) {
         gunAudio.playDryClick();
-        triggerRpgReload();
         return;
     }
     g.lastFireTime = nowSec;
@@ -80,6 +79,7 @@ function tryFireRpg() {
         vy: +start.vel.y.toFixed(3),
         vz: +start.vel.z.toFixed(3),
     });
+    gmoGunKick(player, 'rpg');
     gunData.warheadGroup.visible = false;
     playRpgLaunchSound();
     spawnRpgBackblastFX(gunData);
@@ -382,6 +382,7 @@ const _rpgEase = (u) => {
 };
 
 function rpgReloadTiltAmount(t) {
+    return 0; // 傾きは GMO.rpg の台本
     if (t < 0.5) return _rpgEase(t / 0.5);
     if (t < 3.0) return 1;
     return 1 - _rpgEase((t - 3.0) / 0.45);
@@ -442,6 +443,7 @@ function triggerRpgReload() {
     removeRpgSpare(rpgReloadAnim);
     resetRpgGunPose(heldRpgModel.userData);
     broadcastReloadEvent('rpg', false);
+    gmoPlay(player, 'rpg', 'rl');
 }
 function cancelRpgReload() {
     removeRpgSpare(rpgReloadAnim);
@@ -465,13 +467,12 @@ function stepRpgReload(st, mesh, gunData, delta, isLocal) {
             const w = buildRpg7WarheadModel();
             w.scale.multiplyScalar(RPG7_SCALE);
 
-            poseRpgSpare(w, t, mesh);
-            pts[sup].add(w);
+            w.visible = false;
+            scene.add(w); // 手に合わせるのは moLate
             st.spare = w;
         }
-        if (isLocal) gunAudio.playMechanicalSnap(false);
+        if (isLocal) gunAudio.playMechanicalSnap(false, gunData);
     }
-    if (st.spare) poseRpgSpare(st.spare, t, mesh);
 
     if (!st.inserted && t >= RPG_RELOAD_SLIDE_T0) {
         st.inserted = true;
@@ -483,11 +484,11 @@ function stepRpgReload(st, mesh, gunData, delta, isLocal) {
         const g = gunData.gun;
         g.magAmmo = RPG7_CONFIG.magSize;
         g.reserve = Math.max(0, g.reserve - 1);
-        gunAudio.playMechanicalSnap(true);
+        gunAudio.playMechanicalSnap(true, gunData);
         updateAmmoUI();
     }
 
-    if (isLocal && prevT < RPG_RELOAD_TWIST_T1 && t >= RPG_RELOAD_TWIST_T1) gunAudio.playMechanicalSnap(false);
+    if (isLocal && prevT < RPG_RELOAD_TWIST_T1 && t >= RPG_RELOAD_TWIST_T1) gunAudio.playMechanicalSnap(false, gunData);
     applyRpgReloadGunPose(gunData, Math.min(t, RPG7_CONFIG.reloadDuration));
     if (t >= RPG7_CONFIG.reloadDuration) {
         st.active = false;
@@ -508,7 +509,6 @@ function updateRpgReload(delta) {
 
     const g = gd.gun;
     gd.warheadGroup.visible = g.magAmmo > 0;
-    if (g.magAmmo <= 0 && g.reserve > 0 && performance.now() / 1000 - g.lastFireTime > 0.25) triggerRpgReload();
 }
 function startRemoteRpgReload(entry, gunData) {
     if (!entry.rpgReload) entry.rpgReload = { active: false, t: 0, inserted: false, spare: null };
@@ -517,6 +517,7 @@ function startRemoteRpgReload(entry, gunData) {
     st.active = true;
     st.t = 0;
     st.inserted = false;
+    gmoPlay(entry.mesh, 'rpg', 'rl');
     resetRpgGunPose(gunData);
     if (gunData && gunData.warheadGroup) gunData.warheadGroup.visible = false;
 }
@@ -591,7 +592,6 @@ function tryFireCrossbow() {
     if (nowSec - g.lastFireTime < CROSSBOW.fireCooldown) return;
     if (g.magAmmo <= 0) {
         gunAudio.playDryClick();
-        triggerCrossbowReload();
         return;
     }
     g.lastFireTime = nowSec;
@@ -599,6 +599,7 @@ function tryFireCrossbow() {
     const shot = fireBulletShot(gd, 'crossbow', 0);
     broadcastFireEvent('crossbow', bulletShotPayload(shot));
     crossbowFiredVisual(gd);
+    gmoGunKick(player, 'crossbow');
     playCrossbowShotSound(null);
     crosshairKick = 8;
     if (!state.thirdPerson) {
@@ -625,4 +626,5 @@ function triggerCrossbowReload() {
     crossbowReload.loaded = false;
     gunAudio.playMechanicalSnap(true);
     broadcastReloadEvent('crossbow', false);
+    gmoPlay(player, 'crossbow', 'rl');
 }

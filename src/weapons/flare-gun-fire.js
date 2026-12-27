@@ -31,10 +31,7 @@ function tryFireFlareGun() {
     g.chamber = 'SPENT';
     g.recoilKick = 1.0;
 
-    if (gunData.loadedShell && gunData.loadedShell.children[2]) {
-        gunData.loadedShell.children[2].material = gunData.spentShellMaterial;
-    }
-    runFlareRecoilAnimation(gunData);
+    flareFireMotion(player, gunData);
     updateAmmoUI();
 
     if (!state.thirdPerson) {
@@ -497,424 +494,90 @@ function clearAllFlareEffects() {
     for (let i = flareZones.length - 1; i >= 0; i--) removeFlareZone(i);
 }
 
-const FLARE_RELOAD_PHASES = [
-    { name: 'break_open', dur: 0.3 },
-    { name: 'eject', dur: 0.2 },
-    { name: 'insert', dur: 0.3 },
-    { name: 'snap_close', dur: 0.2 },
-    { name: 'spin', dur: 0.85 },
-    { name: 'settle', dur: 0.15 },
-];
-
-const FLARE_SPIN_TURNS = 3;
-
-const FLARE_SPIN_SIDE_YAW = Math.PI / 2;
-
-const FLARE_DRAW_SPIN = {
-    total: 1.5,
-
-    raiseEnd: 0.07,
-
-    settleStart: 0.28,
-    spinEnd: 0.85,
-    turns: 4,
-};
-
-function updateFlareDrawSpin() {
-    if (!isHolding('flaregun')) return;
-    updateFlareDrawSpinFor(heldFlareGunModel.userData, equipAnim);
-}
-
-function updateFlareDrawSpinFor(gunData, anim) {
-    const g = gunData.gun;
-    if (!(anim.flareSpin && anim.state === 'draw')) return;
-    const p = Math.min(1, anim.t / FLARE_DRAW_SPIN.total);
-    const C = FLARE_DRAW_SPIN;
-
-    if (!anim.flareSpinSound && p >= C.raiseEnd) {
-        anim.flareSpinSound = true;
-        playFlareSpinSound();
-    }
-
-    if (p < C.raiseEnd) {
-        g.spinAngle = 0;
-    } else if (p < C.spinEnd) {
-        const lp = (p - C.raiseEnd) / (C.spinEnd - C.raiseEnd);
-        g.spinAngle = -Math.PI * 2 * C.turns * easeOutCubic(lp);
-    } else {
-        g.spinAngle = 0;
-    }
-
-    if (p < C.raiseEnd) {
-        g.spinYaw = FLARE_SPIN_SIDE_YAW * easeOutCubic(p / C.raiseEnd);
-    } else if (p < C.settleStart) {
-        g.spinYaw = FLARE_SPIN_SIDE_YAW;
-    } else {
-        g.spinYaw = FLARE_SPIN_SIDE_YAW * (1 - easeOutCubic((p - C.settleStart) / (1 - C.settleStart)));
-    }
-    g.breakOpen = 0;
-    applyFlareTransforms(gunData);
-}
-
-function flareDrawSpinLift(anim) {
-    const p = Math.min(1, (anim || equipAnim).t / FLARE_DRAW_SPIN.total);
-    const C = FLARE_DRAW_SPIN;
-    if (p < C.raiseEnd) return easeOutCubic(p / C.raiseEnd);
-    if (p < C.settleStart) return 1;
-
-    return 1 - easeOutCubic((p - C.settleStart) / (1 - C.settleStart));
-}
-
-const FLARE_SPIN_ARM_OFFSET = { sAng: -0.34, sYaw: 0.06, eAng: -0.1, wAng: 0.05 };
-
 const FLARE_SPIN_AXIS_Y = new THREE.Vector3(0, 1, 0);
 const FLARE_SPIN_AXIS_Z = new THREE.Vector3(0, 0, 1);
 const _flareSpinQuatA = new THREE.Quaternion();
 const _flareSpinQuatB = new THREE.Quaternion();
 
-const FLARE_RELOAD_SHELL_HAND_POSES = {
-    barrel_grab: {
-        shoulderAngle: -1.34,
-        shoulderYaw: 1.18,
-        elbowAngle: 0.38,
-        elbowYaw: 1.78,
-        wristAngle: 0.52,
-        wristYaw: -0.58,
-    },
-
-    barrel_open: {
-        shoulderAngle: -1.16,
-        shoulderYaw: 1.02,
-        elbowAngle: 0.62,
-        elbowYaw: 1.55,
-        wristAngle: 0.3,
-        wristYaw: -0.3,
-    },
-
-    shell_take: {
-        shoulderAngle: -0.58,
-        shoulderYaw: 0.78,
-        elbowAngle: 1.02,
-        elbowYaw: 0.58,
-        wristAngle: 0.16,
-        wristYaw: 0.72,
-    },
-
-    shell_insert: {
-        shoulderAngle: -1.28,
-        shoulderYaw: 0.92,
-        elbowAngle: 0.18,
-        elbowYaw: 1.72,
-        wristAngle: 0.08,
-        wristYaw: -0.18,
-    },
-};
-
-const FLARE_HAND_SHELL_SCALE = FLARE_SCALE * 0.95;
-function buildFlareHandShell() {
-    const shell = heldFlareGunModel.userData.createFlareShell(false);
-    shell.scale.setScalar(FLARE_HAND_SHELL_SCALE);
-
-    shell.position.set(0, -0.02, 0.05);
-    shell.visible = false;
-    return shell;
-}
-
-let flareHandShellModel = null;
-function getFlareHandShell(mesh, entry) {
-    if (mesh === player) {
-        if (!flareHandShellModel) flareHandShellModel = buildFlareHandShell();
-        return flareHandShellModel;
+// ===== フレアガン(動きは HD.flaregun の台本) =====
+const flareReloadAnim = { active: false };
+function flareShellShow(u, kind) {
+    // 筒の中の弾: live / spent / 無し
+    if (!u.loadedShell || !u.loadedShell.parent) {
+        const o = u.createFlareShell(false);
+        o.position.set(0, 0.35, -0.005);
+        u.barrelContent.add(o);
+        u.loadedShell = o;
     }
-    if (!entry) return null;
-    if (!entry.flareHandShell) entry.flareHandShell = buildFlareHandShell();
-    return entry.flareHandShell;
+    u.loadedShell.visible = !!kind;
+    if (kind) u.loadedShell.children[2].material = kind === 'spent' ? u.spentShellMaterial : u.shellRedMaterial;
 }
-
-function setFlareHandShellVisible(mesh, entry, visible) {
-    const shell = getFlareHandShell(mesh, entry);
-    if (!shell) return;
-    const data = mesh.userData;
-    if (!visible) {
-        if (shell.parent) shell.parent.remove(shell);
-        shell.visible = false;
-        shell.scale.setScalar(FLARE_HAND_SHELL_SCALE);
-        return;
-    }
-
-    const hand = data.gunAttachPoints[0];
-    if (shell.parent !== hand) {
-        if (shell.parent) shell.parent.remove(shell);
-        hand.add(shell);
-    }
-    shell.visible = true;
+function flareEject(u) {
+    const s = u.loadedShell;
+    if (!s || !s.visible) return;
+    s.updateWorldMatrix(true, false);
+    const p = s.getWorldPosition(new THREE.Vector3()),
+        q = s.getWorldQuaternion(new THREE.Quaternion()),
+        R = () => Math.random() - 0.5;
+    flareShellShow(u, null);
+    const o = u.createFlareShell(true);
+    o.position.copy(p);
+    o.quaternion.copy(q);
+    o.scale.setScalar(FLARE_SCALE);
+    scene.add(o);
+    const v = new THREE.Vector3(-1.3 - Math.random() * 0.4, 0, -1.2 - Math.random() * 0.4).applyQuaternion(q);
+    v.x += R() * 0.6;
+    v.z += R() * 0.6;
+    v.y += 1.2 + Math.random() * 0.4;
+    activeCasings.push({ mesh: o, vel: v, rotVel: new THREE.Vector3(R() * 14, R() * 10, R() * 14), bounces: 0 });
+    gunAudio.playShellBounce();
+    for (let i = 0; i < 4; i++)
+        fxSpawn(
+            'smoke',
+            p.clone(),
+            new THREE.Vector3(R() * 0.4, 0.6 + Math.random() * 0.5, R() * 0.4),
+            0.7 + Math.random() * 0.4,
+            0.07,
+            0x555049,
+            { grow: 2.6, fade: 0.35 }
+        );
 }
-
-const flareReloadAnim = {
-    active: false,
-    phaseIndex: 0,
-    phase: 'idle',
-    t: 0,
-    progress: 0,
-    gunData: null,
-    ammoApplied: false,
-    ejected: false,
-    spunSound: false,
-    newShell: null,
-};
-
 function triggerFlareReload() {
-    const gunData = heldFlareGunModel.userData;
-    const g = gunData.gun;
-    if (flareReloadAnim.active || g.firing) return;
-    if (g.chamber === 'LIVE') return;
+    const u = heldFlareGunModel.userData,
+        g = u.gun;
+    if (flareReloadAnim.active || g.firing || g.chamber === 'LIVE') return;
     if (g.magAmmo <= 0) {
         gunAudio.playDryClick();
         return;
     }
-
-    flareReloadAnim.active = true;
-    flareReloadAnim.phaseIndex = 0;
-    flareReloadAnim.phase = FLARE_RELOAD_PHASES[0].name;
-    flareReloadAnim.t = 0;
-    flareReloadAnim.progress = 0;
-    flareReloadAnim.gunData = gunData;
-    flareReloadAnim.ammoApplied = false;
-    flareReloadAnim.ejected = false;
-    flareReloadAnim.closedSound = false;
-    flareReloadAnim.spunSound = false;
-    g.reloading = true;
-    playFlareBreakOpenSound();
+    if (!hdPlay(player, 'reload')) return;
+    flareReloadAnim.active = g.reloading = true;
     broadcastReloadEvent('flaregun', false);
 }
-
-function ejectFlareCasing(gunData) {
-    const shell = gunData.loadedShell;
-    if (!shell) return;
-    const worldPos = new THREE.Vector3();
-    const worldQuat = new THREE.Quaternion();
-    shell.getWorldPosition(worldPos);
-    shell.getWorldQuaternion(worldQuat);
-
-    if (shell.parent) shell.parent.remove(shell);
-    gunData.loadedShell = null;
-
-    const casing = gunData.createFlareShell(true);
-    casing.position.copy(worldPos);
-    casing.quaternion.copy(worldQuat);
-    casing.scale.setScalar(FLARE_SCALE);
-    scene.add(casing);
-
-    const back = new THREE.Vector3(0, 0, -1).applyQuaternion(worldQuat);
-    const vel = back
-        .multiplyScalar(2.2 + Math.random() * 0.8)
-        .add(new THREE.Vector3((Math.random() - 0.5) * 0.8, 2.4 + Math.random() * 0.6, (Math.random() - 0.5) * 0.8));
-    const rotVel = new THREE.Vector3(
-        (Math.random() - 0.5) * 12,
-        (Math.random() - 0.5) * 12,
-        (Math.random() - 0.5) * 12
-    );
-    activeCasings.push({ mesh: casing, vel, rotVel, bounces: 0 });
-    gunAudio.playShellBounce();
-
-    for (let i = 0; i < 5; i++) {
-        fxSpawn(
-            'smoke',
-            worldPos.clone(),
-            new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.6 + Math.random() * 0.5, (Math.random() - 0.5) * 0.4),
-            0.9 + Math.random() * 0.5,
-            0.1,
-            0x555049,
-            { grow: 3.0, fade: 0.4 }
-        );
-    }
-}
-
 function abortFlareReload() {
-    const gunData = flareReloadAnim.gunData || heldFlareGunModel.userData;
-    flareReloadAnim.active = false;
-    flareReloadAnim.phase = 'idle';
-    flareReloadAnim.phaseIndex = 0;
-    flareReloadAnim.t = 0;
-    flareReloadAnim.progress = 0;
-    flareReloadAnim.gunData = null;
-
-    if (flareReloadAnim.newShell && !flareReloadAnim.ammoApplied) {
-        if (flareReloadAnim.newShell.parent) flareReloadAnim.newShell.parent.remove(flareReloadAnim.newShell);
-    }
-    flareReloadAnim.newShell = null;
-    setFlareHandShellVisible(player, null, false);
-    if (gunData && gunData.gun) {
-        gunData.gun.reloading = false;
-        gunData.gun.breakOpen = 0;
-        gunData.gun.spinAngle = 0;
-        gunData.gun.spinYaw = 0;
-        gunData.gun.barrelTilt = 0;
-        applyFlareTransforms(gunData);
-    }
+    const u = heldFlareGunModel.userData;
+    flareReloadAnim.active = u.gun.reloading = u.gun.firing = false;
+    u.gun.breakOpen = 0;
+    hdStop(player);
+    applyFlareTransforms(u);
     reloadGunTilt = 0;
 }
-
-function stepFlareReloadVisual(gunData, st, mesh, entry) {
-    const g = gunData.gun;
-    const pr = st.progress;
-
-    if (mesh) {
-        if (st.phase === 'insert') {
-            setFlareHandShellVisible(mesh, entry, true);
-        } else if (st.phase === 'snap_close') {
-            const shell = getFlareHandShell(mesh, entry);
-            if (shell) {
-                if (pr < 0.55) {
-                    setFlareHandShellVisible(mesh, entry, true);
-                    shell.scale.setScalar(FLARE_HAND_SHELL_SCALE);
-                } else if (pr < 0.85) {
-                    const k = 1 - (pr - 0.55) / 0.3;
-                    shell.scale.setScalar(FLARE_HAND_SHELL_SCALE * Math.max(0, k));
-                } else {
-                    setFlareHandShellVisible(mesh, entry, false);
-                }
-            }
-        } else if (st.phase === 'spin' || st.phase === 'settle') {
-            setFlareHandShellVisible(mesh, entry, false);
-        }
-    }
-    switch (st.phase) {
-        case 'break_open':
-            g.breakOpen = easeOutCubic(pr);
-            break;
-        case 'eject':
-            g.breakOpen = 1;
-            break;
-        case 'insert':
-            g.breakOpen = 1;
-
-            if (st.newShell) {
-                const e = easeOutCubic(pr);
-                st.newShell.position.z = -0.62 + e * 0.63;
-            }
-            break;
-        case 'snap_close': {
-            const e = easeInCubic(pr);
-            let v = 1 - e;
-            if (pr > 0.86) v = -0.06 * Math.sin(((pr - 0.86) / 0.14) * Math.PI);
-            g.breakOpen = v;
-
-            g.spinYaw = pr > 0.6 ? FLARE_SPIN_SIDE_YAW * easeOutCubic((pr - 0.6) / 0.4) : 0;
-            break;
-        }
-        case 'spin': {
-            g.breakOpen = 0;
-            g.spinYaw = FLARE_SPIN_SIDE_YAW;
-            g.spinAngle = -Math.PI * 2 * FLARE_SPIN_TURNS * easeOutCubic(pr);
-            break;
-        }
-        case 'settle':
-            g.breakOpen = 0;
-            g.spinAngle = 0;
-            g.spinYaw = FLARE_SPIN_SIDE_YAW * (1 - easeOutCubic(pr));
-            break;
-        default:
-            break;
-    }
-    applyFlareTransforms(gunData);
-}
-
-function updateFlareReloadAnimation(delta) {
+function updateFlareReloadAnimation() {
     if (!flareReloadAnim.active) return;
-    const gunData = flareReloadAnim.gunData;
-    if (!gunData) {
-        abortFlareReload();
-        return;
-    }
-    const g = gunData.gun;
-
-    const phase = FLARE_RELOAD_PHASES[flareReloadAnim.phaseIndex];
-    flareReloadAnim.t += delta;
-    const p = Math.min(1, flareReloadAnim.t / phase.dur);
-    flareReloadAnim.progress = p;
-
-    if (phase.name === 'break_open') reloadGunTilt = easeInOutQuad(p) * FLARE_RELOAD_TILT_MAX;
-    else if (phase.name === 'eject' || phase.name === 'insert') reloadGunTilt = FLARE_RELOAD_TILT_MAX;
-    else if (phase.name === 'snap_close') reloadGunTilt = (1 - easeInOutQuad(p)) * FLARE_RELOAD_TILT_MAX;
-    else reloadGunTilt = 0;
-
-    if (phase.name === 'eject' && !flareReloadAnim.ejected && p >= 0.35) {
-        flareReloadAnim.ejected = true;
-        ejectFlareCasing(gunData);
-    }
-    if (phase.name === 'insert' && !flareReloadAnim.newShell) {
-        const shell = gunData.createFlareShell(false);
-        shell.position.set(0, 0.35, -0.62);
-        gunData.barrelContent.add(shell);
-        flareReloadAnim.newShell = shell;
-        playFlareInsertSound();
-    }
-    if (phase.name === 'insert' && !flareReloadAnim.ammoApplied && p >= 0.92) {
-        flareReloadAnim.ammoApplied = true;
-        g.magAmmo = Math.max(0, g.magAmmo - 1);
-        g.chamber = 'LIVE';
-        gunData.loadedShell = flareReloadAnim.newShell;
+    const st = hdState(player);
+    if (st.clip !== 'reload' || st.t >= HD.flaregun.clips.reload.lock) {
+        flareReloadAnim.active = heldFlareGunModel.userData.gun.reloading = false;
         updateAmmoUI();
     }
-    if (phase.name === 'snap_close' && p >= 0.86 && !flareReloadAnim.closedSound) {
-        flareReloadAnim.closedSound = true;
-        playFlareSnapCloseSound();
-    }
-    if (phase.name === 'spin' && !flareReloadAnim.spunSound) {
-        flareReloadAnim.spunSound = true;
-        playFlareSpinSound();
-    }
-
-    stepFlareReloadVisual(gunData, flareReloadAnim, player, null);
-
-    if (p >= 1) {
-        flareReloadAnim.phaseIndex++;
-        flareReloadAnim.t = 0;
-        flareReloadAnim.progress = 0;
-        flareReloadAnim.closedSound = flareReloadAnim.phaseIndex > 3 ? flareReloadAnim.closedSound : false;
-        if (flareReloadAnim.phaseIndex >= FLARE_RELOAD_PHASES.length) {
-            flareReloadAnim.active = false;
-            flareReloadAnim.phase = 'idle';
-            flareReloadAnim.newShell = null;
-            setFlareHandShellVisible(player, null, false);
-            g.reloading = false;
-            g.spinAngle = 0;
-            g.spinYaw = 0;
-            g.breakOpen = 0;
-            reloadGunTilt = 0;
-            applyFlareTransforms(gunData);
-            updateAmmoUI();
-            return;
-        }
-        flareReloadAnim.phase = FLARE_RELOAD_PHASES[flareReloadAnim.phaseIndex].name;
-    }
 }
-
-function getFlareReloadStateFor(mesh, isFlareEquipped) {
-    if (!isFlareEquipped) return null;
-    if (mesh === player) return flareReloadAnim.active ? flareReloadAnim : null;
-    const entry = findRemoteEntryByMesh(mesh);
-    if (entry && entry.flareReload && entry.flareReload.active) return entry.flareReload;
-    return null;
-}
-
-function getFlareReloadLeftHandBlend(st, restPose) {
-    const P = FLARE_RELOAD_SHELL_HAND_POSES;
-    const pr = Math.min(1, Math.max(0, st.progress));
-    switch (st.phase) {
-        case 'break_open':
-            if (pr < 0.45) return { a: restPose, b: P.barrel_grab, mix: pr / 0.45 };
-            return { a: P.barrel_grab, b: P.barrel_open, mix: (pr - 0.45) / 0.55 };
-        case 'eject':
-            return { a: P.barrel_open, b: P.shell_take, mix: pr };
-        case 'insert':
-            return { a: P.shell_take, b: P.shell_insert, mix: pr };
-        case 'snap_close':
-            return { a: P.shell_insert, b: restPose, mix: pr };
-        default:
-            return { a: restPose, b: restPose, mix: 0 };
-    }
+function flareFireMotion(mesh, u) {
+    hdStop(mesh);
+    const st = hdState(mesh),
+        s = Math.random() < 0.5 ? -1 : 1;
+    st.fireT = 0.22;
+    u.gun.firing = true;
+    flareShellShow(u, 'spent');
+    chtKick(st, [0.12 * s, 0.75, -2.7, 9.6, 0.5 * s, 1.8 * s]);
 }
 
 function applyRifleTransforms(gunData) {

@@ -1,39 +1,24 @@
 const LANCE = {
-    thrustDur: 0.24,
+    thrustDur: 0.15,
     thrustCount: 3,
-    recover: 0.3,
+    recover: 0.06,
     thrustRange: 2.3,
-    thrustConeDeg: 22,
-    thrustSlide: 0.06,
+    thrustConeDeg: 22, // 1回の合図で3回突く。押しっぱなしで切れ目なく続く(0.51秒ごとに3回)
     throwCooldown: 1.0,
     pullTime: 0.5,
     retrieveRange: 2.4,
-    spinHoldSec: 2.0,
+    spinHoldSec: 0.18,
     spinSpeed: 15,
     spinMoveMult: 0.1,
     deflectRadius: 1.15,
     spinSureSec: 1.5,
     spinDeflectChance: 0.9,
-    spinStopSec: 0.9,
+    spinStopSec: 0.5,
     bounceSpeed: 13.5,
     stickDepth: 0.22,
     equipDuration: 0.7,
 };
 
-const LANCE_THRUST_POSE = {
-    main: [-1.382, -1.092, 1.9, -1.513, 0.748, -0.243],
-    off: [-1.529, -0.782, 0.42, 1.501, -0.023, 0.204],
-};
-
-const LANCE_SPIN_POSE = { main: [-1.95, -0.18, 1.112, -1.422, 0.569, 0.275], off: [-0.9, 0.5, 0.6, 0, 0, 0] };
-const LANCE_AIM_ARR = {
-    main: ['shoulderAngle', 'shoulderYaw', 'elbowAngle', 'elbowYaw', 'wristAngle', 'wristYaw'].map(
-        (k) => LANCE_AIM_POSE_CONFIG[k]
-    ),
-    off: ['offShoulderAngle', 'offShoulderYaw', 'offElbowAngle', 'offElbowYaw', 'offWristAngle', 'offWristYaw'].map(
-        (k) => LANCE_AIM_POSE_CONFIG[k]
-    ),
-};
 const lanceState = {
     hasLance: true,
     throwCd: 0,
@@ -64,20 +49,6 @@ function lanceAnimOf(mesh) {
     if (!entry.lanceAnim) entry.lanceAnim = { thrustT: -1, spinW: 0, spinAng: 0, thrown: false };
     return entry.lanceAnim;
 }
-function lanceThrustExt(t) {
-    const D = LANCE.thrustDur;
-    if (t < 0 || t >= D * LANCE.thrustCount) return 0;
-    const u = (t % D) / D;
-    if (u < 0.25) return -0.2 * (u / 0.25);
-    if (u < 0.5) {
-        const k = (u - 0.25) / 0.25;
-        return -0.2 + 1.2 * (1 - (1 - k) * (1 - k));
-    }
-    if (u < 0.62) return 1;
-    const k = (u - 0.62) / 0.38;
-    return 1 - k * k * (3 - 2 * k);
-}
-
 function playLanceThrustSound(pos, i) {
     gunAudio.init();
     const ctx = gunAudio.ctx,
@@ -214,7 +185,14 @@ function playLanceDeflectSound(pos) {
 }
 
 function tryLanceThrust() {
-    if (!isLanceHeldNow() || !lanceState.hasLance || lanceState.spinning || lanceWindingDown() || lanceState.pull)
+    if (
+        !isLanceHeldNow() ||
+        !lanceState.hasLance ||
+        lanceState.spinning ||
+        lanceState.adsDown ||
+        lanceWindingDown() ||
+        lanceState.pull
+    )
         return false;
     if (equipAnim.state !== 'idle' || pvp.isDown || lanceState.anim.thrustT >= 0 || lanceState.comboCd > 0)
         return false;
@@ -451,7 +429,8 @@ function updateLance(delta) {
             lanceState.spinning = false;
         } else {
             lanceState.adsT += delta;
-            if (!lanceState.spinning && lanceState.adsT >= LANCE.spinHoldSec && a.thrustT < 0) {
+            if (!lanceState.spinning && lanceState.adsT >= LANCE.spinHoldSec) {
+                a.thrustT = -1;
                 lanceState.spinning = true;
                 lanceState.spinSince = performance.now();
             }
@@ -646,32 +625,6 @@ function updateLanceDeflection() {
     }
 }
 
-const LANCE_HOLD_TILT = { yaw: 0.25, pitch: -0.05 };
-const _lnQh = new THREE.Quaternion(),
-    _lnEh = new THREE.Euler();
-const _lnQ = new THREE.Quaternion(),
-    _lnQ2 = new THREE.Quaternion(),
-    _lnQI = new THREE.Quaternion(),
-    _lnAxZ = new THREE.Vector3(0, 0, 1),
-    _lnAxY = new THREE.Vector3(0, 1, 0);
-function setLanceSpinPose(ud, w, ang, cx, cy, cz) {
-    _lnQ.setFromAxisAngle(_lnAxY, Math.PI / 2);
-    _lnQ2.setFromAxisAngle(_lnAxZ, ang).multiply(_lnQ);
-
-    const sm = (x) => {
-        x = Math.max(0, Math.min(1, x));
-        return x * x * (3 - 2 * x);
-    };
-    const wr = sm(w / 0.55),
-        wc = sm((w - 0.45) / 0.55);
-    const c = LANCE_GEO.center,
-        h = c - LANCE_GEO.handAt;
-
-    _lnQh.setFromEuler(_lnEh.set(LANCE_HOLD_TILT.pitch * (1 - wr), LANCE_HOLD_TILT.yaw * (1 - wr), 0, 'YXZ'));
-    ud.spinGroup.quaternion.copy(_lnQI).slerp(_lnQ2, wr).premultiply(_lnQh);
-    ud.spinGroup.position.set(cx * wc, cy * wc, h + (cz - h) * wc).applyQuaternion(_lnQh);
-    ud.body.position.set(0, 0, -c);
-}
 function addArm(d, I, arr, k, sign) {
     d.armPivots[I].rotation.x += sign * arr[0] * k;
     d.armPivots[I].rotation.y += sign * arr[1] * k;
@@ -679,99 +632,6 @@ function addArm(d, I, arr, k, sign) {
     d.armElbows[I].rotation.y += sign * arr[3] * k;
     d.armWrists[I].rotation.x += sign * arr[4] * k;
     d.armWrists[I].rotation.y += sign * arr[5] * k;
-}
-
-function unposeLanceArms(mesh) {
-    const ofs = mesh.userData.lanceArmOfs;
-    if (!ofs) return;
-    const d = mesh.userData;
-    addArm(d, 0, ofs.main, 1, -1);
-    addArm(d, 1, ofs.off, 1, -1);
-    mesh.userData.lanceArmOfs = null;
-}
-function poseLanceArms(mesh, delta) {
-    const gun = mesh.userData.heldGun;
-    if (!gun || weaponKeyOfModel(gun) !== 'lance') return;
-    const a = lanceAnimOf(mesh);
-    if (!a) return;
-    const entry = mesh === player ? null : findRemoteEntryByMesh(mesh);
-
-    if (entry) {
-        if (a.thrustT >= 0) {
-            a.thrustT += delta;
-            if (a.thrustT >= LANCE.thrustDur * LANCE.thrustCount) a.thrustT = -1;
-        }
-    }
-    const spinOn = mesh === player ? lanceState.spinning && lanceState.hasLance : !!(entry && entry.lanceSpin);
-
-    if (spinOn && a.spinW > 0.92) a.spinAng += delta * LANCE.spinSpeed;
-    let settled = true;
-    if (spinOn) a.stop = null;
-    else {
-        const TAU = Math.PI * 2;
-        if (!a.stop && a.spinAng > 1e-4) {
-            const v = LANCE.spinSpeed,
-                T = LANCE.spinStopSec;
-            const target = Math.ceil((a.spinAng + (v * T) / 3) / TAU) * TAU;
-            a.stop = { from: a.spinAng, d: target - a.spinAng, vT: v * T, T, t: 0 };
-        }
-        if (a.stop) {
-            const st = a.stop;
-            st.t += delta;
-            const u = Math.min(1, st.t / st.T);
-            a.spinAng = st.from + st.vT * (u - 2 * u * u + u * u * u) + st.d * (3 * u * u - 2 * u * u * u);
-            if (u >= 1) {
-                a.spinAng = 0;
-                a.stop = null;
-            } else settled = false;
-        } else a.spinAng = 0;
-    }
-    if (spinOn || settled) a.spinW += ((spinOn ? 1 : 0) - a.spinW) * Math.min(1, delta * 9);
-    if (a.spinW < 0.002) a.spinW = 0;
-    const e = Math.max(0, lanceThrustExt(a.thrustT));
-    const ofs = { main: [0, 0, 0, 0, 0, 0], off: [0, 0, 0, 0, 0, 0] };
-    for (let k = 0; k < 6; k++) {
-        ofs.main[k] =
-            (LANCE_THRUST_POSE.main[k] - LANCE_AIM_ARR.main[k]) * e * (1 - a.spinW) +
-            (LANCE_SPIN_POSE.main[k] - LANCE_AIM_ARR.main[k]) * a.spinW;
-        ofs.off[k] =
-            (LANCE_THRUST_POSE.off[k] - LANCE_AIM_ARR.off[k]) * e * (1 - a.spinW) +
-            (LANCE_SPIN_POSE.off[k] - LANCE_AIM_ARR.off[k]) * a.spinW;
-    }
-
-    const ea = mesh === player ? equipAnim : entry ? entry.equipAnim : null;
-    if (ea && ea.state !== 'idle') return;
-    const d = mesh.userData;
-    addArm(d, 0, ofs.main, 1, 1);
-    addArm(d, 1, ofs.off, 1, 1);
-    mesh.userData.lanceArmOfs = ofs;
-}
-function poseLanceModel(mesh) {
-    const gun = mesh.userData.heldGun;
-    if (!gun || weaponKeyOfModel(gun) !== 'lance') return;
-    const a = lanceAnimOf(mesh);
-    if (!a) return;
-    const ud = gun.userData;
-    const entry = mesh === player ? null : findRemoteEntryByMesh(mesh);
-    ud.spinGroup.visible = !a.thrown;
-
-    const ea = mesh === player ? equipAnim : entry ? entry.equipAnim : null;
-    if (ea && ea.state === 'draw') {
-        const p = Math.min(1, ea.t / Math.max(0.01, ea.drawDuration || LANCE.equipDuration));
-        const sm = (x) => {
-            x = Math.max(0, Math.min(1, x));
-            return x * x * (3 - 2 * x);
-        };
-        const w = p < 0.15 ? sm(p / 0.15) : p < 0.8 ? 1 : 1 - sm((p - 0.8) / 0.2);
-        setLanceSpinPose(ud, w, Math.PI * 2 * sm((p - 0.1) / 0.75), 0, 0.05, 0.75);
-        return;
-    }
-    if (a.spinW > 0) {
-        setLanceSpinPose(ud, a.spinW, a.spinAng, 0, 0, 0);
-        return;
-    }
-    setLanceSpinPose(ud, 0, 0, 0, 0, 0);
-    ud.body.position.z = -LANCE_GEO.center + LANCE.thrustSlide * Math.max(0, lanceThrustExt(a.thrustT));
 }
 
 const lanceRemotePulls = [];

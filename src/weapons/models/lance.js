@@ -94,6 +94,8 @@ function buildLanceModel() {
         isShotgun: false,
         isKnife: false,
         rightHanded: true,
+        isHd: 'lance',
+        ownViewRig: true,
         spinGroup,
         body,
         bladeMesh: blade,
@@ -101,29 +103,12 @@ function buildLanceModel() {
     return applyPlasticFinish(wrapper);
 }
 const heldLanceModel = buildLanceModel();
-const LANCE_ARM_STRETCH = 1.38;
-
-const LANCE_AIM_POSE_CONFIG = Object.assign({}, AIM_POSE_CONFIG, {
-    shoulderAngle: -1.531,
-    shoulderYaw: -1.619,
-    elbowAngle: 2.398,
-    elbowYaw: -1.23,
-    wristAngle: 0.977,
-    wristYaw: -0.238,
-    offShoulderAngle: -1.529,
-    offShoulderYaw: -0.782,
-    offElbowAngle: 0.42,
-    offElbowYaw: 1.501,
-    offWristAngle: -0.023,
-    offWristYaw: 0.204,
-});
-const LANCE_DRAW_POSE_CONFIG = LANCE_AIM_POSE_CONFIG;
 WEAPON_REGISTRY.lance = {
     key: 'lance',
     isRifle: false,
     buildModel: buildLanceModel,
     scale: 1,
-    armStretch: LANCE_ARM_STRETCH,
-    drawPoseConfig: LANCE_DRAW_POSE_CONFIG,
-    aimPoseConfig: LANCE_AIM_POSE_CONFIG,
+    armStretch: 1.0,
+    drawPoseConfig: REVOLVER_DRAW_POSE_CONFIG,
+    aimPoseConfig: REVOLVER_AIM_POSE_CONFIG,
 };

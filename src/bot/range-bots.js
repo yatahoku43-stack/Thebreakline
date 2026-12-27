@@ -196,7 +196,7 @@ function rangeBotFireAr(bot, dist) {
     bot.shots.push({ bullet, origin: origin.clone(), dir: dir.clone(), t: dist / speed, from: bot.id });
     triggerMuzzleFlashFX(gd);
     if (!gd.gun || !gd.gun.firing) runARRecoilAnimation(gd);
-    if (dist < 45) gunAudio.playGunshot();
+    gunAudio.playGunshot('ar', origin);
 }
 
 function rangeBotResolveShot(sh) {

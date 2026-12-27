@@ -26,6 +26,7 @@ window.addEventListener('keydown', (e) => {
         if (k === KEY_ADS) toggleAds();
         if (k === KEY_QUICK_UTILITY) tryQuickUtility();
         if (k === KEY_QUICK_MELEE) tryQuickMelee();
+        if (k === KEY_INSPECT) inspPress();
     }
     if (e.key.toLowerCase() === 'c') toggleView();
     if (e.code === 'Space') tryJump();

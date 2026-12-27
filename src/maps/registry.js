@@ -1,4 +1,4 @@
-const DUEL_MAPS = ['classic', 'forest', 'construction', 'dock', 'station', 'ground', 'bridge'];
+const DUEL_MAPS = ['classic', 'forest', 'construction', 'dock', 'station', 'ground', 'bridge', 'rooms', 'splash'];
 const DUEL_MAP_LABEL = {
     classic: 'アリーナ',
     forest: 'フォレスト',
@@ -7,11 +7,13 @@ const DUEL_MAP_LABEL = {
     station: 'ステーション',
     ground: 'バトルグラウンド',
     bridge: 'ブリッジ',
+    rooms: 'バックルーム',
+    splash: 'スプラッシュ',
 };
 
 const DUEL_2V2_ONLY_MAPS = [];
 
-const DUEL_2V2V2_MAPS = ['forest', 'construction', 'dock', 'station', 'ground', 'bridge'];
+const DUEL_2V2V2_MAPS = ['forest', 'construction', 'dock', 'station', 'ground', 'bridge', 'rooms', 'splash'];
 function duelMapsForMode(mode) {
     if (mode === '2v2v2' || mode === '3v3' || mode === '3v2' || mode === 'ffa') return DUEL_2V2V2_MAPS.slice();
     return isDuelTeamMode(mode) ? DUEL_MAPS.slice() : DUEL_MAPS.filter((m) => DUEL_2V2_ONLY_MAPS.indexOf(m) < 0);
@@ -24,6 +26,8 @@ function duelMapGroupOf(map) {
     if (map === 'station') return duelStationGroup;
     if (map === 'ground') return duelGroundMapGroup;
     if (map === 'bridge') return duelBridgeGroup;
+    if (map === 'rooms') return duelRoomsGroup;
+    if (map === 'splash') return duelSplashGroup;
     return duelArenaGroup;
 }
 
@@ -35,6 +39,8 @@ function setDuelMapGroupsVisible(show, map) {
     duelStationGroup.visible = show && map === 'station';
     duelGroundMapGroup.visible = show && map === 'ground';
     duelBridgeGroup.visible = show && map === 'bridge';
+    duelRoomsGroup.visible = show && map === 'rooms';
+    duelSplashGroup.visible = show && map === 'splash';
 }
 
 function duelSpawnTableOf(map) {
@@ -50,7 +56,11 @@ function duelSpawnTableOf(map) {
                 ? GROUND_TEAM_SPAWNS
                 : map === 'bridge'
                   ? BRIDGE_TEAM_SPAWNS
-                  : DUEL_TEAM_SPAWNS;
+                  : map === 'rooms'
+                    ? ROOMS_TEAM_SPAWNS
+                    : map === 'splash'
+                      ? SPLASH_TEAM_SPAWNS
+                      : DUEL_TEAM_SPAWNS;
 }
 function duelTeamSpawnsOf(map, mode) {
     if (map === 'classic' && (mode === '1v1' || mode === 'ch1v1')) return DUEL_TEAM_SPAWNS_1V1;
@@ -147,6 +157,23 @@ const MAP_SKY = {
         rot: 3.3,
         L: [0xfff4e8, 0xa39bb4, 0.82, 0xffe6b8, 0.62],
     }, // 金色の朝焼け
+    rooms: {
+        hor: 0x2e240d,
+        rot: 0,
+        fog: [ROOMS_FOG_NEAR, ROOMS_FOG_FAR],
+        L: [0xfff0c8, 0xb89a5c, 0.86, 0xffe9b0, 0.3],
+    }, // 窓の無い部屋。空は無い。人が見えるよう、光は暗くしすぎない
+    splash: {
+        top: 0x7fd3f2,
+        mid: 0xb4e8f7,
+        hor: 0xe4f7fb,
+        lit: 0xffffff,
+        shd: 0xdff3fa,
+        cov: 0.1,
+        rot: 1.9,
+        fog: [SPLASH_FOG_NEAR, SPLASH_FOG_FAR],
+        L: [0xf4fbff, 0x9ec4cf, 0.84, 0xfffaf0, 0.62],
+    }, // 夏のもや
 };
 function mapSkyKey() {
     return gameMode === 'lobby'
@@ -163,6 +190,10 @@ function mapSkyFog(key) {
         const h = skyHor(key, q.hor);
         scene.background.setHex(h);
         scene.fog.color.setHex(h);
+        if (q.fog) {
+            scene.fog.near = q.fog[0];
+            scene.fog.far = q.fog[1];
+        }
     }
 }
 function applyMapLighting(dusk) {
@@ -203,6 +234,8 @@ function updateDockSun() {
         station ||
         isGroundMapActive() ||
         isBridgeActive() ||
+        isRoomsActive() ||
+        isSplashActive() ||
         (gameMode === 'arena' && activeArenaMap === 'range');
     const key =
         (on
@@ -237,6 +270,7 @@ function floorBaseAt(x, z) {
     if (isConstructionActive()) return CONSTRUCTION.voidY;
     if (isForestTerrainActive()) return forestGroundAt(x, z);
     if (isStationActive()) return stationGroundAt(x, z);
+    if (isSplashActive()) return SPLASH.floorY;
     return 0;
 }
 

@@ -21,7 +21,10 @@ function chtAmmoUi() {
     if (f)
         f.classList.toggle(
             'cooling',
-            cht.over || (CHT[k].use && cht.cd[k] > 0) || (kb === 'banhammer' && cht.cd[k] > 0)
+            cht.over ||
+                (k === 'boomerang' && vtB.n <= 0) ||
+                (CHT[k].use && cht.cd[k] > 0) ||
+                (kb === 'banhammer' && cht.cd[k] > 0)
         );
     if (adsBtnEl) {
         adsBtnEl.classList.remove('active');
@@ -36,6 +39,7 @@ function chtAmmoUi() {
         el.classList.toggle(
             'reserve-empty',
             cht.over ||
+                (k === 'boomerang' && vtB.n <= 0) ||
                 (CHT[k].mag && player.userData.heldGun.userData.gun.magAmmo <= 0) ||
                 (CHT[k].use && cht.cd[k] > 0)
         );
