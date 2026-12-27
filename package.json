@@ -1,0 +1,17 @@
+{
+    "name": "breakline",
+    "version": "1.0.0",
+    "private": true,
+    "description": "ブラウザで遊べる3Dオンライン対戦シューター",
+    "license": "MIT",
+    "scripts": {
+        "build": "node tools/build.mjs",
+        "check": "node tools/build.mjs --check",
+        "format": "prettier --write \"src/**/*.js\" css js/boot.js js/config.js",
+        "start": "python3 -m http.server 8000"
+    },
+    "devDependencies": {
+        "prettier": "3.10.3",
+        "terser": "5.51.4"
+    }
+}

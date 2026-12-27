@@ -3,8 +3,18 @@
     <img id="start-overlay-logo" src="{{BASE}}img/logo.svg" alt="ブレイクライン">
 </div>
 <div id="loading-bar-wrap">
-    <div id="loading-bar-track"><div id="loading-bar-fill"></div></div>
-    <div id="loading-text">読み込み中</div>
+    <div id="loading-bar-track"><div id="loading-bar-fill"></div><div id="load-runner"><div id="load-shadow"></div><div id="load-hop"><div id="load-icon"><svg viewBox="0 0 24 24" class="ln"><path d="M12 4v10m0 0l-4-4m4 4l4-4M5 19h14"/></svg></div></div></div></div>
+    <div id="loading-row"><div id="loading-text">読み込み中</div><div id="loading-pct">0<small>%</small></div></div>
+</div>
+<div id="gate">
+    <div class="gate-wait"><i></i><i></i><i></i></div>
+    <p class="gate-msg" role="status"></p>
+    <div class="gate-choose">
+        <div class="gate-row"><button type="button" class="gate-b main" data-gate="guest">ゲストとして続行</button><button type="button" class="gate-b" data-gate="login">アカウントにログイン</button></div>
+        <p class="gate-sub">ゲストの名前は「<span class="gate-name"></span>」です。設定からいつでも変えられます。</p>
+        <button type="button" class="gate-link" data-gate="reg">アカウントを新しく作る</button>
+    </div>
+    <div class="gate-fail"><button type="button" class="gate-b main" data-gate="retry">もう一度つなぐ</button><button type="button" class="gate-b" data-gate="force">つながないまま入る</button><button type="button" class="gate-link" data-gate="back">戻る</button></div>
 </div>
 
 <div id="resume-overlay"><span>クリックして視点操作を再開</span></div>
@@ -88,11 +98,16 @@ REVEAL 4.0m/2.0s</div>
         <span id="chat-badge"></span>
         <button id="chat-toggle" type="button" aria-label="チャットの縮小/展開">−</button>
     </div>
+    <div id="chat-peek"></div>
     <div id="chat-body">
         <div id="chat-log"></div>
+        <button id="chat-more" type="button">新しい発言</button>
+        <div id="chat-quick"></div>
+        <span id="chat-count"></span>
         <div id="chat-input-row">
-            <input id="chat-input" type="text" maxlength="120" autocomplete="off" placeholder="メッセージ(Enterで送信)">
-            <button id="chat-send" type="button">送信</button>
+            <button id="chat-quick-btn" type="button" aria-label="定型文"><svg viewBox="0 0 24 24"><path d="M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-7l-5 4.5V17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm3 5v1.8h10V8zm0 3.6v1.8h6.5v-1.8z"/></svg></button>
+            <input id="chat-input" type="text" maxlength="120" autocomplete="off" placeholder="メッセージを入力">
+            <button id="chat-send" type="button" aria-label="送信"><svg viewBox="0 0 24 24"><path d="M3 20.5 22 12 3 3.5 3 10l12 2-12 2z"/></svg></button>
         </div>
     </div>
 </div>
@@ -519,6 +534,8 @@ REVEAL 4.0m/2.0s</div>
         </svg>
         <span class="qa-btn-label">Q&amp;A</span>
     </div>
+
+    <div id="rec-btn" title="モデレーター募集"><img alt=""><span>モデレーター募集</span></div>
 
     <div id="patch-btn" title="パッチノート">
         <svg class="patch-btn-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
