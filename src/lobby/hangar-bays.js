@@ -173,7 +173,14 @@ function hqBuildDeep() {
                         }
                     }
                     if (i === 5) {
-                        hgrBox(x1, Y, A.bz0, x1 + 0.2, Y + H, A.bz1, 0x6a7288, S);
+                        const a = DP.cz - DP.hw,
+                            b = DP.cz + DP.hw;
+                        hgrBox(x1, Y, A.bz0, x1 + 0.2, Y + H, a, 0x6a7288, S);
+                        hgrBox(x1, Y, b, x1 + 0.2, Y + H, A.bz1, 0x6a7288, S);
+                        hgrBox(x1, Y + DP.ph, a, x1 + 0.2, Y + H, b, 0x6a7288, S);
+                        hgrCrate(79.7, Y, 29.25, 1.4, 1.5, 1.5, 0x4a5a3a);
+                        hgrCrate(79.7, Y + 1.5, 29.25, 1.3, 1.3, 1.4, 0x5a6a46);
+                        hq.obsB.push([79, 28.5, 80.4, 30.0]);
                         hgrBox(x1 - 0.5, Y, 10.2, x1, Y + H, 10.7, 0x474e63, { seg: 1 });
                         hgrBox(x1 - 0.5, Y, 20.9, x1, Y + H, 21.4, 0x474e63, { seg: 1 });
                     }

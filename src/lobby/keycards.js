@@ -16,7 +16,10 @@ function hqActFire(a) {
     hqSnd(a.kind === 'ins' ? 'push' : '', pos);
     hqSnd(a.ok ? 'ok' : 'deny', pos);
     if (!a.ok) {
-        if (me) lobbyDrinkToast((a.cd === 3 ? 'モデレーター' : 'ビジター') + 'キーカードでは使えません');
+        if (me)
+            lobbyDrinkToast(
+                (a.cd === 1 ? 'ミニ管理者の' : a.cd === 3 ? 'モデレーター' : 'ビジター') + 'キーカードでは使えません'
+            );
         return;
     }
     if (a.kind === 'ins') {
@@ -28,6 +31,7 @@ function hqActFire(a) {
         lft.unlock = 12;
         if (a.go >= 0) lftPress('go', a.go);
     } else if (a.spot === 7) hq.rd.hold = 4;
+    else if (a.spot >= 8) dpFire(a.spot, a.go);
 }
 function hqActsTick(delta) {
     for (const a of hq.acts) {
@@ -47,7 +51,7 @@ function hqActsTick(delta) {
 }
 function hqSpotPos(i) {
     const s = HQ_SPOT[i];
-    return { x: s[0], y: s[1] + (i === 6 ? lft.y : 0), z: s[2] };
+    return { x: s[0], y: s[1] + (i === 6 ? lft.y : i === 10 ? dp.lift.y : 0), z: s[2] };
 }
 function hqLed(i, v) {
     const l = hq.led[i];

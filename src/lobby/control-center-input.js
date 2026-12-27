@@ -51,6 +51,7 @@ function hqHintNow() {
     }
     if (p.y > 9 && p.y < 12 && p.z < 13.9 && p.z > 12.3 && Math.abs(p.x - 28.0) < 1.2 && hq.rd.o < 0.3)
         return { h: '<b>E</b> ' + K + 'をかざす', f: () => hqDo('tap', 7) };
+    if (p.y < -6 && p.x > 81) return dpHint(p);
     if (p.y < -6) {
         if (Math.hypot(p.x - 46.4, p.z - 18.3) < 1.7)
             return { h: '<b>E</b> 照明を' + (hq.lt.on ? '消す' : 'つける'), f: hqLightKey };
@@ -120,7 +121,7 @@ function hqRemote(d) {
         n = (i) => parseInt(a[i], 10);
     if (HQ_ACT[a[0]]) {
         const s = n(1),
-            ok = a[2] === '1' && (ad || s === 0);
+            ok = a[2] === '1' && (s >= 8 ? dpRemoteOk(d.from, s, ad) : ad || s === 0);
         if (!HQ_SPOT[s] || !r || !r.mesh) return;
         hqActAdd(
             r.mesh,
@@ -143,6 +144,7 @@ function hqRemote(d) {
         if (!lft.moving && LF.y[n(1)] !== undefined && !lftIn(player.position)) hqLftAt(n(1));
         hqLightSet(n(2) === 1, !hq.inDeep);
         if (a[3] && isPlayerAdmin(a[3]) && remotePlayers[a[3]] && !hq.slot) hq.slot = { by: a[3], t: 0 };
+        dpHi(n(4), n(5), d.from);
     }
 }
 function hqLftAt(f) {
@@ -178,7 +180,14 @@ function hqGreet(delta) {
     hq.meT = performance.now();
     if (say && low && had && hq.meT - had < 3000 && !hqBusy())
         broadcastEvent('hq', null, {
-            hq: ['hi', lft.moving ? lft.to : lft.floor, hq.lt.on, hq.slot ? hq.slot.by : ''].join(','),
+            hq: [
+                'hi',
+                lft.moving ? lft.to : lft.floor,
+                hq.lt.on,
+                hq.slot ? hq.slot.by : '',
+                dp.lift.moving ? dp.lift.to : dp.lift.at,
+                dp.door.want,
+            ].join(','),
         });
     hq.seen = now;
 }
@@ -232,6 +241,7 @@ function updateHq(delta) {
     const deep = p.y < 3.5 && (p.y < -6 || ride);
     if (deep) hqBuildDeep();
     hqSetDeep(deep);
+    dpTick(delta);
     // 扉: 奥の部屋は近づくだけで開く。屋上の裏口は、中からは近づくだけ・外からはカードで開く
     const dr = (d, near, w, set) => {
         if (near && d.hold < 0.5) {
@@ -270,10 +280,10 @@ function updateHq(delta) {
     lft.cab.visible = room || inTop || deep || ride;
     for (const q of hq.door.p) q.visible = ctl || room;
     hq.rd.p.visible = top && p.x > 15;
-    if (hq.deep) hq.deep.visible = deep && (p.y < -6 || lft.y < -8);
+    if (hq.deep) hq.deep.visible = deep && (p.y < -6 || lft.y < -8) && p.y > HQ.by - 1.5;
     if (room && hq.door.o > 0.01) sec.group.visible = true;
     if (p.y < -6 && !ride) {
-        const c = p.x < HQ.bx ? HQ.by + 1.15 : HQ.by + 5.5;
+        const c = p.x > 81.8 ? dpCeil(p) : p.x < HQ.bx ? HQ.by + 1.15 : HQ.by + 5.5;
         if (p.y > c) {
             p.y = c;
             state.velocityY = Math.min(0, state.velocityY);
@@ -289,9 +299,12 @@ function updateHq(delta) {
         if (deep && hq.dim) {
             const f = ride
                     ? 0.75
-                    : p.x < HQ.bx - 1
-                      ? 0.6
-                      : 0.14 + 0.86 * (hq.bank[Math.max(0, Math.min(5, Math.floor((p.x - HQ.bx) / 6)))] || { v: 0 }).v,
+                    : p.x > HQ.bx1
+                      ? dpLit(p)
+                      : p.x < HQ.bx - 1
+                        ? 0.6
+                        : 0.14 +
+                          0.86 * (hq.bank[Math.max(0, Math.min(5, Math.floor((p.x - HQ.bx) / 6)))] || { v: 0 }).v,
                 D = hq.dim,
                 k = Math.min(1, delta * 6);
             hemi.intensity = D.lh = D.lh + (D.h * f - D.lh) * k;
@@ -345,7 +358,7 @@ function updateHq(delta) {
             lobbyDrinkToast('管理者がいなくなったので、2階へ戻りました');
         }
     } else hq.alone = 0;
-    if (p.y < -30.5) {
+    if (p.y < -30.5 && p.x < 81.5) {
         p.y = HQ.by;
         state.velocityY = 0;
     }

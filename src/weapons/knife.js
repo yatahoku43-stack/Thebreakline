@@ -86,7 +86,13 @@ function updateKnifeSwing(delta) {
 
     if (knifeSwing.sweep) {
         meleeBasis(state.yaw, state.pitch);
-        meleeSweepStep(knifeSwing.sweep, MELEE_SWEEP_CONFIG.knife, 0, knifeSwing.progress, resolveKnifeSweepHit);
+        meleeSweepStep(
+            knifeSwing.sweep,
+            MELEE_SWEEP_CONFIG.knife,
+            hdState(player).clip === 's1' ? 1 : 0,
+            knifeSwing.progress,
+            resolveKnifeSweepHit
+        );
     }
     if (knifeSwing.progress >= 1) {
         knifeSwing.active = false;

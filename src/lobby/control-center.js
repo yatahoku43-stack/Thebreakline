@@ -95,6 +95,10 @@ function hqBlocked(x, z, y) {
         if (x > LF.fx - r) return !(!lft.moving && Math.abs(y - lft.y) < 1.2 && lft.open > 0.75 && dz <= LF.dh - r);
         return !(Math.abs(y - lft.y) < 1.0 && x >= LF.bx + r && dz <= LF.hw - r);
     }
+    if (y < -6) {
+        const q = dpBlocked(x, z, y);
+        if (q !== null) return q;
+    }
     if (y < -6)
         return !(inR(LF.x1 - 1, HQ.cz0, HQ.bx + 1, HQ.cz1) || (inR(HQ.bx, HQ.bz0, HQ.bx1, HQ.bz1) && !hit(hq.obsB)));
     if (y < 4.9 || z < 13.0) return null;
@@ -109,7 +113,7 @@ function hqBlocked(x, z, y) {
 function hqGround(x, z, y) {
     if (!hq.built || x < 22.9) return null;
     if (x < 26.0 && Math.abs(z - LF.cz) < 1.35 && Math.abs(y - lft.y) < 1.5) return lft.y;
-    if (y < -6) return HQ.by;
+    if (y < -6) return x > 81 ? dpGround(x, z, y) : HQ.by;
     if (y < 4.9 || y > 14 || z < (Math.abs(x - 28.4) < 1.3 ? 13.0 : 13.8)) return null;
     return y > 8.6 ? LF.y[2] : HQ.Y;
 }
@@ -347,14 +351,14 @@ function hqBusy() {
 }
 function hqDo(kind, spot, go) {
     if (hqBusy() || pvp.isDown) return;
-    const cd = hqMyCard();
+    const cd = hqMyCard() || ((spot === 9 || spot === 10) && dpOk(spot, 0) ? 2 : 0);
     if (!cd) {
         hqLed(spot, -1);
         hqSnd('deny', hqSpotPos(spot));
         lobbyDrinkToast('キーカードを持っていません');
         return;
     }
-    const ok = cd === 1 || spot === 0;
+    const ok = spot >= 8 ? dpOk(spot, cd) : cd === 1 || spot === 0;
     hqActAdd(player, localPlayerId, kind, spot, ok, cd, go === undefined ? -1 : go);
     broadcastEvent('hq', null, { hq: [kind, spot, ok ? 1 : 0, cd, go === undefined ? -1 : go].join(',') });
 }

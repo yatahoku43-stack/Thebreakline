@@ -22,31 +22,6 @@ const TROWEL = {
     },
 };
 
-MELEE_SWEEP_CONFIG.trowel = {
-    reach: 2.3,
-    base: 0.35,
-    samples: 4,
-    pivotSide: -0.3,
-    pivotUp: -0.25,
-    arcs: [
-        [
-            { p: 0.0, th: 0.0, tilt: 0.0 },
-            { p: 0.28, th: -0.95, tilt: 0.0 },
-            { p: 0.62, th: 0.45, tilt: 0.0 },
-            { p: 1.0, th: 0.0, tilt: 0.0 },
-        ],
-        [
-            { p: 0.0, th: 0.0, tilt: 0.0 },
-            { p: 0.28, th: 0.45, tilt: 0.0 },
-            { p: 0.62, th: -0.95, tilt: 0.0 },
-            { p: 1.0, th: 0.0, tilt: 0.0 },
-        ],
-    ],
-    activeFrom: 0.28,
-    activeTo: 0.66,
-};
-MELEE_SWEEP_CONFIG.trowel.arcs.push(MELEE_SWEEP_CONFIG.trowel.arcs[0]); // 3段目は1段目と同じ範囲
-
 const TROWEL_SCALE = 1.7;
 let _twParts = null;
 function getTrowelParts() {

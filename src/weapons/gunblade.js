@@ -123,83 +123,22 @@ function tryGunbladeSwing() {
     gunbladeState.stage++;
     a.swingT = 0;
     hdPlay(player, 's' + n);
+    gunbladeState.sweep = meleeSweepNew();
     gunbladeState.hitDone = false;
     gunbladeState.cooldownLeft = GUNBLADE.cooldown;
     broadcastFireEvent('gunblade', { stage: n });
 }
 
-const _gbV = new THREE.Vector3(),
-    _gbE = new THREE.Vector3();
-function gunbladeSlashHits() {
-    const eye = _gbE.copy(player.position);
-    eye.y += EYE_HEIGHT;
-    const fwd = currentAimForward();
-    const fx = fwd.x,
-        fz = fwd.z,
-        fl = Math.hypot(fx, fz) || 1;
-    const cosMax = Math.cos((GUNBLADE.coneDeg * Math.PI) / 180);
-    const blocked = (p) => {
-        const d = p.clone().sub(eye),
-            len = d.length();
-        if (len < 0.05) return false;
-        raycaster.set(eye, d.multiplyScalar(1 / len));
-        raycaster.far = len;
-        const hit = raycaster.intersectObjects(collidableMeshes, false).length > 0;
-        raycaster.far = Infinity;
-        return hit;
-    };
-
-    const partOf = (headP) => {
-        const d = headP.clone().sub(eye).normalize();
-        return d.dot(fwd) > Math.cos(0.16) ? 'head' : 'body';
-    };
-    const test = (bodyP) => {
-        const dx = bodyP.x - player.position.x,
-            dz = bodyP.z - player.position.z,
-            dist = Math.hypot(dx, dz);
-        if (dist > GUNBLADE.range || Math.abs(bodyP.y - (player.position.y + 1.0)) > 1.6) return -1;
-        if (dist > 0.3 && (dx * fx + dz * fz) / (dist * fl) < cosMax) return -1;
-        return dist;
-    };
-    let n = 0;
-    for (const id in remotePlayers) {
-        const e = remotePlayers[id];
-        if (!e.mesh || e.isDown || e.remoteGameMode !== gameMode || isTeammate(id)) continue;
-        const bp = e.mesh.userData.torso.getWorldPosition(_gbV).clone();
-        const dist = test(bp);
-        if (dist < 0 || blocked(bp)) continue;
-        applyDamageToRemotePlayer(
-            id,
-            partOf(e.mesh.userData.head.getWorldPosition(new THREE.Vector3())),
-            'gunblade',
-            dist
-        );
-        spawnBulletFleshImpact(bp);
-        n++;
-    }
-    for (const dm of dummyTargets) {
-        if (!dm.visible || dm.userData.respawnTimer > 0 || !dm.userData.bodyHit) continue;
-        const bp = dm.userData.bodyHit.getWorldPosition(_gbV).clone();
-        const dist = test(bp);
-        if (dist < 0 || blocked(bp)) continue;
-        applyDamageToDummy(dm, partOf(dm.userData.headHit.getWorldPosition(new THREE.Vector3())), 'gunblade', dist);
-        spawnBulletFleshImpact(bp);
-        n++;
-    }
-    if (n > 0) {
-        gunAudio.playMechanicalSnap(false);
-
-        gunbladeState.mode = 'gun';
-        gunbladeState.shotCd = 0;
+function gunbladeSlashHit(hit) {
+    crosshairKick = 9;
+    {
         const st = hdState(player);
-        st.hs = 0.05;
-        chtKick(st, [0, 0, -0.55, 0.5, 0, 0]);
-        setTimeout(() => {
-            if (isGunbladeHeldNow() && gbGunMode()) revSound('cock', player);
-        }, 190);
-        updateAmmoUI();
+        st.hs = 0.045;
+        chtKick(st, [0, 0, -0.45, 0.4, 0, 0]);
     }
-    return n;
+    if (hit.kind === 'player') applyDamageToRemotePlayer(hit.remoteId, hit.part, 'gunblade', hit.distance);
+    else applyDamageToDummy(hit.dummy, hit.part, 'gunblade', hit.distance);
+    spawnBulletFleshImpact(hit.point);
 }
 
 function tryGunbladeShot() {
@@ -301,10 +240,7 @@ function updateGunblade(delta) {
     if (a.swingT >= 0) {
         a.swingT += delta;
         if (a.swingT >= GUNBLADE.swingDuration) {
-            if (!gunbladeState.hitDone && isGunbladeHeldNow()) {
-                gunbladeState.hitDone = true;
-                gunbladeSlashHits();
-            }
+            gunbladeState.hitDone = true;
             a.swingT = -1;
         }
     }
@@ -332,9 +268,14 @@ function updateGunblade(delta) {
         if (ds.active && st.clip === 'dash' && st.t > C.hold) st.t = C.hold;
     }
 
-    if (a.swingT >= 0 && !gunbladeState.hitDone && a.swingT / GUNBLADE.swingDuration >= GUNBLADE.hitAt) {
-        gunbladeState.hitDone = true;
-        gunbladeSlashHits();
+    if (a.swingT >= 0 && gunbladeState.sweep) {
+        const T = MELEE_TRACK.gunblade[(gunbladeState.stage + 2) % 3],
+            p = a.swingT / GUNBLADE.swingDuration,
+            st = gunbladeState.sweep;
+        meleeBasis(state.yaw, state.pitch);
+        meleeTrackSweep(st, T, st.prevP, p, GUNBLADE.range, gunbladeSlashHit);
+        st.prevP = p;
+        if (p >= T[T.length - 1][0]) gunbladeState.hitDone = true;
     }
 }
 

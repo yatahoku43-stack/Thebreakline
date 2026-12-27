@@ -205,56 +205,15 @@ const _lnE = new THREE.Vector3(),
     _lnV = new THREE.Vector3();
 
 function lanceThrustHit() {
-    const eye = _lnE.copy(player.position);
-    eye.y += EYE_HEIGHT;
-    const fwd = currentAimForward();
-    const fx = fwd.x,
-        fz = fwd.z,
-        fl = Math.hypot(fx, fz) || 1;
-    const cosMax = Math.cos((LANCE.thrustConeDeg * Math.PI) / 180);
-    const blocked = (p) => {
-        const d = p.clone().sub(eye),
-            len = d.length();
-        if (len < 0.05) return false;
-        raycaster.set(eye, d.multiplyScalar(1 / len));
-        raycaster.far = len;
-        const hit = raycaster.intersectObjects(collidableMeshes, false).length > 0;
-        raycaster.far = Infinity;
-        return hit;
-    };
-    const partOf = (headP) => {
-        const d = headP.clone().sub(eye).normalize();
-        return d.dot(fwd) > Math.cos(0.14) ? 'head' : 'body';
-    };
-    const test = (bodyP) => {
-        const dx = bodyP.x - player.position.x,
-            dz = bodyP.z - player.position.z,
-            dist = Math.hypot(dx, dz);
-        if (dist > LANCE.thrustRange || Math.abs(bodyP.y - (player.position.y + 1.0)) > 1.5) return -1;
-        if (dist > 0.3 && (dx * fx + dz * fz) / (dist * fl) < cosMax) return -1;
-        return dist;
-    };
     let best = null;
-    for (const id in remotePlayers) {
-        const e = remotePlayers[id];
-        if (!e.mesh || e.isDown || e.remoteGameMode !== gameMode || isTeammate(id)) continue;
-        const bp = e.mesh.userData.torso.getWorldPosition(_lnV).clone();
-        const dist = test(bp);
-        if (dist < 0 || blocked(bp) || (best && best.dist <= dist)) continue;
-        best = { dist, bp, remoteId: id, headP: e.mesh.userData.head.getWorldPosition(new THREE.Vector3()) };
-    }
-    for (const dm of dummyTargets) {
-        if (!dm.visible || dm.userData.respawnTimer > 0 || !dm.userData.bodyHit) continue;
-        const bp = dm.userData.bodyHit.getWorldPosition(_lnV).clone();
-        const dist = test(bp);
-        if (dist < 0 || blocked(bp) || (best && best.dist <= dist)) continue;
-        best = { dist, bp, dummy: dm, headP: dm.userData.headHit.getWorldPosition(new THREE.Vector3()) };
-    }
+    meleeBasis(state.yaw, state.pitch);
+    meleeTrackSweep(meleeSweepNew(), MELEE_TRACK.lance[0], 0, 1, LANCE.thrustRange + 0.15, (h) => {
+        if (!best || h.distance < best.distance) best = h;
+    });
     if (!best) return false;
-    const part = partOf(best.headP);
-    if (best.remoteId) applyDamageToRemotePlayer(best.remoteId, part, 'lance', best.dist);
-    else applyDamageToDummy(best.dummy, part, 'lance', best.dist);
-    spawnBulletFleshImpact(best.bp);
+    if (best.kind === 'player') applyDamageToRemotePlayer(best.remoteId, best.part, 'lance', best.distance);
+    else applyDamageToDummy(best.dummy, best.part, 'lance', best.distance);
+    spawnBulletFleshImpact(best.point);
     return true;
 }
 

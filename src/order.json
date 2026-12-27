@@ -65,6 +65,7 @@
     "lobby/keycards.js",
     "lobby/control-center-build.js",
     "lobby/service-lift.js",
+    "lobby/service-hall.js",
     "lobby/hangar-bays.js",
     "lobby/arcade.js",
     "lobby/control-center-input.js",

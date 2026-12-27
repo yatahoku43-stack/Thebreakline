@@ -580,6 +580,7 @@ function animateFrame() {
     kvFrame(delta);
     elvFixRemotes();
     lftFixRemotes();
+    dpFixRemotes();
     galFixRemotes();
     updateActProps(delta);
     updateDockSun();
