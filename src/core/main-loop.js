@@ -510,6 +510,7 @@ function animateFrame() {
 
     updateReloadAnimation(delta);
     updateSniperAutoBolt(delta);
+    if (state.adsActive && adsReloadLock()) setAdsActive(false); // リロードが優先
     updateHd(delta);
     updateFlareReloadAnimation();
     updateRpgReload(delta);

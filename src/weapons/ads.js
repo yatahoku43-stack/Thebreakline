@@ -28,8 +28,11 @@ function canStartAds() {
     if (!adsCapableKind()) return false;
     if (equipAnim.state !== 'idle') return false;
     if (pvp.isDown || duelFreezeMovement) return false;
-    if (isExoHeldNow() && exoState.rel.t >= 0) return false;
+    if (adsReloadLock()) return false;
     return true;
+}
+function adsReloadLock() {
+    return runCarryIsReloading(player);
 }
 
 const scopeOverlayEl = document.getElementById('scope-overlay');
