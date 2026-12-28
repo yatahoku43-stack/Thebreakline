@@ -130,6 +130,17 @@ function tryGunbladeSwing() {
 }
 
 function gunbladeSlashHit(hit) {
+    if (gunbladeState.mode !== 'gun') {
+        // 当てたら銃に戻る(すぐ撃てる)
+        gunbladeState.mode = 'gun';
+        gunbladeState.shotCd = 0;
+        gunbladeState.hitDone = true;
+        gunAudio.playMechanicalSnap(false);
+        setTimeout(() => {
+            if (isGunbladeHeldNow() && gbGunMode()) revSound('cock', player);
+        }, 190);
+        updateAmmoUI();
+    }
     crosshairKick = 9;
     {
         const st = hdState(player);
