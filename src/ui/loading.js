@@ -36,6 +36,7 @@ function warmAllModesTour(onStep, done) {
             },
         });
     }
+    if (IS_IOS_DEVICE) stops.length = 0; // iOSでは下準備を飛ばす(初めて入るマップで、その場で準備される)
     const savedYaw = player.rotation.y;
     let k = 0,
         finished = false;
