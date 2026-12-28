@@ -151,8 +151,8 @@ function vwBuild() {
     const tb = new THREE.Group();
     sc.add(tb);
     const P = (c, s, n) => new THREE.MeshPhongMaterial({ color: c, specular: s || 0x222222, shininess: n || 30 });
-    const gold = P(0x8f6418, 0xd9a850, 40),
-        gold2 = P(0x5e4012, 0x8a6428, 26),
+    const gold = NL_XMAS ? P(0x8f6418, 0xd9a850, 40) : P(0x34425e, 0x7f97c0, 40),
+        gold2 = NL_XMAS ? P(0x5e4012, 0x8a6428, 26) : P(0x1f2739, 0x3c4a6a, 26),
         dark = P(0x1d1b22, 0x333340, 20),
         red = P(0xa51620, 0xff8a80, 60),
         wht = P(0xd9dbe2, 0xffffff, 40),
@@ -173,44 +173,47 @@ function vwBuild() {
         tb.add(c);
         return c;
     };
-    cyl(0.44, 0.2, red, -2.05, 0.3, -0.5);
-    cyl(0.4, 0.62, wht, -2.05, -0.1, -0.5);
-    cyl(0.44, 0.5, red, -2.05, -0.65, -0.5);
-    const bow = (x, y, z, s, m) => {
-        for (const d of [-1, 1]) {
-            const l = new THREE.Mesh(new THREE.SphereGeometry(0.17 * s, 10, 8), m);
-            l.scale.set(1.25, 0.8, 0.45);
-            l.rotation.z = d * 0.5;
-            l.position.set(x + d * 0.17 * s, y + 0.03 * s, z);
-            tb.add(l);
-            const t = new THREE.Mesh(new THREE.BoxGeometry(0.09 * s, 0.34 * s, 0.03), m);
-            t.rotation.z = d * 0.45;
-            t.position.set(x + d * 0.1 * s, y - 0.2 * s, z);
-            tb.add(t);
-        }
-        const c = new THREE.Mesh(new THREE.SphereGeometry(0.07 * s, 8, 6), m);
-        c.position.set(x, y, z + 0.05);
-        tb.add(c);
-    };
-    bow(-2.05, 0.22, -0.04, 1, red);
-    const box = (w, h, d, m, x, y, z, ry) => {
-        const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-        b.position.set(x, y, z);
-        b.rotation.y = ry;
-        tb.add(b);
-        const r1 = new THREE.Mesh(new THREE.BoxGeometry(w * 0.16, h * 1.03, d * 1.03), m === grn ? red : gold);
-        r1.position.copy(b.position);
-        r1.rotation.y = ry;
-        tb.add(r1);
-    };
-    box(0.8, 0.8, 0.8, grn, 2.25, -0.35, -0.7, 0.4);
-    box(0.55, 0.45, 0.55, red, 2.35, 0.27, -0.75, 0.1);
+    if (NL_XMAS) {
+        // ここから贈り物
+        cyl(0.44, 0.2, red, -2.05, 0.3, -0.5);
+        cyl(0.4, 0.62, wht, -2.05, -0.1, -0.5);
+        cyl(0.44, 0.5, red, -2.05, -0.65, -0.5);
+        const bow = (x, y, z, s, m) => {
+            for (const d of [-1, 1]) {
+                const l = new THREE.Mesh(new THREE.SphereGeometry(0.17 * s, 10, 8), m);
+                l.scale.set(1.25, 0.8, 0.45);
+                l.rotation.z = d * 0.5;
+                l.position.set(x + d * 0.17 * s, y + 0.03 * s, z);
+                tb.add(l);
+                const t = new THREE.Mesh(new THREE.BoxGeometry(0.09 * s, 0.34 * s, 0.03), m);
+                t.rotation.z = d * 0.45;
+                t.position.set(x + d * 0.1 * s, y - 0.2 * s, z);
+                tb.add(t);
+            }
+            const c = new THREE.Mesh(new THREE.SphereGeometry(0.07 * s, 8, 6), m);
+            c.position.set(x, y, z + 0.05);
+            tb.add(c);
+        };
+        bow(-2.05, 0.22, -0.04, 1, red);
+        const box = (w, h, d, m, x, y, z, ry) => {
+            const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+            b.position.set(x, y, z);
+            b.rotation.y = ry;
+            tb.add(b);
+            const r1 = new THREE.Mesh(new THREE.BoxGeometry(w * 0.16, h * 1.03, d * 1.03), m === grn ? red : gold);
+            r1.position.copy(b.position);
+            r1.rotation.y = ry;
+            tb.add(r1);
+        };
+        box(0.8, 0.8, 0.8, grn, 2.25, -0.35, -0.7, 0.4);
+        box(0.55, 0.45, 0.55, red, 2.35, 0.27, -0.75, 0.1);
+    }
     // ぼけた電球と、またたく星
     const dot = vwDotTex(false),
         star = vwDotTex(true),
         sp = [],
         C = [0xffc46a, 0xff6a5a, 0x7dffb0, 0x8ab8ff, 0xffe9a8, 0xd58aff];
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < (NL_XMAS ? 30 : 0); i++) {
         const st = i >= 14,
             h = (n) => {
                 const v = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453;
