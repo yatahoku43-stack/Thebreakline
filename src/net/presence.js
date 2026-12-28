@@ -191,7 +191,7 @@ function presenceReassert(k) {
         lastNetSentAt = 0; // 次のフレームで位置を送り直す
     }
     if (eventsRef) eventsRef.child(localPlayerId).onDisconnect().remove();
-    if (fbAuthUid && localPlayerName) nameClaim(localPlayerName);
+    if (fbAuthUid && localPlayerName) alsClaim();
     console.log('在室情報を書き直しました(' + k.roomId + ')');
 }
 

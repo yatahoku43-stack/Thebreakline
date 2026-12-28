@@ -18,7 +18,12 @@ function banLeft(ms) {
             ? h + '時間' + (m % 60 ? (m % 60) + '分' : '')
             : m + '分';
 }
+// 切るだけのキック(キックハンマー)か
+function kickCut(info) {
+    return !!info && info.k === 'kick' && info.ts > 0 && info.t - info.ts < 15000;
+}
 function banText() {
+    if (kickCut(ban.info)) return 'キックされました<br>再読み込みするか Reconnect を押すと、すぐに戻れます';
     const i = ban.info || {},
         left = ban.until - fsvNow(),
         why = '理由: ' + (i.r || '管理者の判断');
@@ -64,7 +69,7 @@ function banShow() {
     el.classList.add('show');
 }
 function banHit(until, info) {
-    if (!(until > fsvNow())) return;
+    if (!(until > fsvNow()) && !kickCut(info)) return;
     // ハンマーに当たった画面を少し見せてから
     const hb = document.getElementById('cht-ban'),
         wait = hb && !ban.on ? 1500 - (performance.now() - (hb._t || 0)) : 0;
@@ -156,7 +161,13 @@ function banReconnect() {
         b.disabled = false;
     };
     Promise.all([
-        ban.info && ban.info.acc && ban.until <= fsvNow() ? null : banCheck(),
+        ban.info && ban.info.acc && ban.until <= fsvNow()
+            ? null
+            : kickCut(ban.info)
+              ? new Promise((r) => setTimeout(r, Math.min(6000, Math.max(0, ban.until - fsvNow() + 400)))).then(
+                    banCheck
+                )
+              : banCheck(),
         new Promise((r) => setTimeout(r, 700)),
     ]).then(
         ([x]) => {

@@ -389,7 +389,7 @@ function vwCareer() {
     const st = acc.aid && acc.st,
         g = st ? st.w + st.l : 0;
     vw.el.querySelector('.vw-av').src = accPhoto();
-    vw.el.querySelector('.vw-nm').textContent = localPlayerName || '名無し';
+    vw.el.querySelector('.vw-nm').textContent = shownName() || '名無し';
     vw.el.querySelector('.vw-st').textContent = st
         ? '勝率 ' + (g ? Math.round((st.w / g) * 100) + '%' : '--') + '  K/D ' + (st.k / Math.max(1, st.d)).toFixed(2)
         : 'ゲスト';

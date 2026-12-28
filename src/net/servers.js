@@ -502,6 +502,7 @@ function adminSync() {
         setLocalAdmin(false);
         setLocalMod(!!acc.mod);
     }
+    alsSync();
     if (isStaff() && adminState.open && !isAdminPanelTyping()) renderAdminPanel();
 }
 function setLocalAdmin(on) {
@@ -536,6 +537,7 @@ function fsvDetachUser() {
     if (acc.admin || acc.mini) adminBy.a = adminBy.m = false; // アカウントで決まっている間は、前のサーバーの印は要らない
 }
 function onFirebaseSignedIn(uid) {
+    alsStart();
     const el = document.getElementById('settings-uid-value');
     if (el) el.textContent = uid;
     const db = fbDatabase();
@@ -564,12 +566,41 @@ function onFirebaseSignedIn(uid) {
     modWatch();
     if (hubUid()) qaSubscribeMine(hubUid());
     fbBanRef = db.ref('bans/' + uid);
+    let live = false; // 2回目から = つながっている間に書かれた。切るだけのキックは短いので、届くのが遅れて期限が過ぎていても効かせる
     fbBanRef.on(
         'value',
         (snap) => {
             const until = Number(snap.val()) || 0,
-                i = fsv.cur;
-            if (until > fsvNow()) banInfoOf(i).then((info) => banHit(until, info || { k: 'kick' }));
+                i = fsv.cur,
+                late = live && until > fsvNow() - 60000;
+            live = true;
+            if (until > fsvNow() || late)
+                banInfoOf(i).then((info) => {
+                    if (!kickCut(info)) {
+                        banHit(until, info || { k: 'kick' });
+                        return;
+                    }
+                    let seen = 0;
+                    try {
+                        seen = +sessionStorage.getItem('breakline_kick_seen') || 0;
+                    } catch (e) {}
+                    if (seen === until) {
+                        setTimeout(
+                            () => {
+                                if (!ban.on) {
+                                    publishPresenceMeta();
+                                    nameKeep();
+                                }
+                            },
+                            Math.max(0, until - fsvNow()) + 300
+                        );
+                        return;
+                    } // もう切られた後の再読み込み
+                    try {
+                        sessionStorage.setItem('breakline_kick_seen', String(until));
+                    } catch (e) {}
+                    banHit(until, info);
+                });
         },
         () => {}
     );

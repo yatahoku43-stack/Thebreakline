@@ -50,7 +50,7 @@ function sortDuelMvpOrder(ids) {
     });
 }
 function duelResultNameOf(id) {
-    if (id === localPlayerId) return localPlayerName;
+    if (id === localPlayerId) return shownName();
     const e = remotePlayers[id];
     return (e && e.name) || (id === duel.opponentId && duel.opponentName) || 'Player';
 }

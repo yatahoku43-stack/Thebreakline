@@ -41,7 +41,8 @@ const ADMIN_HP_STEP = 50;
 const ADMIN_DISARM_SEC = 10;
 const ADMIN_SPIN_SEC = 3;
 const ADMIN_SPIN_SPEED = 9;
-const ADMIN_KICK_SEC = 60;
+const ADMIN_KICK_SEC = 60; // 管理者パネルのキック
+const KICK_CUT_MS = 4000; // キックハンマー(切るだけ)
 const ADMIN_TP_RANGE = 200;
 
 const adminSent = {};

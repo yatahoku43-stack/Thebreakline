@@ -345,7 +345,7 @@ function breakBoardEnsureUi() {
 function breakBoardRenderList() {
     const ui = breakBoard.ui;
     if (!ui) return;
-    ui.who.textContent = '名前: ' + (localPlayerName || '名無し') + '(プレイヤー名で投稿されます。投稿は消せません)';
+    ui.who.textContent = '名前: ' + (shownName() || '名無し') + '(プレイヤー名で投稿されます。投稿は消せません)';
     ui.list.textContent = '';
     const online = breakBoardOnline();
     ui.btn.disabled = !online;
@@ -430,7 +430,7 @@ function breakBoardSubmit() {
         ui.status.textContent = '連続投稿はできません。あと' + Math.ceil(wait / 1000) + '秒';
         return;
     }
-    const name = String(localPlayerName || '名無し').slice(0, PLAYER_NAME_MAX_LENGTH);
+    const name = String(shownName() || '名無し').slice(0, PLAYER_NAME_MAX_LENGTH);
     ui.btn.disabled = true;
     ui.status.textContent = '書き込み中…';
     try {

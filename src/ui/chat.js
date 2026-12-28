@@ -27,6 +27,7 @@ function isChatTyping() {
         !!hq.arcOn ||
         accOpenNow ||
         rec.on ||
+        stf.on ||
         (typeof isAdminPanelTyping === 'function' && isAdminPanelTyping())
     );
 }
@@ -255,7 +256,7 @@ function sayTime(ts) {
     return d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2);
 }
 function sayMention(text) {
-    const n = String(localPlayerName || '');
+    const n = String(shownName() || '');
     return Array.from(n).length >= 2 && text.toLowerCase().includes(n.toLowerCase());
 }
 function saySfx() {

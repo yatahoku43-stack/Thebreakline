@@ -422,7 +422,7 @@ function recUserHtml(E, c) {
             tabs +
             (c.m ? '<p class="rec-note">' + E(c.m) + '</p>' : '') +
             '<p>ロビーや試合で、暴言や荒らしを見つけた時に対応する役です。みんなが気持ちよく遊べる場所を、一緒に守ってくれる人を募集しています。</p>' +
-            '<div class="rec-two"><div><h3>できること</h3><ul><li>理由を付けて、最長1日のBANをする</li><li>自分がしたBANを解除する</li><li>コントロールセンターに入る</li><li>シアンの盾のバッジとキーカードを使う</li></ul></div><div class="no"><h3>できないこと</h3><ul><li>無期限のBANやIP BAN</li><li>管理者やモデレーターのBAN</li><li>館内の操作盤や告知</li><li>チート武器や飛行</li></ul></div></div>' +
+            '<div class="rec-two"><div><h3>できること</h3><ul><li>理由を付けて、最長1日のBANをする</li><li>自分がしたBANを解除する</li><li>Q&amp;Aの質問に答える</li><li>青いお知らせのバーを出す</li><li>スタッフ専用のチャットで話す</li><li>コントロールセンターに入る</li><li>シアンの盾のバッジとキーカードを使う</li></ul></div><div class="no"><h3>できないこと</h3><ul><li>無期限のBANやIP BAN</li><li>管理者やモデレーターのBAN</li><li>館内の操作盤や放送</li><li>チート武器や飛行</li></ul></div></div>' +
             '<h3>お願いしたいこと</h3><ul><li>BANは、理由がはっきりしている時だけにする</li><li>けんかの仕返しや、試合の勝ち負けのために使わない</li><li>迷った時は、止める前に管理者へ相談する</li></ul><p class="rec-dim">いつ・だれを・なぜ止めたかは記録され、管理者が確認します。守れない時は、役から外れることがあります。</p>' +
             '<div class="rec-act"><button class="main" data-r="tab" data-x="app">' +
             (st === 'new' || st === 'ok' ? '応募の状況を見る' : '応募へ進む') +
@@ -873,6 +873,321 @@ function showAdminToast(text, title) {
     );
 }
 
+// ===== スタッフチャット(接頭辞 stf*) =====
+//   管理者・ミニ管理者・モデレーターだけの部屋。共通の置き場に全部残る(自動では消えない。消せるのは本物の管理者だけ)
+//     staff/msg/<番号> = { m: 書いた端末のUID, w: 名前, wk: a管理者 / iミニ / oモデレーター, t: 本文, ts }   番号は時刻の順(recId)
+//   DMと同じで、つなぎっぱなしにせず REST で見に行く。毎回「最後に見た時刻の2分前から」だけを読む(時計のずれた人の分を落とさない)
+const STF_PAGE = 50,
+    STF_SEEN_KEY = 'breakline_staff_seen_v1',
+    STF_Q = 'orderBy=%22%24key%22&';
+const stf = {
+    on: false,
+    el: null,
+    list: {},
+    got: false,
+    more: false,
+    max: 0,
+    seen: 0,
+    busy: false,
+    sending: false,
+    at: 0,
+    wait: 0,
+    say: '',
+    arm: '',
+    drawn: '',
+};
+try {
+    stf.seen = +localStorage.getItem(STF_SEEN_KEY) || 0;
+} catch (e) {}
+function stfMe() {
+    return {
+        w: String((acc.aid && acc.name) || localPlayerName || '').slice(0, 16) || '管理者',
+        wk: localMod ? 'o' : localMini ? 'i' : 'a',
+    };
+}
+function stfMine(x) {
+    const m = stfMe();
+    return x.m === hubUid() || (x.w === m.w && x.wk === m.wk);
+}
+function stfUnread() {
+    let n = 0;
+    if (isStaff()) for (const k in stf.list) if (stf.list[k].ts > stf.seen && !stfMine(stf.list[k])) n++;
+    return n;
+}
+function stfSeen() {
+    if (stf.max <= stf.seen) return;
+    stf.seen = stf.max;
+    try {
+        localStorage.setItem(STF_SEEN_KEY, String(stf.seen));
+    } catch (e) {}
+    dmDots();
+}
+function stfPanelHtml(act, sec) {
+    const n = stfUnread();
+    return (
+        sec('staff', 'スタッフ', '管理者とモデレーターだけ') +
+        act('stf-open', '', 'スタッフチャットを開く' + (n ? '(未読' + n + ')' : ''), 'wide ' + (n ? 'gold' : 'blue'))
+    );
+}
+function stfPoll() {
+    if (stf.busy) return;
+    stf.busy = true;
+    stf.at = Date.now();
+    const first = !stf.got,
+        from = first
+            ? ''
+            : Math.max(0, Math.round(stf.max - 120000))
+                  .toString(36)
+                  .padStart(9, '0');
+    dmHubReq(
+        'GET',
+        'staff/msg',
+        undefined,
+        STF_Q + (first ? 'limitToLast=' + STF_PAGE : 'startAt=%22' + from + '%22&limitToLast=100')
+    )
+        .then((v) => {
+            if (!isStaff()) return;
+            v = v || {};
+            const n = Object.keys(v).length,
+                old = stf.list;
+            if (first || n >= 100) {
+                stf.list = v;
+                stf.more = n >= (first ? STF_PAGE : 100);
+            } // しばらく見ていなくてたまりすぎた時は、新しい分だけにする
+            else {
+                for (const k in old) if (k >= from && !v[k]) delete old[k];
+                Object.assign(old, v);
+            }
+            const was = stf.max;
+            for (const k in v) stf.max = Math.max(stf.max, v[k].ts || 0);
+            stf.got = true;
+            stf.say = stf.say === '読み込めませんでした。もう一度試しています' ? '' : stf.say;
+            if (stf.on) stfSeen();
+            else if (first) {
+                const u = stfUnread();
+                if (u)
+                    showAdminToast('未読が' + u + '件あります。パネルの「スタッフ」から読めます', 'スタッフチャット');
+            } else
+                for (const x of Object.values(v)
+                    .filter((y) => y.ts > was && !stfMine(y))
+                    .slice(-3))
+                    showAdminToast(x.w + ': ' + String(x.t).slice(0, 100), 'スタッフチャット');
+            dmDots();
+            stfPaint();
+        })
+        .catch((e) => {
+            if (dmDenied(e)) {
+                stf.wait = Date.now() + 120000;
+                stf.say = 'サーバーに断られました(ルールが新しい版か確かめてください)';
+            } else stf.say = '読み込めませんでした。もう一度試しています';
+            stfSay();
+        })
+        .then(() => {
+            stf.busy = false;
+        });
+}
+function stfOlder() {
+    const id = Object.keys(stf.list).sort()[0];
+    if (!id || stf.busy) return;
+    stf.busy = true;
+    dmHubReq('GET', 'staff/msg', undefined, STF_Q + 'endAt=%22' + id + '%22&limitToLast=' + (STF_PAGE + 1))
+        .then(
+            (v) => {
+                v = v || {};
+                stf.more = Object.keys(v).length > STF_PAGE;
+                Object.assign(stf.list, v);
+                const l = stf.el.querySelector('.stf-log'),
+                    b = l.scrollHeight - l.scrollTop;
+                stfPaint();
+                l.scrollTop = l.scrollHeight - b;
+            },
+            () => {
+                stf.say = '前の分を読めませんでした。もう一度押してください';
+                stfSay();
+            }
+        )
+        .then(() => {
+            stf.busy = false;
+        });
+}
+function stfSend() {
+    const i = stf.el.querySelector('input'),
+        t = dmClean(i.value);
+    if (!t || stf.sending || !isStaff()) return;
+    stf.sending = true;
+    stf.say = '送信中…';
+    stfSay();
+    const id = recId();
+    dmHubReq('PUT', 'staff/msg/' + id, Object.assign({ m: hubUid(), t, ts: DM_SV }, stfMe()))
+        .then(
+            (x) => {
+                stf.list[id] = Object.assign(stfMe(), { m: hubUid(), t, ts: x && x.ts > 0 ? x.ts : fsvNow() });
+                stf.say = '';
+                if (dmClean(i.value) === t) i.value = '';
+                stf.wait = 0;
+                stfPaint(true);
+            },
+            (e) => {
+                stf.say = dmDenied(e)
+                    ? 'サーバーに断られました(ルールが新しい版か確かめてください)'
+                    : '送れませんでした。もう一度押してください';
+            }
+        )
+        .then(() => {
+            stf.sending = false;
+            stfSay();
+        });
+}
+function stfDel(id) {
+    if (!adminReal() || !stf.list[id]) return;
+    if (stf.arm !== id) {
+        stf.arm = id;
+        stfPaint();
+        return;
+    }
+    stf.arm = '';
+    dmHubReq('DELETE', 'staff/msg/' + id).then(
+        () => {
+            delete stf.list[id];
+            stfPaint();
+        },
+        () => {
+            stf.say = '消せませんでした';
+            stfSay();
+        }
+    );
+}
+function stfSay() {
+    if (stf.el) stf.el.querySelector('.stf-say').textContent = stf.say;
+}
+function stfPaint(down) {
+    if (!stf.on) return;
+    const l = stf.el.querySelector('.stf-log'),
+        E = adminEsc,
+        ids = Object.keys(stf.list).sort((a, b) => stf.list[a].ts - stf.list[b].ts || (a < b ? -1 : 1)),
+        end = down || l.scrollHeight - l.scrollTop - l.clientHeight < 60,
+        W = '日月火水木金土',
+        real = adminReal();
+    let h = stf.more ? '<button type="button" class="stf-more" data-s="older">前の分を読む</button>' : '',
+        day = '',
+        prev = null;
+    for (const k of ids) {
+        const x = stf.list[k],
+            d = new Date(x.ts),
+            ds = d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate() + '(' + W[d.getDay()] + ')',
+            me = stfMine(x);
+        if (ds !== day) {
+            h += '<div class="stf-day"><span>' + ds + '</span></div>';
+            day = ds;
+            prev = null;
+        }
+        const cont = prev && prev.w === x.w && prev.wk === x.wk && x.ts - prev.ts < 300000;
+        prev = x;
+        h +=
+            '<div class="stf-m stf-' +
+            E(x.wk) +
+            (me ? ' me' : '') +
+            (cont ? ' cont' : '') +
+            '">' +
+            (cont ? '' : '<div class="stf-w"><b>' + E(x.w) + '</b><i>' + (MOD_ROLE[x.wk] || '') + '</i></div>') +
+            '<div class="stf-b"><p>' +
+            E(x.t) +
+            '</p><small>' +
+            ('0' + d.getHours()).slice(-2) +
+            ':' +
+            ('0' + d.getMinutes()).slice(-2) +
+            '</small>' +
+            (real
+                ? '<button type="button" class="stf-x' +
+                  (stf.arm === k ? ' arm' : '') +
+                  '" data-s="del" data-x="' +
+                  E(k) +
+                  '" aria-label="消す">' +
+                  (stf.arm === k ? '本当に消す' : '×') +
+                  '</button>'
+                : '') +
+            '</div></div>';
+    }
+    if (!ids.length) h = '<p class="stf-none">' + (stf.got ? 'まだ何も書かれていません' : '読み込み中…') + '</p>';
+    if (h !== stf.drawn) {
+        stf.drawn = h;
+        l.innerHTML = h;
+        if (end) l.scrollTop = l.scrollHeight;
+    } else if (down) l.scrollTop = l.scrollHeight;
+}
+function stfOpen() {
+    if (!isStaff() || duel.active) {
+        if (duel.active) showAdminToast('試合中は開けません', 'スタッフチャット');
+        return;
+    }
+    if (!stf.el) {
+        const e = (stf.el = document.createElement('div'));
+        e.id = 'stf';
+        document.body.appendChild(e);
+        e.innerHTML =
+            '<div class="stf-win" role="dialog" aria-label="スタッフチャット"><div class="stf-head"><div><b>スタッフチャット</b><small>管理者とモデレーターだけが読めます。書いた内容は残ります</small></div><button type="button" data-s="close" aria-label="閉じる">×</button></div><div class="stf-log"></div><div class="stf-say"></div><div class="stf-send"><input maxlength="' +
+            DM_MAX +
+            '" placeholder="メッセージ" autocomplete="off" enterkeyhint="send"><button type="button" data-s="send">送信</button></div></div>';
+        e.addEventListener('click', (x) => {
+            const b = x.target.closest('[data-s]'),
+                a = b && b.getAttribute('data-s');
+            if (!b) return;
+            x.preventDefault();
+            if (a === 'close') stfClose();
+            else if (a === 'send') stfSend();
+            else if (a === 'older') stfOlder();
+            else stfDel(b.getAttribute('data-x'));
+        });
+        for (const n of ['keydown', 'keyup'])
+            e.addEventListener(n, (x) => {
+                x.stopPropagation();
+                if (n !== 'keydown') return;
+                if (x.key === 'Escape') stfClose();
+                else if (x.key === 'Enter' && !x.isComposing && x.target.tagName === 'INPUT') {
+                    x.preventDefault();
+                    stfSend();
+                }
+            });
+        for (const n of ['mousedown', 'pointerdown', 'touchstart', 'touchmove', 'wheel'])
+            e.addEventListener(n, (x) => x.stopPropagation(), { passive: true });
+    }
+    setAdminPanelOpen(false);
+    for (const k in keys) keys[k] = false;
+    state.moveForward = state.moveRight = 0;
+    stf.on = true;
+    stf.say = stf.arm = stf.drawn = '';
+    stf.wait = 0;
+    stf.got = false;
+    stf.el.classList.add('show');
+    blExitLock();
+    stfSay();
+    stfPaint(true);
+    stfSeen();
+    stfPoll(); // 開くたびに読み直す(ほかの人が消した分を残さない)
+}
+function stfClose() {
+    if (!stf.on) return;
+    stf.on = false;
+    stfSeen();
+    stf.el.classList.remove('show');
+    if (document.activeElement) document.activeElement.blur();
+    if (!isMobileDevice() && !duel.active && startOverlay.style.display === 'none') blRequestLock();
+}
+setInterval(() => {
+    if (stf.on && (duel.active || ban.on || !isStaff())) stfClose();
+    if (!isStaff()) {
+        if (stf.got || stf.max) {
+            Object.assign(stf, { list: {}, got: false, more: false, max: 0, at: 0, wait: 0 });
+            dmDots();
+        }
+        return;
+    }
+    if (fullyOffline || document.hidden || duel.active || ban.on || !hubUid() || typeof firebase === 'undefined')
+        return;
+    const now = Date.now();
+    if (now > stf.wait && now - stf.at > (stf.on ? 3000 : 45000)) stfPoll();
+}, 1000);
+
 function subscribeAdminBanners() {
     if (adminBannerRef || !fbDb || fbDb.isBotLocalDb || (typeof fullyOffline !== 'undefined' && fullyOffline)) return;
     adminBannerRef = fbDb.ref(ADMIN_BANNER_PATH);
@@ -906,7 +1221,7 @@ function unsubscribeAdminBanners(force) {
 }
 
 function setAdminBanner(col, msg) {
-    if (!localIsAdmin || !ADMIN_BANNER_COLORS[col]) return;
+    if (!(localIsAdmin || (localMod && col === 'blue')) || !ADMIN_BANNER_COLORS[col]) return;
     const val = msg ? { m: msg.slice(0, 160), from: localPlayerId, nm: localPlayerName, ts: Date.now(), ad: 1 } : null;
     if (fbDb && !(typeof fullyOffline !== 'undefined' && fullyOffline)) {
         const ref = fbDb.ref(ADMIN_BANNER_PATH + '/' + col);

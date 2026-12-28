@@ -622,7 +622,7 @@ function podVsEntry(id) {
     if (id === localPlayerId) {
         return {
             id,
-            name: String(localPlayerName || 'Player'),
+            name: String(shownName() || 'Player'),
             color: (player.userData && player.userData.bodyColorHex) || 0xf0f0f0,
             admin: localBadgeOn(),
             me: true,

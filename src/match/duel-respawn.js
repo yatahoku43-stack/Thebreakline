@@ -98,7 +98,7 @@ function handleDuelLocalDeath(fromId, weaponKind) {
         duelKillsRef.push({
             killer,
             victim: localPlayerId,
-            victimName: localPlayerName,
+            victimName: shownName(),
             weaponKind: weaponKind || null,
 
             assisters: Object.keys(duelLifeDamagers).filter((id) => id !== killer),

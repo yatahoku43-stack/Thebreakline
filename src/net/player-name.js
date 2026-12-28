@@ -194,7 +194,7 @@ function nameWatchStart(key, ref) {
         w.t = setTimeout(
             () => {
                 // 書けない時に連打しないよう、3秒に1回まで
-                if (nameWatch !== w || nameClaimedKey !== key || nameKeyOf(localPlayerName) !== key) return;
+                if (nameWatch !== w || nameClaimedKey !== key || nameKeyOf(shownName()) !== key) return;
                 w.at = Date.now();
                 nameKeep();
             },
@@ -289,7 +289,7 @@ function nameRelease(key) {
 // ログイン直後: いま使っている名前を取る。取られていたら、空いている名前になるまで入れ直してもらう(最初の名前決めも同じ)
 function nameClaimInitial() {
     if (fullyOffline) return Promise.resolve();
-    if (fsv.quiet) return nameClaim(localPlayerName); // 試合のために別のサーバーへ来ただけなので、かぶっていても入れ直させない
+    if (fsv.quiet) return alsClaim(); // 試合のために別のサーバーへ来ただけなので、かぶっていても入れ直させない
     const fallback = 'Player-' + localPlayerId.slice(0, 4);
     const tryName = (name, n) =>
         (name !== fallback && !acc.aid && ngNameBad(name) ? Promise.resolve('ng') : nameClaim(name)).then((r) => {
@@ -350,7 +350,7 @@ function nameClaimInitial() {
                   .then(ngApply)
                   .catch(() => {})
             : Promise.resolve();
-    return pre.then(() => tryName(localPlayerName, 0));
+    return pre.then(() => tryName(localPlayerName, 0)).then(() => (alsOn() ? alsClaim() : undefined));
 }
 setInterval(onlineBeat, ONLINE_BEAT_MS);
 document.addEventListener('visibilitychange', onlineBeat);
@@ -358,6 +358,162 @@ setInterval(() => {
     const el = document.getElementById('settings-server-value');
     if (el && el.offsetParent && document.visibilityState !== 'hidden') syncServerSettingUi();
 }, 10000); // 設定を開いている間は数え直す
+// ---------- 表示名(接頭辞 als*) ----------
+//   画面に出す名前の扱い。記録に使う名前とは分けておく
+//   チャットのルールは names/<名前> を今使っている本人かを見るので、出す名前の方を取っておく
+const ALS_KEY = 'breakline_admin_alias_v1',
+    ALS_WAIT_MS = 25000;
+var als = { n: '', ok: false, last: null, ui: null, t: 0 }; // ok = 使えるかどうかが決まった
+try {
+    als.n = String(localStorage.getItem(ALS_KEY) || '')
+        .trim()
+        .slice(0, 16);
+} catch (e) {}
+function alsOn() {
+    return !!als.n && (adminReal() || !als.ok);
+}
+function shownName() {
+    return alsOn() ? als.n : localPlayerName;
+}
+// 名前を取る。前に取っていた名前は放す
+function alsClaim() {
+    const n = shownName(),
+        old = nameClaimedKey,
+        key = nameKeyOf(n);
+    return nameClaim(n).then((r) => {
+        if (r === 'ok' && old && old !== key && nameClaimedKey === key) nameRelease(old);
+        if (r === 'taken' && alsOn() && n === als.n) {
+            // 使えなくなった(覚えている分は消さない)
+            als.n = '';
+            appendChatLine('', '表示名「' + n + '」は使われているため、元の名前に戻しました', 'system');
+            alsSync();
+            return nameClaim(localPlayerName);
+        }
+        return r;
+    });
+}
+// 出す名前が変わっていたら、在室情報と名前の登録を直す
+function alsSync() {
+    const n = shownName();
+    alsUi();
+    if (als.last === null) {
+        als.last = n;
+        if (!als.n) return;
+    } else if (als.last === n) return;
+    als.last = n;
+    publishPresenceMeta();
+    alsClaim().catch(() => {});
+}
+function alsStart() {
+    if (!als.t)
+        als.t = setTimeout(() => {
+            als.ok = true;
+            alsSync();
+        }, ALS_WAIT_MS);
+}
+function alsSave(n) {
+    als.n = n;
+    try {
+        if (n) localStorage.setItem(ALS_KEY, n);
+        else localStorage.removeItem(ALS_KEY);
+    } catch (e) {}
+}
+function alsSet(v) {
+    const n = accCleanName(v);
+    if (!adminReal()) return Promise.resolve('no');
+    if (!n || nameKeyOf(n) === nameKeyOf(localPlayerName)) {
+        const was = !!als.n;
+        alsSave('');
+        als.last = null;
+        publishPresenceMeta();
+        if (was && adminBadgeHide) setAdminBadgeHide(false);
+        return alsClaim().then(() => {
+            als.last = shownName();
+            return 'off';
+        });
+    }
+    if (ngNameBad(n)) return Promise.resolve('ng');
+    if (n === als.n) return Promise.resolve('ok');
+    const old = nameClaimedKey,
+        key = nameKeyOf(n);
+    return nameClaim(n).then((r) => {
+        if (r === 'taken') return r;
+        if (r === 'unknown' && !fullyOffline) return r;
+        alsSave(n);
+        als.last = n;
+        if (old && old !== key) nameRelease(old);
+        if (!adminBadgeHide) setAdminBadgeHide(true);
+        else publishPresenceMeta(); // バッジも合わせる
+        return 'ok';
+    });
+}
+// 設定の「ユーザーネーム」の下に出す欄
+function alsUi() {
+    const row = document.getElementById('settings-username-row');
+    if (!row) return;
+    let el = als.ui;
+    if (!el) {
+        if (!adminReal()) return;
+        el = als.ui = document.createElement('div');
+        el.className = 'settings-row settings-row-slider';
+        el.innerHTML =
+            '<div class="settings-slider-head"><div><div class="settings-row-label">表示名(管理者)</div><div class="settings-row-desc"></div></div></div><div class="settings-slider-line"><input type="text" id="settings-alias-input" maxlength="16" placeholder="空にすると元の名前" aria-label="表示名" /><button class="settings-action-btn" type="button">変更する</button></div>';
+        row.after(el);
+        const inp = el.querySelector('input'),
+            b = el.querySelector('button');
+        let busy = false;
+        const go = () => {
+            if (busy) return;
+            busy = true;
+            b.textContent = '確認中…';
+            alsSet(inp.value)
+                .then(
+                    (r) => {
+                        b.textContent =
+                            {
+                                ok: '変更しました',
+                                off: '元に戻しました',
+                                taken: 'その名前は使われています',
+                                ng: '使えない言葉が入っています',
+                            }[r] || '変更できませんでした';
+                        if (r === 'ok' || r === 'off') alsUi();
+                    },
+                    () => {
+                        b.textContent = '変更できませんでした';
+                    }
+                )
+                .then(() => {
+                    busy = false;
+                    setTimeout(() => {
+                        if (!busy) b.textContent = '変更する';
+                    }, 2000);
+                });
+        };
+        b.addEventListener('click', (e) => {
+            e.preventDefault();
+            go();
+        });
+        inp.addEventListener('keydown', (e) => {
+            e.stopPropagation();
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                go();
+                inp.blur();
+            }
+        });
+    }
+    el.style.display = adminReal() ? '' : 'none';
+    const inp = el.querySelector('input');
+    if (document.activeElement !== inp) inp.value = als.n;
+    el.querySelector('.settings-row-desc').textContent = alsOn()
+        ? '今は「' +
+          als.n +
+          '」として見えています。アカウント・ランク・管理の記録は「' +
+          localPlayerName +
+          '」のままです。'
+        : 'ほかの人に見える名前だけを変えます。変えると管理者バッジも隠れます。';
+}
+
 let nameRetakePending = false;
 setInterval(() => {
     if (!fbAuthUid || fullyOffline) return;
@@ -367,6 +523,7 @@ setInterval(() => {
 // 名前を取り直す。結果は nameClaim と同じ
 function nameKeep() {
     if (!localPlayerName) return Promise.resolve('unknown');
+    if (alsOn()) return alsClaim();
     return nameClaim(localPlayerName).then((r) => {
         // 切れていた間に、ほかの人に名前を取られていた。試合中は終わってから、名前を入れ直してもらう
         const ng = r !== 'taken' && ngNameBad(localPlayerName);
@@ -418,6 +575,7 @@ function changeLocalPlayerName(newName) {
         localPlayerName = trimmed;
         savePlayerName(trimmed);
         if (r === 'ok' && oldKey && oldKey !== newKey) nameRelease(oldKey);
+        if (alsOn()) alsClaim().catch(() => {});
         if (typeof publishPresenceMeta === 'function') publishPresenceMeta();
         return 'ok';
     });

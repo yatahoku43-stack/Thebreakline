@@ -378,10 +378,10 @@ function closeQaOverlay() {
 }
 // 管理者: すでに回答済みの質問(公開用ができる前のものも含む)を公開用に写す。1件ずつ、セッション中1回だけ
 function qaMirrorAnswered() {
-    if (!localIsAdmin || !qa.allReady || !qa.pubReady) return;
+    if (!isStaff() || !qa.allReady || !qa.pubReady) return;
     for (const uid in qa.all) {
         for (const e of qaEntriesOf(qa.all[uid], uid)) {
-            if (!e.v.a || !e.v.q) continue;
+            if (!e.v.a || !e.v.q || (localMod && e.v.an !== localPlayerName)) continue; // モデレーターが写せるのは自分の回答だけ
             const cur = qa.pub[e.id];
             if (cur && cur.a === e.v.a && cur.q === e.v.q) continue;
             const sig = e.id + '|' + e.v.a;
@@ -510,7 +510,7 @@ if (qaInputEl) {
     });
 }
 function qaSyncAdmin() {
-    const want = localIsAdmin && !!hubUid() && typeof firebase !== 'undefined';
+    const want = isStaff() && !!hubUid() && typeof firebase !== 'undefined';
     if (want && !qa.allRef) {
         qa.all = {};
         qa.allReady = false;
@@ -534,15 +534,25 @@ function qaSyncAdmin() {
                     let open = 0;
                     for (const uid in v) open += qaEntriesOf(v[uid], uid).filter((e) => !e.v.a).length;
                     if (open)
-                        showAdminToast('未回答の質問が' + open + '件ある。管理者パネルのQ&Aから答えられる', 'Q&A');
+                        showAdminToast(
+                            '未回答の質問が' +
+                                open +
+                                '件ある。' +
+                                (localMod ? 'モデレーター' : '管理者') +
+                                'パネルのQ&Aから答えられる',
+                            'Q&A'
+                        );
                 }
                 qa.all = v;
                 qa.allReady = true;
                 qaMirrorAnswered();
                 if (adminState.open && !isAdminPanelTyping()) renderAdminPanel();
             },
-            () => {}
-        );
+            () => {
+                qa.allRef = null;
+                setTimeout(qaSyncAdmin, 60000);
+            }
+        ); // 断られると二度と届かないので、つなぎ直す
     } else if (!want && qa.allRef) {
         qa.allRef.off();
         qa.allRef = null;
@@ -554,7 +564,7 @@ function qaSyncAdmin() {
 function qaAnswer(key, text) {
     const p = key.split('/');
     const e = p.length === 2 && qa.all[p[0]] && qa.all[p[0]][p[1]];
-    if (!e) return;
+    if (!e || !qaMayAnswer(e)) return;
     const who = e.n || '名無し';
     hubDb()
         .ref(QA_PATH + '/' + key)

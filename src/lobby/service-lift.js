@@ -279,7 +279,7 @@ function lftBtn(op, f) {
         hqDo('tap', 6, f);
         return;
     }
-    if (op === 'go' && !localIsAdmin) {
+    if (op === 'go' && !localIsAdmin && !(localMod && f !== 0)) {
         hqLed(6, -1);
         hqSnd('deny', hqSpotPos(6));
         return;

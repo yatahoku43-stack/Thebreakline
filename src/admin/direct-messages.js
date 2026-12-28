@@ -57,7 +57,7 @@ function dmDots() {
     const a = document.getElementById('acc-btn'),
         b = document.getElementById('admin-panel-btn');
     if (a) a.classList.toggle('dm-new', dmUnread());
-    if (b) b.classList.toggle('dm-new', adminReal() && dmaCount() > 0);
+    if (b) b.classList.toggle('dm-new', (adminReal() && dmaCount() > 0) || stfUnread() > 0);
 }
 function dmLogHtml(msgs, me) {
     if (!msgs) return '<p class="dm-none">読み込み中…</p>';

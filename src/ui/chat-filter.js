@@ -474,7 +474,7 @@ function sendChatMessage(quick) {
     chatLastText = text;
     const node = chatRef.push();
     const msg = {
-        n: String(localPlayerName || '名無し').slice(0, PLAYER_NAME_MAX_LENGTH),
+        n: String(shownName() || '名無し').slice(0, PLAYER_NAME_MAX_LENGTH),
         m: ngMask(text),
         ts: now,
         f: localPlayerId,
@@ -511,7 +511,7 @@ function sendChatMessage(quick) {
                     );
                 return wait(Math.max(0, 1400 - (Date.now() - t0))).then(() => {
                     if (!here()) return giveUp('部屋を移動しました');
-                    msg.n = String(localPlayerName || '名無し').slice(0, PLAYER_NAME_MAX_LENGTH);
+                    msg.n = String(shownName() || '名無し').slice(0, PLAYER_NAME_MAX_LENGTH);
                     msg.k = nameKeyOf(msg.n);
                     msg.u = fbAuthUid;
                     return write().catch(() =>

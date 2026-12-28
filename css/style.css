@@ -10832,3 +10832,257 @@ body.bl-soft * {
         animation: none;
     }
 }
+
+/* スタッフチャット */
+#stf {
+    position: fixed;
+    inset: 0;
+    z-index: 9360;
+    display: none;
+    background: rgba(6, 8, 12, 0.72);
+    color: #eef2f7;
+    pointer-events: auto;
+    font-family: inherit;
+}
+#stf.show {
+    display: flex;
+    justify-content: center;
+}
+#stf * {
+    box-sizing: border-box;
+    touch-action: pan-y;
+}
+#stf input,
+#stf button {
+    touch-action: manipulation;
+    font: inherit;
+}
+.stf-win {
+    width: min(720px, 100%);
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: #141920;
+    border-left: 1px solid #2c3542;
+    border-right: 1px solid #2c3542;
+    padding: calc(12px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
+        calc(12px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+}
+.stf-head {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #2c3542;
+}
+.stf-head div {
+    flex: 1;
+    min-width: 0;
+}
+.stf-head b {
+    display: block;
+    font-size: 18px;
+    font-weight: 800;
+}
+.stf-head small {
+    font-size: 12px;
+    color: #9eabbb;
+}
+#stf button {
+    background: #232c38;
+    border: 1px solid #3d4a5b;
+    color: #eef2f7;
+    border-radius: 10px;
+    padding: 0 18px;
+    min-height: 44px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+}
+#stf .stf-head button {
+    width: 44px;
+    padding: 0;
+    font-size: 22px;
+    line-height: 1;
+}
+.stf-log {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding: 10px 2px 14px;
+}
+#stf .stf-more {
+    display: block;
+    margin: 0 auto 8px;
+    min-height: 36px;
+    font-size: 12.5px;
+}
+.stf-none {
+    margin: 40px 0;
+    text-align: center;
+    color: #9eabbb;
+    font-size: 13.5px;
+}
+.stf-day {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 14px 0 4px;
+    color: #9eabbb;
+    font-size: 11.5px;
+}
+.stf-day::before,
+.stf-day::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: #2c3542;
+}
+.stf-m {
+    margin-top: 12px;
+}
+.stf-m.cont {
+    margin-top: 3px;
+}
+.stf-m.me {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+}
+.stf-w {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+    margin-bottom: 3px;
+}
+.stf-w b {
+    font-size: 13px;
+}
+.stf-w i {
+    font-style: normal;
+    font-size: 11px;
+    font-weight: 700;
+    color: #ffd24a;
+}
+.stf-o .stf-w i {
+    color: #3fe6ff;
+}
+.stf-i .stf-w i {
+    color: #b9c2cc;
+}
+.stf-b {
+    display: flex;
+    align-items: flex-end;
+    gap: 7px;
+    max-width: 88%;
+}
+.stf-m.me .stf-b {
+    flex-direction: row-reverse;
+}
+.stf-b p {
+    margin: 0;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: #252e3a;
+    font-size: 14.5px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    min-width: 0;
+    user-select: text;
+    -webkit-user-select: text;
+}
+.stf-m.me .stf-b p {
+    background: #2b4a6f;
+}
+.stf-b small {
+    flex: 0 0 auto;
+    font-size: 10.5px;
+    color: #8b98a8;
+}
+#stf .stf-x {
+    flex: 0 0 auto;
+    min-height: 28px;
+    padding: 0 9px;
+    font-size: 13px;
+    background: none;
+    border-color: transparent;
+    color: #8b98a8;
+}
+#stf .stf-x.arm {
+    background: #7a2530;
+    border-color: #c4515f;
+    color: #fff;
+    font-size: 12px;
+}
+.stf-say {
+    flex: 0 0 auto;
+    min-height: 20px;
+    font-size: 12.5px;
+    color: #ffd98a;
+}
+.stf-send {
+    flex: 0 0 auto;
+    display: flex;
+    gap: 8px;
+}
+.stf-send input {
+    flex: 1;
+    min-width: 0;
+    height: 46px;
+    padding: 0 14px;
+    border-radius: 10px;
+    border: 1px solid #3d4a5b;
+    background: #0d1117;
+    color: #fff;
+    font-size: 16px !important;
+    user-select: text;
+    -webkit-user-select: text;
+}
+.stf-send input:focus {
+    outline: 2px solid #5b93d6;
+    outline-offset: -1px;
+}
+#stf .stf-send button {
+    background: #2f6fb8;
+    border-color: #5b93d6;
+}
+
+/* ロビーの上のボタン。PCでは、Esc でカーソルを出した時の幕より手前に置いて、そのまま押せるようにする */
+#lobby-top-btns {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    pointer-events: none;
+}
+#lobby-top-btns > * {
+    pointer-events: auto;
+}
+body.bl-resume #lobby-top-btns {
+    z-index: 47;
+}
+/* 設定とガイドラインが重なっていたので、間を空けて並べ直す。名前の長いアカウントが当たる幅では、アカウントを下の段へ */
+@media (min-width: 641px) {
+    #settings-btn {
+        right: 156px;
+    }
+    #qa-btn {
+        right: 246px;
+    }
+    #patch-btn {
+        right: 340px;
+    }
+}
+@media (min-width: 701px) and (max-width: 980px) {
+    #acc-btn {
+        top: 62px;
+    }
+}
+body.duel-result-active #lobby-top-btns,
+body.spectating #lobby-top-btns,
+body.hud-editing #lobby-top-btns {
+    display: none !important;
+}

@@ -81,6 +81,7 @@ function openSettingsOverlay() {
 
     if (settingsAimAssistToggleEl) settingsAimAssistToggleEl.checked = AIM_ASSIST_ENABLED;
     if (settingsUsernameInputEl) settingsUsernameInputEl.value = localPlayerName;
+    alsUi();
     syncSensitivityUI();
     syncVolumeUI();
     syncOfflineSettingUI();

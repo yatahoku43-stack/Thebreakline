@@ -1,12 +1,12 @@
 // ===== モデレーター(接頭辞 mod*) =====
 // 募集で入る人の役。管理者・ミニ管理者とは別物で、localIsAdmin には絶対に混ぜない(混ぜると、ほかの管理者機能が全部開いてしまう)。
-//   できるのは 理由つきの期限つきBAN(最長1日)・自分がしたBANの解除・コントロールセンターの扉 だけ。ルールも同じ線で断る。
+//   できるのは 理由つきの期限つきBAN(最長1日)・自分がしたBANの解除・コントロールセンターの扉・その奥から屋上へのエレベーター・青の告知・Q&Aの回答・スタッフチャット だけ。ルールも同じ線で断る。
 //   印は共通の置き場の mods/<アカウントのUID> = 名前(管理者パネルで付け外し)。遊ぶサーバーの印 mods/<端末のUID> はGASが付ける。ほかの人へは在室情報の mo で知らせる
 var localMod = false,
     fbModRef = null;
 const MOD_BAN_MAX = 1440,
-    MOD_GENRES = ['ban', 'log'],
-    MOD_ACTS = ['close', 'jump', 'log-clear'];
+    MOD_GENRES = ['staff', 'notice', 'ban', 'qa', 'log'],
+    MOD_ACTS = ['close', 'jump', 'log-clear', 'banner-send', 'banner-clear', 'qa-answer'];
 function isStaff() {
     return localIsAdmin || localMod;
 }
@@ -46,6 +46,7 @@ function setLocalMod(on) {
     acc.photo = null;
     publishPresenceMeta();
     syncAdminPanelVisibility();
+    qaSyncAdmin();
     if (on) {
         showAdminReveal(true, true);
         setTimeout(() => {
@@ -322,10 +323,20 @@ function modCardCanvas() {
     return c;
 }
 // ---- パネル ----
-function modPanelHtml(act, sec) {
+function modPanelHtml(act, sec, input) {
+    const b = adminBanners.blue;
     return (
         '<div class="ap-hint">荒らしや暴言を見つけた時に、理由を付けて止める役です。止められるのは最長1日で、管理者とモデレーターは止められません。</div>' +
+        stfPanelHtml(act, sec) +
+        sec('notice', '告知', '画面上部の青いバー(全員に見えます)') +
+        '<div class="ap-banner-row ab-blue"><span class="ap-bn">青</span>' +
+        (b
+            ? '<span class="ap-bcur">' + adminEsc(b.m) + '</span>' + act('banner-clear', 'blue', '消す', 'red')
+            : '<span class="ap-bcur empty">(出していない)</span>') +
+        '</div>' +
+        input('blue', 'banner-send', '青のバーに出す文(Enterで表示)', 160) +
         banPanelHtml(act, sec) +
+        qaPanelHtml(act, sec, input) +
         sec('log', '記録', '新しい順') +
         (adminLog.length
             ? '<div class="ap-log">' +
@@ -361,7 +372,7 @@ function modAdmHtml(act, sec) {
     return (
         sec('mod', 'モデレーター', modAdm.list.length ? modAdm.list.length + '人' : '') +
         (modAdm.msg ? '<div class="ap-empty">' + adminEsc(modAdm.msg) + '</div>' : '') +
-        '<div class="ap-hint">できるのは、理由つきの期限つきBAN(最長1日)と、コントロールセンターへの入室だけです。アカウントを登録した人だけ任命できます。</div>' +
+        '<div class="ap-hint">できるのは、理由つきの期限つきBAN(最長1日)・青の告知・Q&Aの回答・スタッフチャット・コントロールセンターへの入室だけです。アカウントを登録した人だけ任命できます。</div>' +
         act(
             'mod-page',
             '',

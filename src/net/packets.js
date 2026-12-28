@@ -549,7 +549,7 @@ function publishPresenceMeta() {
     lastIntelSent = intel.lo + '|' + intel.am + '|' + intel.hp + '|' + intel.ri;
     myPresenceRef.set({
         u: fbAuthUid || null,
-        nm: String(localPlayerName || '').slice(0, PLAYER_NAME_MAX_LENGTH),
+        nm: String(shownName() || '').slice(0, PLAYER_NAME_MAX_LENGTH),
         g: gameMode,
         aa: AIM_ASSIST_ENABLED ? 1 : 0,
         lo: intel.lo,

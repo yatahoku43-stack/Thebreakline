@@ -1,4 +1,5 @@
 const ADMIN_GENRES = [
+    { id: 'staff', label: '連絡' },
     { id: 'combat', label: '戦闘' },
     { id: 'move', label: '移動' },
     { id: 'view', label: '視覚' },
@@ -128,6 +129,46 @@ function adminEsc(s) {
         (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
     );
 }
+// Q&A。モデレーターは、まだ答えの無い質問に答えるのと、自分の回答の書き直しだけ(消せない)
+function qaMayAnswer(v) {
+    return !localMod || !v.a || v.an === localPlayerName;
+}
+function qaPanelHtml(act, sec, input) {
+    const qaList = qaAdminEntries();
+    const qaOpen = qaList.filter((e) => !e.v.a).length;
+    let h = sec('qa', 'Q&amp;A', qaList.length ? '未回答 ' + qaOpen + ' / 全' + qaList.length + '件' : '');
+    if (!qaList.length) h += '<div class="ap-empty">質問はまだ届いていない</div>';
+    for (const e of qaList) {
+        const key = e.uid + '/' + e.id;
+        h +=
+            '<div class="ap-row"><span class="ap-name">' +
+            adminEsc(e.v.n || '名無し') +
+            ' <small>' +
+            adminEsc(qaTimeLabel(e.v.ts)) +
+            '</small></span>' +
+            '<div class="ap-qa-q">' +
+            adminEsc(e.v.q || '') +
+            '</div>' +
+            (e.v.a
+                ? '<div class="ap-qa-a">' +
+                  adminEsc(e.v.a) +
+                  ' <small>' +
+                  adminEsc((e.v.an || '') + ' ' + qaTimeLabel(e.v.at)) +
+                  '</small></div>'
+                : '') +
+            (qaMayAnswer(e.v)
+                ? input(
+                      key,
+                      'qa-answer',
+                      e.v.a ? '回答を書き直す(Enterで送信)' : '回答を書く(Enterで送信)',
+                      QA_ANSWER_MAX
+                  )
+                : '') +
+            (localMod ? '' : act('qa-del', key, '質問を消す', 'wide red')) +
+            '</div>';
+    }
+    return h;
+}
 function renderAdminPanel() {
     const body = document.getElementById('ap-body');
     if (!body || !adminState.open) return;
@@ -186,12 +227,12 @@ function renderAdminPanel() {
             b.style.display = MOD_GENRES.includes(b.getAttribute('data-id')) ? '' : 'none';
         });
         const top = body.scrollTop;
-        body.innerHTML = modPanelHtml(act, sec);
+        body.innerHTML = modPanelHtml(act, sec, input);
         body.scrollTop = top;
         updateAdminNavActive();
         return;
     }
-    let h = '';
+    let h = stfPanelHtml(act, sec);
 
     h +=
         sec('combat', '戦闘') +
@@ -390,6 +431,7 @@ function renderAdminPanel() {
 
     if (localMini) {
         h =
+            stfPanelHtml(act, sec) +
             sec('move', '移動') +
             '<div class="ap-toggles">' +
             tog('fly', '飛行', 'Space上昇 / Shift下降') +
@@ -418,32 +460,7 @@ function renderAdminPanel() {
         b.style.display = localMini && !MINI_GENRES.includes(b.getAttribute('data-id')) ? 'none' : '';
     });
     if (!localMini) h += modAdmHtml(act, sec) + modLogHtml(act, sec) + crpPanelHtml(act, sec) + dmaPanelHtml(act, sec);
-    const qaList = qaAdminEntries();
-    const qaOpen = qaList.filter((e) => !e.v.a).length;
-    h += sec('qa', 'Q&amp;A', qaList.length ? '未回答 ' + qaOpen + ' / 全' + qaList.length + '件' : '');
-    if (!qaList.length) h += '<div class="ap-empty">質問はまだ届いていない</div>';
-    for (const e of qaList) {
-        const key = e.uid + '/' + e.id;
-        h +=
-            '<div class="ap-row"><span class="ap-name">' +
-            adminEsc(e.v.n || '名無し') +
-            ' <small>' +
-            adminEsc(qaTimeLabel(e.v.ts)) +
-            '</small></span>' +
-            '<div class="ap-qa-q">' +
-            adminEsc(e.v.q || '') +
-            '</div>' +
-            (e.v.a
-                ? '<div class="ap-qa-a">' +
-                  adminEsc(e.v.a) +
-                  ' <small>' +
-                  adminEsc((e.v.an || '') + ' ' + qaTimeLabel(e.v.at)) +
-                  '</small></div>'
-                : '') +
-            input(key, 'qa-answer', e.v.a ? '回答を書き直す(Enterで送信)' : '回答を書く(Enterで送信)', QA_ANSWER_MAX) +
-            act('qa-del', key, '質問を消す', 'wide red') +
-            '</div>';
-    }
+    h += qaPanelHtml(act, sec, input);
 
     h +=
         sec('log', '記録', '新しい順') +
@@ -585,7 +602,7 @@ function adminSweepRun() {
             )
         );
 }
-const MINI_GENRES = ['move', 'self', 'notice', 'ban', 'qa', 'log'],
+const MINI_GENRES = ['staff', 'move', 'self', 'notice', 'ban', 'qa', 'log'],
     MINI_ACTS = [
         'close',
         'jump',
@@ -598,6 +615,10 @@ const MINI_GENRES = ['move', 'self', 'notice', 'ban', 'qa', 'log'],
         'log-clear',
     ];
 function onAdminPanelAction(a, id) {
+    if (a === 'stf-open') {
+        stfOpen();
+        return;
+    }
     if (a.startsWith('ban-') && isStaff()) {
         banPanelAction(a, id);
         return;

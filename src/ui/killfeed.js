@@ -11,7 +11,7 @@ function showKillfeedEntry(victimName) {
 }
 
 function scoreboardSelfName() {
-    return duel.spectator && botMatch.bots[0] ? botMatch.bots[0].name : localPlayerName;
+    return duel.spectator && botMatch.bots[0] ? botMatch.bots[0].name : shownName();
 }
 // 倒した数で競うモードはラウンドが無いので、点が入ってマッチポイントになった時に鳴らす
 let duelPointWas = 0;

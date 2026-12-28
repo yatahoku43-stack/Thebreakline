@@ -150,11 +150,11 @@ const HAM = {
     kickhammer: {
         k: 'kick',
         rank: 1,
-        ms: ADMIN_KICK_SEC * 1000,
+        ms: KICK_CUT_MS,
         pop: 'KICK!',
         big: 'KICK',
         ui: '当たるとキック',
-        you: 'ゲームからキックされました',
+        you: 'ゲームからキックされました。再読み込みするとすぐ戻れます',
     },
 };
 // 赤いハンマーで倒された。本物の管理者のハンマーなら、すぐ後にBAN・キックの知らせが届いて、試合中でもそのまま切断の画面になる(banHit)。

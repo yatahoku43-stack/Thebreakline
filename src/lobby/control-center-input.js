@@ -32,9 +32,13 @@ function hqHintNow() {
         if (lft.moving) return null;
         if (elv.aim && elv.aim.op[0] === 'l') return null;
         if (lft.unlock <= 0) return { h: '<b>E</b> ' + K + 'をかざす', f: () => hqDo('tap', 6) };
-        const f = lft.floor === 1 ? 0 : 1;
+        const f = lft.floor === 1 ? (localIsAdmin ? 0 : 2) : 1;
         return {
-            h: '<b>E</b> ' + (f ? '2階' : 'B1') + 'へ<small>(ほかの階はボタンで)</small>',
+            h:
+                '<b>E</b> ' +
+                ['B1', '2階', '屋上'][f] +
+                'へ' +
+                (localIsAdmin ? '<small>(ほかの階はボタンで)</small>' : ''),
             f: () => lftBtn('go', f),
         };
     }
@@ -121,7 +125,11 @@ function hqRemote(d) {
         n = (i) => parseInt(a[i], 10);
     if (HQ_ACT[a[0]]) {
         const s = n(1),
-            ok = a[2] === '1' && (s >= 8 ? dpRemoteOk(d.from, s, ad) : ad || s === 0);
+            ok =
+                a[2] === '1' &&
+                (s >= 8
+                    ? dpRemoteOk(d.from, s, ad)
+                    : ad || s === 0 || (a[0] === 'tap' && isPlayerMod(d.from) && hqModOk(s, n(4))));
         if (!HQ_SPOT[s] || !r || !r.mesh) return;
         hqActAdd(
             r.mesh,
@@ -133,7 +141,12 @@ function hqRemote(d) {
             LF.y[n(4)] !== undefined ? n(4) : -1
         );
     } else if (a[0] === 'lf') {
-        if (['open', 'close', 'go'].indexOf(a[1]) < 0 || LF.y[n(2)] === undefined || (a[1] === 'go' && !ad)) return;
+        if (
+            ['open', 'close', 'go'].indexOf(a[1]) < 0 ||
+            LF.y[n(2)] === undefined ||
+            (a[1] === 'go' && !ad && !(isPlayerMod(d.from) && n(2) !== 0))
+        )
+            return;
         if (!lft.moving && LF.y[n(3)] !== undefined && n(3) !== lft.floor && !lftIn(player.position)) hqLftAt(n(3));
         lftPress(a[1], n(2));
     } else if (a[0] === 'g3') galRemote(a);

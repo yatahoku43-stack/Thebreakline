@@ -58,7 +58,7 @@ function mmEnter(mode, extra) {
                                       h: T,
                                       s: fsv.cur,
                                       a: av,
-                                      n: String(localPlayerName || '').slice(0, PLAYER_NAME_MAX_LENGTH),
+                                      n: String(shownName() || '').slice(0, PLAYER_NAME_MAX_LENGTH),
                                   },
                                   mm.extra || {}
                               )

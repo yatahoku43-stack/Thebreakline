@@ -82,7 +82,7 @@ function hqSlotOn() {
 } // 操作盤に管理者のカードが差さっているか
 function hqMyCard() {
     return localIsAdmin ? 1 : localMod ? 3 : hq.visitor ? 2 : 0;
-} // 1=管理者(ミニも同じ) 2=ビジター 3=モデレーター(扉だけ)
+} // 1=管理者(ミニも同じ) 2=ビジター 3=モデレーター(扉と、屋上へのエレベーター)
 
 // ---- 当たり判定(true=ふさがる / false=通れる / null=このあたりではない) ----
 function hqBlocked(x, z, y) {
@@ -349,6 +349,9 @@ const HQ_ACT = {
 function hqBusy() {
     return hq.acts.some((a) => a.mesh === player);
 }
+function hqModOk(spot, go) {
+    return (spot === 3 || spot === 5 || spot === 6 || spot === 7) && go !== 0;
+} // モデレーターのカードが使える所(2階と屋上の行き来だけ)
 function hqDo(kind, spot, go) {
     if (hqBusy() || pvp.isDown) return;
     const cd = hqMyCard() || ((spot === 9 || spot === 10) && dpOk(spot, 0) ? 2 : 0);
@@ -358,7 +361,7 @@ function hqDo(kind, spot, go) {
         lobbyDrinkToast('キーカードを持っていません');
         return;
     }
-    const ok = spot >= 8 ? dpOk(spot, cd) : cd === 1 || spot === 0;
+    const ok = spot >= 8 ? dpOk(spot, cd) : cd === 1 || spot === 0 || (cd === 3 && kind === 'tap' && hqModOk(spot, go));
     hqActAdd(player, localPlayerId, kind, spot, ok, cd, go === undefined ? -1 : go);
     broadcastEvent('hq', null, { hq: [kind, spot, ok ? 1 : 0, cd, go === undefined ? -1 : go].join(',') });
 }

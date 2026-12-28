@@ -206,7 +206,7 @@ function startAdminGhost(duelRoomId) {
     adminGhost.visible = false;
     adminGhost.lastPub = '';
     adminGhost.pubT = 0;
-    adminGhost.ref.set({ nm: localPlayerName, ad: 1, v: 0, ts: Date.now() });
+    adminGhost.ref.set({ nm: shownName(), ad: 1, v: 0, ts: Date.now() });
     subscribeAdminBanners();
 
     adminState.god = true;
