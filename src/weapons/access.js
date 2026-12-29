@@ -18,6 +18,7 @@ const WEAPON_RARITY = {
     orbital: 'contraband',
     lance: 'prime',
     trowel: 'prime',
+    hmg: 'prime',
     grappler: 'contraband',
     crossbow: 'contraband',
     briefcase: 'contraband',
@@ -64,10 +65,10 @@ for (const k of CHT_FULL) {
     WEAPON_DISPLAY_NAME['lt_' + k] = CHT_NAMES[k];
 }
 // --- 武器投票の候補。投票の間だけ、射撃場とボット戦で使える(本物の管理者はいつでも)。対人の試合では使えない
-const VT_NAMES = { kar98k: 'Kar98k', hmg: 'ヘビーマシンガン', nailgun: 'ネイルガン', boomerang: 'ブーメラン' };
-const VT_WEAPONS = { primary: ['kar98k', 'hmg'], secondary: ['nailgun'], melee: [], utility: ['boomerang'] };
+const VT_NAMES = { kar98k: 'Kar98k', nailgun: 'ネイルガン', boomerang: 'ブーメラン' };
+const VT_WEAPONS = { primary: ['kar98k'], secondary: ['nailgun'], melee: [], utility: ['boomerang'] };
 const VT_LIST = Object.keys(VT_NAMES),
-    VT_KIT = VT_LIST.slice(1);
+    VT_KIT = ['hmg'].concat(VT_LIST.slice(1)); // hmg は投票から正式な武器になった(作りは同じ仕組みのまま)
 for (const c in VT_WEAPONS) CHT_WEAPONS[c] = CHT_WEAPONS[c].concat(VT_WEAPONS[c]);
 for (const k of VT_LIST) {
     WEAPON_RARITY[k] = 'vote';
@@ -101,6 +102,7 @@ function chtOpen() {
 } // みんなが ライム版 を使える所か
 function chtRule(w, ad, mini) {
     // ad:管理者か(ミニも含む) mini:ミニ管理者か
+    if (!isCheatWeapon(w)) return true; // 同じ仕組みで動く、普通の武器(ヘビーマシンガン)
     if (isVoteWeapon(w)) return vtRule(ad, mini);
     if (duel.active && duel.mode === RANK_MODE) return !!ad && !mini; // ランク戦は本物の管理者だけ(点数もふつうに動く)
     if (isLiteCheat(w)) return chtOpen() || (ad && !mini);

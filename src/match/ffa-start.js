@@ -187,7 +187,7 @@ window.addEventListener('keydown', (e) => {
         return;
     const t = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
-    if (ffaPodGo() || qmGo()) e.preventDefault();
+    if (ffaPodGo() || qmGo() || pdiGo()) e.preventDefault();
 });
 
 function updateDuelMatchCountdown() {

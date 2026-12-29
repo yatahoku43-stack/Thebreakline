@@ -34,8 +34,9 @@ function netPack(p) {
         net64(p.w, 1) +
         net64(p.n, 1) +
         net64(p.s & 262143, 3) +
-        (hi || p.a ? net64(hi, 2) : '') +
-        (p.a ? net64(p.a, 5) : '')
+        (hi || p.a || p.b ? net64(hi, 2) : '') +
+        (p.a || p.b ? net64(p.a | 0, 5) : '') +
+        (p.b ? net64(p.b, 5) : '')
     );
 }
 function netUnpack(t) {
@@ -52,6 +53,7 @@ function netUnpack(t) {
     };
     if (t.length >= 18) o.s |= net64d(t, 16, 2) << 18;
     if (t.length >= 23) o.a = net64d(t, 18, 5);
+    if (t.length >= 28) o.b = net64d(t, 23, 5); // 両手の物(dnCode)。前の版の人は読まない
     return o;
 }
 const POS_SHORT = 'l',
@@ -91,6 +93,8 @@ document.addEventListener('visibilitychange', () => {
 function activateFullSync(roomId) {
     if (fullSyncActive) return;
     fullSyncActive = true;
+    const hs = ++heal.sync,
+        syncLive = () => fullSyncActive && heal.sync === hs && currentRoomId === roomId;
 
     lastSentPacket = null;
     lastNetSentAt = 0;
@@ -163,22 +167,54 @@ function activateFullSync(roomId) {
         delete pendingPlayers[snap.key];
         despawnRemotePlayer(snap.key);
     };
-    // ルールがまだ古いサーバー: 短い形をやめて、前の場所へ書き直す
-    const onPosDenied = (ref) => () => {
-        if (ref === posRefs[0] || posOld[fsv.cur] || !fullSyncActive || currentRoomId !== roomId) return;
-        posOld[fsv.cur] = true;
-        posRefs.length = 1;
-        myRoomRef = fbDb.ref(posPath(roomId) + '/' + localPlayerId);
-        myRoomRef.onDisconnect().remove();
-        lastSentPacket = null;
-        lastNetSentAt = 0;
+    // 断られた時: 合い言葉が切れただけのことが多いので、つなぎ直す。ほかは読めるのに短い形だけ断られる時は、
+    // ルールがまだ古いサーバーなので、短い形をやめて前の場所へ書き直す
+    let posCut = false;
+    const onPosDenied = () => {
+        if (posCut || !syncLive()) return;
+        posCut = true;
+        healCut(posHeal, syncLive);
+    };
+    const posHeal = () => {
+        const sh = posRefs[1];
+        (sh
+            ? withTimeout(sh.child(localPlayerId).once('value'), 10000).then(
+                  () => true,
+                  (e) => !/permission/i.test(String(e && (e.code || e.message)))
+              )
+            : Promise.resolve(true)
+        ).then((ok) => {
+            if (!syncLive()) return;
+            posCut = false;
+            for (const ref of posRefs) ref.off();
+            if (!ok) {
+                posOld[fsv.cur] = true;
+                posRefs.length = 1;
+                myRoomRef = fbDb.ref(posPath(roomId) + '/' + localPlayerId);
+                myRoomRef.onDisconnect().remove();
+                lastSentPacket = null;
+                lastNetSentAt = 0;
+            }
+            if (!(watch && watch.off)) posAgain();
+        });
     };
     const posOn = () => {
         for (const ref of posRefs.slice()) {
-            ref.on('child_added', onPosAdded, onPosDenied(ref));
-            ref.on('child_changed', onPosChanged, () => {});
-            ref.on('child_removed', onPosRemoved, () => {});
+            ref.on('child_added', onPosAdded, onPosDenied);
+            ref.on('child_changed', onPosChanged, onPosDenied);
+            ref.on('child_removed', onPosRemoved, onPosDenied);
         }
+    };
+    // 受け取り直す。その間にいなくなった人だけを消す(いる人は画面に残したまま)
+    const posAgain = () => {
+        healKeepAll();
+        playersInitialLoaded = false;
+        for (const id in pendingPlayers) delete pendingPlayers[id];
+        posInitial((here) => {
+            if (!syncLive() || posCut) return;
+            for (const id in remotePlayers) if (!here.has(id) && !isDuelBotId(id)) despawnRemotePlayer(id);
+        });
+        posOn();
     };
     // 入った時にいた人を全部受け取ったか。gone には、サーバーにもういない人を渡す
     const posInitial = (gone) =>
@@ -186,12 +222,12 @@ function activateFullSync(roomId) {
             posRefs.map((ref) =>
                 ref.once('value').then(
                     (s) => Object.keys(s.val() || {}),
-                    () => []
+                    () => null
                 )
             )
         ).then((l) => {
             playersInitialLoaded = true;
-            if (gone) gone(new Set([].concat(...l)));
+            if (gone && !l.includes(null)) gone(new Set([].concat(...l)));
         });
     if (!playersInitialLoaded) posInitial();
     posOn();
@@ -207,15 +243,7 @@ function activateFullSync(roomId) {
               resume() {
                   if (!this.off) return;
                   this.off = false;
-                  const now = Date.now();
-                  for (const id in remotePlayers) remotePlayers[id].lastTsReceivedAt = now;
-                  playersInitialLoaded = false;
-                  for (const id in pendingPlayers) delete pendingPlayers[id];
-                  posInitial((here) => {
-                      if (posWatch !== watch) return;
-                      for (const id in remotePlayers) if (!here.has(id) && !isDuelBotId(id)) despawnRemotePlayer(id);
-                  });
-                  posOn();
+                  if (!posCut) posAgain();
               },
           });
 
@@ -223,34 +251,39 @@ function activateFullSync(roomId) {
 
     myHitsRef.remove();
     const seenHitKeys = new Set();
-    myHitsRef.on('child_added', (snap) => {
-        const data = snap.val();
-        snap.ref.remove();
-        if (!data) return;
-        // 再接続などで同じ当たりが2回届いても、1回しか受けない
-        if (snap.key) {
-            if (seenHitKeys.has(snap.key)) return;
-            seenHitKeys.add(snap.key);
-            if (seenHitKeys.size > 400) seenHitKeys.delete(seenHitKeys.values().next().value);
-        }
+    healOn(
+        myHitsRef,
+        'child_added',
+        (snap) => {
+            const data = snap.val();
+            snap.ref.remove();
+            if (!data) return;
+            // 再接続などで同じ当たりが2回届いても、1回しか受けない
+            if (snap.key) {
+                if (seenHitKeys.has(snap.key)) return;
+                seenHitKeys.add(snap.key);
+                if (seenHitKeys.size > 400) seenHitKeys.delete(seenHitKeys.values().next().value);
+            }
 
-        if (gameMode === 'lobby' && !lbaFrom(data.from)) return;
-        if (data.weaponKind === 'grappler') {
-            startGrappledByEnemy(data);
-            return;
-        }
-        applyIncomingHit(data.amount, data.part === 'head', data.from, data.weaponKind);
-        if (data.weaponKind === 'cooler' && +data.fz > 0 && !isDuelSpawnProtected() && !adminState.god)
-            startFrozenSelf(Math.min(5, +data.fz));
-        if (
-            data.weaponKind === 'nailgun' &&
-            data.sl === 1 &&
-            chtMayUse(data.from, 'nailgun') &&
-            !isDuelSpawnProtected() &&
-            !adminState.god
-        )
-            vtSlowed();
-    });
+            if ((gameMode === 'lobby' && !lbaFrom(data.from)) || duelPrepNow()) return;
+            if (data.weaponKind === 'grappler') {
+                startGrappledByEnemy(data);
+                return;
+            }
+            applyIncomingHit(data.amount, data.part === 'head', data.from, data.weaponKind);
+            if (data.weaponKind === 'cooler' && +data.fz > 0 && !isDuelSpawnProtected() && !adminState.god)
+                startFrozenSelf(Math.min(5, +data.fz));
+            if (
+                data.weaponKind === 'nailgun' &&
+                data.sl === 1 &&
+                chtMayUse(data.from, 'nailgun') &&
+                !isDuelSpawnProtected() &&
+                !adminState.god
+            )
+                vtSlowed();
+        },
+        syncLive
+    );
     subscribeAdminCommands(roomId);
     subscribeAdminBanners();
 
@@ -270,18 +303,23 @@ function activateFullSync(roomId) {
         lastEventSeqByPlayer[snap.key] = seq;
         handleRemoteEvent(data);
     };
-    eventsRef.on('child_added', onRemoteEventSnap);
-    eventsRef.on('child_changed', onRemoteEventSnap);
+    healOn(eventsRef, 'child_added', onRemoteEventSnap, syncLive);
+    healOn(eventsRef, 'child_changed', onRemoteEventSnap, syncLive);
 
     eventsRef.child(localPlayerId).onDisconnect().remove();
 
     const myInviteRef = fbDb.ref('rooms/' + roomId + '/duelInvites/' + localPlayerId);
-    myInviteRef.on('value', (snap) => {
-        const data = snap.val();
-        if (!data || !data.duelRoomId) return;
-        myInviteRef.remove();
-        joinDuelRoom(data.duelRoomId, data.from, false, { mode: data.mode || '1v1', teams: data.teams || null });
-    });
+    healOn(
+        myInviteRef,
+        'value',
+        (snap) => {
+            const data = snap.val();
+            if (!data || !data.duelRoomId) return;
+            myInviteRef.remove();
+            joinDuelRoom(data.duelRoomId, data.from, false, { mode: data.mode || '1v1', teams: data.teams || null });
+        },
+        syncLive
+    );
 
     console.log('ルーム「' + roomId + '」で本格同期を開始しました(2人以上を検知)');
 
@@ -295,6 +333,10 @@ function cleanupStalePlayers(roomId) {
     if (!fullSyncActive || !fbDb || currentRoomId !== roomId) return;
 
     if (document.hidden) return;
+    if (healDown()) {
+        healKeepAll();
+        return;
+    } // こちらの通信が切れている間は、誰も消さない
     const now = Date.now();
     for (const id in remotePlayers) {
         if (typeof isDuelBotId === 'function' && isDuelBotId(id)) {
@@ -328,6 +370,7 @@ function cleanupStalePlayers(roomId) {
 function deactivateFullSync() {
     if (!fullSyncActive || !fbDb || !currentRoomId) return;
     fullSyncActive = false;
+    heal.sync++;
 
     lastSentPacket = null;
     lastNetSentAt = 0;
@@ -418,7 +461,7 @@ const WEAPON_NET_CODES_TAIL = ['dmr'].concat(
     CHT_LIST.filter((w) => !CHT_HAM.includes(w)),
     ['candycane'],
     CHT_HAM,
-    VT_LIST
+    ['kar98k', 'hmg', 'nailgun', 'boomerang']
 ); // 新しい武器はいつも最後に足す(番号がずれないように)
 const WEAPON_NET_CODES = (() => {
     const list = [];
@@ -517,7 +560,8 @@ function sendLocalStateIfDue(delta) {
     s |= encodeMoveAxis(state.moveRight) << NET_MOVE_SHIFT_R;
 
     const w = encodeWeaponKey(currentHotbarSlot >= 0 ? HOTBAR_ITEMS[currentHotbarSlot] : null);
-    const a = localActCode();
+    const a = localActCode(),
+        b = dnCode();
 
     const now = Date.now();
     const p = gameMode === 'lobby' ? 0 : Math.round(state.pitch * 50) / 50; // 上下の向き。倒した相手に、一人称で見せる
@@ -530,15 +574,17 @@ function sendLocalStateIfDue(delta) {
         lastSentPacket.yaw === yaw &&
         lastSentPacket.s === s &&
         lastSentPacket.w === w &&
-        lastSentPacket.a === a;
+        lastSentPacket.a === a &&
+        lastSentPacket.b === b;
     if (unchanged && now - lastNetSentAt < NET_HEARTBEAT_MS) return;
 
     lastNetSentAt = now;
     netSeq = (netSeq + 1) & 0xfff;
-    lastSentPacket = { x, y, z, yaw, s, w, a, p };
+    lastSentPacket = { x, y, z, yaw, s, w, a, b, p };
 
     const pkt = { x, y, z, yaw, s, w, n: netSeq };
     if (a) pkt.a = a;
+    if (b) pkt.b = b;
     if (p) pkt.p = p;
     myRoomRef.set(posShort(currentRoomId) ? netPack(pkt) : pkt);
 }
@@ -561,7 +607,7 @@ function publishPresenceMeta() {
         mo: localMod && adminBy.srv === 'o' ? 1 : null,
         hb: localIsAdmin && adminBadgeHide ? 1 : null,
         os: adminBy.srv === 'a' && adminState.oneshot ? 1 : 0,
-        fn: localFinisherCode(),
+        fn: localFinisherCode() | (killSndNo() << 4),
         sk: localSkinPack(),
         qm: typeof qm !== 'undefined' && qm.mode ? qm.mode : null,
         qt: typeof qm !== 'undefined' && qm.mode ? qm.since : null,
@@ -611,6 +657,11 @@ function applyPresenceMeta(presenceVal) {
         meta.hb = v.hb === 1; // バッジを隠している
         meta.u = typeof v.u === 'string' ? v.u : null;
         meta.fn = (v.fn | 0) & 15;
+        {
+            const k = (v.fn >> 4) & 15;
+            meta.ks = k;
+            if (k && sfxAsked && KILL_SNDS[k]) sfxLoad(KILL_SNDS[k].sfx);
+        } // 下の4ビット=フィニッシャー / 上=キルサウンド
         meta.sk = (v.sk | 0) & 0x1ffff;
         meta.os = v.os === 1;
 
@@ -627,4 +678,5 @@ function applyPresenceMeta(presenceVal) {
     for (const id in remoteMeta) {
         if (!(id in presenceVal)) delete remoteMeta[id];
     }
+    nwsPresence(presenceVal);
 }

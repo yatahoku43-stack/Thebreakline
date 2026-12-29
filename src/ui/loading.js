@@ -14,7 +14,7 @@ function setLoadingProgress(pct, label) {
     }
 }
 
-function warmAllModesTour(onStep, done) {
+function warmAllModesTour(onStep, done, stopped) {
     const stops = [
         {
             label: '射撃場',
@@ -58,7 +58,7 @@ function warmAllModesTour(onStep, done) {
         done();
     };
     const visit = () => {
-        if (k >= stops.length) {
+        if (k >= stops.length || (stopped && stopped())) {
             backToLobby();
             return;
         }
@@ -101,33 +101,46 @@ function waitForInitialAssets(done) {
         tourOk = false,
         miscOk = false,
         finished = false;
-    let tourLabel = '';
+    let tourLabel = '',
+        sig = '',
+        moved = performance.now();
     const t0 = performance.now();
     const check = () => {
         if (finished) return;
-        const n = (photosOk ? 1 : 0) + (mapOk ? 1 : 0) + (tourOk ? 1 : 0) + (miscOk ? 1 : 0);
-        setLoadingProgress(
-            70 + n * 7.5,
-            n >= 4
-                ? '読み込み完了'
-                : !photosOk
-                  ? '武器の写真を撮影中'
-                  : !mapOk
-                    ? 'マップを読み込み中'
-                    : !tourOk
-                      ? tourLabel || 'マップを準備中'
-                      : '音とフォントを準備中'
-        );
-        if (n >= 4 || performance.now() - t0 > 60000) {
+        const now = performance.now(),
+            n = (photosOk ? 1 : 0) + (mapOk ? 1 : 0) + (tourOk ? 1 : 0) + (miscOk ? 1 : 0);
+        if (sig !== n + tourLabel) {
+            sig = n + tourLabel;
+            moved = now;
+        }
+        try {
+            setLoadingProgress(
+                70 + n * 7.5,
+                n >= 4
+                    ? '読み込み完了'
+                    : !photosOk
+                      ? '武器の写真を撮影中'
+                      : !mapOk
+                        ? 'マップを読み込み中'
+                        : !tourOk
+                          ? tourLabel || 'マップを準備中'
+                          : '音とフォントを準備中'
+            );
+        } catch (e) {}
+        // 全部そろうか、同じ所で12秒止まったら、残りは待たずに先へ進む(足りない写真などは、使う時にその場で用意される)
+        if (n >= 4 || now - moved > 12000 || now - t0 > (IS_IOS_DEVICE ? 25000 : 60000)) {
             finished = true;
             done();
         }
     };
     const poll = () => {
         if (finished) return;
-        if (!miscOk && (!document.fonts || document.fontsReady)) miscOk = true;
-        check();
-        if (!finished) setTimeout(poll, 100);
+        if (!miscOk && (!document.fonts || document.fontsReady || performance.now() - t0 > 4000)) miscOk = true; // iOSは、フォントの用意ができた知らせが来ないことがある
+        try {
+            check();
+        } finally {
+            if (!finished) setTimeout(poll, 100);
+        }
     };
 
     try {
@@ -155,7 +168,11 @@ function waitForInitialAssets(done) {
     } catch (e) {}
     let frames = 0;
     const warm = () => {
-        renderer.render(scene, camera);
+        try {
+            renderer.render(scene, camera);
+        } catch (e) {
+            console.error('[起動] 描画で例外', e);
+        }
         if (++frames < 4) {
             requestAnimationFrame(warm);
             return;
@@ -180,7 +197,7 @@ function waitForInitialAssets(done) {
                 let mi = 0;
                 const shoot = () => {
                     if (finished) return;
-                    if (mi >= DUEL_MAPS.length) {
+                    if (IS_IOS_DEVICE || mi >= DUEL_MAPS.length) {
                         tourOk = true;
                         check();
                         return;
@@ -197,7 +214,8 @@ function waitForInitialAssets(done) {
                     setTimeout(shoot, 30);
                 };
                 shoot();
-            }
+            },
+            () => finished
         );
     };
     requestAnimationFrame(warm);

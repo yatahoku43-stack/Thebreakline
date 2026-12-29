@@ -439,7 +439,7 @@ function applyAreaDamage(pos, radius, dmgMax, dmgMin, coreR, weaponKind, ownerId
 
     for (const rid in remotePlayers) {
         const entry = remotePlayers[rid];
-        if (!entry || entry.isDown) continue;
+        if (!entry || entry.isDown || duelPrepNow()) continue;
         if (entry.remoteGameMode !== gameMode) continue;
         if (isTeammate(rid)) continue;
         if (exclude && exclude.remoteId === rid) continue;
@@ -492,6 +492,7 @@ function applyDirectDamageToDummy(dummy, amount, worldPos, weaponKind) {
         dummy.userData.headHit.visible = false;
         dummy.userData.bodyHit.visible = false;
         dummyDownFinisher(dummy);
+        killSndPlay(true);
     }
 }
 

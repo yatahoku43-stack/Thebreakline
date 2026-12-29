@@ -41,7 +41,7 @@ function animateFrame() {
         } else if (!isMobileDevice() || kbActive) {
             state.moveForward = f;
             state.moveRight = r;
-        } else if (keyboardMoveWasActive && joystickTouchId === null) {
+        } else if (joystickTouchId === null) {
             state.moveForward = 0;
             state.moveRight = 0;
         }
@@ -506,7 +506,7 @@ function animateFrame() {
     applyCameraShake(delta);
     updateCigaretteVisual(delta);
     updateDevStaff(delta);
-    updateLobbyDrinkVisual();
+    updateLobbyDrinkVisual(delta);
 
     updateReloadAnimation(delta);
     updateSniperAutoBolt(delta);
@@ -613,6 +613,7 @@ function animateFrame() {
         });
     }
 
+    updatePdi();
     updateLobbyTv(delta);
     updateMatchBlimp(delta);
     renderLobbyTv(delta);

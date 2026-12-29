@@ -32,6 +32,7 @@ function updateActProps(delta) {
         f.mesh.position.y += Math.sin(t * Math.PI) * 0.35;
         f.mesh.rotation.x += delta * 6;
         f.mesh.visible = inLobby;
+        if (f.t >= 1 && f.snd) lobbyDrinkSfx(f.snd);
         if (f.t >= 1 || !inLobby) {
             if (f.mesh.parent) f.mesh.parent.remove(f.mesh);
             actFlights.splice(i, 1);

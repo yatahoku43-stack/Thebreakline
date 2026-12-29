@@ -267,67 +267,73 @@ function watchDuelDeathReportsAsHost(duelRoomId, takeover) {
             }, 1500);
         }
     }
-    duelDeathReportRef.on('child_added', (snap) => {
-        const data = snap.val();
-        if (!data || handled[snap.key]) return;
-        handled[snap.key] = true;
+    const dD = duelDeathReportRef;
+    healOn(
+        dD,
+        'child_added',
+        (snap) => {
+            const data = snap.val();
+            if (!data || handled[snap.key]) return;
+            handled[snap.key] = true;
 
-        if (data.roundStartAt && data.roundStartAt !== lastRoundStartAt) {
-            lastRoundStartAt = data.roundStartAt;
-            roundResolved = false;
-            duel.downed = {};
-        }
-        if (isDuelRespawnMode()) {
-            if (!data.left) hostScoreRespawnDeath(data);
-            return;
-        }
-        if (tradePending) {
-            duel.downed[data.victim] = true;
-            return;
-        }
-        if (roundResolved) return;
-        duel.downed[data.victim] = true;
-
-        const victimTeam = duel.teams[data.victim];
-        const aliveNow = () =>
-            duelTeamIds().filter((t) => duelTeamMembers(t).some((id) => !duel.downed[id] && !duelGone(id)));
-        if (aliveNow().length > 1) return;
-
-        const finalize = () => {
-            tradePending = false;
-            const aliveTeams = aliveNow();
-            roundResolved = true;
-            const teamIds = duelTeamIds();
-            // 相打ち(全滅): 勝者なし。スコアは動かさず、もう一戦やり直す
-            const draw = aliveTeams.length === 0;
-            const winnerTeam = draw ? '' : aliveTeams[0];
-
-            if (duelRoundRef) {
-                duelRoundRef.once('value', (rs) => {
-                    const rd = rs.val();
-                    if (!rd || rd.phase === 'matchEnd') return;
-                    const roundNumber = (rd.scoreA || 0) + (rd.scoreB || 0) + (rd.scoreC || 0) + 1;
-                    fbDb.ref('rooms/' + duelRoomId + '/roundResult').set({
-                        roundNumber,
-                        winnerTeam,
-                        roundStartAt: lastRoundStartAt,
-                        ts: Date.now(),
-                        to: data.timeout ? 1 : 0,
-                        draw: draw ? 1 : 0,
-                    });
-                });
+            if (data.roundStartAt && data.roundStartAt !== lastRoundStartAt) {
+                lastRoundStartAt = data.roundStartAt;
+                roundResolved = false;
+                duel.downed = {};
             }
-            setTimeout(() => {
-                reportDuelRoundResult(winnerTeam);
-            }, DUEL_ROUND_END_DELAY_MS);
-        };
-        // ほぼ同時のキルを拾うため、決着の確定を少しだけ待つ(タイムアップは即時)
-        if (data.timeout) finalize();
-        else {
-            tradePending = true;
-            setTimeout(finalize, DUEL_TRADE_WINDOW_MS);
-        }
-    });
+            if (isDuelRespawnMode()) {
+                if (!data.left) hostScoreRespawnDeath(data);
+                return;
+            }
+            if (tradePending) {
+                duel.downed[data.victim] = true;
+                return;
+            }
+            if (roundResolved) return;
+            duel.downed[data.victim] = true;
+
+            const victimTeam = duel.teams[data.victim];
+            const aliveNow = () =>
+                duelTeamIds().filter((t) => duelTeamMembers(t).some((id) => !duel.downed[id] && !duelGone(id)));
+            if (aliveNow().length > 1) return;
+
+            const finalize = () => {
+                tradePending = false;
+                const aliveTeams = aliveNow();
+                roundResolved = true;
+                const teamIds = duelTeamIds();
+                // 相打ち(全滅): 勝者なし。スコアは動かさず、もう一戦やり直す
+                const draw = aliveTeams.length === 0;
+                const winnerTeam = draw ? '' : aliveTeams[0];
+
+                if (duelRoundRef) {
+                    duelRoundRef.once('value', (rs) => {
+                        const rd = rs.val();
+                        if (!rd || rd.phase === 'matchEnd') return;
+                        const roundNumber = (rd.scoreA || 0) + (rd.scoreB || 0) + (rd.scoreC || 0) + 1;
+                        fbDb.ref('rooms/' + duelRoomId + '/roundResult').set({
+                            roundNumber,
+                            winnerTeam,
+                            roundStartAt: lastRoundStartAt,
+                            ts: Date.now(),
+                            to: data.timeout ? 1 : 0,
+                            draw: draw ? 1 : 0,
+                        });
+                    });
+                }
+                setTimeout(() => {
+                    reportDuelRoundResult(winnerTeam);
+                }, DUEL_ROUND_END_DELAY_MS);
+            };
+            // ほぼ同時のキルを拾うため、決着の確定を少しだけ待つ(タイムアップは即時)
+            if (data.timeout) finalize();
+            else {
+                tradePending = true;
+                setTimeout(finalize, DUEL_TRADE_WINDOW_MS);
+            }
+        },
+        () => duelDeathReportRef === dD
+    );
 }
 
 const DUEL_TIME_LIMIT_MS = 90000;

@@ -221,7 +221,86 @@ function cdrStep(W, key, left, total, min) {
     W.clip.style.width = p + '%';
     W.bar.style.width = p + '%';
 }
+// ===== 枠の残弾・右下の武器の名前・のぞいた時の四隅 =====
+const hudLook = { am: ['', '', '', ''], name: '', vig: false, hp: true };
+const AM_BUL =
+    '<svg viewBox="0 0 22 18"><path d="M0 18 V8 Q0 3 3 0 Q6 3 6 8 V18 Z M8 18 V8 Q8 3 11 0 Q14 3 14 8 V18 Z M16 18 V8 Q16 3 19 0 Q22 3 22 8 V18 Z"/></svg>';
+function slotAmmoHtml(i) {
+    const w = HOTBAR_ITEMS[i];
+    if (!w) return '';
+    const held = i === currentHotbarSlot && !!player.userData.heldGun;
+    const d = Object.getOwnPropertyDescriptor(HELD_WEAPON_MODELS, w),
+        m = d && (!d.get || CHT_MADE[w]) ? HELD_WEAPON_MODELS[w] : null,
+        g = m && m.userData.gun; // 遅れて作る武器は、ここでは作らない
+    if (g && g.maxAmmo > 0 && typeof g.magAmmo === 'number' && WEAPON_CATEGORY_OF[w] !== 'melee') {
+        const n =
+                g.magAmmo +
+                ((w === 'sniper' || w === 'kar98k') && g.chambered ? 1 : 0) +
+                (g.chamber === 'LIVE' ? 1 : 0),
+            r =
+                typeof g.reserve === 'number'
+                    ? g.reserve
+                    : isReserveLimited() && duelReserve[w] !== undefined
+                      ? duelReserve[w]
+                      : '∞';
+        return (
+            '<b' +
+            (n > 0 ? '' : ' class="no"') +
+            '>' +
+            n +
+            '</b><span' +
+            (r === 0 ? ' class="no"' : '') +
+            '>' +
+            r +
+            '</span>' +
+            AM_BUL
+        );
+    }
+    if (!held || THROWABLE_CONFIG[w]) return '';
+    const el = document.getElementById('ammo-counter');
+    if (!el || el.style.display === 'none') return ''; // 投げ物は、丸の数で分かる
+    const t = el.textContent.replace(WEAPON_DISPLAY_NAME[w] || '', '').trim();
+    return t ? '|' + t.replace(/^∞ \/ ∞$/, '∞') : '';
+}
+function updateHudLook() {
+    const k = heldWeaponKey(player),
+        ok = !!(k && player.userData.heldGun && !pvp.isDown && (gameMode !== 'lobby' || lbaArmed())),
+        L = hudLook;
+    const nm = ok ? WEAPON_DISPLAY_NAME[k] || '' : '';
+    if (nm !== L.name) {
+        L.name = nm;
+        document.getElementById('wname').textContent = nm;
+    }
+    const v = ok && !!state.adsActive && !document.getElementById('scope-overlay').classList.contains('active');
+    if (v !== L.vig) {
+        L.vig = v;
+        document.getElementById('ads-vig').classList.toggle('on', v);
+    }
+    const hp = gameMode !== 'lobby' || pvp.hp < pvp.maxHp || lbaArmed();
+    if (hp !== L.hp) {
+        L.hp = hp;
+        document.getElementById('hp-bar-wrap').style.visibility = hp ? '' : 'hidden';
+    } // ロビーでは、減っている時だけ
+    if (gameMode === 'lobby' && !ok) return;
+    for (let i = 0; i < 4; i++) {
+        const h = slotAmmoHtml(i);
+        if (h === L.am[i]) continue;
+        L.am[i] = h;
+        const s = document.querySelector('#slot-bar .slot[data-slot="' + (i + 1) + '"]');
+        let e = s.querySelector('.slot-am');
+        if (!e) {
+            e = document.createElement('span');
+            e.className = 'slot-am';
+            s.appendChild(e);
+        }
+        const txt = h[0] === '|';
+        e.classList.toggle('txt', txt);
+        if (txt) e.textContent = h.slice(1);
+        else e.innerHTML = h;
+    }
+}
 function updateCdr() {
+    updateHudLook();
     if (!cdr.el) cdrBuild();
     const W = cdr.W,
         k = heldWeaponKey(player),

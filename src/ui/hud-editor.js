@@ -6,7 +6,6 @@ const HUD_CONTROLS = [
     { id: 'fire', name: '発射', moveEl: 'fire-btn' },
     { id: 'ads', name: '覗き込み(ADS)', moveEl: 'ads-btn' },
     { id: 'reload', name: 'リロード', moveEl: 'reload-btn' },
-    { id: 'selector', name: 'セミ/フルオート切替', moveEl: 'selector-btn' },
     { id: 'jump', name: 'ジャンプ', moveEl: 'jump-btn' },
     { id: 'slide', name: 'スライド/しゃがみ', moveEl: 'slide-btn' },
     { id: 'view', name: '視点切替', moveEl: 'view-toggle-btn' },
@@ -35,9 +34,40 @@ function sanitizeHudLayout(raw) {
     }
     return out;
 }
+// 2026-12-29 に初期配置と大きさを変えた。自分で並べ替えていた人の配置は、画面の上で前と同じ場所・同じ大きさになるように直す(保存に v:3 が無ければ前の版。v:2 は配る前の試しの版なので、初期配置に戻す)
+//   前の版 [右から, 下から, 大きさ] → 今。数は style.css の --u を掛ける前の値
+const HUD_OLD = {
+    fire: [155, 155, 98, 190, 146, 80],
+    ads: [249, 243, 82, 107, 188, 80],
+    reload: [249, 71, 82, 274, 122, 58],
+    jump: [75, 75, 98, 107, 75, 92],
+    slide: [69, 175, 86, 220, 57, 80],
+    view: [0, 0, 66, 0, 0, 58],
+};
+function hudFromOld(raw) {
+    const out = sanitizeHudLayout(raw);
+    if (!raw || raw.v === 3 || !Object.keys(out).length) return out;
+    if (raw.v === 2) return {};
+    delete out.inspect;
+    const ps = innerWidth <= 740 ? 16 : 0,
+        pu = innerWidth <= 500 ? 150 : Math.max(0, Math.min(110, (innerHeight - 390) * 0.22)),
+        u = hudU(),
+        vs = Math.max(48, 45 * u) / 2;
+    for (const k in HUD_OLD) {
+        const o = HUD_OLD[k],
+            v = out[k] || { x: 0, y: 0, s: 1 },
+            view = k === 'view';
+        out[k] = {
+            x: v.x + (view ? 33 - vs : o[3] * u - ps - o[0]),
+            y: v.y + (view ? 33 - vs : o[4] * u + pu - o[1]),
+            s: Math.max(HUD_SCALE_MIN, Math.min(HUD_SCALE_MAX, (v.s * o[2]) / (view ? vs * 2 : o[5] * u))),
+        };
+    }
+    return out;
+}
 let hudLayout = (() => {
     try {
-        return sanitizeHudLayout(JSON.parse(localStorage.getItem(HUD_LAYOUT_STORAGE_KEY) || '{}'));
+        return hudFromOld(JSON.parse(localStorage.getItem(HUD_LAYOUT_STORAGE_KEY) || '{}'));
     } catch (e) {
         return {};
     }
@@ -73,7 +103,7 @@ function applyHudLayout() {
 }
 function saveHudLayout() {
     try {
-        localStorage.setItem(HUD_LAYOUT_STORAGE_KEY, JSON.stringify(hudLayout));
+        localStorage.setItem(HUD_LAYOUT_STORAGE_KEY, JSON.stringify(Object.assign({ v: 3 }, hudLayout)));
     } catch (e) {}
 }
 applyHudLayout();
@@ -96,7 +126,7 @@ const settingsHudLayoutBtnEl = document.getElementById('settings-hud-layout-btn'
 let hudEditSelectedId = null;
 let hudDrag = null;
 
-const HUD_CODE_PREFIX = 'BLH1-';
+const HUD_CODE_PREFIX = 'BLH3-'; // 前の初期配置で作ったコード(BLH1-)も読める
 function hudLayoutToCode(layout) {
     const rows = [];
     for (const c of HUD_CONTROLS) {
@@ -112,7 +142,8 @@ function hudLayoutToCode(layout) {
 }
 function hudCodeToLayout(code) {
     code = String(code || '').replace(/\s+/g, '');
-    if (code.indexOf(HUD_CODE_PREFIX) !== 0) return null;
+    const old = code.startsWith('BLH1-');
+    if (!old && !code.startsWith(HUD_CODE_PREFIX)) return null;
     try {
         let b64 = code.slice(HUD_CODE_PREFIX.length).replace(/-/g, '+').replace(/_/g, '/');
         while (b64.length % 4) b64 += '=';
@@ -124,7 +155,8 @@ function hudCodeToLayout(code) {
             const clampPx = (n) => Math.max(-2000, Math.min(2000, Number(n) || 0));
             raw[r[0]] = { x: clampPx(r[1]), y: clampPx(r[2]), s: (Number(r[3]) || 100) / 100 };
         }
-        return sanitizeHudLayout(raw);
+        if (!old) raw.v = 3;
+        return hudFromOld(raw);
     } catch (e) {
         return null;
     }
@@ -231,8 +263,7 @@ function refreshHudEditorUI() {
 function openHudEditor() {
     if (!hudEditorOverlayEl) return;
 
-    state.moveForward = 0;
-    state.moveRight = 0;
+    joyReset();
     if (typeof joystickKnob !== 'undefined' && joystickKnob) {
         joystickKnob.style.left = '33px';
         joystickKnob.style.top = '33px';

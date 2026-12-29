@@ -1156,6 +1156,10 @@ function updateOrbital(delta) {
     }
 }
 
+// ラウンドの切り替わりで、落ちてくる途中の爆撃を消す(消さないと、次のラウンドの武器を選んでいる間に落ちる)
+function clearAllOrbStrikes() {
+    while (orbStrikes.length) removeOrbStrike(orbStrikes[orbStrikes.length - 1]);
+}
 function handleRemoteOrbDetonate(data) {
     const pos = new THREE.Vector3(data.px, data.py, data.pz);
     let best = null,

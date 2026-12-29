@@ -4,7 +4,6 @@ function updateAmmoUI() {
     const fireBtn = document.getElementById('fire-btn');
     const reloadBtn = document.getElementById('reload-btn');
     const boltBtn = document.getElementById('bolt-btn');
-    const selectorBtn = document.getElementById('selector-btn');
     const isGlockEquipped = isHolding('glock');
     const isRifleEquippedNow = isHolding('sniper');
     const isShotgunEquippedNow = isHolding('shotgun');
@@ -134,14 +133,6 @@ function updateAmmoUI() {
     } else if (adsBtnEl) {
         adsBtnEl.classList.remove('cooling');
     }
-    if (selectorBtn) {
-        selectorBtn.style.display = isAREquippedNow && isMobileDevice() ? 'flex' : 'none';
-        if (isAREquippedNow) {
-            const mode = heldARModel.userData.gun.fireSelector;
-            selectorBtn.classList.toggle('auto-mode', mode === 2);
-        }
-    }
-
     if (!el) return;
 
     if (currentHotbarSlot >= 0) {

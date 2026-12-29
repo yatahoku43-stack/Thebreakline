@@ -273,6 +273,7 @@ function resetThrowables() {
 
     if (typeof clearAllFlareEffects === 'function') clearAllFlareEffects();
     if (typeof clearAllBullets === 'function') clearAllBullets();
+    clearAllOrbStrikes();
     if (typeof clearIceChunks === 'function') clearIceChunks();
     if (typeof refillFlareGunAmmo === 'function') refillFlareGunAmmo();
     clearAllFxParticles();

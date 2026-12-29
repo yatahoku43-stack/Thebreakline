@@ -1,9 +1,10 @@
 const LOBBY_TV_K = BREAK_SCALE / 1.6;
 const LOBBY_TV = { x: BREAK.xBack + 0.33, y: BREAK.tvY, z: BREAK.doorZ, w: 6.4 * LOBBY_TV_K, h: 3.6 * LOBBY_TV_K };
+const LOBBY_TV_MINI = { x: 29.06, z: 3.1, w: 0.92, h: (0.92 * 9) / 16, desk: 0.74 }; // 屋上の東の端の机(たき火の椅子から見える)。映る物は休憩室と同じ
 const LOBBY_TV_RT_W = 640,
     LOBBY_TV_RT_H = 360;
 const LOBBY_TV_WATCH_DIST = 45;
-const LOBBY_TV_FPS = 20;
+const LOBBY_TV_FPS = 20; // スマホ。PCは30
 const LIVE_DUEL_HEARTBEAT_MS = 15000;
 const LIVE_DUEL_STALE_MS = 45000;
 const LOBBY_TV_ENDED_RETRY_MS = 20000; // 終わった試合(matchEnd/vote)の部屋は、この間は映さずに候補から外す。リマッチで動き出したら映せるよう、あとで見直す
@@ -26,11 +27,15 @@ const lobbyTv = {
     feedRefs: [],
     players: {},
     names: {},
+    hp: {},
+    meta: {},
     round: null,
     roundReady: false,
     ended: {},
     renderAcc: 0,
-    noiseAcc: 0,
+    seen2: false,
+    mini: null,
+    bands: [],
     overlayKey: '',
     camTarget: null,
     camInit: false,
@@ -61,9 +66,6 @@ function lobbyBuildDuelTv() {
         magFilter: THREE.LinearFilter,
     });
     lobbyTv.screenMat = new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false });
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(T.w, T.h), lobbyTv.screenMat);
-    screen.position.z = 0.035;
-    g.add(screen);
 
     const c = document.createElement('canvas');
     c.width = 1024;
@@ -77,19 +79,95 @@ function lobbyBuildDuelTv() {
         toneMapped: false,
         depthWrite: false,
     });
-    const overlay = new THREE.Mesh(new THREE.PlaneGeometry(T.w, T.h), lobbyTv.overlayMat);
-    overlay.position.z = 0.045;
-    g.add(overlay);
+    const bc = document.createElement('canvas');
+    bc.width = 4096;
+    bc.height = 64; // 天気の帯
+    nws.tick = new THREE.CanvasTexture(bc);
+    nws.tick.wrapS = THREE.RepeatWrapping;
+    nws.tick.repeat.set(0.25, 1);
+    lobbyTv.bandMat = new THREE.MeshBasicMaterial({
+        map: nws.tick,
+        transparent: true,
+        opacity: 0.86,
+        toneMapped: false,
+        depthWrite: false,
+    });
+    nwsBand(true);
+    lobbyTvFace(g, T.w, T.h, 0.035);
     lobbyGroup.add(g);
     lobbyTv.group = g;
 
-    lobbyTv.cam = new THREE.PerspectiveCamera(50, LOBBY_TV_RT_W / LOBBY_TV_RT_H, 0.3, 250);
     lobbyTv.camTarget = new THREE.Vector3();
     lobbyTv.proxyGroup = new THREE.Group();
     lobbyTv.proxyGroup.visible = false;
     scene.add(lobbyTv.proxyGroup);
     lobbyTv.built = true;
-    drawLobbyTvOverlay(true);
+}
+// 画面の3枚(映像・絵・天気の帯)。材質は共用なので、テレビが増えても描く手間は増えない
+function lobbyTvFace(g, w, h, z) {
+    const add = (pw, ph, m, y, dz, o) => {
+        const q = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), m);
+        q.position.set(0, y, z + dz);
+        q.renderOrder = o;
+        q.userData.noMerge = true;
+        q.raycast = () => {};
+        g.add(q);
+        return q;
+    };
+    add(w, h, lobbyTv.screenMat, 0, 0, 0);
+    add(w, h, lobbyTv.overlayMat, 0, h * 0.006, 1);
+    const bh = (h * NWS.band) / NWS.h;
+    lobbyTv.bands.push(add(w, bh, lobbyTv.bandMat, -h / 2 + bh * 0.92, h * 0.012, 2));
+}
+// 屋上のミニテレビ(机は hgrBuildRoof が作る)
+function lobbyTvMini() {
+    const M = LOBBY_TV_MINI,
+        g = (lobbyTv.mini = new THREE.Group()),
+        box = (w, h, d, c, x, y, z) => hqAdd(g, new THREE.BoxGeometry(w, h, d), hqMat({ color: c }), x, y, z);
+    g.position.set(M.x + 0.02, ELV.y[2] + M.desk + 0.09 + M.h / 2, M.z);
+    g.rotation.y = -Math.PI / 2;
+    box(M.w + 0.07, M.h + 0.07, 0.07, 0x23262f, 0, 0, -0.04);
+    box(M.w * 0.7, M.h * 0.7, 0.1, 0x191b22, 0, 0, -0.11);
+    box(0.12, 0.1, 0.05, 0x191b22, 0, -M.h / 2 - 0.05, -0.05);
+    box(0.46, 0.022, 0.24, 0x23262f, 0, -M.h / 2 - 0.079, -0.03);
+    box(0.03, 0.008, 0.004, 0x35e06a, M.w / 2 - 0.05, -M.h / 2 - 0.018, -0.003);
+    for (const s of [-1, 1]) {
+        const a = box(0.008, 0.36, 0.008, 0xb9c0cc, s * 0.1, M.h / 2 + 0.19, -0.08);
+        a.rotation.z = -s * 0.5;
+    } // アンテナ
+    lobbyTvFace(g, M.w, M.h, 0);
+    elv.roof.add(g);
+}
+// 今のカメラにテレビが映るか。映らない間は、中継もニュースも描かない
+const _tvF = new THREE.Frustum(),
+    _tvM = new THREE.Matrix4(),
+    _tvS = new THREE.Sphere(),
+    _tvP = new THREE.Vector3();
+function lobbyTvInView() {
+    const T = LOBBY_TV,
+        c = camera.getWorldPosition(_tvP);
+    _tvF.setFromProjectionMatrix(
+        _tvM.multiplyMatrices(camera.projectionMatrix, _tvM.copy(camera.matrixWorld).invert())
+    );
+    if (lobbyTv.mini && elv.roof.visible) {
+        const M = LOBBY_TV_MINI;
+        _tvS.center.set(M.x, ELV.y[2] + 1.1, M.z);
+        _tvS.radius = 0.7;
+        if (c.x < M.x && c.distanceTo(_tvS.center) < 14 && _tvF.intersectsSphere(_tvS)) return true;
+    }
+    _tvS.center.set(T.x, T.y, T.z);
+    _tvS.radius = T.w * 0.6;
+    if (c.x < T.x || c.distanceTo(_tvS.center) > LOBBY_TV_WATCH_DIST || !_tvF.intersectsSphere(_tvS)) return false;
+    if (c.x < BREAK.wallX) return c.y < BREAK.height + 0.5;
+    const k = (BREAK.wallX - c.x) / (T.x - c.x),
+        z = (o) => c.z + (T.z + o - c.z) * k,
+        a = z(-T.w / 2),
+        b = z(T.w / 2); // 広間からは、戸口を通して見える時だけ
+    return (
+        Math.max(a, b) > BREAK.doorZ - BREAK.doorW / 2 &&
+        Math.min(a, b) < BREAK.doorZ + BREAK.doorW / 2 &&
+        c.y + (T.y - T.h / 2 - c.y) * k < BREAK.doorH
+    );
 }
 
 const lobbyTvRp = {};
@@ -171,111 +249,6 @@ function makeLobbyTvProxy(team) {
     return p;
 }
 
-function drawLobbyTvOverlay(noSignal, matchText) {
-    const ctx = lobbyTv.overlayCtx,
-        c = lobbyTv.overlayCanvas;
-    if (!ctx) return;
-    const W = c.width,
-        H = c.height;
-    if (noSignal) {
-        if (!lobbyTv.noiseTexs) {
-            lobbyTv.noiseTexs = [];
-            const cell = 8,
-                cw = Math.ceil(W / cell),
-                ch = Math.ceil(H / cell);
-            for (let f = 0; f < 4; f++) {
-                const small = document.createElement('canvas');
-                small.width = cw;
-                small.height = ch;
-                const sctx = small.getContext('2d'),
-                    img = sctx.createImageData(cw, ch),
-                    d = img.data;
-                for (let i = 0; i < cw * ch; i++) {
-                    const v = (Math.random() * 200) | 0;
-                    d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v;
-                    d[i * 4 + 3] = 255;
-                }
-                sctx.putImageData(img, 0, 0);
-                const big = document.createElement('canvas');
-                big.width = W;
-                big.height = H;
-                const g = big.getContext('2d');
-                g.imageSmoothingEnabled = false;
-                g.drawImage(small, 0, 0, cw * cell, ch * cell);
-                g.fillStyle = 'rgba(0,0,0,0.55)';
-                g.fillRect(W * 0.2, H * 0.38, W * 0.6, H * 0.24);
-                g.fillStyle = '#ffffff';
-                g.font = 'bold 84px "Segoe UI", sans-serif';
-                g.textAlign = 'center';
-                g.textBaseline = 'middle';
-                g.fillText('NO SIGNAL', W / 2, H / 2);
-                {
-                    const bits = img;
-                    lobbyTv.noiseTexs.push(
-                        leanCanvasTexture(big, (g2) => {
-                            const sm = document.createElement('canvas');
-                            sm.width = cw;
-                            sm.height = ch;
-                            sm.getContext('2d').putImageData(bits, 0, 0);
-                            g2.imageSmoothingEnabled = false;
-                            g2.drawImage(sm, 0, 0, cw * cell, ch * cell);
-                            g2.fillStyle = 'rgba(0,0,0,0.55)';
-                            g2.fillRect(W * 0.2, H * 0.38, W * 0.6, H * 0.24);
-                            g2.fillStyle = '#ffffff';
-                            g2.font = 'bold 84px "Segoe UI", sans-serif';
-                            g2.textAlign = 'center';
-                            g2.textBaseline = 'middle';
-                            g2.fillText('NO SIGNAL', W / 2, H / 2);
-                        })
-                    );
-                }
-            }
-            lobbyTv.noiseIdx = 0;
-        }
-
-        lobbyTv.noiseIdx = (lobbyTv.noiseIdx + 1 + ((Math.random() * 3) | 0)) % lobbyTv.noiseTexs.length;
-        lobbyTv.overlayMat.map = lobbyTv.noiseTexs[lobbyTv.noiseIdx];
-        return;
-    }
-    lobbyTv.overlayMat.map = lobbyTv.overlayTex;
-    ctx.clearRect(0, 0, W, H);
-    {
-        const bx = 28,
-            by = 26,
-            bw = 170,
-            bh = 64;
-        ctx.fillStyle = '#e0162b';
-        ctx.beginPath();
-        if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, 10);
-        else ctx.rect(bx, by, bw, bh);
-        ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(bx + 34, by + bh / 2, 11, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.font = 'bold 44px "Segoe UI", sans-serif';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('LIVE', bx + 56, by + bh / 2 + 2);
-
-        if (matchText) {
-            ctx.font = 'bold 46px "Segoe UI", sans-serif';
-            let size = 46;
-            while (ctx.measureText(matchText).width > W * 0.86 && size > 20) {
-                size -= 2;
-                ctx.font = 'bold ' + size + 'px "Segoe UI", sans-serif';
-            }
-            const tw = ctx.measureText(matchText).width;
-            ctx.fillStyle = 'rgba(0,0,0,0.62)';
-            ctx.fillRect(W / 2 - tw / 2 - 26, H - 104, tw + 52, 72);
-            ctx.fillStyle = '#ffffff';
-            ctx.textAlign = 'center';
-            ctx.fillText(matchText, W / 2, H - 66);
-        }
-    }
-    lobbyTv.overlayTex.needsUpdate = true;
-}
-
 function lobbyTvUnsubscribeFeed() {
     for (const r of lobbyTv.feedRefs) {
         try {
@@ -286,11 +259,16 @@ function lobbyTvUnsubscribeFeed() {
     lobbyTv.feedId = null;
     lobbyTv.players = {};
     lobbyTv.names = {};
+    lobbyTv.hp = {};
+    lobbyTv.meta = {};
+    tvdReset();
+    tvd.open = -1;
     lobbyTv.round = null;
     lobbyTv.roundReady = false;
     for (const id in lobbyTv.proxies) lobbyTvDespawn(id);
     lobbyTv.proxies = {};
     lobbyTv.camInit = false;
+    lobbyTv.endAt = 0;
     clearTvCorpses();
 }
 function lobbyTvSubscribeFeed(roomId) {
@@ -307,8 +285,13 @@ function lobbyTvSubscribeFeed(roomId) {
         if (lobbyTv.feedId !== roomId) return;
         const v = snap.val() || {},
             names = {};
-        for (const id in v) if (v[id] && typeof v[id] === 'object' && v[id].nm) names[id] = v[id].nm;
+        for (const id in v)
+            if (v[id] && typeof v[id] === 'object' && v[id].nm) {
+                names[id] = ngMask(v[id].nm);
+                lobbyTv.hp[id] = +v[id].hp || 0;
+            }
         lobbyTv.names = names;
+        lobbyTv.meta = v;
     });
     const roundRef = db.ref(base + 'round');
     const onRound = roundRef.on('value', (snap) => {
@@ -316,8 +299,18 @@ function lobbyTvSubscribeFeed(roomId) {
         lobbyTv.round = snap.val();
         lobbyTv.roundReady = true;
         // 試合が終わった部屋(結果画面・リマッチ投票中)は、プレイヤーの最後の位置が残っているだけの静止画になる。映さない
-        if (lobbyTvRoundEnded()) lobbyTv.ended[roomId] = Date.now();
-        else delete lobbyTv.ended[roomId];
+        if (lobbyTvRoundEnded()) {
+            if (lobbyTv.live && !lobbyTv.endAt) {
+                lobbyTv.endAt = Date.now();
+                nwsMatch(lobbyTv.round, lobbyTv.names);
+                if (nws.ev.match && Date.now() - nws.ev.match.at < 500)
+                    tvdSay('WINNER  ' + nws.ev.match.win.replace(/さん/g, '').replace('と', ' & '));
+            } // 最後の場面を少しだけ見せる
+            lobbyTv.ended[roomId] = Date.now();
+        } else {
+            delete lobbyTv.ended[roomId];
+            lobbyTv.endAt = 0;
+        }
     });
     lobbyTv.feedRefs = [
         [playersRef, 'value', onPlayers],
@@ -340,8 +333,22 @@ function lobbyTvRoundEnded() {
     const ph = lobbyTv.round && lobbyTv.round.phase;
     return ph === 'matchEnd' || ph === 'vote';
 }
+const LOBBY_TV_LINGER_MS = 3200;
+function lobbyTvLinger() {
+    return !!lobbyTv.endAt && Date.now() - lobbyTv.endAt < LOBBY_TV_LINGER_MS;
+}
 function lobbyTvPickLiveDuel() {
-    const now = Date.now();
+    const now = Date.now(),
+        cur = lobbyTv.feedId;
+    // 映している試合は、終わるまで替えない(同時に2試合あると、行ったり来たりしていた)
+    if (
+        cur &&
+        lobbyTv.list[cur] &&
+        lobbyTv.seen[cur] &&
+        now - lobbyTv.seen[cur].at <= LIVE_DUEL_STALE_MS &&
+        (!lobbyTv.ended[cur] || lobbyTvLinger())
+    )
+        return cur;
     let best = null,
         bestTs = -1;
     for (const id in lobbyTv.ended) if (!(id in lobbyTv.list)) delete lobbyTv.ended[id];
@@ -359,28 +366,6 @@ function lobbyTvPickLiveDuel() {
     return best;
 }
 
-function lobbyTvMatchText() {
-    const r = lobbyTv.round;
-    const teams = (r && r.teams) || {};
-    const ids = Object.keys(teams).length ? Object.keys(teams) : Object.keys(lobbyTv.players);
-    const nameOf = (id) => lobbyTv.names[id] || 'Player';
-    const a = ids
-        .filter((id) => teams[id] === 'A')
-        .sort()
-        .map(nameOf);
-    const b = ids
-        .filter((id) => teams[id] === 'B')
-        .sort()
-        .map(nameOf);
-    const c = ids
-        .filter((id) => teams[id] === 'C')
-        .sort()
-        .map(nameOf);
-    if (r && r.mode === 'ffa') return 'FFA  ' + ids.slice().sort().map(nameOf).join(' / ');
-    if (!a.length && !b.length) return '';
-    return (a.join(' & ') || '?') + '  vs  ' + (b.join(' & ') || '?') + (c.length ? '  vs  ' + c.join(' & ') : '');
-}
-
 // 試合を抜けてもうロビーにいる人(自分も)。試合の部屋に最後の位置だけ残っていることがあるので、中継には出さない
 function lobbyTvGhost(id) {
     return (
@@ -390,6 +375,7 @@ function lobbyTvGhost(id) {
 }
 function updateLobbyTv(delta) {
     if (!lobbyTv.built) return;
+    if (!lobbyTv.mini && elv.roof) lobbyTvMini();
     const srvTv = srv.on && !!srv.db;
     const inLobby = gameMode === 'lobby' && (srvTv || (!!fbDb && currentRoomId === MAIN_LOBBY_ID));
 
@@ -411,21 +397,30 @@ function updateLobbyTv(delta) {
         lobbyTvUnsubscribeFeed();
     }
     if (!inLobby) {
-        lobbyTv.live = false;
-        lobbyTvShowNoSignal(delta);
+        lobbyTv.live = lobbyTv.seen2 = false;
+        if (gameMode === 'lobby') {
+            lobbyTv.seen2 = lobbyTvInView();
+            lobbyTvNews(delta);
+        }
         return;
     }
 
     const T = LOBBY_TV;
-    const near = Math.hypot(player.position.x - T.x, player.position.z - T.z) < LOBBY_TV_WATCH_DIST;
+    lobbyTv.seen2 = lobbyTvInView();
+    const near =
+        player.position.y > -6 &&
+        (Math.hypot(player.position.x - T.x, player.position.z - T.z) < LOBBY_TV_WATCH_DIST ||
+            (!!elv.roof && elv.roof.visible));
     const pick = near ? (srvTv ? srv.roomId : lobbyTvPickLiveDuel()) : null;
     if (pick !== lobbyTv.feedId) {
+        const was = lobbyTv.live;
         if (pick) lobbyTvSubscribeFeed(pick);
         else lobbyTvUnsubscribeFeed();
+        if (was && pick) tvdNextStart();
+        else if (was) lobbyTv.lastEnd = Date.now();
     }
     if (!near) {
         lobbyTv.live = false;
-        lobbyTvShowNoSignal(delta);
         return;
     }
 
@@ -452,6 +447,7 @@ function updateLobbyTv(delta) {
                 tvRemotesRun(() => updateRemotePlayerTarget(id, d));
             }
             if (lobbyTv.names[id]) e.name = lobbyTv.names[id];
+            if (lobbyTv.meta[id]) applySkinToModel(e.mesh, (lobbyTv.meta[id].sk | 0) & 0x1ffff);
             if (!e.isDown) {
                 cx += px.position.x;
                 cz += px.position.z;
@@ -475,35 +471,90 @@ function updateLobbyTv(delta) {
     }
     if (Object.keys(lobbyTvRp).length) tvRemotesRun(() => updateRemotePlayers(delta));
     // round が届くまで・試合が終わっている間は映さない(最後の位置が残っているだけで、ずっと同じ絵になる)
+    const was = lobbyTv.live;
     lobbyTv.live =
-        !!lobbyTv.feedId && lobbyTv.roundReady && !lobbyTvRoundEnded() && Object.keys(lobbyTv.proxies).length > 0;
-
-    if (lobbyTv.live) {
-        const text = lobbyTvMatchText();
-        const key = 'live:' + text;
-        if (key !== lobbyTv.overlayKey) {
-            lobbyTv.overlayKey = key;
-            drawLobbyTvOverlay(false, text);
-        }
-        lobbyTv.screenMat.map = lobbyTv.rt.texture;
-        lobbyTv.screenMat.color.setHex(0xffffff);
-        lobbyTv.screenMat.needsUpdate = true;
-    } else {
-        lobbyTvShowNoSignal(delta);
-    }
+        !!lobbyTv.feedId &&
+        lobbyTv.roundReady &&
+        (!lobbyTvRoundEnded() || lobbyTvLinger()) &&
+        Object.keys(lobbyTv.proxies).length > 0;
 
     if (count > 0) {
         const tx = cx / count,
-            tz = cz / count;
-        if (!lobbyTv.camInit) {
-            lobbyTv.camTarget.set(tx, 0, tz);
-            lobbyTv.camInit = true;
-        }
-        const k = Math.min(1, delta * 2.5);
+            tz = cz / count,
+            k = lobbyTv.camInit ? Math.min(1, delta * 2.5) : 1;
+        lobbyTv.camInit = true;
         lobbyTv.camTarget.x += (tx - lobbyTv.camTarget.x) * k;
         lobbyTv.camTarget.z += (tz - lobbyTv.camTarget.z) * k;
     }
-    const ct = lobbyTv.camTarget;
-    lobbyTv.cam.position.set(ct.x, 14, ct.z + 12);
-    lobbyTv.cam.lookAt(ct.x, 0.8, ct.z);
+    if (!lobbyTv.live && tvd.next && Date.now() - tvd.nextAt < 7000) {
+        if (lobbyTv.seen2) lobbyTvCut(delta);
+        return;
+    } // 別の試合へ移っている間は「NEXT BATTLE」のまま待つ(ニュースは挟まない)
+    if (!lobbyTv.live) {
+        if (tvd.next) {
+            tvd.next = false;
+            lobbyTv.ended[lobbyTv.feedId] = Date.now();
+            tvd.open = -1;
+        }
+        if (was) {
+            tvdReset();
+            tvd.open = -1;
+            lobbyTv.lastEnd = Date.now();
+        }
+        lobbyTvNews(delta);
+        return;
+    }
+    if (!was) {
+        if (tvd.next) tvdOpenFaces();
+        else {
+            tvdReset();
+            tvdOpenStart(Date.now() - (lobbyTv.lastEnd || 0) < 60000);
+        }
+        tvd.next = false;
+    } // 試合が始まった: カットインから
+    for (const b of lobbyTv.bands) b.visible = false;
+    if (lobbyTv.screenMat.map !== lobbyTv.rt.texture) {
+        lobbyTv.screenMat.map = lobbyTv.rt.texture;
+        lobbyTv.screenMat.color.setHex(0xffffff);
+        lobbyTv.screenMat.needsUpdate = true;
+    }
+    if (!lobbyTv.seen2) return; // 見ていない間は、カットインも待つ
+    lobbyTvCut(delta);
+    tvdUpdate(tvd.open >= 0 && tvd.open < 2.5 ? 0 : delta); // カットインで隠れている間は、カメラを進めない
+}
+function lobbyTvCut(delta) {
+    if (tvd.open < 0) return;
+    lobbyTv.openAcc = (lobbyTv.openAcc || 0) + delta;
+    if (lobbyTv.openAcc > (isMobileDevice() ? 0.05 : 0.033)) {
+        tvdOpen(Math.min(0.1, lobbyTv.openAcc));
+        lobbyTv.openAcc = 0;
+    }
+}
+function lobbyTvNews(delta) {
+    // 戦いが1つも無い間
+    if (lobbyTv.screenMat.map) {
+        lobbyTv.screenMat.map = null;
+        lobbyTv.screenMat.color.setHex(0x000000);
+        lobbyTv.screenMat.needsUpdate = true;
+    }
+    for (const b of lobbyTv.bands) b.visible = true;
+    if (lobbyTv.seen2) nwsUpdate(delta);
+}
+function nwsMatch(r, names) {
+    // 終わった試合をニュースの材料にする
+    if (!r || r.phase !== 'matchEnd' || !r.teams) return;
+    const w = r.winnerTeam,
+        W = Object.keys(r.teams).filter((id) => (r.mode === 'ffa' ? id === w : r.teams[id] === w)),
+        n = W.map((id) => names[id]).filter(Boolean);
+    if (!n.length) return;
+    nws.ev.match = {
+        at: Date.now(),
+        win: n.join('さんと') + 'さん',
+        score:
+            r.mode === 'ffa'
+                ? 'FFA'
+                : [r.scoreA || 0, r.scoreB || 0].concat(r.mode === '2v2v2' ? [r.scoreC || 0] : []).join('-'),
+        map: DUEL_MAP_LABEL[r.map] || 'アリーナ',
+        bg: Math.max(0, DUEL_MAPS.indexOf(r.map)),
+    };
 }

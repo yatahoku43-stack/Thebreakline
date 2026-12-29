@@ -390,6 +390,8 @@ function accRender() {
             sk +
             '</span><small>フィニッシャー</small><span>' +
             E((FINISHERS.find((f) => f.id === finisherChoice) || FINISHERS[0]).name) +
+            '</span><small>キルサウンド</small><span>' +
+            E(killSndOf(killSnd.id).name) +
             '</span></div></div>';
         h +=
             '<div class="acc-btns">' +

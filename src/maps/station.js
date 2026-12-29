@@ -288,8 +288,10 @@ const stationTrain = { cars: [], colliders: [], lamps: [], built: false };
         const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, hgt * 0.35, 6), trunkMat);
         trunk.position.set(x, y + hgt * 0.175, z);
         shotBlocker(trunk);
-        if (Math.abs(x) < S.halfX + 1 && Math.abs(z) < S.halfZ + 1)
+        if (Math.abs(x) < S.halfX + 1 && Math.abs(z) < S.halfZ + 1) {
             registerColliderInto(stationColliders, x, y, z, 0.5, hgt * 0.35, 0.5);
+            stationColliders[stationColliders.length - 1].noStand = true;
+        }
         const mats = [pineA, pineB, pineC];
         const m = mats[Math.floor(rng() * 3)];
         for (let k = 0; k < 3; k++) {

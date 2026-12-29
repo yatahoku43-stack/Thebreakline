@@ -25,8 +25,11 @@ function ensureFinisherUi() {
     const p = document.createElement('div');
     p.id = 'finisher-panel';
     p.innerHTML =
-        '<div class="fp-head"><span class="fp-title">FINISHER PANEL</span><span class="fp-sub">フィニッシャー — 倒した敵の最期の見た目</span></div>' +
+        '<div class="fp-head"><span class="fp-title">FINISHER PANEL</span><span class="fp-sub">フィニッシャー — 倒した敵の最期の見た目と音</span></div>' +
         '<div class="fp-desc">自分が倒した相手がどうなるかを選ぶ。全員の画面で同じように見える(倒された本人にも)。</div>' +
+        '<div class="fp-snds"><b>キルサウンド</b><small>倒した時に、周りの人にも響く音(標準は自分だけ)。押すと試し聞きできる</small><div>' +
+        KILL_SNDS.map((x) => '<button class="fp-snd" data-snd="' + x.id + '"><i></i>' + x.name + '</button>').join('') +
+        '</div></div>' +
         '<div class="fp-cards">' +
         FINISHERS.map(
             (f) =>
@@ -77,6 +80,7 @@ function ensureFinisherUi() {
         );
     };
     p.querySelectorAll('.fp-card').forEach((b) => tap(b, () => setFinisherChoice(b.dataset.fin)));
+    p.querySelectorAll('.fp-snd').forEach((b) => tap(b, () => setKillSnd(b.dataset.snd, true)));
     tap(p.querySelector('.fp-close'), () => closeFinisherPanel());
     ['mousedown', 'touchstart', 'pointerdown'].forEach((t) =>
         p.addEventListener(t, (e) => e.stopPropagation(), { passive: true })
@@ -95,18 +99,24 @@ function renderFinisherPanel() {
     finUi.panelEl
         .querySelectorAll('.fp-card')
         .forEach((b) => b.classList.toggle('active', b.dataset.fin === finisherChoice));
+    finUi.panelEl
+        .querySelectorAll('.fp-snd')
+        .forEach((b) => b.classList.toggle('active', b.dataset.snd === killSnd.id));
 }
 function openFinisherPanel() {
     if (gameMode !== 'lobby') return;
     ensureFinisherUi();
     finUi.open = true;
     renderFinisherPanel();
+    sfxLoadAll();
+    killSndLoad(true);
     finUi.panelEl.classList.add('show');
     blExitLock();
 }
 function closeFinisherPanel() {
     if (!finUi.panelEl) return;
     finUi.open = false;
+    if (killSnd.on[localPlayerId]) killSnd.on[localPlayerId].stop();
     finUi.panelEl.classList.remove('show');
 }
 window.addEventListener('keydown', (e) => {
@@ -119,15 +129,7 @@ window.addEventListener('keydown', (e) => {
         e.preventDefault();
         return;
     }
-    if (e.code === 'KeyG' && gameMode === 'lobby' && lobbyDrinkGKey()) {
-        e.preventDefault();
-        return;
-    }
     if (e.code === 'KeyE' && gameMode === 'lobby' && cigShopEKey()) {
-        e.preventDefault();
-        return;
-    }
-    if (e.code === 'KeyH' && gameMode === 'lobby' && cigHKey()) {
         e.preventDefault();
         return;
     }

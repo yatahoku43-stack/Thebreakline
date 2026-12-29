@@ -783,7 +783,8 @@ function lobbySeatToggle() {
 }
 
 function lobbySeatShowPrompt(mode) {
-    if (mode && ((typeof finUi !== 'undefined' && finUi.open) || isLoadoutScreenOpen())) mode = null;
+    if (mode && ((typeof finUi !== 'undefined' && finUi.open) || isLoadoutScreenOpen() || dn.modeE || cigSt.modeE))
+        mode = null; // E の案内は1つだけ
     const m = mode || '';
     if (m === lobbySeatPromptMode) return;
     lobbySeatPromptMode = m;

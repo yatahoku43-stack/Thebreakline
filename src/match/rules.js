@@ -322,6 +322,9 @@ function updateHpUI() {
     const pct = Math.max(0, (pvp.hp / pvp.maxHp) * 100);
     fill.style.width = pct + '%';
     fill.classList.toggle('low', pvp.hp <= pvp.maxHp * 0.3);
+    const n = document.getElementById('hp-num');
+    n.firstChild.textContent = Math.ceil(Math.max(0, pvp.hp));
+    n.classList.toggle('out', pct < 84);
 }
 
 const LOW_HP_THRESHOLD = 40;
@@ -373,7 +376,7 @@ function tryKatanaReflectBeam(amount, isHeadshot, fromId, weaponKind) {
 let netRawIn = 0; // 受け取ったダメージの合計(盾・回復・受け流しの前の値)。ホストの強制死亡の判定に使うので、他の人にも伝える
 function applyIncomingHit(amount, isHeadshot, fromId, weaponKind, sourcePos) {
     if (amount > 0) netRawIn += amount;
-    if (pvp.isDown) return;
+    if (pvp.isDown || duelPrepNow()) return;
     if (gameMode === 'lobby' && !lbaFrom(fromId)) return;
     if (isCheatWeapon(weaponKind) && !chtMayUse(fromId, weaponKind)) return;
     if (adminState.god) return;

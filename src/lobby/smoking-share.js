@@ -63,9 +63,13 @@ function cigJKey() {
         return true;
     }
     if (S.brand && S.left > 0 && cigPeers(CIG_SHARE_RANGE, null)) {
+        if (dn.h[0] && dn.h[1]) {
+            cigToast('両手がふさがっています');
+            return true;
+        }
         S.offer = true;
         S.offerT = 0;
-        cigToast('たばこを差し出した(もらってくれるのを待ってる。J: やめる)');
+        cigToast('たばこを差し出した(もらってくれるのを待っています)');
         cigSfx('pack');
         return true;
     }
@@ -377,7 +381,7 @@ function updateCigarette(delta) {
             S.phase = 'hold';
             S.t = 0;
             S.borrow = false;
-            cigToast('H: 吸う / 口から離す   U: 火を消す');
+            cigToast('たばこのボタンで吸う・離す。長押しで火を消せます');
         }
     } else if (S.phase === 'puff') {
         if (!cigInSmokeRoom()) {
@@ -413,7 +417,7 @@ function updateCigarette(delta) {
         S.lung = Math.max(0, S.lung - delta * (S.phase === 'cough' ? 0 : CIG_LUNG_RECOVER));
         if (S.lung < 1.5) S.lungWarned = false;
     }
-    const goal = S.phase === 'take' || S.phase === 'light' || S.phase === 'puff' ? 1 : 0;
+    const goal = S.phase === 'take' || S.phase === 'light' || S.phase === 'puff' || dnBusy() ? 1 : 0; // 飲み物を開ける間は、くわえておく
     S.mouthK += (goal - S.mouthK) * Math.min(1, delta * 7);
     S.glow += ((S.phase === 'puff' ? 1 : 0.3) - S.glow) * Math.min(1, delta * 6);
 
@@ -430,7 +434,7 @@ function updateCigarette(delta) {
     } else if ((S.phase === 'hold' || S.phase === 'puff') && cigNearAsh()) {
         modeE = 'ash';
         htmlE = '<b>E</b> 灰皿に入れる';
-    } else if (S.brand && S.phase === 'none' && !(lobbyDrink.item && lobbyDrink.empty) && cigNearBoxBin()) {
+    } else if (S.brand && S.phase === 'none' && !dn.modeE && cigNearBoxBin()) {
         modeE = 'box';
         htmlE = '<b>E</b> たばこを箱ごと捨てる<small>(残り' + S.left + '本)</small>';
     }

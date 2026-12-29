@@ -782,7 +782,12 @@ function startWeaponPhotoIcons() {
                 weaponPhotoIcons[k] = hit;
                 continue;
             }
-            const url = renderWeaponPhoto(k);
+            let url = null;
+            try {
+                url = renderWeaponPhoto(k);
+            } catch (e) {
+                console.warn('[写真] ' + k, e);
+            }
             if (url) {
                 weaponPhotoIcons[k] = url;
                 blPhotoCachePut('w:' + k, url);

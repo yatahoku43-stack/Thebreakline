@@ -107,6 +107,10 @@ function joinDuelRoom(duelRoomId, opponentId, isHost, matchInfo) {
 
 function leaveCurrentRoom() {
     if (!fbDb || !currentRoomId) return;
+    heal.gen++;
+    heal.sync++;
+    clearTimeout(heal.alone);
+    heal.alone = 0;
     stopPresenceKeeper();
     if (perfHud.pingRef) {
         perfHud.pingRef = null;
@@ -228,46 +232,71 @@ let duelRoundResultHideTimer = null;
 function setupDuelRoomListeners(duelRoomId) {
     subscribeDuelVotes(duelRoomId);
     duelRoundRef = fbDb.ref('rooms/' + duelRoomId + '/round');
-    duelRoundRef.on('value', (snap) => {
-        const data = snap.val();
-        if (!data) return;
-        applyDuelRoundState(data);
-    });
+    const dR = duelRoundRef;
+    healOn(
+        dR,
+        'value',
+        (snap) => {
+            const data = snap.val();
+            if (!data) return;
+            applyDuelRoundState(data);
+        },
+        () => duelRoundRef === dR
+    );
 
     duelKillsRef = fbDb.ref('rooms/' + duelRoomId + '/kills');
     const killsJoinTime = Date.now();
-    duelKillsRef.on('child_added', (snap) => {
-        const data = snap.val();
-        if (!data) return;
+    const dK = duelKillsRef;
+    healOn(
+        dK,
+        'child_added',
+        (snap) => {
+            const data = snap.val();
+            if (!data) return;
 
-        if (data.match ? data.match === duel.matchId : !(data.ts && data.ts < killsJoinTime - 1000))
-            applyDuelKillToStats(data);
-        if (data.ts && data.ts < killsJoinTime - 1000) return;
-        if (data.killer === localPlayerId && data.victim !== localPlayerId) {
-            showKillfeedEntry(data.victimName || '相手');
-            playSfx('elimination');
-        }
-    });
+            if (data.match ? data.match === duel.matchId : !(data.ts && data.ts < killsJoinTime - 1000))
+                applyDuelKillToStats(data);
+            if (data.ts && data.ts < killsJoinTime - 1000) return;
+            if (data.killer === localPlayerId && data.victim !== localPlayerId) {
+                showKillfeedEntry(data.victimName || '相手');
+                killSndPlay();
+            } else if (data.killer && data.killer !== localPlayerId) killSndDuel(data);
+        },
+        () => duelKillsRef === dK,
+        true
+    );
 
     duelRoundResultRef = fbDb.ref('rooms/' + duelRoomId + '/roundResult');
     const resultJoinTime = Date.now();
-    duelRoundResultRef.on('value', (snap) => {
-        const data = snap.val();
-        if (!data || !data.ts || data.ts < resultJoinTime - 1000) return;
-        showDuelRoundResult(data);
-    });
+    const dS = duelRoundResultRef;
+    healOn(
+        dS,
+        'value',
+        (snap) => {
+            const data = snap.val();
+            if (!data || !data.ts || data.ts < resultJoinTime - 1000) return;
+            showDuelRoundResult(data);
+        },
+        () => duelRoundResultRef === dS
+    );
 
     duelRematchRef = fbDb.ref('rooms/' + duelRoomId + '/rematch');
-    duelRematchRef.on('value', (snap) => {
-        const data = snap.val();
-        if (!data) return;
+    const dM = duelRematchRef;
+    healOn(
+        dM,
+        'value',
+        (snap) => {
+            const data = snap.val();
+            if (!data) return;
 
-        const everyone = Object.keys(duel.teams).filter(
-            (id) => !isDuelFfa() || id === localPlayerId || remotePlayers[id]
-        );
-        const allYes = everyone.length > (isDuelFfa() ? 1 : 0) && everyone.every((id) => data[id] === 'yes');
-        if (duel.isHost && allYes) {
-            startNextDuelMatch();
-        }
-    });
+            const everyone = Object.keys(duel.teams).filter(
+                (id) => !isDuelFfa() || id === localPlayerId || remotePlayers[id]
+            );
+            const allYes = everyone.length > (isDuelFfa() ? 1 : 0) && everyone.every((id) => data[id] === 'yes');
+            if (duel.isHost && allYes) {
+                startNextDuelMatch();
+            }
+        },
+        () => duelRematchRef === dM
+    );
 }

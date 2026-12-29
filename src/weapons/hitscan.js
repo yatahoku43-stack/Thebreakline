@@ -357,6 +357,7 @@ const LOADOUT_CATEGORIES = [
             'gunblade',
             'erifle',
             'dmr',
+            'hmg',
         ],
     },
     {

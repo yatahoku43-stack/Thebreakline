@@ -452,23 +452,6 @@ function startAutoFireHold() {
     state.rafId = requestAnimationFrame(tick);
 }
 
-function toggleARFireMode() {
-    if (!player.userData.heldGun || !isHolding('ar')) return;
-    const selModel = heldARModel;
-    const g = selModel.userData.gun;
-    g.fireSelector = g.fireSelector === 2 ? 1 : 2;
-    gunAudio.playMechanicalSnap(true);
-
-    const lever = selModel.userData.selectorLever;
-    if (lever) {
-        const angle = g.fireSelector === 2 ? -Math.PI / 4 : 0;
-        lever.rotation.x = angle;
-    }
-
-    if (arAutoFireActive) startAutoFireHold();
-    updateAmmoUI();
-}
-
 function reloadAR() {
     if (pvp.isDown || duelFreezeMovement) return;
     const isBurstNow = isHolding('burst');

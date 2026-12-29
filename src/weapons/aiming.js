@@ -385,17 +385,15 @@ function updateCrosshairVisual(delta, movedDist) {
     sniperHipGap += (hipTarget - sniperHipGap) * smoothK(delta, 14);
 
     const gunKindNow = equippedGunKind();
-    let gap;
+    const base = Math.max(8, Math.min(12.5, renderer.domElement.clientHeight * 0.0152));
+    let gap; // 止まっている時の、真ん中からの空き
     if (gunKindNow) {
         const extra = gunKindNow === 'sniper' && !state.adsActive ? SNIPER_HIP_SPREAD_ANGLE : 0;
-        gap = 5 + spreadAngleToPixels(currentSpreadAngle(gunKindNow) + extra) + crosshairKick * 0.4;
+        gap = base + spreadAngleToPixels(currentSpreadAngle(gunKindNow) + extra) + crosshairKick * 0.4;
     } else {
-        gap = 5 + moveSpread + crosshairKick + sniperHipGap;
+        gap = base + moveSpread + crosshairKick + sniperHipGap;
     }
     crosshairEl.style.setProperty('--ch-gap', gap.toFixed(1) + 'px');
-    const isLockedOn = !!findAimTarget(undefined, gunKindNow);
-    crosshairEl.classList.toggle('locked', isLockedOn);
-    shotgunCrosshairEl.classList.toggle('locked', isLockedOn);
     if (isShotgunEquippedNow) {
         // 粒が散る範囲そのものを四角で出す(枠の内側に収まるよう、線の太さ分だけ外に広げる)
         const halfFov = THREE.MathUtils.degToRad(camera.fov) * 0.5;

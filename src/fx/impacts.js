@@ -419,7 +419,24 @@ function createDamagePopup(worldPos, amount, isHeadshot, stackKey) {
     return p;
 }
 
+const hitmEl = document.getElementById('hitm');
+let hitmAnim = null;
+function hitMark(head) {
+    // レティクルのまわりの4つのくさび
+    hitmEl.classList.toggle('head', !!head);
+    if (hitmAnim) hitmAnim.cancel();
+    hitmAnim = hitmEl.animate(
+        [
+            { opacity: 1, scale: 1.25 },
+            { opacity: 1, scale: 1, offset: 0.3 },
+            { opacity: 1, scale: 1, offset: 0.6 },
+            { opacity: 0, scale: 1 },
+        ],
+        { duration: 260, easing: 'ease-out' }
+    );
+}
 function spawnDamagePopup(worldPos, amount, isHeadshot, stackKey) {
+    if (!(stackKey && stackKey.endsWith('@self'))) hitMark(isHeadshot);
     if (stackKey) {
         const st = damagePopupStacks.get(stackKey);
         if (st && damagePopupClock - st.lastAt <= DAMAGE_POPUP_STACK_WINDOW) {
@@ -560,6 +577,7 @@ function applyDamageToDummy(dummy, part, weaponKind, distance, pellets) {
         dummy.userData.headHit.visible = false;
         dummy.userData.bodyHit.visible = false;
         dummyDownFinisher(dummy);
+        killSndPlay(true);
     }
 }
 

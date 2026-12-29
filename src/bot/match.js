@@ -929,6 +929,7 @@ function botDie(bot, killer, weaponKind) {
     if (bot.down) return;
     bot.down = true;
     bot.hp = 0;
+    if (botMatch.rangeRoom && killer === localPlayerId) killSndPlay(true);
     bot.finisher = finisherCodeForKiller(killer || (bot.foe && bot.foe.id));
     botNoteRoundEnd(bot, false);
     bot.healLeft = 0;

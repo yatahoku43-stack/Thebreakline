@@ -943,7 +943,7 @@ function stfPoll() {
         'GET',
         'staff/msg',
         undefined,
-        STF_Q + (first ? 'limitToLast=' + STF_PAGE : 'startAt=%22' + from + '%22&limitToLast=100')
+        STF_Q + (first ? 'startAt=%220a%22&limitToLast=' + STF_PAGE : 'startAt=%22' + from + '%22&limitToLast=100')
     )
         .then((v) => {
             if (!isStaff()) return;
@@ -990,7 +990,12 @@ function stfOlder() {
     const id = Object.keys(stf.list).sort()[0];
     if (!id || stf.busy) return;
     stf.busy = true;
-    dmHubReq('GET', 'staff/msg', undefined, STF_Q + 'endAt=%22' + id + '%22&limitToLast=' + (STF_PAGE + 1))
+    dmHubReq(
+        'GET',
+        'staff/msg',
+        undefined,
+        STF_Q + 'startAt=%220a%22&endAt=%22' + id + '%22&limitToLast=' + (STF_PAGE + 1)
+    )
         .then(
             (v) => {
                 v = v || {};
@@ -1175,6 +1180,7 @@ function stfClose() {
 }
 setInterval(() => {
     if (stf.on && (duel.active || ban.on || !isStaff())) stfClose();
+    if (!isStaff() && bnl.list) Object.assign(bnl, { list: null, at: 0, msg: '', all: false });
     if (!isStaff()) {
         if (stf.got || stf.max) {
             Object.assign(stf, { list: {}, got: false, more: false, max: 0, at: 0, wait: 0 });
@@ -1188,26 +1194,139 @@ setInterval(() => {
     if (now > stf.wait && now - stf.at > (stf.on ? 3000 : 45000)) stfPoll();
 }, 1000);
 
+// ===== 告知のバーの使用履歴(接頭辞 bnl*) =====
+//   だれが・いつ・どの色に・何を出したか(消したか)。告知の欄のすぐ下に出て、管理者・ミニ管理者・モデレーターが読める
+//   置き場はスタッフチャットと同じ staff/msg で、番号の頭を '-' にして分ける(名前と役は、そのルールが確かめる)。チャットの方は '0a' から後ろだけを読む('0' や '00' は数字のキーとみなされて、全部が後ろになる)
+const bnl = { list: null, at: 0, busy: false, msg: '', all: false };
+const BNL_RE = /^【(赤|青|緑)のバー】(出した|消した): ([\s\S]*)$/;
+function bnlPut(col, on, text) {
+    const id = '-' + recId().slice(1),
+        x = Object.assign(
+            {
+                m: hubUid(),
+                t:
+                    '【' +
+                    ADMIN_BANNER_COLORS[col] +
+                    'のバー】' +
+                    (on ? '出した' : '消した') +
+                    ': ' +
+                    String(text || '').slice(0, 160),
+                ts: DM_SV,
+            },
+            stfMe()
+        );
+    const go = (left) =>
+        dmHubReq('PUT', 'staff/msg/' + id, x).then(
+            () => bnlLoad(),
+            (e) => {
+                if (left && !dmDenied(e)) setTimeout(() => go(left - 1), 4000);
+                else {
+                    bnl.msg = '今の分を履歴に残せませんでした';
+                    bnlPaint();
+                }
+            }
+        );
+    go(3);
+}
+function bnlPaint() {
+    if (adminState.open && !isAdminPanelTyping()) renderAdminPanel();
+}
+function bnlLoad() {
+    if (!isStaff() || bnl.busy || !hubUid()) return;
+    bnl.busy = true;
+    bnl.at = Date.now();
+    dmHubReq('GET', 'staff/msg', undefined, STF_Q + 'startAt=%22-%22&endAt=%22-~%22&limitToLast=100')
+        .then(
+            (v) => {
+                if (!isStaff()) return;
+                bnl.msg = '';
+                bnl.list = Object.values(v || {})
+                    .map((x) => {
+                        const r = BNL_RE.exec(x.t || '');
+                        return r && { w: x.w, wk: x.wk, ts: x.ts, c: r[1], on: r[2] === '出した', t: r[3] };
+                    })
+                    .filter(Boolean)
+                    .sort((a, b) => b.ts - a.ts);
+            },
+            (e) => {
+                bnl.msg = dmDenied(e)
+                    ? '履歴を読めませんでした(ルールが前の版かもしれません)'
+                    : '履歴を読み込めませんでした';
+            }
+        )
+        .then(() => {
+            bnl.busy = false;
+            bnlPaint();
+        });
+}
+function bnlHtml(act) {
+    if (!bnl.busy && Date.now() - bnl.at > 60000) bnlLoad();
+    const E = adminEsc,
+        l = bnl.list || [],
+        C = { 赤: 'red', 青: 'blue', 緑: 'green' };
+    return (
+        '<div class="ap-bnl"><div class="ap-hint">バーの使用履歴' +
+        (l.length ? '(新しい順)' : '') +
+        '</div>' +
+        (bnl.msg ? '<div class="ap-empty">' + E(bnl.msg) + '</div>' : '') +
+        (l
+            .slice(0, bnl.all ? 100 : 5)
+            .map(
+                (x) =>
+                    '<div class="rec-log bnl-' +
+                    C[x.c] +
+                    (x.on ? '' : ' off') +
+                    '"><b>' +
+                    E(x.w) +
+                    '</b> <small>' +
+                    (MOD_ROLE[x.wk] || '') +
+                    '・' +
+                    E(qaTimeLabel(x.ts)) +
+                    '</small><br>' +
+                    x.c +
+                    'のバー' +
+                    (x.on ? 'に出した' : 'を消した') +
+                    ': 「' +
+                    E(x.t) +
+                    '」</div>'
+            )
+            .join('') ||
+            (bnl.msg
+                ? ''
+                : '<div class="ap-empty">' + (bnl.list ? 'まだ使われていません' : '読み込み中…') + '</div>')) +
+        '<div class="ap-acts">' +
+        (l.length > 5 ? act('bnl-more', '', bnl.all ? '5件だけにする' : '全部見る(' + l.length + '件)') : '') +
+        act('bnl-load', '', '読み直す') +
+        '</div></div>'
+    );
+}
+
 function subscribeAdminBanners() {
     if (adminBannerRef || !fbDb || fbDb.isBotLocalDb || (typeof fullyOffline !== 'undefined' && fullyOffline)) return;
     adminBannerRef = fbDb.ref(ADMIN_BANNER_PATH);
-    adminBannerRef.on('value', (snap) => {
-        const v = snap.val() || {};
-        for (const col in ADMIN_BANNER_COLORS) {
-            const b = v[col];
-            adminBanners[col] =
-                b && typeof b.m === 'string' && b.m
-                    ? {
-                          m: b.m.slice(0, 160),
-                          from: b.from || '',
-                          nm: String(b.nm || '').slice(0, 24),
-                          ts: b.ts || 0,
-                          ad: b.ad === 1,
-                      }
-                    : null;
-        }
-        renderAdminBanners();
-    });
+    const bnR = adminBannerRef;
+    healOn(
+        bnR,
+        'value',
+        (snap) => {
+            const v = snap.val() || {};
+            for (const col in ADMIN_BANNER_COLORS) {
+                const b = v[col];
+                adminBanners[col] =
+                    b && typeof b.m === 'string' && b.m
+                        ? {
+                              m: b.m.slice(0, 160),
+                              from: b.from || '',
+                              nm: String(b.nm || '').slice(0, 24),
+                              ts: b.ts || 0,
+                              ad: b.ad === 1,
+                          }
+                        : null;
+            }
+            renderAdminBanners();
+        },
+        () => adminBannerRef === bnR
+    );
 }
 
 function unsubscribeAdminBanners(force) {
@@ -1222,6 +1341,7 @@ function unsubscribeAdminBanners(force) {
 
 function setAdminBanner(col, msg) {
     if (!(localIsAdmin || (localMod && col === 'blue')) || !ADMIN_BANNER_COLORS[col]) return;
+    const was = adminBanners[col];
     const val = msg ? { m: msg.slice(0, 160), from: localPlayerId, nm: localPlayerName, ts: Date.now(), ad: 1 } : null;
     if (fbDb && !(typeof fullyOffline !== 'undefined' && fullyOffline)) {
         const ref = fbDb.ref(ADMIN_BANNER_PATH + '/' + col);
@@ -1236,7 +1356,9 @@ function setAdminBanner(col, msg) {
             );
         };
         try {
-            Promise.resolve(val ? ref.set(val) : ref.remove()).catch(fail);
+            Promise.resolve(val ? ref.set(val) : ref.remove()).then(() => {
+                if (val || was) bnlPut(col, !!val, val ? val.m : was.m);
+            }, fail);
         } catch (e) {
             fail(e);
         }
@@ -1563,16 +1685,16 @@ const CHT = {
     // 武器投票の候補(vt*)。Kar98k の本体は K98 の表
     kar98k: { cap: 100, vote: 1 },
     hmg: {
-        cap: 14,
+        cap: 12,
         speed: 0.82,
         equip: 1.05,
         auto: 1,
-        tick: 0.08,
-        body: 11,
-        head: 14,
+        tick: 0.09,
+        body: 9,
+        head: 12,
         mag: 100,
-        reserve: 100,
-        far: { start: 8, end: 35, body: 4, head: 5 },
+        reserve: 80,
+        far: { start: 8, end: 35, body: 2, head: 3 },
     }, // far: 離れると下がる威力
     nailgun: { cap: 13, speed: 1.0, equip: 0.5, auto: 1, tick: 0.12, body: 10, head: 13, mag: 24, reserve: 72 },
     boomerang: {

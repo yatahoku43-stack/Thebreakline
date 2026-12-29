@@ -198,6 +198,10 @@ let duelCountdownActive = false;
 function isDuelCountdownPhase() {
     return duelCountdownActive;
 }
+// 試合の準備中(武器を選んでいる間)は、だれの攻撃も受けない。前のラウンドの攻撃が遅れて届いても、ここで止まる
+function duelPrepNow() {
+    return duel.active && duelCountdownActive;
+}
 
 function openLoadoutScreen() {
     if (!canEditLoadoutNow()) return;

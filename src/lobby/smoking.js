@@ -568,6 +568,7 @@ function cigSmokeTex() {
     );
 }
 function cigFinishMesh(g) {
+    g.userData.noCull = true;
     g.traverse((o) => {
         if (o.isMesh || o.isSprite) {
             o.userData.noMerge = true;
@@ -817,6 +818,7 @@ function cigSetPrompt(which, mode, html) {
     const S = cigSt,
         key = 'prompt' + which;
     S['mode' + which] = mode;
+    if (which !== 'E') return; // 吸う・消す・渡す・火をもらうは、手元の1つのボタンにまとめてある(cigActs)
     let el = S[key];
     if (!el) {
         if (!mode) return;
@@ -826,11 +828,7 @@ function cigSetPrompt(which, mode, html) {
         const fire = (e) => {
             e.preventDefault();
             e.stopPropagation();
-            if (which === 'E') cigShopEKey();
-            else if (which === 'H') cigHKey();
-            else if (which === 'J') cigJKey();
-            else if (which === 'K') cigKKey();
-            else cigUKey();
+            cigShopEKey();
         };
         el.addEventListener('click', fire);
         el.addEventListener('touchend', fire, { passive: false });
@@ -910,6 +908,11 @@ function cigDiscardPack() {
 function cigStartTake(borrow) {
     const S = cigSt;
     if (!S.brand || S.left <= 0 || S.phase !== 'none') return;
+    if (dn.h[0] && dn.h[1]) {
+        cigToast('両手がふさがっています');
+        return;
+    }
+    if (dnBusy()) return;
     S.offer = false;
     S.borrow = !!borrow;
     S.left--;

@@ -87,8 +87,12 @@ function gateView(v, text) {
 }
 function gateOpen() {
     clearInterval(loadHop.t);
-    vwWarm();
-    skipHiddenMapMatrices();
+    if (!IS_IOS_DEVICE) vwWarm(); // iOSは、ロードアウトを開いた時に作る
+    try {
+        skipHiddenMapMatrices();
+    } catch (e) {
+        console.warn(e);
+    }
     if (fullyOffline) {
         gateEnter();
         return;
@@ -150,7 +154,12 @@ function gateGo(text, member) {
         },
         () => {
             clearTimeout(slow);
-            if (live()) gateView('fail', '通信できませんでした');
+            if (live()) {
+                gateView('fail', '通信できませんでした。自動でもう一度試します');
+                setTimeout(() => {
+                    if (live()) gateGo(text, member);
+                }, 6000);
+            }
         }
     );
 }
@@ -207,8 +216,15 @@ gateEl.addEventListener('click', (e) => {
                 if (gate.run === run) gateView('fail', '通信できませんでした');
             }
         );
-    } else if (a === 'retry') gateGo('もう一度つないでいます');
-    else if (a === 'back') {
+    } else if (a === 'retry') {
+        if (currentRoomId && !presenceCount) {
+            try {
+                leaveCurrentRoom();
+            } catch (x) {}
+            currentRoomId = null;
+        }
+        gateGo('もう一度つないでいます');
+    } else if (a === 'back') {
         gate.run = null;
         gateChoose('');
     } else if (a === 'force') gateEnter(); // つながったら、後から自動で部屋に入る
@@ -230,7 +246,6 @@ window.addEventListener(
 runStartupWarmup(() => waitForInitialAssets(gateOpen));
 setTimeout(gatePrepare, 0); // このファイルの残りを読み終わってから
 
-if (isMobileDevice()) {
-    document.getElementById('slot-bar').style.top = '58px';
-    document.body.classList.add('insp-top'); // 虫眼鏡は、スロットの上の空いている所へ
-}
+function hudU() {
+    return Math.max(1, Math.min(1.5, Math.min(innerWidth, innerHeight) * 0.00183));
+} // style.css の --u と同じ

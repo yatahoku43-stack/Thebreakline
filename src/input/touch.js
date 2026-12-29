@@ -9,11 +9,56 @@ function getJoystickCenter() {
     return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
 }
 
+// 指を離した知らせは、画面の端からの操作・通知・画面の回転などで届かないことがある(iOSで多い)。前は、その指を待ち続けて
+// スティックが倒れたまま二度と触れなくなっていた。今は、新しく触った指がいつでも引き継ぎ、離したことも別の道(pointer)で見る
+let joyPtr = null;
+function joyReset() {
+    joystickTouchId = null;
+    joyPtr = null;
+    joystickKnob.style.left = joystickKnob.style.top = '33px';
+    state.moveForward = state.moveRight = 0;
+}
+joystickZone.addEventListener(
+    'pointerdown',
+    (e) => {
+        if (e.pointerType === 'touch') joyPtr = e.pointerId;
+    },
+    { passive: true }
+);
+for (const t of ['pointerup', 'pointercancel'])
+    window.addEventListener(
+        t,
+        (e) => {
+            if (joyPtr !== null && e.pointerId === joyPtr) {
+                if (joystickTouchId !== null) joyReset();
+                joyPtr = null;
+            }
+        },
+        true
+    );
+for (const t of ['blur', 'pagehide', 'orientationchange'])
+    window.addEventListener(t, () => {
+        if (joystickTouchId !== null) joyReset();
+    });
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+        joyReset();
+        for (const k in keys) keys[k] = false;
+    }
+});
+// PCで歩いている時に文字の欄へ移ると、キーを離したことが届かず、歩き続けていた。Macの Command も、押している間に離したキーが届かない
+document.addEventListener('focusin', (e) => {
+    const n = e.target && e.target.tagName;
+    if (n === 'INPUT' || n === 'TEXTAREA') for (const k in keys) keys[k] = false;
+});
+window.addEventListener('keyup', (e) => {
+    if (e.key === 'Meta') for (const k in keys) keys[k] = false;
+});
+
 joystickZone.addEventListener(
     'touchstart',
     (e) => {
-        if (joystickTouchId !== null) return;
-        const t = e.changedTouches[0];
+        const t = e.changedTouches[e.changedTouches.length - 1];
         if (!t) return;
         joystickTouchId = t.identifier;
         updateJoystickFromTouch(t);
@@ -43,6 +88,7 @@ joystickZone.addEventListener(
     'touchmove',
     (e) => {
         if (e.cancelable) e.preventDefault();
+        if (joystickTouchId === null && e.changedTouches[0]) joystickTouchId = e.changedTouches[0].identifier; // 途中で切れても、指が動けば続ける
         for (const t of e.changedTouches) {
             if (t.identifier !== joystickTouchId) continue;
             updateJoystickFromTouch(t);
@@ -233,15 +279,6 @@ document.getElementById('reload-btn').addEventListener(
     (e) => {
         e.preventDefault();
         reloadGun();
-    },
-    { passive: false }
-);
-
-document.getElementById('selector-btn').addEventListener(
-    'touchstart',
-    (e) => {
-        e.preventDefault();
-        toggleARFireMode();
     },
     { passive: false }
 );

@@ -94,20 +94,26 @@ function getMuzzleFlashTexture() {
     ctx.globalCompositeOperation = 'lighter';
     const spikes = [
         [0, 1.0],
-        [0.9, 0.62],
+        [0.42, 0.5],
+        [0.9, 0.78],
+        [1.3, 0.45],
         [1.57, 0.95],
+        [2.05, 0.55],
         [2.4, 0.7],
-        [3.14, 1.0],
+        [2.9, 0.48],
+        [3.3, 1.0],
         [3.9, 0.66],
+        [4.3, 0.5],
         [4.71, 0.92],
-        [5.5, 0.72],
+        [5.2, 0.56],
+        [5.6, 0.8],
     ];
     for (const [a, len] of spikes) {
         ctx.save();
         ctx.translate(m, m);
         ctx.rotate(a);
         const L = m * len,
-            W = 7;
+            W = 3.4;
         const lg = ctx.createLinearGradient(0, 0, L, 0);
         lg.addColorStop(0, 'rgba(255,255,255,0.95)');
         lg.addColorStop(1, 'rgba(255,255,255,0)');
@@ -195,7 +201,13 @@ function getMuzzleLocalPoint(gunData) {
     gunData._muzzleLocal = new THREE.Vector3(sx / n, sy / n, (maxZ + band) * dir);
     return gunData._muzzleLocal;
 }
-const activeMuzzleFlashes = new Set();
+const activeMuzzleFlashes = new Set(),
+    _mzA = new THREE.Vector3();
+function currentMuzzleAhead(host) {
+    host.getWorldPosition(_mzA).sub(player.position);
+    _mzA.y = 0;
+    return _mzA.normalize();
+} // 自分から銃口への水平の向き
 function spawnMuzzleFlashSprite(gunData) {
     const host = gunData.muzzleLightHost;
     if (!host) return;
@@ -204,7 +216,7 @@ function spawnMuzzleFlashSprite(gunData) {
         const outer = new THREE.Sprite(
             new THREE.SpriteMaterial({
                 map: getMuzzleFlashTexture(),
-                color: 0xffa640,
+                color: 0xff9440,
                 transparent: true,
                 blending: THREE.AdditiveBlending,
                 depthWrite: false,
@@ -238,9 +250,9 @@ function spawnMuzzleFlashSprite(gunData) {
     const ws = new THREE.Vector3();
     host.getWorldScale(ws);
     const size = muzzleFlashWorldSize(gunData) / (ws.x || 1);
-    const s = size * (0.85 + Math.random() * 0.3);
+    const s = size * (1.25 + Math.random() * 0.4);
     mf.outer.scale.set(s, s, 1);
-    mf.core.scale.set(s * 0.42, s * 0.42, 1);
+    mf.core.scale.set(s * 0.36, s * 0.36, 1);
     mf.outer.material.rotation = Math.random() * Math.PI * 2;
     mf.outer.material.opacity = 1;
     mf.core.material.opacity = 1;
@@ -248,6 +260,15 @@ function spawnMuzzleFlashSprite(gunData) {
     mf.life = MUZZLE_FLASH_DURATION;
     mf.frames = 0;
     activeMuzzleFlashes.add(mf);
+    if (
+        muzzleLightPool.some((l) => !l.userData.inUse) &&
+        host.localToWorld(ws.copy(p)).distanceTo(player.position) < 14
+    ) {
+        const l = acquireMuzzleLight();
+        ws.addScaledVector(currentMuzzleAhead(host), 1.6);
+        fireMuzzleLightFX(ws, 0xff6a55, 10, 50);
+        l.intensity = 1.1;
+    } // まわりの壁と床が、うすく赤く照らされる。銃そのものは光らないように、少し前に置く
 }
 
 function updateMuzzleFlashes(delta) {

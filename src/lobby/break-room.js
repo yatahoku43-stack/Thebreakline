@@ -1299,12 +1299,40 @@ function lobbyBuildBreakRoom() {
             1.22,
             10.8
         );
-        [0xd2552d, 0xe0b030, 0x6aa84f, 0xb0b8c0].forEach((c, i) =>
-            cyl(0.16, 0.16, 0.12, M(c, 0.5, 0.3), -15.35, 1.05, 9.9 + i * 0.7, 14)
-        );
-        for (let k = 0; k < 4; k++) bx(0.38, 0.03, 0.28, M(0x4a5560, 0.5, 0.3), -15.3, 1.01 + k * 0.03, 12.5);
-        bx(0.3, 0.2, 0.28, M(0x22262c, 0.5, 0.3), -15.3, 1.1, 12.1);
-        bx(0.02, 0.14, 0.2, new THREE.MeshBasicMaterial({ color: 0x7fe0a8 }), -15.15, 1.14, 12.1);
+        [0xd2552d, 0xe0b030].forEach((c, i) => cyl(0.16, 0.16, 0.12, M(c, 0.5, 0.3), -15.35, 1.05, 9.95 + i * 0.6, 14)); // 残りの場所は、ビールなどの見本(dnClerkBuild)
+        bx(0.3, 0.2, 0.26, M(0x22262c, 0.5, 0.3), -15.3, 1.1, 12.68);
+        bx(0.02, 0.14, 0.19, new THREE.MeshBasicMaterial({ color: 0x7fe0a8 }), -15.15, 1.14, 12.68);
+        const fbin = (x, z, c, jp, kind) => {
+            bx(0.38, 0.72, 0.34, M(c, 0.6, 0.05), x, 0.36, z);
+            bx(0.4, 0.05, 0.36, M(0x3a4048, 0.5, 0.2), x, 0.745, z);
+            bx(0.24, 0.012, 0.08, M(0x101215, 0.9, 0), x, 0.773, z + 0.06);
+            col(x, z, 0.38, 0.34, 0.8);
+            lobbyBins.push({ kind, x, z });
+            plane(
+                lobbyCreateTextureFromCanvas(
+                    (ctx, w, h) => {
+                        ctx.fillStyle = '#f5f5f0';
+                        ctx.fillRect(0, 0, w, h);
+                        ctx.fillStyle = '#222';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.font = 'bold 60px sans-serif';
+                        ctx.fillText(jp, w / 2, h / 2, w - 20);
+                    },
+                    256,
+                    110
+                ),
+                0.3,
+                0.13,
+                x,
+                0.5,
+                z + 0.1715,
+                0
+            );
+        };
+        fbin(-16.44, 13.38, 0x9aa0a8, 'カン', 'can');
+        fbin(-15.98, 13.38, 0xe9c32a, 'プラ', 'plastic');
+        fbin(-15.52, 13.38, 0x2f9a58, 'ビン', 'bottle');
         const chairZ = (x, z, face) => {
             bx(0.44, 0.035, 0.42, cb, x, 0.44, z);
             bx(0.42, 0.26, 0.03, cb, x, 0.64, z - face * 0.205);
@@ -1529,6 +1557,11 @@ function lobbyBuildBreakRoom() {
         ].forEach(([gx, gc]) => {
             bx(0.36, 0.7, 0.34, M(gc, 0.6, 0.05), gx, 0.35, ZW + 0.3);
             col(gx, ZW + 0.3, 0.36, 0.34, 0.7);
+            lobbyBins.push({
+                kind: { 15319850: 'plastic', 3829700: 'paper', 3119704: 'bottle' }[gc],
+                x: gx,
+                z: ZW + 0.3,
+            });
         });
         const potM = M(0xb5653a, 0.8, 0),
             leafM = [M(0x2f7a3c, 0.8, 0), M(0x3f9a4a, 0.8, 0)];

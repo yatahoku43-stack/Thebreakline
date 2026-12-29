@@ -510,7 +510,7 @@ function finHoloRedraw(force) {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#6fb6cc';
     ctx.font = 'bold 26px system-ui, sans-serif';
-    ctx.fillText('投影機に近づいて  E / ボタン  で変更', W / 2, H - 38);
+    ctx.fillText('投影機に近づいて  E / ボタン  で変更(キルサウンドも)', W / 2, H - 38);
     finHolo.tex.needsUpdate = true;
 }
 const finPreview = { x: 0, z: 0, t: 0, stand: null, corpse: null, spawned: false };

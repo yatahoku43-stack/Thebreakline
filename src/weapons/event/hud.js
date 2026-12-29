@@ -14,7 +14,6 @@ function chtAmmoUi() {
     D('fire-btn', true);
     D('reload-btn', !!CHT[k].mag);
     D('bolt-btn', false);
-    D('selector-btn', false);
     D('ads-btn', kb === 'glitchblade');
     if (state.adsActive) setAdsActive(false);
     const f = $('fire-btn');

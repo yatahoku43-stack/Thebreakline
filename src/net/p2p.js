@@ -1091,7 +1091,7 @@ class P2pSession {
     }
     checkHit(from, victim, v) {
         if (!v || typeof v !== 'object' || v.from !== from) return null;
-        if (JSON.stringify(v).length > 2000) return null;
+        if (duelPrepNow() || JSON.stringify(v).length > 2000) return null;
         const teams = duel.teams || {};
         if (!teams[victim] || !teams[from]) return null;
         if (victim !== from && teams[victim] === teams[from]) return null;

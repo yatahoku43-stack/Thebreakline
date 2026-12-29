@@ -102,17 +102,7 @@ function blPopOut() {
         const sc = w.document.createElement('script');
         sc.src = document.querySelector('script[src*="js/boot.js"]').src;
         // こちら側は閉じる(同じ人が2人いる形になるのと、通信が2倍になるのを防ぐ)。先に閉じると新しいタブの読み込みが止まるので、始まってから
-        sc.onload = () =>
-            location.replace(
-                URL.createObjectURL(
-                    new Blob(
-                        [
-                            '<!DOCTYPE html><html lang="ja"><meta charset="UTF-8"><body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#0b0f16;color:#e8e8e8;font:600 15px/1.8 system-ui,sans-serif;text-align:center">新しいタブで開きました。<br>ここで遊ぶ時は、このページを開き直してください。</body></html>',
-                        ],
-                        { type: 'text/html' }
-                    )
-                )
-            );
+        sc.onload = blLeftPage;
         w.document.body.appendChild(sc);
     } catch (e) {
         try {
@@ -121,6 +111,79 @@ function blPopOut() {
         return false;
     }
     return true;
+}
+// 画面の上の「新しいタブで開く」。入口だけのページ(GAS)は blPopOut、ふつうのページは同じアドレスを開く。どちらも、こちら側は閉じる(同じ人が2人にならないように)
+function blTabOpen() {
+    if (gameMode !== 'lobby') return;
+    let ok = false;
+    if ((BL_IN_FRAME || !/^http/.test(location.href)) && document.querySelector('script[src*="js/boot.js"]'))
+        ok = blPopOut();
+    else if (/^(https?|file|blob):/.test(location.href)) {
+        const w = window.open(location.href, '_blank');
+        ok = !!w;
+        if (w) {
+            try {
+                w.opener = null;
+            } catch (e) {}
+            setTimeout(blLeftPage, 300);
+        }
+    }
+    if (!ok) showAdminToast('開けませんでした。ブラウザの設定で、ポップアップを許可してください', '新しいタブ');
+}
+function blLeftPage() {
+    try {
+        location.replace(
+            URL.createObjectURL(
+                new Blob(
+                    [
+                        '<!DOCTYPE html><html lang="ja"><meta charset="UTF-8"><body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#0b0f16;color:#e8e8e8;font:600 15px/1.8 system-ui,sans-serif;text-align:center">新しいタブで開きました。<br>ここで遊ぶ時は、このページを開き直してください。</body></html>',
+                    ],
+                    { type: 'text/html' }
+                )
+            )
+        );
+    } catch (e) {}
+}
+// 上のボタンの帯。横に開け閉めする。閉じている間に届いたお知らせは、つまみの赤い点で知らせる
+const TOPBAR_KEY = 'breakline_topbar_v1';
+function topBarSet(open, save) {
+    const b = document.getElementById('tb'),
+        t = document.getElementById('tb-toggle');
+    b.classList.toggle('shut', !open);
+    t.setAttribute('aria-expanded', String(open));
+    t.setAttribute('aria-label', open ? 'メニューを閉じる' : 'メニューを開く');
+    if (save)
+        try {
+            localStorage.setItem(TOPBAR_KEY, open ? '1' : '0');
+        } catch (e) {}
+}
+{
+    let open = true;
+    try {
+        open = localStorage.getItem(TOPBAR_KEY) !== '0';
+    } catch (e) {}
+    topBarSet(open);
+    const b = document.getElementById('tb');
+    document.getElementById('tb-toggle').addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        topBarSet(b.classList.contains('shut'), true);
+    });
+    document.getElementById('tab-btn').addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        blTabOpen();
+    }); // 新しいタブは「押し終わり」でしか開けないので、touchstart では受けない
+    const dot = () => {
+        const n = [...document.querySelectorAll('#tb-items > .dm-new')].some((x) => x.style.display !== 'none');
+        if (b.classList.contains('new') !== n) b.classList.toggle('new', n);
+    };
+    new MutationObserver(dot).observe(document.getElementById('tb-items'), {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['class', 'style'],
+    });
+    dot();
 }
 function blPopBtn() {
     const b = document.createElement('button');
@@ -340,6 +403,7 @@ function isMobileDevice() {
     }
     return blInput === 'touch';
 }
+document.body.classList.toggle('pad', isMobileDevice()); // 操作ボタンの見た目(スマホの操作の間だけ)
 function blSetInput(v) {
     if (isMobileDevice() === (v === 'touch')) return;
     blInput = v;
@@ -348,12 +412,10 @@ function blSetInput(v) {
         blExitLock();
         resumeOverlay.style.display = 'none';
         document.body.classList.remove('bl-resume');
-    } else {
-        state.moveForward = state.moveRight = 0;
-    }
+    } else joyReset();
     if (startOverlay.style.display === 'none')
         document.getElementById('mobile-controls').style.display = m ? 'block' : 'none';
-    document.getElementById('slot-bar').style.top = m ? '58px' : '';
+    document.body.classList.toggle('pad', m);
     const row = document.getElementById('settings-hud-layout-row');
     if (row) row.style.display = m ? '' : 'none';
     layoutUnderSlotBar();

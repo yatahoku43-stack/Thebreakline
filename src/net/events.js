@@ -129,6 +129,14 @@ function handleRemoteEvent(data) {
         hqRemote(data);
         return;
     }
+    if (data.type === 'dn') {
+        dnRemote(data);
+        return;
+    }
+    if (data.type === 'ksnd') {
+        killSndRemote(data);
+        return;
+    }
     if (data.type === 'kc' || data.type === 'cam') {
         secRemote(data);
         return;

@@ -178,10 +178,12 @@ function sayPut(from, name, text) {
         body = me ? player : e && e.mesh;
     if (!body || !text) return;
     const L = me ? sayMine : e.say || (e.say = []),
-        sp = saySprite(text, me ? '#ffc93d' : sayColor(name));
+        sp = saySprite(text, me ? '#ffc93d' : sayColor(name)),
+        o = { sp, t: 0, up: 0, life: Math.min(SAY.cap, SAY.base + Array.from(text).length * SAY.per) };
     while (L.length > 1) sayDrop(L.shift());
     body.add(sp);
-    L.push({ sp, t: 0, up: 0, life: Math.min(SAY.cap, SAY.base + Array.from(text).length * SAY.per) });
+    L.push(o);
+    return o;
 }
 const _sayV = new THREE.Vector3();
 function sayStep(L, body, show, y, over, delta) {
@@ -320,11 +322,11 @@ function appendChatLine(name, text, kind, ts) {
         updateChatBadge();
     }
     sayWake();
-    return { hit };
+    return { hit, line };
 }
 // 今届いた発言(部屋に入った時の昔の発言では呼ばない)
 function sayLive(from, name, text, hit) {
-    sayPut(from, name, text);
+    const o = sayPut(from, name, text);
     if (hit) saySfx();
     if (chatCollapsed && from !== localPlayerId && sayUi.peek) {
         sayUi.peek.textContent = name + ': ' + text;
@@ -332,6 +334,7 @@ function sayLive(from, name, text, hit) {
         clearTimeout(sayUi.peekT);
         sayUi.peekT = setTimeout(() => sayUi.peek.classList.remove('on'), 5000);
     }
+    return o;
 }
 function sayQuick(on) {
     chatPanelEl.classList.toggle('quick', on);

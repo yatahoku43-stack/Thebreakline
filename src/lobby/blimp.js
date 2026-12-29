@@ -249,6 +249,7 @@ function mblSub(id) {
     }); // 抜けた人の名前も、出ている間は残す
     on('round', (v) => {
         mbl.got = true;
+        if (v) nwsMatch(v, mbl.names);
         if (v) mbl.round = v;
         else if (mbl.round) mbl.round = Object.assign({}, mbl.round, { phase: 'matchEnd' });
     }); // 部屋がなくなったら、最後の点数のまま「試合終了」
@@ -446,26 +447,26 @@ function updateMatchBlimp(delta) {
     mbl.lamp.visible = sec % 1.2 < 0.6;
 }
 
-function lobbyTvShowNoSignal(delta) {
-    if (lobbyTv.screenMat.map) {
-        lobbyTv.screenMat.map = null;
-        lobbyTv.screenMat.color.setHex(0x000000);
-        lobbyTv.screenMat.needsUpdate = true;
-    }
-    if (gameMode !== 'lobby') return;
-    lobbyTv.noiseAcc += delta;
-    if (lobbyTv.overlayKey !== 'nosignal' || lobbyTv.noiseAcc > 0.12) {
-        lobbyTv.noiseAcc = 0;
-        lobbyTv.overlayKey = 'nosignal';
-        drawLobbyTvOverlay(true);
-    }
-}
-
 function renderLobbyTv(delta) {
-    if (!lobbyTv.built || !lobbyTv.live || gameMode !== 'lobby') return;
+    if (
+        !lobbyTv.built ||
+        !lobbyTv.live ||
+        !lobbyTv.seen2 ||
+        gameMode !== 'lobby' ||
+        !tvd.tiles.length ||
+        (tvd.open >= 0 && tvd.open < 2.3)
+    )
+        return; // カットインで隠れている間は描かない
     lobbyTv.renderAcc += delta;
-    if (lobbyTv.renderAcc < 1 / LOBBY_TV_FPS) return;
+    if (lobbyTv.renderAcc < 1 / (isMobileDevice() ? LOBBY_TV_FPS : 30)) return;
     lobbyTv.renderAcc = 0;
+    // 今回描く画面を選ぶ。まだ1回も描いていない画面が先、あとは順番
+    const use = tvd.tiles.filter((t, i) => !i || tvd.cut[i] < 1 + TVD.slant),
+        job = use.filter((t) => !t.drawn).slice(0, 2);
+    for (let k = 0; job.length < Math.min(use.length, isMobileDevice() ? 1 : 2) && k < use.length; k++) {
+        const t = use[tvd.turn++ % use.length];
+        if (!job.includes(t)) job.push(t);
+    }
     const map = lobbyTv.round && DUEL_MAPS.indexOf(lobbyTv.round.map) >= 0 ? lobbyTv.round.map : 'classic';
 
     const restore = [];
@@ -507,8 +508,15 @@ function renderLobbyTv(delta) {
     sun.castShadow = false;
     applyMapLighting(map);
     mapSkyFog(map);
-    renderer.setRenderTarget(lobbyTv.rt);
-    renderer.render(scene, lobbyTv.cam);
+    for (const t of job) {
+        const h = (t.hide || []).filter((o) => o.visible);
+        for (const o of h) o.visible = false;
+        renderer.setRenderTarget(t.rt);
+        renderer.render(scene, t.cam);
+        t.drawn = true;
+        for (const o of h) o.visible = true;
+    }
+    tvdCompose();
     renderer.setRenderTarget(null);
     applyMapLighting(lightWas);
     sun.castShadow = sunShadow;

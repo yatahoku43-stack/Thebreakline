@@ -61,38 +61,50 @@ function subscribeAdminCommands(roomId) {
     unsubscribeAdminCommands();
     adminCmdRef = fbDb.ref('rooms/' + roomId + '/admin/' + localPlayerId);
     adminCmdRef.remove();
-    adminCmdRef.on('child_added', (snap) => {
-        const d = snap.val();
-        snap.ref.remove();
-        if (!d || !d.from) return;
-        if (!isPlayerAdmin(d.from)) return;
-        applyAdminCommand(d, adminNameOf(d.from));
-    });
+    const cmdR = adminCmdRef;
+    healOn(
+        cmdR,
+        'child_added',
+        (snap) => {
+            const d = snap.val();
+            snap.ref.remove();
+            if (!d || !d.from) return;
+            if (!isPlayerAdmin(d.from)) return;
+            applyAdminCommand(d, adminNameOf(d.from));
+        },
+        () => adminCmdRef === cmdR
+    );
     adminGhostsRef = fbDb.ref('rooms/' + roomId + '/ghosts');
-    adminGhostsRef.on('value', (snap) => {
-        const v = snap.val() || {};
-        for (const id in v) {
-            const g = v[id];
-            if (!g || typeof g !== 'object' || id === localPlayerId) continue;
-            const e =
-                remoteAdminGhosts[id] ||
-                (remoteAdminGhosts[id] = {
-                    mesh: null,
-                    tag: null,
-                    pos: new THREE.Vector3(),
-                    yaw: 0,
-                    bob: Math.random() * 6,
-                });
-            e.nm = String(g.nm || '').slice(0, 24);
-            e.ad = g.ad === 1;
-            e.v = g.v === 1;
-            if (typeof g.x === 'number') e.tx = g.x;
-            if (typeof g.y === 'number') e.ty = g.y;
-            if (typeof g.z === 'number') e.tz = g.z;
-            if (typeof g.yaw === 'number') e.tyaw = g.yaw;
-        }
-        for (const id in remoteAdminGhosts) if (!(id in v)) removeRemoteAdminGhost(id);
-    });
+    const ghR = adminGhostsRef;
+    healOn(
+        ghR,
+        'value',
+        (snap) => {
+            const v = snap.val() || {};
+            for (const id in v) {
+                const g = v[id];
+                if (!g || typeof g !== 'object' || id === localPlayerId) continue;
+                const e =
+                    remoteAdminGhosts[id] ||
+                    (remoteAdminGhosts[id] = {
+                        mesh: null,
+                        tag: null,
+                        pos: new THREE.Vector3(),
+                        yaw: 0,
+                        bob: Math.random() * 6,
+                    });
+                e.nm = String(g.nm || '').slice(0, 24);
+                e.ad = g.ad === 1;
+                e.v = g.v === 1;
+                if (typeof g.x === 'number') e.tx = g.x;
+                if (typeof g.y === 'number') e.ty = g.y;
+                if (typeof g.z === 'number') e.tz = g.z;
+                if (typeof g.yaw === 'number') e.tyaw = g.yaw;
+            }
+            for (const id in remoteAdminGhosts) if (!(id in v)) removeRemoteAdminGhost(id);
+        },
+        () => adminGhostsRef === ghR
+    );
 }
 function unsubscribeAdminCommands() {
     if (adminCmdRef) {

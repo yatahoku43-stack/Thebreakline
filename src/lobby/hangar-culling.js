@@ -60,6 +60,7 @@ function hgrCullScan() {
     const L = [];
     hgrCull.kids = lobbyGroup.children.length;
     for (const o of lobbyGroup.children) {
+        if (o.userData.noCull) continue; // 手に持つ物など、動く物。調べた時の部屋で決めると、部屋を出た時に消える
         let bad = false;
         o.traverse((q) => {
             if (q.isLight) bad = true;

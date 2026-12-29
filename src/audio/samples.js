@@ -17,7 +17,12 @@ const SFX_VOL = {
     heal: 1.6,
     medkit_short: 1.4,
     medkit_long: 1.3,
-};
+    kill_boom: 0.35,
+    kill_fail: 0.5,
+    kill_cat: 0.16,
+    kill_pipe: 0.15,
+    kill_faaah: 0.5,
+}; // キルサウンド。元の大きさがばらばらなので、聞こえる大きさが -18LUFS くらいにそろう値
 const sfxBuf = {};
 let sfxAsked = false;
 function sfxLoadAll() {
@@ -28,22 +33,33 @@ function sfxLoadAll() {
     } catch (e) {
         return;
     }
+    for (const k in SFX_VOL) if (!k.startsWith('kill_')) sfxLoad(k);
+    killSndLoad();
+}
+const sfxWait = {};
+function sfxLoad(k) {
+    // 1つ読む。読めなかった時は、次に頼まれた時にもう一度読む
+    if (sfxBuf[k]) return Promise.resolve(sfxBuf[k]);
+    if (sfxWait[k]) return sfxWait[k];
     const base = (typeof window !== 'undefined' && window.BL_BASE ? window.BL_BASE : './') + 'sfx/',
         emb = window.BL_SFX || {};
-    for (const k in SFX_VOL) {
-        rlFile(emb[k] ? 'data:audio/mpeg;base64,' + emb[k] : base + k + '.mp3')
-            .then(
-                (ab) =>
-                    new Promise((res, rej) => {
-                        const p = gunAudio.ctx.decodeAudioData(ab, res, rej);
-                        if (p && p.then) p.then(res, rej);
-                    })
-            )
-            .then((b) => {
-                sfxBuf[k] = b;
-            })
-            .catch((e) => console.warn('効果音を読めませんでした', k, e));
-    }
+    return (sfxWait[k] = rlFile(emb[k] ? 'data:audio/mpeg;base64,' + emb[k] : base + k + '.mp3')
+        .then(
+            (ab) =>
+                new Promise((res, rej) => {
+                    const p = gunAudio.ctx.decodeAudioData(ab, res, rej);
+                    if (p && p.then) p.then(res, rej);
+                })
+        )
+        .then((b) => {
+            sfxBuf[k] = b;
+            return b;
+        })
+        .catch((e) => {
+            sfxWait[k] = null;
+            console.warn('効果音を読めませんでした', k, e);
+            return null;
+        }));
 }
 // opts: pos=鳴る場所(遠いほど小さい) / from=途中から(秒) / vol=音量の倍率
 function playSfx(name, opts) {

@@ -77,28 +77,28 @@ const RANGE_BOT_SPOTS = {
 
 const RANGE_TILE_TEX = (() => {
     const c = document.createElement('canvas');
-    c.width = c.height = 128;
+    c.width = c.height = 256; // 1ます128px。細くうすい線と、交わる所の太い十字
     const g = c.getContext('2d');
     for (let i = 0; i < 2; i++)
         for (let j = 0; j < 2; j++) {
-            const x = i * 64,
-                y = j * 64;
-            const grd = g.createLinearGradient(x, y, x + 64, y + 64);
-            grd.addColorStop(0, '#fbfbfd');
-            grd.addColorStop(1, '#eef0f4');
+            const x = i * 128,
+                y = j * 128,
+                grd = g.createLinearGradient(x, y, x + 128, y + 128);
+            grd.addColorStop(0, '#fbfcfe');
+            grd.addColorStop(1, '#f1f3f7');
             g.fillStyle = grd;
-            g.fillRect(x, y, 64, 64);
+            g.fillRect(x, y, 128, 128);
         }
-    g.fillStyle = '#bcc2cc';
-    for (const p of [0, 64, 128]) {
-        g.fillRect(p - 1.5, 0, 3, 128);
-        g.fillRect(0, p - 1.5, 128, 3);
+    g.fillStyle = '#d3d6df';
+    for (const p of [0, 128, 256]) {
+        g.fillRect(p - 2, 0, 4, 256);
+        g.fillRect(0, p - 2, 256, 4);
     }
-    g.fillStyle = '#8f96a3';
-    for (const px of [0, 64, 128])
-        for (const py of [0, 64, 128]) {
-            g.fillRect(px - 5, py - 1.5, 10, 3);
-            g.fillRect(px - 1.5, py - 5, 3, 10);
+    g.fillStyle = '#a9adba';
+    for (const px of [0, 128, 256])
+        for (const py of [0, 128, 256]) {
+            g.fillRect(px - 14, py - 4, 28, 8);
+            g.fillRect(px - 4, py - 14, 8, 28);
         }
     const t = new THREE.CanvasTexture(c);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -107,6 +107,7 @@ const RANGE_TILE_TEX = (() => {
 })();
 const rangeTileMat = new THREE.MeshStandardMaterial({
     map: RANGE_TILE_TEX,
+    color: 0xecedf4,
     vertexColors: true,
     roughness: 0.62,
     metalness: 0.0,

@@ -21,7 +21,7 @@ function hqHintNow() {
         hq.arcOn ||
         sec.paOpen ||
         lobbyVendOpen ||
-        lobbyDrink.modeE ||
+        dn.modeE ||
         isLoadoutScreenOpen() ||
         p.x < 22.5
     )

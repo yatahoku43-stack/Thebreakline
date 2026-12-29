@@ -303,6 +303,7 @@ function renderAdminPanel() {
             '</div>' +
             input(col, 'banner-send', ADMIN_BANNER_COLORS[col] + 'のバーに出す文(Enterで表示)', 160);
     }
+    h += bnlHtml(act);
     h += act('announce', '*', 'アナウンス(全員の画面の真ん中に大きく5秒)', 'wide gold');
     if (adminDmTarget === '*') h += input('*', 'dm-send', 'アナウンス(Enterで送信)');
 
@@ -454,7 +455,7 @@ function renderAdminPanel() {
                     : '<span class="ap-bcur empty">(出していない)</span>') +
                 '</div>' +
                 input(col, 'banner-send', ADMIN_BANNER_COLORS[col] + 'のバーに出す文(Enterで表示)', 160);
-        h += banPanelHtml(act, sec);
+        h += bnlHtml(act) + banPanelHtml(act, sec);
     }
     document.querySelectorAll('#admin-panel .ap-nav button').forEach((b) => {
         b.style.display = localMini && !MINI_GENRES.includes(b.getAttribute('data-id')) ? 'none' : '';
@@ -610,6 +611,8 @@ const MINI_GENRES = ['staff', 'move', 'self', 'notice', 'ban', 'qa', 'log'],
         'toggle-fly',
         'banner-send',
         'banner-clear',
+        'bnl-load',
+        'bnl-more',
         'qa-answer',
         'qa-del',
         'log-clear',
@@ -635,6 +638,15 @@ function onAdminPanelAction(a, id) {
     }
     if (a.startsWith('blog-')) {
         modLogAction(a, id);
+        return;
+    }
+    if (a === 'bnl-load') {
+        bnlLoad();
+        return;
+    }
+    if (a === 'bnl-more') {
+        bnl.all = !bnl.all;
+        renderAdminPanel();
         return;
     }
     if (a.startsWith('mod-')) {

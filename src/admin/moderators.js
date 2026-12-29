@@ -6,7 +6,7 @@ var localMod = false,
     fbModRef = null;
 const MOD_BAN_MAX = 1440,
     MOD_GENRES = ['staff', 'notice', 'ban', 'qa', 'log'],
-    MOD_ACTS = ['close', 'jump', 'log-clear', 'banner-send', 'banner-clear', 'qa-answer'];
+    MOD_ACTS = ['close', 'jump', 'log-clear', 'banner-send', 'banner-clear', 'bnl-load', 'bnl-more', 'qa-answer'];
 function isStaff() {
     return localIsAdmin || localMod;
 }
@@ -335,6 +335,7 @@ function modPanelHtml(act, sec, input) {
             : '<span class="ap-bcur empty">(出していない)</span>') +
         '</div>' +
         input('blue', 'banner-send', '青のバーに出す文(Enterで表示)', 160) +
+        bnlHtml(act) +
         banPanelHtml(act, sec) +
         qaPanelHtml(act, sec, input) +
         sec('log', '記録', '新しい順') +

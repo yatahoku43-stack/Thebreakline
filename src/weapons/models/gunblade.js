@@ -985,6 +985,7 @@ function buildARModel() {
     ud.adsFrontSight = dot(G.frontZ);
     ud.selectorLever = null;
     ud.burstRounds = rounds;
+    ud.gun.fireSelector = 2; // いつもフルオート(切り替えは無い)
     return applyPlasticFinish(w);
 }
 WEAPON_REGISTRY.ar.buildModel = buildARModel;

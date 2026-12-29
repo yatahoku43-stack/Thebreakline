@@ -322,7 +322,11 @@ function ensureFirebaseAuth() {
         .then(fsvPick)
         .then((k) => {
             if (!fsv.moving) fsv.cur = k;
-            return fsvAuth(fsv.cur);
+            const st = fsv.st[fsv.cur];
+            return withTimeout(fsvAuth(fsv.cur), 15000).catch((e) => {
+                if (e && e.message === 'timeout') st.authP = null;
+                throw e;
+            }); // 返事が来ないまま固まらない
         })
         .then((uid) => {
             fbAuthUid = uid;
@@ -339,7 +343,7 @@ function ensureFirebaseAuth() {
             return Promise.resolve()
                 .then(() => accBoot())
                 .catch(() => {})
-                .then(() => nameClaimInitial())
+                .then(() => withTimeout(Promise.resolve(nameClaimInitial()), 10000))
                 .catch(() => {})
                 .then(() => uid);
         })
@@ -567,7 +571,9 @@ function onFirebaseSignedIn(uid) {
     if (hubUid()) qaSubscribeMine(hubUid());
     fbBanRef = db.ref('bans/' + uid);
     let live = false; // 2回目から = つながっている間に書かれた。切るだけのキックは短いので、届くのが遅れて期限が過ぎていても効かせる
-    fbBanRef.on(
+    const bR = fbBanRef;
+    healOn(
+        bR,
         'value',
         (snap) => {
             const until = Number(snap.val()) || 0,
@@ -602,7 +608,7 @@ function onFirebaseSignedIn(uid) {
                     banHit(until, info);
                 });
         },
-        () => {}
+        () => fbBanRef === bR
     );
     banTick();
 }

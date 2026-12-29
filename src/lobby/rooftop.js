@@ -341,6 +341,42 @@ function hgrBuildRoof() {
             }
             cigRoofAsh();
             roofVendHf();
+            // 東の端の木の机(上にミニテレビ。lobbyTvMini)
+            {
+                const M = LOBBY_TV_MINI,
+                    x = M.x,
+                    z = M.z,
+                    t = Y + M.desk,
+                    D = 0.36,
+                    L = 0.82,
+                    W1 = 0x9a6236,
+                    W2 = 0x7a4a28;
+                for (let i = 0; i < 4; i++)
+                    hgrBox(
+                        x - D + i * 0.18 + 0.004,
+                        t - 0.045,
+                        z - L,
+                        x - D + (i + 1) * 0.18 - 0.004,
+                        t,
+                        z + L,
+                        i & 1 ? W1 : 0xa66b3d
+                    );
+                hgrBox(x - D + 0.05, t - 0.13, z - L + 0.05, x + D - 0.05, t - 0.045, z + L - 0.05, W2);
+                for (const a of [-1, 1])
+                    for (const b of [-1, 1])
+                        hgrBox(
+                            x + a * (D - 0.09) - 0.035,
+                            Y,
+                            z + b * (L - 0.1) - 0.035,
+                            x + a * (D - 0.09) + 0.035,
+                            t - 0.045,
+                            z + b * (L - 0.1) + 0.035,
+                            W2
+                        );
+                hgrBox(x - 0.03, Y + 0.16, z - L + 0.1, x + 0.03, Y + 0.22, z + L - 0.1, W2);
+                hgrHalo(x, Y + 0.02, z, 0.9, 1.2, 0.05);
+                hgrHf(x - D, z - L, x + D, z + L, null);
+            }
             // 電飾の柱
             const P = [
                 [20, -0.9],

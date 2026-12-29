@@ -63,6 +63,167 @@ function setFinisherChoice(id) {
 }
 
 let _finHoleParts = null;
+// ===== キルサウンド =====  敵を倒した時に鳴る音。同じ試合・同じ射撃場にいる人にも、倒れた場所から響いて聞こえる(標準の音だけは、今まで通り本人だけ)
+//   選ぶのはフィニッシャーパネルの上の段。ほかの人へは、在室情報の fn の bit4〜7 で番号を送る(下の4ビットはフィニッシャー)
+//   足す時は、next/sfx/kill_<名前>.mp3 を置いて、SFX_VOL とここに1行ずつ。並びは番号なので、必ず最後に足す
+const KILL_SND_KEY = 'breakline_killsnd_v1';
+const KILL_SNDS = [
+    { id: 'std', sfx: 'elimination', name: '標準' },
+    { id: 'boom', sfx: 'kill_boom', name: 'ドゥーン' },
+    { id: 'fail', sfx: 'kill_fail', name: '失敗' },
+    { id: 'cat', sfx: 'kill_cat', name: '猫の笑い声' },
+    { id: 'pipe', sfx: 'kill_pipe', name: '鉄パイプ' },
+    { id: 'faaah', sfx: 'kill_faaah', name: 'ファーー' },
+];
+const killSnd = { id: 'std', on: {}, ask: 0, conv: null };
+try {
+    const v = localStorage.getItem(KILL_SND_KEY);
+    if (KILL_SNDS.some((x) => x.id === v)) killSnd.id = v;
+} catch (e) {}
+function killSndOf(id) {
+    return KILL_SNDS.find((x) => x.id === id) || KILL_SNDS[0];
+}
+function killSndNo() {
+    return KILL_SNDS.indexOf(killSndOf(killSnd.id));
+}
+function killSndLoad(all) {
+    // 自分の分と、周りの人が選んでいる分だけを読む
+    if (!sfxAsked) return;
+    const need = { [killSnd.id]: 1 };
+    for (const id in remoteMeta) {
+        const x = KILL_SNDS[remoteMeta[id].ks | 0];
+        if (x && x.id !== 'std') need[x.id] = 1;
+    }
+    for (const x of KILL_SNDS) if (all || need[x.id]) sfxLoad(x.sfx);
+}
+// who: 鳴らした人(続けて倒した時は、その人の前の音を止めて頭から) / pos: 鳴る場所(無ければ自分の音として真ん中から)
+function killSndRing(id, who, pos) {
+    const x = killSndOf(id),
+        b = sfxBuf[x.sfx],
+        w = who || localPlayerId;
+    if (killSnd.on[w]) killSnd.on[w].stop();
+    killSnd.on[w] = null;
+    if (x.id === 'std' || !b) return pos ? null : (killSnd.on[w] = playSfx('elimination'));
+    try {
+        const A = gunAudio;
+        A.init();
+        const c = A.ctx;
+        if (c.state !== 'running') return null;
+        if (!killSnd.conv) {
+            // 響き: 遠くの壁から返る4回のこだまと、2.8秒の尾。場所ごとの響き(屋外は無し)とは別に、この音だけに付ける
+            const v = (killSnd.conv = c.createConvolver()),
+                g = c.createGain();
+            v.buffer = snxIR(c, {
+                sec: 2.8,
+                lp: 5200,
+                dec: 5,
+                tail: 0.5,
+                taps: [
+                    [0.11, 0.55],
+                    [0.24, 0.4],
+                    [0.41, 0.28],
+                    [0.66, 0.18],
+                ],
+            });
+            g.gain.value = KILL_SND_WET;
+            v.connect(g);
+            g.connect(A.dry);
+        }
+        const d = pos ? pos.distanceTo(camera.position) : 0,
+            s = c.createBufferSource(),
+            g = c.createGain(),
+            q = c.createGain();
+        s.buffer = b;
+        g.gain.value = SFX_VOL[x.sfx] * Math.max(0.35, 1 / (1 + d / 40));
+        q.gain.value = Math.min(1.5, 0.8 + d / 60);
+        s.connect(g);
+        let t = g;
+        if (d > 8) {
+            const f = c.createBiquadFilter();
+            f.type = 'lowpass';
+            f.frequency.value = Math.max(2600, 19000 * Math.exp(-d / 40));
+            t.connect(f);
+            t = f;
+        }
+        const p = pos && snxPanner(c, snxPan(pos));
+        if (p) {
+            t.connect(p);
+            t = p;
+        }
+        t.connect(A.dry);
+        t.connect(q);
+        q.connect(killSnd.conv);
+        s.start();
+        window.__sfxLog && window.__sfxLog.push([x.sfx, 0, w, +d.toFixed(1)]);
+        const h = {
+            on: true,
+            stop() {
+                if (!h.on) return;
+                h.on = false;
+                g.gain.setTargetAtTime(0.0001, c.currentTime, 0.03);
+                s.stop(c.currentTime + 0.2);
+            },
+        };
+        s.onended = () => {
+            h.on = false;
+            g.disconnect();
+            t.disconnect();
+            q.disconnect();
+        };
+        return (killSnd.on[w] = h);
+    } catch (e) {
+        return null;
+    }
+}
+const KILL_SND_WET = 0.9;
+// range: 射撃場の的とボット。前から音が無い所なので、標準のままなら鳴らさない。同じ射撃場の人へは合図を送る(撃った合図と重ならないように少し後)
+function killSndPlay(range) {
+    if (range && killSnd.id === 'std') return;
+    killSndRing(killSnd.id);
+    if (range && gameMode === 'arena')
+        setTimeout(() => {
+            if (gameMode === 'arena')
+                broadcastEvent('ksnd', null, {
+                    i: killSndNo(),
+                    x: +player.position.x.toFixed(1),
+                    y: +player.position.y.toFixed(1),
+                    z: +player.position.z.toFixed(1),
+                });
+        }, 90);
+}
+function killSndRemote(d) {
+    // 射撃場で、ほかの人が倒した
+    const e = remotePlayers[d.from],
+        x = KILL_SNDS[d.i | 0];
+    if (!x || x.id === 'std' || gameMode !== 'arena' || !e || e.remoteGameMode !== 'arena') return;
+    sfxLoad(x.sfx);
+    killSndRing(x.id, d.from, new THREE.Vector3(+d.x || 0, +d.y || 0, +d.z || 0));
+}
+function killSndDuel(d) {
+    // 試合で、ほかの人が倒した。自分が倒された時も聞こえる
+    const m = remoteMeta[d.killer],
+        x = m && KILL_SNDS[m.ks | 0];
+    if (!x || x.id === 'std' || d.killer === d.victim) return;
+    const v = d.victim === localPlayerId ? player : remotePlayers[d.victim] && remotePlayers[d.victim].mesh;
+    killSndRing(x.id, d.killer, (v ? v.position : camera.position).clone());
+}
+function setKillSnd(id, listen) {
+    if (!KILL_SNDS.some((x) => x.id === id)) return;
+    killSnd.id = id;
+    try {
+        localStorage.setItem(KILL_SND_KEY, id);
+    } catch (e) {}
+    if (typeof publishPresenceMeta === 'function') publishPresenceMeta();
+    renderFinisherPanel();
+    killSndLoad();
+    if (!listen) return;
+    const n = ++killSnd.ask;
+    sfxLoadAll();
+    sfxLoad(killSndOf(id).sfx).then((b) => {
+        if (b && n === killSnd.ask && finUi.open) killSndRing(id);
+    });
+}
+
 function getFinisherHoleParts() {
     if (_finHoleParts) return _finHoleParts;
     const c = document.createElement('canvas');

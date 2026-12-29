@@ -95,8 +95,8 @@ const DAY_LIGHTING = { hemiSky: 0xb9d8ea, hemiGround: 0x464b52, hemiI: 0.9, sunC
 // マップごとの空・霧・光。top/mid/hor=空の上から地平線、lit/shd=雲の明るい所と影、cov=雲の量(0で標準)、rot=雲の向き、L=[空の光, 地面の光, 強さ, 日なたの色, 強さ]
 // 影の側も明るく、日なたは白飛びしない強さにそろえる(敵の見えやすさを変えない)
 const MAP_SKY = {
-    classic: { hor: 0xcdecff, rot: 1.1, L: [0xf3f0ff, 0xa09dbb, 0.82, 0xfffaf0, 0.6] }, // ロビーの窓の外と同じ空
-    range: { hor: 0xcdecff, rot: 1.1, L: [0xf3f0ff, 0xa09dbb, 0.82, 0xfffaf0, 0.6] },
+    classic: { hor: 0xcdecff, rot: 1.1, L: [0xe9eefc, 0x9ca3ba, 0.82, 0xfffdf8, 0.62] }, // ロビーの窓の外と同じ空
+    range: { hor: 0xcdecff, rot: 1.1, L: [0xe9eefc, 0x9ca3ba, 0.82, 0xfffdf8, 0.62] },
     forest: {
         top: 0x3fa9dc,
         mid: 0x9fdcea,

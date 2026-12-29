@@ -156,7 +156,8 @@ function updateCigaretteVisual(delta) {
     }
     const show = !cigPen.active && !cigBanActive && !pvp.isDown && !lobbyVendOpen;
     cigPackFlyTick(delta);
-    if (S.packMesh) S.packMesh.visible = show && !!S.brand;
+    if (S.packMesh)
+        S.packMesh.visible = show && !!S.brand && !((dn.h[0] || dnBusy()) && S.phase === 'none' && !S.offer);
     if (S.cigMesh) S.cigMesh.visible = show;
     if (S.lighter) S.lighter.visible = show && S.phase === 'light' && !S.borrow;
     if (!show || !S.brand) return;
@@ -329,49 +330,25 @@ function localActCode() {
         if (bi >= 0) a |= (bi + 1) << 12;
     }
     if (S.acceptT > 0) a |= 1 << 16;
-    const D = lobbyDrink;
-    if (D.item) {
-        const di = LOBBY_VEND_MENU.indexOf(D.item);
-        if (di >= 0) {
-            a |= (((di + 1) & 15) << 6) | (((di + 1) >> 4) << 18);
-            if (D.chug) a |= 1 << 19;
-            if (D.empty) a |= 1 << 10;
-            if (D.sipT >= 0) a |= 1 << 11;
-        }
-    }
+    // 前の版の人にも見えるように、1つ目の飲み物だけは前の場所にも入れる
+    const s = [1, 0].map((i) => dn.h[i]).find((q) => q && q.n < DN_BASE);
+    if (s)
+        a |=
+            ((s.n & 15) << 6) |
+            ((s.n >> 4) << 18) |
+            (s.amt <= 0 ? 1 << 10 : 0) |
+            (s.act === 'use' ? 1 << 11 : 0) |
+            (s.chug ? 1 << 19 : 0);
     return a;
-}
-
-function actSipK(t) {
-    if (t < 0) return 0;
-    const s = Math.sin(Math.min(1, t / LOBBY_SIP_SEC) * Math.PI);
-    return s * s * (3 - 2 * s);
 }
 
 // 毎フレームの状態(自分は今の値をそのまま、他人はパケットから組み立てて時間を進める)
 function actTick(mesh, delta) {
     const d = mesh.userData;
     const A =
-        d.act ||
-        (d.act = {
-            ph: 0,
-            phT: 0,
-            burn: 0,
-            lit: false,
-            glow: 0.3,
-            mouth: 0,
-            brand: 0,
-            di: 0,
-            empty: false,
-            sipT: -1,
-            sipBit: false,
-            toss: false,
-            cigHand: 0,
-            drinkHand: -1,
-        });
+        d.act || (d.act = { ph: 0, phT: 0, burn: 0, lit: false, glow: 0.3, mouth: 0, brand: 0, cigHand: 0, dn: null });
     if (mesh === player) {
-        const S = cigSt,
-            D = lobbyDrink;
+        const S = cigSt;
         const ok = gameMode === 'lobby' && !pvp.isDown && !cigPen.active && !cigBanActive;
         A.ph = ok && S.brand ? ACT_PH[S.phase] || 0 : 0;
         A.phT = S.t;
@@ -382,10 +359,10 @@ function actTick(mesh, delta) {
         A.brand = S.brand ? CIG_BRANDS.indexOf(S.brand) + 1 : 0;
         A.offer = !!(ok && S.offer && S.phase === 'none');
         A.borrow = !!S.borrow;
-        A.di = gameMode === 'lobby' && !pvp.isDown && !lbaArmed() && D.item ? LOBBY_VEND_MENU.indexOf(D.item) + 1 : 0;
-        A.empty = !!D.empty;
-        A.sipT = D.sipT;
-        A.toss = D.tossP >= 0;
+        A.dn = gameMode === 'lobby' && !pvp.isDown && !lbaArmed() ? dn.h : null;
+        dn.h.forEach((s, i) => {
+            if (s) s.side = i ? -1 : 1;
+        });
     } else {
         const e = findRemoteEntryByMesh(mesh);
         const code =
@@ -402,25 +379,18 @@ function actTick(mesh, delta) {
         A.lit = ph >= 3 || (ph === 2 && A.phT >= 0.95);
         A.glow += ((ph === 4 ? 1 : 0.3) - A.glow) * Math.min(1, delta * 6);
         A.mouth += ((ph === 1 || ph === 2 || ph === 4 ? 1 : 0) - A.mouth) * Math.min(1, delta * 7);
-        A.di = ((code >> 6) & 15) | (((code >> 18) & 1) << 4);
-        if (A.di > LOBBY_VEND_MENU.length) A.di = 0;
-        A.empty = !!((code >> 10) & 1);
-        const sipBit = !!((code >> 11) & 1);
-        if (sipBit && !A.sipBit && A.sipT < 0) A.sipT = 0;
-        A.sipBit = sipBit;
-        if ((code >> 19) & 1 && A.sipT < 0) A.sipT = 0;
-        if (A.sipT >= 0) {
-            A.sipT += delta;
-            if ((code >> 19) & 1) A.sipT = Math.min(A.sipT, LOBBY_SIP_SEC * 0.5);
-            if (A.sipT >= LOBBY_SIP_SEC) A.sipT = -1;
-        }
-        if (!A.di) A.sipT = -1;
-        A.toss = false;
+        dnRead(
+            A,
+            code || (e && e.act2)
+                ? e && !e.tvData && e.remoteGameMode === 'lobby' && gameMode === 'lobby' && !e.isDown
+                    ? e.act2 | 0
+                    : 0
+                : 0,
+            delta
+        );
     }
-    const offIdx = 1 - weaponHandIndex(d.heldGun),
-        mainIdx = 1 - offIdx;
+    const offIdx = 1 - weaponHandIndex(d.heldGun);
     A.cigHand = offIdx;
-    A.drinkHand = A.ph > 0 ? (d.heldGun ? -1 : mainIdx) : offIdx;
     return A;
 }
 
@@ -467,12 +437,9 @@ function poseActArms(mesh, delta) {
     const fp = mesh === player && !state.thirdPerson;
     const tg = [null, null];
     if (!fp) {
+        dnArms(A.dn, tg);
         if (A.ph > 0) tg[A.cigHand] = actCigPose(A);
         else if (A.offer) tg[A.cigHand] = ACT_POSE.offer.slice();
-        if (A.di > 0 && A.drinkHand >= 0 && !A.toss && !tg[A.drinkHand]) {
-            const k = actSipK(A.sipT);
-            tg[A.drinkHand] = cigLerpA(ACT_POSE.dLow, ACT_POSE.sip, k).concat([0]);
-        }
     }
     const rw = 1 - Math.max(0, Math.min(1, d.reactW || 0));
     for (let i = 0; i < 2; i++) {
@@ -511,18 +478,19 @@ function actClearProps(mesh) {
     actRemoveProp(P, 'cig');
     actRemoveProp(P, 'pack');
     actRemoveProp(P, 'lighter');
-    actRemoveProp(P, 'drink');
+    dnBodyClear(P);
     P.packBrand = 0;
-    P.drinkId = 0;
     P.prevPh = 0;
-    P.prevDi = 0;
-    P.prevEmpty = false;
 }
 function actHideProps(P) {
     if (P.cig) P.cig.visible = false;
     if (P.pack) P.pack.visible = false;
     if (P.lighter) P.lighter.visible = false;
-    if (P.drink) P.drink.visible = false;
+    for (const o of P.dn || [])
+        if (o) {
+            o.m.visible = false;
+            if (o.sk) o.sk.visible = false;
+        }
 }
 
 // 口の位置(手の側に少し寄せる)
@@ -540,11 +508,8 @@ function actPropsFor(mesh, show, delta, isLocal) {
             pack: null,
             packBrand: 0,
             lighter: null,
-            drink: null,
-            drinkId: 0,
+            dn: null,
             prevPh: 0,
-            prevDi: 0,
-            prevEmpty: false,
             wisp: 0,
             puffT: 0,
             exNext: 1.4,
@@ -556,8 +521,6 @@ function actPropsFor(mesh, show, delta, isLocal) {
     if (!show || !A) {
         actHideProps(P);
         P.prevPh = 0;
-        P.prevDi = 0;
-        P.prevEmpty = false;
         P.exLeft = 0;
         return;
     }
@@ -735,69 +698,5 @@ function actPropsFor(mesh, show, delta, isLocal) {
     }
     P.prevPh = A.ph;
 
-    // 飲み物
-    if (!isLocal && P.prevDi > 0 && A.di === 0 && P.drink) {
-        let best = null,
-            bd = 3.0;
-        for (const b of lobbyBins) {
-            if (b.y) continue;
-            const dd = Math.hypot(b.x - mesh.position.x, b.z - mesh.position.z);
-            if (dd < bd) {
-                bd = dd;
-                best = b;
-            }
-        }
-        if (best && P.prevEmpty) {
-            actFlights.push({
-                mesh: P.drink,
-                from: P.drink.position.clone(),
-                to: new THREE.Vector3(best.x, 0.95, best.z),
-                t: 0,
-            });
-            P.drink = null;
-            P.drinkId = 0;
-        } else actRemoveProp(P, 'drink');
-    }
-    if (A.di > 0 && A.drinkHand >= 0 && !A.toss) {
-        if (!P.drink || P.drinkId !== A.di) {
-            actRemoveProp(P, 'drink');
-            const it = LOBBY_VEND_MENU[A.di - 1];
-            if (it) {
-                P.drink = lobbyDrinkBuildMesh(it);
-                P.drink.scale.setScalar(ACT_SC.drink);
-                lobbyGroup.add(P.drink);
-                P.drinkId = A.di;
-            }
-        }
-        if (P.drink) {
-            const hi = A.drinkHand,
-                H = (P.drink.userData.h || 0.18) * ACT_SC.drink;
-            d.gunAttachPoints[hi].getWorldPosition(_acH);
-            const k = actSipK(A.sipT),
-                tilt = k * 1.45;
-            _acP.copy(_acH)
-                .addScaledVector(_acU, H * 0.28)
-                .addScaledVector(_acF, 0.02);
-            _acD.copy(_acU).multiplyScalar(Math.cos(tilt)).addScaledVector(_acF, -Math.sin(tilt)).normalize();
-            actMouthPoint(d, hi, 0.47, _acM)
-                .addScaledVector(_acF, 0.03)
-                .addScaledVector(_acD, -H * 0.5);
-            _acP.lerp(_acM, k);
-            P.drink.visible = true;
-            P.drink.position.copy(_acP);
-            P.drink.quaternion.setFromUnitVectors(_acY0, _acD);
-            if (isLocal && lobbyDrink.mesh) {
-                lobbyDrink.mesh.position.copy(_acP);
-                lobbyDrink.mesh.quaternion.copy(P.drink.quaternion);
-                lobbyDrink.mesh.scale.setScalar(ACT_SC.drink);
-            }
-        }
-    } else if (P.drink) {
-        if (isLocal) {
-            actRemoveProp(P, 'drink');
-            P.drinkId = 0;
-        } else P.drink.visible = false;
-    }
-    P.prevDi = A.di;
-    P.prevEmpty = A.empty;
+    dnBody(mesh, P, A, isLocal, true, delta); // 両手の飲み物と食べ物
 }

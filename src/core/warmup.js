@@ -41,7 +41,11 @@ function runStartupWarmup(done) {
         }
         const step = steps[i];
         setLoadingProgress((i / steps.length) * 70, step.label);
-        step.run();
+        try {
+            step.run();
+        } catch (e) {
+            console.error('[起動] ' + step.label + 'で例外', e);
+        }
         i++;
         setTimeout(nextStep, 350);
     }

@@ -318,6 +318,8 @@ function setGameMode(mode) {
     const loadoutBtnEl2 = document.getElementById('loadout-btn');
     if (loadoutBtnEl2) loadoutBtnEl2.style.display = 'none';
 
+    const tbEl = document.getElementById('tb');
+    if (tbEl) tbEl.dataset.m = inDuelArena ? 'duel' : inLobby ? 'lobby' : 'arena';
     const updateLogBtnEl2 = document.getElementById('update-log-btn');
     if (updateLogBtnEl2) updateLogBtnEl2.style.display = inLobby ? 'flex' : 'none';
     if (!inLobby && typeof closeUpdateInfoOverlay === 'function') closeUpdateInfoOverlay();

@@ -74,12 +74,43 @@ const SLIDE_STEER_RATE = 2.6;
 const STEP_HEIGHT = 0.35;
 const COLLISION_MARGIN = 0.02;
 
+// 人が立てる高さの上限(歩きとジャンプで行ける一番高い所の少し上)。これより高い物(見えない外壁・電柱・クレーン・高く積んだコンテナなど)は、
+// 人にとってだけ、上へずっと続く柱になる。爆風で飛んでも、上に乗れないし、越えられない。弾と投げ物の当たりは今まで通り
+const STAND_MAX = {
+    classic: 6,
+    forest: 6.5,
+    construction: 6,
+    dock: 6.6,
+    station: 5.3,
+    ground: 8,
+    bridge: 7,
+    rooms: 2,
+    splash: 6,
+};
+function standMaxNow() {
+    return gameMode === 'duelArena' && !adminState.fly ? STAND_MAX[activeDuelMap] || Infinity : Infinity;
+}
+function overlapsCollider(c, x, z) {
+    const dx = x - Math.max(c.minX, Math.min(x, c.maxX)),
+        dz = z - Math.max(c.minZ, Math.min(z, c.maxZ));
+    return dx * dx + dz * dz < PLAYER_RADIUS * PLAYER_RADIUS;
+}
 function resolveCollision(nextX, nextZ, y) {
     if (NEW_LOBBY && gameMode === 'lobby' && lobbyHF.ready && lobbyHFBlocked(nextX, nextZ, y)) return true;
     const activeColliders =
         gameMode === 'lobby' ? lobbyColliders : gameMode === 'duelArena' ? duelColliders : colliders;
+    const top = standMaxNow();
     for (const c of activeColliders) {
-        if (c.maxY <= y + STEP_HEIGHT + COLLISION_MARGIN) continue;
+        if (c.maxY <= y + STEP_HEIGHT + COLLISION_MARGIN) {
+            // もう重なっている時(管理者が飛ぶのをやめた時など)は、閉じ込めないで外へ出られるようにする
+            if (
+                (c.maxY > top || (c.noStand && top < Infinity)) &&
+                overlapsCollider(c, nextX, nextZ) &&
+                !overlapsCollider(c, player.position.x, player.position.z)
+            )
+                return true;
+            continue;
+        }
 
         if (y + PLAYER_HEIGHT <= c.minY + COLLISION_MARGIN) continue;
         const closestX = Math.max(c.minX, Math.min(nextX, c.maxX));
@@ -203,7 +234,9 @@ function groundHeightAt(x, z, currentY) {
 
     let top = floorBaseAt(x, z);
     const activeColliders = gameMode === 'duelArena' ? duelColliders : colliders;
+    const hi = standMaxNow();
     for (const c of activeColliders) {
+        if ((c.maxY > hi || (c.noStand && hi < Infinity)) && !overlapsCollider(c, x, z)) continue; // 角に引っかかって乗らないように
         if (
             x >= c.minX - PLAYER_RADIUS &&
             x <= c.maxX + PLAYER_RADIUS &&

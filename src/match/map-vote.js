@@ -124,10 +124,16 @@ function subscribeDuelVotes(duelRoomId) {
     if (duelVote.ref) duelVote.ref.off();
     duelVote.votes = {};
     duelVote.ref = fbDb.ref('rooms/' + duelRoomId + '/votes');
-    duelVote.ref.on('value', (snap) => {
-        duelVote.votes = snap.val() || {};
-        renderDuelVoteCards();
-    });
+    const vR = duelVote.ref;
+    healOn(
+        vR,
+        'value',
+        (snap) => {
+            duelVote.votes = snap.val() || {};
+            renderDuelVoteCards();
+        },
+        () => duelVote.ref === vR
+    );
 }
 function unsubscribeDuelVotes() {
     if (duelVote.ref) {

@@ -42,6 +42,7 @@ var acc = {
 
 // 端末に入っている設定のうち、アカウントに保存するもの。dev=1 はスマホとPCで別々に持つ
 const ACC_KEYS = [
+    { k: 'breakline_dine_v1', ap: () => {} }, // 食堂で買った時刻
     { k: 'breakline_gift_candycane_v1', ap: () => {} }, // ロードアウトより先に読む(持っていない武器は外されるため)
     {
         k: 'volumeSettings',
@@ -66,6 +67,7 @@ const ACC_KEYS = [
     },
     { k: 'breakline_skin_v1', ap: (v) => setSkinAll(JSON.parse(v)) },
     { k: 'breakline_finisher_v1', ap: (v) => setFinisherChoice(v) },
+    { k: 'breakline_killsnd_v1', ap: (v) => setKillSnd(v) },
     { k: 'breakline_scope_zoom_v1', ap: (v) => setScopeZoom(+v) },
     {
         k: 'aimAssistEnabled',
@@ -128,7 +130,7 @@ const ACC_KEYS = [
         k: 'hudLayout',
         dev: 1,
         ap: (v) => {
-            hudLayout = sanitizeHudLayout(JSON.parse(v));
+            hudLayout = hudFromOld(JSON.parse(v));
             applyHudLayout();
         },
     },
