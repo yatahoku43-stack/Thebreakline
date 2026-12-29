@@ -24,6 +24,7 @@ function isChatTyping() {
         cigShopOpen ||
         cigBanActive ||
         sec.paOpen ||
+        !!(holo && holo.open) ||
         !!hq.arcOn ||
         accOpenNow ||
         rec.on ||

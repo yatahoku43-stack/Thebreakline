@@ -25,7 +25,9 @@ function netPos64(v) {
 function netPack(p) {
     const T = Math.PI * 2,
         yaw = Math.round(((((p.yaw % T) + T) % T) / T) * 4096) & 4095,
-        hi = p.s >>> 18;
+        hi = p.s >>> 18,
+        big = p.w > 63 ? p.w - 63 : 0;
+    if (big) p = Object.assign({}, p, { w: 0, b: ((p.b | 0) & 0xffffff) + big * 0x1000000 }); // 64番からの武器は、b の空いた上の6ビットへ(前の版の人には、何も持っていないように見える)
     return (
         netPos64(p.x) +
         netPos64(p.y) +
@@ -53,7 +55,13 @@ function netUnpack(t) {
     };
     if (t.length >= 18) o.s |= net64d(t, 16, 2) << 18;
     if (t.length >= 23) o.a = net64d(t, 18, 5);
-    if (t.length >= 28) o.b = net64d(t, 23, 5); // 両手の物(dnCode)。前の版の人は読まない
+    if (t.length >= 28) {
+        o.b = net64d(t, 23, 5);
+        if (o.b >>> 24) {
+            o.w = 63 + (o.b >>> 24);
+            o.b &= 0xffffff;
+        }
+    } // 両手の物(dnCode)と、64番からの武器
     return o;
 }
 const POS_SHORT = 'l',
@@ -458,10 +466,11 @@ function decodeMoveAxis(q) {
 
 // 後から足した武器は末尾に回す。番号は並び順で付くので、途中に入れると既存の武器の番号がずれて、更新前のクライアントと食い違う
 const WEAPON_NET_CODES_TAIL = ['dmr'].concat(
-    CHT_LIST.filter((w) => !CHT_HAM.includes(w)),
+    CHT_LIST.filter((w) => !CHT_HAM.includes(w) && !CHT_ADM.includes(w)),
     ['candycane'],
     CHT_HAM,
-    ['kar98k', 'hmg', 'nailgun', 'boomerang']
+    ['kar98k', 'hmg', 'nailgun', 'boomerang'],
+    CHT_ADM
 ); // 新しい武器はいつも最後に足す(番号がずれないように)
 const WEAPON_NET_CODES = (() => {
     const list = [];

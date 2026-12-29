@@ -9,6 +9,7 @@ const HUD_CONTROLS = [
     { id: 'jump', name: 'ジャンプ', moveEl: 'jump-btn' },
     { id: 'slide', name: 'スライド/しゃがみ', moveEl: 'slide-btn' },
     { id: 'view', name: '視点切替', moveEl: 'view-toggle-btn' },
+    { id: 'slots', name: 'ホットバー(武器の枠)', moveEl: 'slot-bar' }, // 4つまとめて動く。クイックの2つは別々に動かす
     { id: 'quickUtility', name: 'クイックユーティリティ', moveEl: 'quick-utility-btn' },
     { id: 'quickMelee', name: 'クイックメレー', moveEl: 'quick-melee-btn' },
     { id: 'inspect', name: '武器を眺める', moveEl: 'inspect-btn' },

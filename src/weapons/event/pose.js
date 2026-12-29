@@ -84,6 +84,13 @@ const CHT_POSE = {
         R: { p: [-0.012, -0.018, 0.05], d: [0.2, 0.95, 0.1], z: [0.96, -0.2, 0.05] },
         L: CHT_REST_L,
     },
+    holoproj: {
+        fp: [-0.19, -0.27, 0.5, 0.04, 0.1, 0],
+        tp: [-0.21, -0.2, 0.4, 0, 0.1, 0],
+        run: [0.02, -0.12, -0.04, -0.2, 0.2, 0.2],
+        R: { p: [0, -0.048, -0.012], d: [0.1, 0.12, 0.98], z: [0.99, 0.0, -0.1] },
+        L: CHT_REST_L,
+    },
     godmode: {
         fp: [-0.17, -0.255, 0.47, 0.05, 0.1, 0],
         tp: [-0.21, -0.22, 0.38, 0, 0.1, 0],
@@ -538,6 +545,7 @@ function chtAmmoText(k) {
                     : '飛行中'
                 : vtB.n + ' / ' + c.stock + (vtB.n < c.stock ? '  +1まで ' + Math.ceil(c.regen - vtB.rt) + 's' : ''))
         );
+    if (k === 'holoproj') return n + HOLO.mode[holo.me.m];
     if (g)
         return (
             n +

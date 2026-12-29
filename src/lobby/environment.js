@@ -303,7 +303,10 @@ function setGameMode(mode) {
     if (quickBarEl) quickBarEl.style.display = noWeapons ? 'none' : '';
 
     if (!noWeapons && typeof layoutUnderSlotBar === 'function') {
-        requestAnimationFrame(layoutUnderSlotBar);
+        requestAnimationFrame(() => {
+            layoutUnderSlotBar();
+            applyHudLayout();
+        }); // 隠れている間は、画面からはみ出ていないかを調べられない
     }
 
     // 射撃場・ボット対戦・ロードアウトはロビー下のプレイボタンの横/プレイ画面に移した

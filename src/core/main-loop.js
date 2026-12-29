@@ -619,6 +619,8 @@ function animateFrame() {
     renderLobbyTv(delta);
     secRenderCams(delta);
     updateFinisherHolo(delta);
+    updateHolo(delta);
+    updateTvm(delta);
     updateXmas(delta);
     if (sec.built) facUpdate(delta);
     updateXmasGift(delta);

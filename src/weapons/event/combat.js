@@ -174,6 +174,7 @@ function chtTryFire() {
         now = performance.now() / 1000;
     if (state.isRunning) state.runHoldTime = Math.min(state.runHoldTime, RUN_POSE_DELAY - RUN_CARRY_FIRE_HOLD);
     if (k === 'boomerang') return vtThrow(k, c, st);
+    if (k === 'holoproj') return holoFire(st);
     if (c.auto) return true; // 押している間、updateCheat が撃つ
     if (kb === 'redpistol') {
         const gd = HELD_WEAPON_MODELS[k].userData,
@@ -232,11 +233,16 @@ function chtAds() {
     const k = chtHeld();
     if (!k) return false;
     if (chtBase(k) === 'glitchblade') chtBlink();
+    else if (k === 'holoproj') holoOpen();
     return true;
 }
 function chtReload() {
     const k = chtHeld(),
         g = k && player.userData.heldGun.userData.gun;
+    if (k === 'holoproj') {
+        holoMode(holo.me.m + 1);
+        return;
+    }
     if (k && VT[k]) {
         vtReload();
         return;

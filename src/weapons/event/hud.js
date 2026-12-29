@@ -12,9 +12,9 @@ function chtAmmoUi() {
         };
     updateShieldUI();
     D('fire-btn', true);
-    D('reload-btn', !!CHT[k].mag);
+    D('reload-btn', !!CHT[k].mag || k === 'holoproj');
     D('bolt-btn', false);
-    D('ads-btn', kb === 'glitchblade');
+    D('ads-btn', kb === 'glitchblade' || k === 'holoproj');
     if (state.adsActive) setAdsActive(false);
     const f = $('fire-btn');
     if (f)

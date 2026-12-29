@@ -233,16 +233,14 @@ function slotAmmoHtml(i) {
         m = d && (!d.get || CHT_MADE[w]) ? HELD_WEAPON_MODELS[w] : null,
         g = m && m.userData.gun; // 遅れて作る武器は、ここでは作らない
     if (g && g.maxAmmo > 0 && typeof g.magAmmo === 'number' && WEAPON_CATEGORY_OF[w] !== 'melee') {
+        if (!Number.isFinite(g.magAmmo)) return '<b>∞</b>'; // 弾を使わない銃(エネルギーピストル・エネルギーライフル)
         const n =
                 g.magAmmo +
                 ((w === 'sniper' || w === 'kar98k') && g.chambered ? 1 : 0) +
                 (g.chamber === 'LIVE' ? 1 : 0),
-            r =
-                typeof g.reserve === 'number'
-                    ? g.reserve
-                    : isReserveLimited() && duelReserve[w] !== undefined
-                      ? duelReserve[w]
-                      : '∞';
+            q = typeof g.reserve === 'number' ? g.reserve : isReserveLimited() ? duelReserve[w] : Infinity,
+            r = Number.isFinite(q) ? q : '∞'; // 無限は Infinity で入っている銃がある
+        if (w === 'gunblade') return '<b' + (n > 0 ? '' : ' class="no"') + '>' + n + '</b>' + AM_BUL; // 予備の弾が無い武器
         return (
             '<b' +
             (n > 0 ? '' : ' class="no"') +
@@ -259,8 +257,8 @@ function slotAmmoHtml(i) {
     if (!held || THROWABLE_CONFIG[w]) return '';
     const el = document.getElementById('ammo-counter');
     if (!el || el.style.display === 'none') return ''; // 投げ物は、丸の数で分かる
-    const t = el.textContent.replace(WEAPON_DISPLAY_NAME[w] || '', '').trim();
-    return t ? '|' + t.replace(/^∞ \/ ∞$/, '∞') : '';
+    const t = /^(\d+)\s*\//.exec(el.textContent.replace(WEAPON_DISPLAY_NAME[w] || '', '').trim());
+    return t ? '|' + t[1] : ''; // 出すのは残りの数だけ。「構え」「READY」などの言葉は、枠からはみ出るので出さない
 }
 function updateHudLook() {
     const k = heldWeaponKey(player),

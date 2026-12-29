@@ -1601,6 +1601,7 @@ const CHT = {
     },
     wallhack: { cap: 0, speed: 1.0, equip: 0.35, use: 0.42, sec: 8, cd: 20 },
     godmode: { cap: 0, speed: 1.0, equip: 0.35, use: 0.42, sec: 3, cd: 24 },
+    holoproj: { cap: 0, speed: 1.0, equip: 0.35, use: 0.42 },
     // ライム版: みんな用。的に撃ち続けた時の毎秒ダメージ(冷却・リロード込み)は、赤のだいたい半分(ミニガン 182→99、グリッチブレード 138→84)。バンハンマーは追放しない
     lt_eyelaser: {
         cap: 40,
@@ -1812,6 +1813,8 @@ Object.assign(WEAPON_SLOT_ICONS, {
         '<path d="M30 4 H38 V14 H30Z M26 15 H34 V25 H26Z M31 26 H39 V36 H31Z M27 37 H35 V44 H27Z M20 45 H44 V50 H20Z M29 51 H35 V62 H29Z" fill="currentColor"/>',
     wallhack:
         '<path d="M18 4 H46 V60 H18Z" fill="none" stroke="currentColor" stroke-width="5"/><circle cx="32" cy="22" r="5" fill="currentColor"/><path d="M24 46 Q24 30 32 30 Q40 30 40 46Z" fill="currentColor"/>',
+    holoproj:
+        '<path d="M20 46 H44 L48 56 H16Z" fill="currentColor"/><path d="M32 45 L10 32 V8 H54 V32Z" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M27 14 L39 21 L27 28Z" fill="currentColor"/>',
     godmode:
         '<circle cx="32" cy="34" r="11" fill="currentColor"/><ellipse cx="32" cy="34" rx="27" ry="9" fill="none" stroke="currentColor" stroke-width="4"/><ellipse cx="32" cy="10" rx="13" ry="4" fill="none" stroke="currentColor" stroke-width="4"/>',
 });

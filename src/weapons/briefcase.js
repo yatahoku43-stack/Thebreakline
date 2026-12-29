@@ -276,6 +276,7 @@ const briefcaseState = {
 };
 
 const BRIEFCASE_EXCLUDE = [
+    'holoproj',
     'wallhack',
     'godmode',
     'lt_wallhack',

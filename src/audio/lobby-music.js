@@ -40,7 +40,7 @@ function lobbyBgmTargets() {
         freq = Math.min(freq, LOBBY_BGM_LOWPASS_ROOM);
     }
     if (paBgmHush || facBgmOff) vol = 0;
-    return { vol: vol, freq: freq };
+    return { vol: vol * (1 - (tvm ? TVM.duck * tvm.duck : 0)), freq: freq }; // テレビのニュースの曲・映している動画の音が聞こえる間は下げる
 }
 function applyLobbyBgmState() {
     const ctx = lobbyAudioListener.context;

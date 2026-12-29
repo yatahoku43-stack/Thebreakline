@@ -558,7 +558,37 @@ function buildGodModeModel(key) {
     Object.assign(w.userData, { orb, r1, r2, halo });
     return w;
 }
+function buildHoloModel(key) {
+    // 手のひらに載せる丸い映写機。上の光る玉(lens)から映す
+    const m = chtMats(key),
+        w = chtWrap(key),
+        b = w.userData.body,
+        K = chtKit(),
+        cy = new THREE.MeshBasicMaterial({ color: 0x57d8ff }),
+        wh = new THREE.MeshBasicMaterial({ color: 0xe6fbff });
+    K.bar(m.dark, 0.046, 0.014, 0, 0, 0, 24)
+        .bar(m.steel, 0.05, 0.006, 0, 0.01, 0, 24)
+        .bar(m.dark, 0.041, 0.012, 0, 0.019, 0, 24)
+        .bar(m.steel, 0.024, 0.008, 0, 0.029, 0, 20)
+        .bar(cy, 0.0425, 0.003, 0, 0.0145, 0, 24)
+        .bar(cy, 0.03, 0.002, 0, 0.0258, 0, 24);
+    for (let i = 0; i < 3; i++) {
+        const a = (i * Math.PI * 2) / 3 + 0.5;
+        K.box(m.steel, 0.01, 0.03, 0.012, Math.sin(a) * 0.041, 0.022, Math.cos(a) * 0.041, 0, a, 0);
+    }
+    K.box(m.rubber, 0.03, 0.007, 0.004, 0, 0, -0.046).box(cy, 0.02, 0.003, 0.002, 0, 0, -0.0485);
+    K.done(b);
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.013, 16, 12), wh);
+    orb.position.y = 0.038;
+    b.add(orb);
+    const lens = new THREE.Object3D();
+    lens.position.y = 0.046;
+    b.add(lens);
+    Object.assign(w.userData, { orb, lens });
+    return w;
+}
 const CHT_BUILD = {
+    holoproj: buildHoloModel,
     eyelaser: buildLaserEyesModel,
     minigun: buildMinigunModel,
     flamer: buildFlamerModel,
@@ -606,6 +636,7 @@ Object.assign(WEAPON_PHOTO_VIEWS, {
     eyelaser: { dir: [-0.55, 0.3, 0.8], tilt: false },
     wallhack: { dir: [-0.35, 0.1, -1.0], tilt: false },
     godmode: { dir: [-0.4, 0.25, -1.0], tilt: false },
+    holoproj: { dir: [-0.4, 0.55, -1.0], tilt: false },
     banhammer: { dir: [-1.0, 0.12, 0.35], tilt: false },
 });
 for (const k of CHT_HAM) WEAPON_PHOTO_VIEWS[k] = WEAPON_PHOTO_VIEWS.banhammer;

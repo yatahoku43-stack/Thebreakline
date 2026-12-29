@@ -4724,7 +4724,8 @@ body.duel-result-active #mobile-controls {
 body.hud-editing #mobile-controls {
     display: block !important;
 }
-body.hud-editing #quick-bar {
+body.hud-editing #quick-bar,
+body.hud-editing #slot-bar {
     display: flex !important;
 }
 body.hud-editing #fire-btn,

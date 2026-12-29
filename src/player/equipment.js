@@ -458,6 +458,10 @@ function tryQuickUtility() {
     }
 
     if (currentHotbarSlot === utilitySlot) return;
+    if (utilityItem === 'holoproj') {
+        equipHotbarSlot(utilitySlot);
+        return;
+    } // 持って使う道具なので、普通に持ち替える
 
     if (utilityItem !== 'satchel' && THROWABLE_CONFIG[utilityItem] && throwableAmmo[utilityItem] <= 0) {
         gunAudio.playDryClick();

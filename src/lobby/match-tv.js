@@ -144,6 +144,7 @@ const _tvF = new THREE.Frustum(),
     _tvS = new THREE.Sphere(),
     _tvP = new THREE.Vector3();
 function lobbyTvInView() {
+    if (holoTvSeen()) return true; // ホロプロジェクタで映している
     const T = LOBBY_TV,
         c = camera.getWorldPosition(_tvP);
     _tvF.setFromProjectionMatrix(
@@ -400,6 +401,9 @@ function updateLobbyTv(delta) {
         lobbyTv.live = lobbyTv.seen2 = false;
         if (gameMode === 'lobby') {
             lobbyTv.seen2 = lobbyTvInView();
+            lobbyTvNews(delta);
+        } else if (holoTvSeen()) {
+            lobbyTv.seen2 = true;
             lobbyTvNews(delta);
         }
         return;

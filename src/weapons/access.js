@@ -53,8 +53,12 @@ const CHT_FULL = Object.keys(CHT_NAMES),
     CHT_LITE = CHT_FULL.map((k) => 'lt_' + k);
 // 赤いバンハンマーの仲間。見た目と動きは同じで、当たった人への処分だけが違う(ライム版 は無い。ミニ管理者は使えない)
 const CHT_HAM = ['ipbanhammer', 'kickhammer'],
-    CHT_LIST = CHT_FULL.concat(CHT_LITE, CHT_HAM);
+    CHT_ADM = ['holoproj'],
+    CHT_LIST = CHT_FULL.concat(CHT_LITE, CHT_HAM, CHT_ADM); // CHT_ADM: 本物の管理者だけの道具(ホロプロジェクタ)
 CHT_WEAPONS.melee.splice(1, 0, ...CHT_HAM);
+CHT_WEAPONS.utility.splice(2, 0, ...CHT_ADM);
+WEAPON_RARITY.holoproj = 'cheat';
+WEAPON_DISPLAY_NAME.holoproj = 'ホロプロジェクタ';
 WEAPON_RARITY.ipbanhammer = WEAPON_RARITY.kickhammer = 'cheat';
 WEAPON_DISPLAY_NAME.ipbanhammer = 'IP BANハンマー';
 WEAPON_DISPLAY_NAME.kickhammer = 'キックハンマー';
