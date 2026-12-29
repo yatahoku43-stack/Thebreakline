@@ -126,11 +126,20 @@ const ACC_KEYS = [
             if (v !== renderQuality) setRenderQuality(v);
         },
     },
+    { k: 'breakline_oldpad_v1', dev: 1, ap: (v) => setOldPad(v === '1') },
+    {
+        k: 'hudLayoutOld',
+        dev: 1,
+        ap: () => {
+            hudLayout = hudLoad();
+            applyHudLayout();
+        },
+    },
     {
         k: 'hudLayout',
         dev: 1,
-        ap: (v) => {
-            hudLayout = hudFromOld(JSON.parse(v));
+        ap: () => {
+            hudLayout = hudLoad();
             applyHudLayout();
         },
     },
@@ -570,38 +579,35 @@ function accAdmCheck() {
     const u = acc.user && acc.user.uid;
     if (!u) return Promise.resolve();
     const same = () => acc.user && acc.user.uid === u;
-    return accReq('GET', 'admins/' + u)
-        .then((a) =>
-            a === true
-                ? [true, false, false]
-                : accReq('GET', 'miniadmins/' + u).then((m) =>
-                      m === true
-                          ? [false, true, false]
-                          : accReq('GET', 'mods/' + u).then(
-                                (o) => [false, false, !!o],
-                                () => [false, false, false]
-                            )
-                  )
-        )
-        .then(([a, m, o]) => {
+    const link = acc.linkP || Promise.resolve(); // 端末の印は、結び終わってからでないとルールに断られる
+    return Promise.all([
+        accReq('GET', 'admins/' + u),
+        accReq('GET', 'miniadmins/' + u),
+        accReq('GET', 'mods/' + u).catch(() => null),
+    ]).then((v) => {
+        const a = v[0] === true,
+            m = !a && v[1] === true,
+            o = !a && !m && !!v[2]; // 3つとも同時に聞く
+        if (!same()) return;
+        if (a || m || o)
+            link.then(() => Promise.all(FSV_PLAY.map((i) => fsvAuth(i).catch(() => {})))).then(() => {
+                if (same()) accSrvAdm().forEach((j) => j.catch(() => {}));
+            }); // 遊ぶサーバーの印の頼み。待たない(モデレーターは、共通の置き場ではアカウントの印だけで通る)
+        return (
+            a || m
+                ? link.then(() => accReq('PUT', (a ? 'admins/' : 'miniadmins/') + hubUid(), true)).catch(() => {})
+                : Promise.resolve()
+        ).then(() => {
             if (!same()) return;
-            const jobs =
-                a || m
-                    ? [accReq('PUT', (a ? 'admins/' : 'miniadmins/') + hubUid(), true), ...accSrvAdm()]
-                    : o
-                      ? accSrvAdm()
-                      : []; // モデレーターは、共通の置き場ではアカウントの印だけで通る
-            return Promise.all(jobs.map((j) => j.catch(() => {}))).then(() => {
-                if (!same()) return;
-                acc.admin = a;
-                acc.mini = m;
-                acc.mod = o;
-                acc.admOk = true;
-                if (o) modWatch();
-                else modUnwatch();
-                adminSync();
-            });
+            acc.admin = a;
+            acc.mini = m;
+            acc.mod = o;
+            acc.admOk = true;
+            if (o) modWatch();
+            else modUnwatch();
+            adminSync();
         });
+    });
 }
 // 遊ぶサーバーの印がまだ無い時は、付くまで頼み直す(管理者でなくなっていれば、ここで外れる)。確かめるのに失敗した時もやり直す
 let accAdmT = 0;
@@ -620,7 +626,7 @@ setInterval(() => {
 }, 10000);
 // この端末の匿名UIDを、アカウントに結ぶ。管理者のアカウントなら端末も管理者にする
 function accLink() {
-    return fsvAuth(0)
+    const link = fsvAuth(0)
         .then((g) => {
             const put = () => accReq('PUT', 'accOf/' + g, { a: acc.aid, u: acc.user.uid });
             return put()
@@ -629,10 +635,12 @@ function accLink() {
                     acc.linked = true;
                 });
         })
-        .then(accAdmCheck)
         .catch((e) => {
             console.warn('アカウントとこの端末を結べませんでした', e);
         });
+    acc.linkP = link;
+    const adm = accAdmCheck().catch(() => {}); // 結び終わるのを待たずに、管理者かどうかを聞き始める(失敗したら、下の10秒ごとの確かめ直しが拾う)
+    return link.then(() => (gate.on ? Promise.race([adm, rlWait(1500)]) : adm)); // 入口では、返事が遅い時に入るのを待たせない
 }
 function accKeepGuest() {
     const o = { name: localPlayerName, k: {} };

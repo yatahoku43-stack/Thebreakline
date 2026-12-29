@@ -58,14 +58,52 @@ function spawnBulletFleshImpact(point) {
     }
 }
 
+// 速すぎて曳光弾が映らない弾は、消える時に、通った線を少しの間だけ残す(cfg.streak = 残す秒数)
+var bulletStreaks = [];
+function bulletStreak(b, cfg) {
+    const end = b.hitAt || b.pos,
+        L = b.org.distanceTo(end),
+        skip = Math.min(2.5, L * 0.35);
+    if (L < 1) return; // 銃口のすぐ前は空ける(一人称で画面をふさがないように)
+    const m = createBulletTracer(cfg),
+        d = _streakV
+            .copy(end)
+            .sub(b.org)
+            .multiplyScalar(1 / L);
+    m.scale.y = L - skip;
+    m.position.copy(b.org).addScaledVector(d, (L + skip) / 2);
+    m.quaternion.setFromUnitVectors(_streakUp, d);
+    scene.add(m);
+    bulletStreaks.push({ m, t: 0, d: cfg.streak, o: m.material.opacity, w: cfg.tracerRadius });
+}
+const _streakV = new THREE.Vector3(),
+    _streakUp = new THREE.Vector3(0, 1, 0);
+function updateBulletStreaks(delta) {
+    for (let i = bulletStreaks.length - 1; i >= 0; i--) {
+        const s = bulletStreaks[i];
+        s.t += delta;
+        const k = 1 - s.t / s.d;
+        if (k <= 0) {
+            scene.remove(s.m);
+            s.m.material.dispose();
+            bulletStreaks.splice(i, 1);
+            continue;
+        }
+        s.m.material.opacity = s.o * k;
+        s.m.scale.x = s.m.scale.z = s.w * (0.35 + 0.65 * k);
+    }
+}
 function removeBullet(i) {
-    const b = bullets[i];
+    const b = bullets[i],
+        cfg = bulletConfigOf(b.weaponKind);
+    if (cfg.streak && b.traveled > 0 && b.mode === gameMode) bulletStreak(b, cfg);
     scene.remove(b.tracer);
     if (b.tracer.material) b.tracer.material.dispose();
     bullets.splice(i, 1);
 }
 
 function updateBullets(delta) {
+    updateBulletStreaks(delta);
     for (let i = bullets.length - 1; i >= 0; i--) {
         const b = bullets[i];
         if (b.mode !== gameMode) {
@@ -85,6 +123,8 @@ function updateBullets(delta) {
         if (b.isLocalOwner) {
             const hit = findBulletHit(b.prev, b.pos, b.weaponKind);
             if (hit) {
+                b.hitAt = hit.point;
+
                 if (b.weaponKind === 'crossbow') crossbowRevealAt(hit.point);
 
                 const hitDist = b.traveled - step + hit.distance;
@@ -129,6 +169,7 @@ function updateBullets(delta) {
         } else {
             const hit = findBulletHit(b.prev, b.pos, null);
             if (hit && hit.kind === 'wall') {
+                b.hitAt = hit.point;
                 spawnBulletImpact(hit.point, bulletConfigOf(b.weaponKind).color, hit, b.vel);
                 if (b.weaponKind === 'dagger') daggerStickAt(hit.point, b.vel);
                 if (b.weaponKind === 'nailgun') vtNailStick(hit.point, b.vel, b.ownerId);

@@ -66,13 +66,18 @@ function hudFromOld(raw) {
     }
     return out;
 }
-let hudLayout = (() => {
+function hudLoad() {
+    // 前の操作画面で一度も並べ替えていなければ、形を変える前に保存した配置(v が無い)をそのまま使う
     try {
-        return hudFromOld(JSON.parse(localStorage.getItem(HUD_LAYOUT_STORAGE_KEY) || '{}'));
+        const m = JSON.parse(localStorage.getItem(HUD_LAYOUT_STORAGE_KEY) || '{}');
+        if (!hudOld()) return hudFromOld(m);
+        const o = localStorage.getItem(HUD_OLD_LAYOUT_KEY);
+        return o ? sanitizeHudLayout(JSON.parse(o)) : m.v ? {} : sanitizeHudLayout(m);
     } catch (e) {
         return {};
     }
-})();
+}
+let hudLayout = hudLoad();
 let hudEditDraft = null;
 function currentHudLayout() {
     return hudEditDraft || hudLayout;
@@ -104,7 +109,8 @@ function applyHudLayout() {
 }
 function saveHudLayout() {
     try {
-        localStorage.setItem(HUD_LAYOUT_STORAGE_KEY, JSON.stringify(Object.assign({ v: 3 }, hudLayout)));
+        if (hudOld()) localStorage.setItem(HUD_OLD_LAYOUT_KEY, JSON.stringify(hudLayout));
+        else localStorage.setItem(HUD_LAYOUT_STORAGE_KEY, JSON.stringify(Object.assign({ v: 3 }, hudLayout)));
     } catch (e) {}
 }
 applyHudLayout();
@@ -139,7 +145,7 @@ function hudLayoutToCode(layout) {
         .replace(/\+/g, '-')
         .replace(/\//g, '_')
         .replace(/=+$/, '');
-    return HUD_CODE_PREFIX + b64;
+    return (hudOld() ? 'BLH1-' : HUD_CODE_PREFIX) + b64;
 }
 function hudCodeToLayout(code) {
     code = String(code || '').replace(/\s+/g, '');
@@ -156,6 +162,7 @@ function hudCodeToLayout(code) {
             const clampPx = (n) => Math.max(-2000, Math.min(2000, Number(n) || 0));
             raw[r[0]] = { x: clampPx(r[1]), y: clampPx(r[2]), s: (Number(r[3]) || 100) / 100 };
         }
+        if (hudOld()) return old ? sanitizeHudLayout(raw) : 'new';
         if (!old) raw.v = 3;
         return hudFromOld(raw);
     } catch (e) {
@@ -220,6 +227,10 @@ function hudCodeGo() {
         const layout = hudCodeToLayout(hudCodeTextEl.value);
         if (!layout) {
             hudCodeMsg('コードが正しくありません', false);
+            return;
+        }
+        if (layout === 'new') {
+            hudCodeMsg('今の操作画面のコードです。設定の「前の操作画面にする」をオフにすると読み込めます', false);
             return;
         }
         hudEditDraft = layout;

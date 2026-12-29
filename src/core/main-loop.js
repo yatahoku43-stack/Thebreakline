@@ -228,13 +228,15 @@ function animateFrame() {
     if (Math.abs(adsBlendTarget - adsBlend) < 0.001) adsBlend = adsBlendTarget;
     const targetFov = kv.fov
         ? kv.fov
-        : !state.adsActive
-          ? DEFAULT_CAMERA_FOV
-          : ironCfgNow
-            ? ironCfgNow.fov
-            : isHolding('crossbow')
-              ? CROSSBOW.adsFov
-              : scopeFovNow();
+        : ride.on
+          ? 92
+          : !state.adsActive
+            ? DEFAULT_CAMERA_FOV
+            : ironCfgNow
+              ? ironCfgNow.fov
+              : isHolding('crossbow')
+                ? CROSSBOW.adsFov
+                : scopeFovNow();
     if (Math.abs(camera.fov - targetFov) > 0.01) {
         camera.fov += (targetFov - camera.fov) * smoothK(delta, SCOPE_FOV_LERP_SPEED);
         camera.updateProjectionMatrix();
@@ -333,6 +335,7 @@ function animateFrame() {
     if (Math.abs(cameraStepLag) < 0.0005) cameraStepLag = 0;
 
     player.userData.aimPitchPivot.rotation.x = 0;
+    rideStep();
 
     player.userData.gunAimPitch = 0; // のぞく姿勢も水平で作る。視点の上下は applyFpViewRig が腕ごと回す
     if (state.thirdPerson) {
@@ -453,24 +456,26 @@ function animateFrame() {
     } else if (state.thirdPerson) {
         player.visible = true;
         setFirstPersonArmsOnly(false);
-        const backDist = 4.2,
-            upDist = 1.6;
-        const camOffsetX = -Math.sin(state.yaw) * Math.cos(state.pitch) * backDist;
-        const camOffsetZ = -Math.cos(state.yaw) * Math.cos(state.pitch) * backDist;
-        const camOffsetY = upDist + Math.sin(state.pitch) * backDist * 0.6;
-        const desiredPos = _camTmp.a.set(eyeBase.x + camOffsetX, eyeBase.y + camOffsetY, eyeBase.z + camOffsetZ);
+        if (!rideCamera(delta)) {
+            const backDist = 4.2,
+                upDist = 1.6;
+            const camOffsetX = -Math.sin(state.yaw) * Math.cos(state.pitch) * backDist;
+            const camOffsetZ = -Math.cos(state.yaw) * Math.cos(state.pitch) * backDist;
+            const camOffsetY = upDist + Math.sin(state.pitch) * backDist * 0.6;
+            const desiredPos = _camTmp.a.set(eyeBase.x + camOffsetX, eyeBase.y + camOffsetY, eyeBase.z + camOffsetZ);
 
-        const dirToCam = _camTmp.b.copy(desiredPos).sub(eyeBase);
-        const dist = dirToCam.length();
-        dirToCam.normalize();
-        raycaster.set(eyeBase, dirToCam);
-        const hits = raycaster.intersectObjects(collidableMeshes, false);
-        let finalDist = dist;
-        if (hits.length > 0 && hits[0].distance < dist) {
-            finalDist = Math.max(0.6, hits[0].distance - 0.2);
+            const dirToCam = _camTmp.b.copy(desiredPos).sub(eyeBase);
+            const dist = dirToCam.length();
+            dirToCam.normalize();
+            raycaster.set(eyeBase, dirToCam);
+            const hits = raycaster.intersectObjects(collidableMeshes, false);
+            let finalDist = dist;
+            if (hits.length > 0 && hits[0].distance < dist) {
+                finalDist = Math.max(0.6, hits[0].distance - 0.2);
+            }
+            camera.position.copy(eyeBase).addScaledVector(dirToCam, finalDist);
+            camera.lookAt(_camTmp.a.set(eyeBase.x, eyeBase.y + 0.2, eyeBase.z));
         }
-        camera.position.copy(eyeBase).addScaledVector(dirToCam, finalDist);
-        camera.lookAt(_camTmp.a.set(eyeBase.x, eyeBase.y + 0.2, eyeBase.z));
     } else {
         player.visible = true;
         setFirstPersonArmsOnly(true);

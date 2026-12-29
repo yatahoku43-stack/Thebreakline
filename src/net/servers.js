@@ -211,6 +211,9 @@ function fsvAliveByName(i) {
 }
 // そのサーバーにいる人数(試合中の人も入る)
 function fsvCount(i) {
+    const banP = fsvAuth(i)
+        .then(() => fsvRest(i, 'bans/' + fsv.st[i].uid))
+        .catch(() => 0); // 人数と同時に聞く
     return withTimeout(
         fsvAuth(i)
             .then(() =>
@@ -229,12 +232,10 @@ function fsvCount(i) {
                 )
             )
             .then((v) =>
-                fsvRest(i, 'bans/' + fsv.st[i].uid)
-                    .catch(() => 0)
-                    .then((ban) => {
-                        fsv.st[i].ban = +ban > Date.now();
-                        return v;
-                    })
+                banP.then((ban) => {
+                    fsv.st[i].ban = +ban > Date.now();
+                    return v;
+                })
             )
             .then((v) => {
                 const n = v && typeof v === 'object' ? Object.keys(v).length : 0;
@@ -318,6 +319,9 @@ function fsvWanted() {
 function ensureFirebaseAuth() {
     if (fbAuthUid) return Promise.resolve(fbAuthUid);
     if (fbAuthPromise) return fbAuthPromise;
+    const boot = Promise.resolve()
+        .then(() => accBoot())
+        .catch(() => {}); // アカウントは共通の置き場だけで読めるので、サーバー選びと同時に始める
     fbAuthPromise = Promise.resolve()
         .then(fsvPick)
         .then((k) => {
@@ -333,19 +337,17 @@ function ensureFirebaseAuth() {
             try {
                 fbDatabase().goOnline();
             } catch (e) {}
-            startOnlineMark();
+            if (!ban.on) startOnlineMark();
             try {
                 onFirebaseSignedIn(uid);
             } catch (e) {
                 console.warn(e);
             }
             // 名前の取り合いを先に片付けてから、部屋に入れるようにする
-            return Promise.resolve()
-                .then(() => accBoot())
-                .catch(() => {})
-                .then(() => withTimeout(Promise.resolve(nameClaimInitial()), 10000))
-                .catch(() => {})
-                .then(() => uid);
+            return boot.then(() => {
+                const p = withTimeout(Promise.resolve(nameClaimInitial()), 10000).catch(() => {});
+                return acc.aid && !fsv.quiet ? uid : p.then(() => uid);
+            }); // ログインしている人の名前は決まっているので、確保は裏でやって待たない
         })
         .catch((err) => {
             fbAuthPromise = null;

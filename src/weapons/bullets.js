@@ -6,7 +6,15 @@ const BULLET_CONFIG = {
     ar: { speed: 200, gravity: -3.0, range: 150, tracerLen: 2.1, tracerRadius: 0.024, color: 0xffb733 },
     burst: { speed: 225, gravity: -2.6, range: 170, tracerLen: 2.2, tracerRadius: 0.024, color: 0xff7a33 },
     dmr: { speed: 300, gravity: -2.2, range: 240, tracerLen: 3.0, tracerRadius: 0.026, color: 0xffc94d },
-    sniper: { speed: 480, gravity: -1.8, range: 320, tracerLen: 4.2, tracerRadius: 0.03, color: 0xffd24a },
+    sniper: {
+        speed: 3000,
+        gravity: -1.8,
+        range: 320,
+        tracerLen: 4.2,
+        tracerRadius: 0.03,
+        color: 0xffd24a,
+        streak: 0.16,
+    }, // ほぼ即着(100mで約0.03秒)。1コマで50m進むので、線は bulletStreak が残す
     shotgun: { speed: 115, gravity: -5.2, range: 55, tracerLen: 0.9, tracerRadius: 0.018, color: 0xff8c1f },
     crossbow: {
         speed: 84,
@@ -395,6 +403,7 @@ function spawnBullet(origin, dir, weaponKind, isLocalOwner, ownerId, pellets, pe
     bullets.push({
         pos: origin.clone(),
         prev: origin.clone(),
+        org: origin.clone(),
         vel: dir.clone().multiplyScalar(cfg.speed),
         gravity: cfg.gravity,
         traveled: 0,
