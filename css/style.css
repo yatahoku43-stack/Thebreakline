@@ -251,11 +251,6 @@ img.weapon-photo {
     position: relative;
     transition: opacity 0.15s;
 }
-@media (max-height: 460px) {
-    body.pad:not(.lba) #quick-bar {
-        right: 216px;
-    }
-} /* 背の低い画面では、発射とスライドの下に隠れるので、その左へ出す */
 .quick-slot svg {
     width: 62%;
     height: 62%;
@@ -487,7 +482,7 @@ body.duel-result-active #ads-vig {
     left: 33px;
     top: 33px;
 }
-/* スマホの操作ボタン。ふちの無い濃い灰色の円から、絵をくり抜く(絵は game.js の PAD_ICON)。のぞき込みは、開いたチャットの右横。場所や大きさを変えたら hudDefault も直す */
+/* スマホの操作ボタン。ふちの無い濃い灰色の円から、絵をくり抜く(絵は game.js の PAD_ICON)。場所と大きさは、見た目を変える前(v1.5.6)と同じ。場所や大きさを変えたら hudDefault も直す */
 #jump-btn,
 #slide-btn,
 #fire-btn,
@@ -508,46 +503,71 @@ body.duel-result-active #ads-vig {
 #view-toggle-btn {
     display: block;
 }
+/* --p は 1px。背の低い画面(高さ458未満)だけ、同じ並びのまま全体を縮めて、武器の枠・クイックと重ならないようにする(game.js の padK と同じ) */
+:root {
+    --p: min(1px, calc(100vh / 458));
+}
+@supports (height: 100dvh) {
+    :root {
+        --p: min(1px, calc(100dvh / 458));
+    }
+}
 #jump-btn {
-    width: 98px;
-    height: 98px;
-    right: 26px;
-    bottom: 26px;
+    width: calc(98 * var(--p));
+    height: calc(98 * var(--p));
+    right: calc(26 * var(--p));
+    bottom: calc(26 * var(--p));
 }
 #slide-btn {
-    width: 86px;
-    height: 86px;
-    right: 26px;
-    bottom: 132px;
+    width: calc(86 * var(--p));
+    height: calc(86 * var(--p));
+    right: calc(26 * var(--p));
+    bottom: calc(132 * var(--p));
 }
 #fire-btn {
-    width: 98px;
-    height: 98px;
-    right: 106px;
-    bottom: 106px;
+    width: calc(98 * var(--p));
+    height: calc(98 * var(--p));
+    right: calc(106 * var(--p));
+    bottom: calc(106 * var(--p));
 }
 #reload-btn {
-    width: 82px;
-    height: 82px;
-    right: 208px;
-    bottom: 30px;
+    width: calc(82 * var(--p));
+    height: calc(82 * var(--p));
+    right: calc(208 * var(--p));
+    bottom: calc(30 * var(--p));
 }
 #bolt-btn {
-    width: 82px;
-    height: 82px;
-    right: 208px;
-    bottom: 116px;
+    width: calc(82 * var(--p));
+    height: calc(82 * var(--p));
+    right: calc(208 * var(--p));
+    bottom: calc(116 * var(--p));
 }
 #ads-btn {
-    width: 82px;
-    height: 82px;
-    left: 298px;
-    top: 110px;
+    width: calc(82 * var(--p));
+    height: calc(82 * var(--p));
+    right: calc(208 * var(--p));
+    bottom: calc(202 * var(--p));
 }
-@media (max-width: 700px) {
-    #ads-btn {
-        left: 244px;
-        top: 132px;
+@media (max-height: 457px) {
+    body.pad:not(.lba) #slot-bar {
+        top: calc(58 * var(--p));
+        gap: calc(12 * var(--p));
+    }
+    body.pad:not(.lba) .slot {
+        width: calc(86 * var(--p));
+        height: calc(86 * var(--p));
+    }
+    body.pad:not(.lba) #quick-bar {
+        gap: calc(16 * var(--p));
+    }
+    body.pad:not(.lba) .quick-slot {
+        width: calc(78 * var(--p));
+        height: calc(78 * var(--p));
+    }
+    body.pad:not(.lba) #inspect-btn {
+        top: calc(8 * var(--p)) !important;
+        width: calc(47 * var(--p)) !important;
+        height: calc(47 * var(--p)) !important;
     }
 }
 #view-toggle-btn {

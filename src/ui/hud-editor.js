@@ -44,42 +44,46 @@ const HUD_V3 = {
     jump: [107, 75, 92],
     slide: [220, 57, 80],
 }; // [真ん中の右から, 下から, 大きさ]。hudU() を掛ける前
-function hudDefault(k) {
+function padK() {
+    return document.body.classList.contains('lba') ? 1 : Math.min(1, innerHeight / 458);
+} // 背の低い画面で、全体を縮める割合。style.css の --p と同じ
+function hudDefault(k, one) {
     // 今の初期配置の [真ん中の右から, 下から, 大きさ]。style.css と同じ値
-    const s = innerWidth <= 700;
-    return {
-        fire: [155, 155, 98],
-        ads: [innerWidth - (s ? 285 : 339), innerHeight - (s ? 173 : 151), 82],
-        reload: [249, 71, 82],
-        jump: [75, 75, 98],
-        slide: [69, 175, 86],
-        view: [innerWidth - 53, innerHeight - 53, 66],
-    }[k];
+    const v = {
+            fire: [155, 155, 98],
+            ads: [249, 243, 82],
+            reload: [249, 71, 82],
+            jump: [75, 75, 98],
+            slide: [69, 175, 86],
+        }[k],
+        n = one ? 1 : padK();
+    return v ? v.map((x) => x * n) : k === 'view' ? [innerWidth - 53, innerHeight - 53, 66] : undefined;
 }
-function hudBars(old) {
-    // 右上の枠・クイック・虫眼鏡の [右から, 下から, 大きさ]。old: 本体 v1.5.8 のころ(枠が小さく、虫眼鏡は視点切替の右)
+function hudBars(old, was) {
+    // 右上の枠・クイック・虫眼鏡の [右から, 下から, 大きさ]。old: 本体 v1.5.8 のころ(枠が小さく、虫眼鏡は視点切替の右)/ was: 縮める前の大きさ(5 = 低い画面でクイックを左へ出していた版)
     const W = innerWidth,
         H = innerHeight,
         u = hudU(),
-        z = old ? Math.max(52, 45 * u) : W <= 520 ? 59 : 86,
-        g = old ? 9 * u : W <= 520 ? 6 : 12,
+        n = old || was ? 1 : padK(),
+        z = old ? Math.max(52, 45 * u) : (W <= 520 ? 59 : 86) * n,
+        g = old ? 9 * u : (W <= 520 ? 6 : 12) * n,
         r = old ? 25 * u : 14,
-        t = old ? 14 * u : 58;
-    const q = old ? Math.max(40, 34 * u) : 78,
-        qg = old ? 9 * u + z - q : 16,
-        qr = old ? r + (z - q) / 2 : H <= 460 ? 216 : 14,
-        qt = t + z + (old ? 8 * u : 14),
-        i = old ? Math.max(48, 45 * u) : 47;
+        t = old ? 14 * u : 58 * n;
+    const q = old ? Math.max(40, 34 * u) : 78 * n,
+        qg = old ? 9 * u + z - q : 16 * n,
+        qr = old ? r + (z - q) / 2 : was === 5 && H <= 460 ? 216 : 14,
+        qt = t + z + (old ? 8 * u : 14 * n),
+        i = old ? Math.max(48, 45 * u) : 47 * n;
     return {
         slots: [r + 2 * z + 1.5 * g, H - t - z / 2, z],
         quickMelee: [qr + q / 2, H - qt - q / 2, q],
         quickUtility: [qr + q * 1.5 + qg, H - qt - q / 2, q],
-        inspect: old ? [W - 20 - i * 1.5 - 15 * u, H - 20 - i / 2, i] : [16 + i / 2, H - 8 - i / 2, i],
+        inspect: old ? [W - 20 - i * 1.5 - 15 * u, H - 20 - i / 2, i] : [16 + i / 2, H - 8 * n - i / 2, i],
     };
 }
 function hudFromOld(raw) {
     const out = sanitizeHudLayout(raw);
-    if (!raw || raw.v === 5 || !Object.keys(out).length) return out;
+    if (!raw || raw.v === 6 || !Object.keys(out).length) return out;
     if (raw.v === 2) return {};
     const put = (k, r, b, z) => {
         const n = hudDefault(k) || hudBars()[k],
@@ -91,16 +95,31 @@ function hudFromOld(raw) {
         };
         if (Math.abs(out[k].x) < 1.5 && Math.abs(out[k].y) < 1.5 && Math.abs(out[k].s - 1) < 0.02) delete out[k];
     };
+    const same = (bars) => {
+        for (const k of Object.keys(out)) {
+            const o = hudDefault(k, true) || (bars && bars[k]);
+            if (o && k !== 'view' && !(raw.v === 5 && k === 'ads')) put(k, o[0], o[1], o[2]);
+        }
+    }; // 縮める前の場所から数え直す
+    if (raw.v === 5) {
+        const q = innerWidth <= 700;
+        if (out.ads) put('ads', innerWidth - (q ? 285 : 339), innerHeight - (q ? 173 : 151), 82);
+        same(hudBars(false, 5));
+        return out;
+    } // のぞき込みはチャットの右横だった
     if (raw.v !== 3 && raw.v !== 4) {
         delete out.inspect;
-        if (out.ads) put('ads', 249, 243, 82);
+        same(hudBars(false, 1));
         return out;
     }
     {
         const o = hudBars(true);
         for (const k in o) if (out[k]) put(k, o[k][0], o[k][1], o[k][2]);
     }
-    if (raw.v === 4) return out; // 動かした物だけ、見えていた場所と大きさに置き直す
+    if (raw.v === 4) {
+        same();
+        return out;
+    } // 動かした物だけ、見えていた場所と大きさに置き直す
     if (!out.view && !Object.keys(HUD_V3).some((k) => out[k])) return out; // 操作ボタンに触っていなければ、今の初期配置にする
     const ps = innerWidth <= 740 ? 16 : 0,
         pu = innerWidth <= 500 ? 150 : Math.max(0, Math.min(110, (innerHeight - 390) * 0.22)),
@@ -153,7 +172,7 @@ function applyHudLayout() {
 }
 function saveHudLayout() {
     try {
-        localStorage.setItem(HUD_LAYOUT_STORAGE_KEY, JSON.stringify(Object.assign({ v: 5 }, hudLayout)));
+        localStorage.setItem(HUD_LAYOUT_STORAGE_KEY, JSON.stringify(Object.assign({ v: 6 }, hudLayout)));
         localStorage.removeItem('breakline_oldpad_v1');
         localStorage.removeItem('hudLayoutOld');
     } catch (e) {}
@@ -178,7 +197,7 @@ const settingsHudLayoutBtnEl = document.getElementById('settings-hud-layout-btn'
 let hudEditSelectedId = null;
 let hudDrag = null;
 
-const HUD_CODE_PREFIX = 'BLH5-'; // 前の初期配置で作ったコード(BLH1- と BLH3- と BLH4-)も読める
+const HUD_CODE_PREFIX = 'BLH6-'; // 前の初期配置で作ったコード(BLH1- と BLH3-〜BLH5-)も読める
 function hudLayoutToCode(layout) {
     const rows = [];
     for (const c of HUD_CONTROLS) {
@@ -194,7 +213,7 @@ function hudLayoutToCode(layout) {
 }
 function hudCodeToLayout(code) {
     code = String(code || '').replace(/\s+/g, '');
-    const ver = +(/^BLH([1345])-/.exec(code) || [])[1];
+    const ver = +(/^BLH([13456])-/.exec(code) || [])[1];
     if (!ver) return null;
     try {
         let b64 = code.slice(HUD_CODE_PREFIX.length).replace(/-/g, '+').replace(/_/g, '/');
