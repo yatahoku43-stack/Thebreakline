@@ -375,7 +375,8 @@ function updateCrosshairVisual(delta, movedDist) {
     const isShotgunEquippedNow = isHolding('shotgun');
 
     // DMRはADS中もクロスヘアを出す(スコープの筒を隠して、画角のズームとクロスヘアで狙うため)
-    crosshairEl.style.display = isShotgunEquippedNow || (state.adsActive && !isHolding('dmr')) ? 'none' : '';
+    crosshairEl.style.display =
+        isShotgunEquippedNow || (state.adsActive && !isHolding('dmr') && !hipAdsNow()) ? 'none' : '';
 
     shotgunCrosshairEl.style.display = isShotgunEquippedNow && !state.adsActive ? 'block' : 'none';
     crosshairEl.style.setProperty('--ch-scale', '1');

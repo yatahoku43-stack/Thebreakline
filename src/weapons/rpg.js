@@ -170,6 +170,7 @@ function findRpgDirectHit(a, b, radius) {
 
 function explodeRpg(pos, ownerId, isLocalOwner, direct) {
     explodeGrenade(pos, ownerId, false, true);
+    jumpPadBlast(pos, RPG7_CONFIG.splashRadius, RPG7_CONFIG.splashMax, isLocalOwner);
     if (!isLocalOwner) return;
     if (direct) {
         const D = RPG7_CONFIG.directDamage;

@@ -484,7 +484,7 @@ for (const k of ['sickle', 'candycane'])
         on: () => gmoLooking(player.userData.gmo) && player.userData.gmo.key === k,
         stop: () => gmoStop(player),
         start: () => {
-            if (!sickleAttack.swinging && !sickleAttack.dashing && !(sickleAttack.dsw >= 0)) gmoInspectStart(k);
+            if (!sickleAttack.swinging && !sickleAttack.dashing) gmoInspectStart(k);
         },
     };
 for (const k in GMO)
@@ -780,7 +780,7 @@ function poseGmo(mesh, delta) {
             (!eq || eq.state === 'idle') &&
             !(local && adsBlend > 0.01) &&
             !(d.runCarryWait > 0) &&
-            !(sk && (sk.swinging || sk.dashing || sk.dsw >= 0)),
+            !(sk && (sk.swinging || sk.dashing)),
         rk0 = rgStep(st, st.key, running, ls, dt),
         rk = old ? d.runPoseEase || 0 : rk0,
         rg = C ? 0 : rk;

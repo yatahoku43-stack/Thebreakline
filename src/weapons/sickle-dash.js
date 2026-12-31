@@ -40,7 +40,9 @@ function playSickleSwingSound(stage, pos) {
     o.start(at);
     o.stop(at + H[2] + 0.02);
 }
-function playSickleDashSound() {
+function playSickleDashSound(pos) {
+    const vol = pos ? Math.max(0, 1 - pos.distanceTo(player.position) / 35) : 1;
+    if (vol <= 0.03) return;
     gunAudio.init();
     const ctx = gunAudio.ctx;
     const now = ctx.currentTime;
@@ -53,7 +55,7 @@ function playSickleDashSound() {
     filter.Q.value = 1.2;
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(0.34, now + 0.06);
+    gain.gain.exponentialRampToValueAtTime(0.34 * vol, now + 0.06);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
     noise.connect(filter);
     filter.connect(gain);
@@ -66,7 +68,7 @@ function playSickleDashSound() {
     osc.frequency.setValueAtTime(2600, now + 0.05);
     osc.frequency.exponentialRampToValueAtTime(1800, now + 0.28);
     og.gain.setValueAtTime(0.0001, now + 0.05);
-    og.gain.exponentialRampToValueAtTime(0.05, now + 0.07);
+    og.gain.exponentialRampToValueAtTime(0.05 * vol, now + 0.07);
     og.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
     osc.connect(og);
     og.connect(gunAudio.destination);
@@ -95,6 +97,61 @@ function isSickleHeldNow() {
     return isHolding('sickle');
 }
 
+// 白い集中線: ダッシュの間だけ、画面のふちから中心へ向かう白い線。進む向きに合わせて中心をずらす
+var dashLines = { cv: null, k: 0, seed: 0, t: 0 };
+function updateDashLines(delta) {
+    const D = dashLines,
+        on = sickleAttack.dashing && !pvp.isDown;
+    D.k = on ? 1 : Math.max(0, D.k - delta / 0.18);
+    if (!D.cv && !on) return;
+    if (!D.cv) {
+        D.cv = document.createElement('canvas');
+        D.cv.id = 'dash-lines';
+        document.body.appendChild(D.cv);
+    }
+    const c = D.cv,
+        vis = D.k > 0;
+    if (vis !== D.vis) {
+        D.vis = vis;
+        c.style.display = vis ? 'block' : 'none';
+    }
+    if (!vis) return;
+    D.t -= delta;
+    if (D.t <= 0) {
+        D.t = 0.035;
+        D.seed++;
+    }
+    c.style.opacity = D.k;
+    if (D.seen === D.seed) return;
+    D.seen = D.seed;
+    const W = Math.round(innerWidth / 2),
+        H = Math.round(innerHeight / 2);
+    if (c.width !== W || c.height !== H) {
+        c.width = W;
+        c.height = H;
+    }
+    const x = c.getContext('2d'),
+        R = Math.hypot(W, H) / 2 + 8,
+        cx = W / 2 + (sickleAttack.dashDX || 0) * W * 0.16,
+        cy = H / 2;
+    x.clearRect(0, 0, W, H);
+    x.fillStyle = '#fff';
+    for (let i = 0; i < 64; i++) {
+        const a = ((i + Math.random() * 0.9) / 64) * Math.PI * 2,
+            w = 0.004 + Math.random() * 0.013,
+            r = R * (0.46 + Math.random() * 0.34),
+            ex = W / 2 + Math.cos(a) * R * 1.1,
+            ey = H / 2 + Math.sin(a) * R * 1.1;
+        const tx = cx + (Math.cos(a) * r * W) / Math.max(W, H),
+            ty = cy + (Math.sin(a) * r * H) / Math.max(W, H);
+        x.globalAlpha = 0.45 + Math.random() * 0.5;
+        x.beginPath();
+        x.moveTo(tx, ty);
+        x.lineTo(ex + Math.cos(a + 1.57) * R * w * 2, ey + Math.sin(a + 1.57) * R * w * 2);
+        x.lineTo(ex - Math.cos(a + 1.57) * R * w * 2, ey - Math.sin(a + 1.57) * R * w * 2);
+        x.fill();
+    }
+}
 function startSickleDash() {
     if (!isSickleHeldNow()) return;
     if (sickleAttack.dashing) return;
@@ -108,10 +165,9 @@ function startSickleDash() {
     sickleAttack.dashHitGround = false;
     player.rotation.y = state.yaw;
     sickleAttack.dashing = true;
-    sickleAttack.dashHitCooldownLeft = 0;
     sickleAttack.dashT = 0;
-    sickleAttack.dsw = 0;
-    playSickleSwingSound(2);
+    sickleAttack.dashDX = 0;
+    sickleAttack.dashDZ = 1;
     sickleAttack.dashDistLeft = SICKLE_CONFIG.dashDistance;
 
     sickleAttack.dashCooldownLeft = SICKLE_CONFIG.dashCooldown;

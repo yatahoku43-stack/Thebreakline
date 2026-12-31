@@ -1,4 +1,3 @@
-// ---------- 姿勢 ----------
 function hdHand(D, name, u, fp, out) {
     const k = _chtK,
         S = D.hands[name];

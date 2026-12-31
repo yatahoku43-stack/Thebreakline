@@ -66,6 +66,7 @@ function animateFrame() {
 
     updateElevator(delta);
     galTick(delta);
+    exdTick(delta);
     updateSec(delta);
     updateHq(delta);
     updateLobbySeat(delta);
@@ -127,6 +128,7 @@ function animateFrame() {
         const newSpeed = Math.hypot(state.slideVelX, state.slideVelZ);
         if (newSpeed <= SLIDE_MIN_SPEED || !state.onGround) {
             state.sliding = false;
+            if (state.onGround) slj.endAt = performance.now() / 1000;
             state.slideCooldown = SLIDE_COOLDOWN;
         } else {
             tryMove(state.slideVelX * delta, state.slideVelZ * delta);
@@ -179,6 +181,7 @@ function animateFrame() {
             effectiveMoveSpeed *= glSpeedMult();
             if (isHolding('rpg')) effectiveMoveSpeed *= RPG7_CONFIG.moveSpeedMul;
             effectiveMoveSpeed *= rpgBlastSpeedMult();
+            effectiveMoveSpeed *= sljSpeedMult();
             effectiveMoveSpeed *= chainsawSpeedMult();
             effectiveMoveSpeed *= chtSpeedMult();
             effectiveMoveSpeed *= mapSpeedMult();
@@ -228,15 +231,13 @@ function animateFrame() {
     if (Math.abs(adsBlendTarget - adsBlend) < 0.001) adsBlend = adsBlendTarget;
     const targetFov = kv.fov
         ? kv.fov
-        : ride.on
-          ? 92
-          : !state.adsActive
-            ? DEFAULT_CAMERA_FOV
-            : ironCfgNow
-              ? ironCfgNow.fov
-              : isHolding('crossbow')
-                ? CROSSBOW.adsFov
-                : scopeFovNow();
+        : !state.adsActive
+          ? DEFAULT_CAMERA_FOV
+          : ironCfgNow
+            ? ironCfgNow.fov
+            : isHolding('crossbow')
+              ? CROSSBOW.adsFov
+              : scopeFovNow();
     if (Math.abs(camera.fov - targetFov) > 0.01) {
         camera.fov += (targetFov - camera.fov) * smoothK(delta, SCOPE_FOV_LERP_SPEED);
         camera.updateProjectionMatrix();
@@ -406,6 +407,7 @@ function animateFrame() {
     updateRemoteBriefcaseActions(delta);
     updateRemoteGrapples(delta);
     updateThrowAnim(delta);
+    updateThrowAim();
     updateSatchelDetonate(delta);
     updateShieldAttachedSatchels(delta);
     updateSatchelLampBlink();
@@ -456,7 +458,7 @@ function animateFrame() {
     } else if (state.thirdPerson) {
         player.visible = true;
         setFirstPersonArmsOnly(false);
-        if (!rideCamera(delta)) {
+        {
             const backDist = 4.2,
                 upDist = 1.6;
             const camOffsetX = -Math.sin(state.yaw) * Math.cos(state.pitch) * backDist;
@@ -494,7 +496,7 @@ function animateFrame() {
     drunkCamera(delta);
 
     updateKatanaParryDeflection();
-    updateLanceDeflection();
+    updateLanceDeflection(delta);
     updateBullets(delta);
     updateWeaponBloom(delta);
     updateProjectiles(delta);
@@ -505,6 +507,8 @@ function animateFrame() {
     updateFxParticles(delta);
     updateImpacts(delta);
     updateBladeTrails(delta);
+    updateSlj(delta);
+    updateDashLines(delta);
     gfxRetireFlush();
     updateMuzzleFlashes(delta);
     updateBarrelSmoke(delta);
@@ -588,6 +592,7 @@ function animateFrame() {
     lftFixRemotes();
     dpFixRemotes();
     galFixRemotes();
+    arkFixRemotes();
     updateActProps(delta);
     updateDockSun();
     updateStationTrain(delta);
@@ -627,6 +632,7 @@ function animateFrame() {
     updateHolo(delta);
     updateTvm(delta);
     updateXmas(delta);
+    updateNy(delta);
     if (sec.built) facUpdate(delta);
     updateXmasGift(delta);
     updateSkinShop(delta);

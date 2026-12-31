@@ -573,7 +573,7 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
                 wristYaw: pcfg.offWristYaw,
             };
 
-            const adsK = mesh === player && !state.thirdPerson ? adsBlend : 0;
+            const adsK = mesh === player && !state.thirdPerson ? sightK() : 0;
             const nameA = shotgunActionSt.handFrom || 'pump_grab',
                 nameB = shotgunActionSt.handTo || 'pump_grab';
             const mix = shotgunActionSt.handMix;
@@ -745,7 +745,7 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
                 );
             }
 
-            const sightBlend = mesh === player ? adsBlend : 0;
+            const sightBlend = mesh === player ? sightK() : 0;
             if (sightBlend > 0.0001) {
                 const line = getAdsSightLine(data.heldGun);
                 if (line) {
@@ -897,13 +897,8 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
         if (sickleSwingActive) {
             const skEntry3 = mesh === player ? null : findRemoteEntryByMesh(mesh);
             const sk3 = mesh === player ? sickleAttack : skEntry3 ? skEntry3.sickleAttack : null;
-            const dsw3 = sickleDsw(sk3),
-                prog3 = dsw3 >= 0 ? dsw3 : sk3 ? sk3.progress : 0,
-                bt = sampleSickleBodyTwist(
-                    dsw3 >= 0 ? 2 : sk3 ? sk3.stage : 0,
-                    dsw3 >= 0 ? Math.min(1, dsw3 + 0.11) : prog3
-                );
-            if (dsw3 >= 0) bt.lean += 0.22 * Math.sin(Math.PI * dsw3); // 前へ踏み込む
+            const prog3 = sk3 ? sk3.progress : 0,
+                bt = sampleSickleBodyTwist(sk3 ? sk3.stage : 0, prog3);
 
             if (kvFp(mesh)) {
                 bt.twist *= SICKLE_FP_TWIST;
@@ -915,8 +910,8 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
             data.upperBody.rotation.z += (bt.roll - data.upperBody.rotation.z) * t2;
             data.upperBody.position.y += (data.baseUpperBodyY - bt.drop - data.upperBody.position.y) * t2;
 
-            const stepPower = airState.onGround ? Math.sin(Math.min(1, prog3) * Math.PI) * (dsw3 >= 0 ? 1.5 : 0.5) : 0;
-            if (sk3 && sk3.stage === 2 && dsw3 < 0) {
+            const stepPower = airState.onGround ? Math.sin(Math.min(1, prog3) * Math.PI) * 0.5 : 0;
+            if (sk3 && sk3.stage === 2) {
                 data.legHips[0].rotation.x += (0.3 * stepPower - data.legHips[0].rotation.x) * t2;
                 data.legHips[1].rotation.x += (0.3 * stepPower - data.legHips[1].rotation.x) * t2;
                 data.legKnees[0].rotation.x += (-0.35 * stepPower - data.legKnees[0].rotation.x) * t2;

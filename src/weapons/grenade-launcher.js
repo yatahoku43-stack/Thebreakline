@@ -178,6 +178,7 @@ function updateGlShell(p, stepResult) {
 
 function explodeGl(pos, ownerId, isLocalOwner, direct) {
     explodeGrenade(pos, ownerId, false, true);
+    jumpPadBlast(pos, GL.splashRadius, GL.splashDamage, isLocalOwner);
     if (!isLocalOwner) return;
     if (direct) {
         const D = GL.directDamage;

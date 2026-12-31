@@ -81,7 +81,6 @@ function resetAllUtilityCooldowns() {
     knifeThrust.cooldownLeft = 0;
     sickleAttack.cooldownLeft = 0;
     sickleAttack.dashCooldownLeft = 0;
-    sickleAttack.dashHitCooldownLeft = 0;
     katanaParry.cooldownLeft = 0;
     satchelDetonateAnim.cooldownLeft = 0;
 

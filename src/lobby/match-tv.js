@@ -144,6 +144,8 @@ const _tvF = new THREE.Frustum(),
     _tvS = new THREE.Sphere(),
     _tvP = new THREE.Vector3();
 function lobbyTvInView() {
+    if (arkTvSeen()) return true;
+    if (hq.inDeep) return false;
     if (holoTvSeen()) return true; // ホロプロジェクタで映している
     const T = LOBBY_TV,
         c = camera.getWorldPosition(_tvP);

@@ -9,8 +9,21 @@ function hqSlotKey() {
     } else hqDo('ins', 2);
 }
 function hqHintNow() {
-    const gh = galHint();
+    const gh = galHint() || exdHint();
     if (gh) return gh;
+    if (
+        player.position.y < -6 &&
+        ark &&
+        gameMode === 'lobby' &&
+        !pvp.isDown &&
+        !hqBusy() &&
+        !sec.paOpen &&
+        !dn.modeE &&
+        !isLoadoutScreenOpen()
+    ) {
+        const a = arkHint(player.position);
+        if (a || arkAt(player.position)) return a;
+    }
     const p = player.position;
     if (
         !hq.built ||
@@ -57,8 +70,7 @@ function hqHintNow() {
         return { h: '<b>E</b> ' + K + 'をかざす', f: () => hqDo('tap', 7) };
     if (p.y < -6 && p.x > 81) return dpHint(p);
     if (p.y < -6) {
-        if (Math.hypot(p.x - 46.4, p.z - 18.3) < 1.7)
-            return { h: '<b>E</b> 照明を' + (hq.lt.on ? '消す' : 'つける'), f: hqLightKey };
+        if (Math.hypot(p.x - 46.4, p.z - 18.3) < 1.7) return { h: '<b>E</b> 照明のスイッチ', f: hqLightKey };
         return null;
     }
     if (
@@ -150,7 +162,9 @@ function hqRemote(d) {
         if (!lft.moving && LF.y[n(3)] !== undefined && n(3) !== lft.floor && !lftIn(player.position)) hqLftAt(n(3));
         lftPress(a[1], n(2));
     } else if (a[0] === 'g3') galRemote(a);
-    else if (a[0] === 'lt') hqLightSet(n(1) === 1, !hq.inDeep);
+    else if (a[0] === 'ex') exdShake();
+    else if (a[0] === 'ak') ad && arkSet(a[1], n(2) ? 1 : 0);
+    else if (a[0] === 'lt') lbaFrom(d.from) && hqLightSet(n(1) === 1, !hq.inDeep);
     else if (a[0] === 'hi') {
         if (hq.hiGot) return;
         hq.hiGot = true;
@@ -158,6 +172,7 @@ function hqRemote(d) {
         hqLightSet(n(2) === 1, !hq.inDeep);
         if (a[3] && isPlayerAdmin(a[3]) && remotePlayers[a[3]] && !hq.slot) hq.slot = { by: a[3], t: 0 };
         dpHi(n(4), n(5), d.from);
+        arkHi(n(6), n(7));
     }
 }
 function hqLftAt(f) {
@@ -200,6 +215,8 @@ function hqGreet(delta) {
                 hq.slot ? hq.slot.by : '',
                 dp.lift.moving ? dp.lift.to : dp.lift.at,
                 dp.door.want,
+                ark.rack.want,
+                ark.lift.moving ? ark.lift.to : ark.lift.at,
             ].join(','),
         });
     hq.seen = now;
@@ -223,6 +240,7 @@ function hqSetDeep(on) {
 }
 function updateHq(delta) {
     if (!hq.built) return;
+    armTick(delta);
     hq.t += delta;
     if (gameMode !== 'lobby') {
         hqSetDeep(false);
@@ -255,7 +273,7 @@ function updateHq(delta) {
     if (deep) hqBuildDeep();
     hqSetDeep(deep);
     dpTick(delta);
-    // 扉: 奥の部屋は近づくだけで開く。屋上の裏口は、中からは近づくだけ・外からはカードで開く
+    arkTick(delta);
     const dr = (d, near, w, set) => {
         if (near && d.hold < 0.5) {
             if (d.o < 0.05 && d.hold <= 0) hqSnd('slide', w);
@@ -296,7 +314,7 @@ function updateHq(delta) {
     if (hq.deep) hq.deep.visible = deep && (p.y < -6 || lft.y < -8) && p.y > HQ.by - 1.5;
     if (room && hq.door.o > 0.01) sec.group.visible = true;
     if (p.y < -6 && !ride) {
-        const c = p.x > 81.8 ? dpCeil(p) : p.x < HQ.bx ? HQ.by + 1.15 : HQ.by + 5.5;
+        const c = arkAt(p) ? arkCeil(p) : p.x > 81.8 ? dpCeil(p) : p.x < HQ.bx ? HQ.by + 1.15 : HQ.by + 5.5;
         if (p.y > c) {
             p.y = c;
             state.velocityY = Math.min(0, state.velocityY);
@@ -312,12 +330,14 @@ function updateHq(delta) {
         if (deep && hq.dim) {
             const f = ride
                     ? 0.75
-                    : p.x > HQ.bx1
-                      ? dpLit(p)
-                      : p.x < HQ.bx - 1
-                        ? 0.6
-                        : 0.14 +
-                          0.86 * (hq.bank[Math.max(0, Math.min(5, Math.floor((p.x - HQ.bx) / 6)))] || { v: 0 }).v,
+                    : arkAt(p)
+                      ? arkLit(p)
+                      : p.x > HQ.bx1
+                        ? dpLit(p)
+                        : p.x < HQ.bx - 1
+                          ? 0.6
+                          : 0.26 +
+                            0.74 * (hq.bank[Math.max(0, Math.min(5, Math.floor((p.x - HQ.bx) / 6)))] || { v: 0 }).v,
                 D = hq.dim,
                 k = Math.min(1, delta * 6);
             hemi.intensity = D.lh = D.lh + (D.h * f - D.lh) * k;
@@ -351,7 +371,7 @@ function updateHq(delta) {
         }
     }
     hq.slotCard.visible = !!hq.slot;
-    if (sec.paOpen && !hq.slot) secClosePa();
+    if (sec.paOpen && !hq.slot && !arkPaOk()) secClosePa();
     if ((room || ctl) && !hqPass()) {
         if (hq.arcOn) arcClose();
         p.set(24.8, SEC.y, 10);
@@ -361,7 +381,7 @@ function updateHq(delta) {
         let ad = false;
         for (const id in remotePlayers) {
             const m = remotePlayers[id] && remotePlayers[id].mesh;
-            if (m && m.position.y < 3 && isPlayerAdmin(id) && m.position.x > 22) ad = true;
+            if (m && m.position.y < 3 && isPlayerAdmin(id) && (m.position.x > 22 || m.position.y < -46)) ad = true;
         }
         hq.alone = ad ? 0 : hq.alone + delta;
         if (hq.alone > 10) {
@@ -371,7 +391,7 @@ function updateHq(delta) {
             lobbyDrinkToast('管理者がいなくなったので、2階へ戻りました');
         }
     } else hq.alone = 0;
-    if (p.y < -30.5 && p.x < 81.5) {
+    if (p.y < -30.5 && p.x < 81.5 && !arkAt(p)) {
         p.y = HQ.by;
         state.velocityY = 0;
     }

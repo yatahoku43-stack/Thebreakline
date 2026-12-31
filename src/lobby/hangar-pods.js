@@ -221,6 +221,7 @@ function lobbyBuildHangar() {
     for (const f of [fW, fE])
         for (const y of lv)
             for (const u of [-5.5, 5, 15]) {
+                if (f === fW && u === EXD.z && y === EXD.y) continue;
                 f.box(u - 2, y + 0.08, 0, u + 2, y + 3.1, 0.05, 0x46517c, { seg: 1 });
                 frame(f, [u - 2, u + 2, y + 0.08, y + 3.1], 0.16, 0.12, HC.grey);
             }
@@ -484,6 +485,7 @@ function lobbyBuildHangar() {
     hgrBuildSec();
     hqBuild();
     galBuild();
+    exdBuild();
     hgrBuildXmas();
     hgrBuildCity();
     hgrBuildSpotMeshes();

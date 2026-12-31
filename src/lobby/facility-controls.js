@@ -270,7 +270,7 @@ const FAC_SAY_HTML =
     FAC_SAY.map((t, i) => '<button data-a="say" data-x="' + i + '">' + t + '</button>').join('') +
     '</div>';
 function secCtl(k, x) {
-    if (!localIsAdmin || !hqSlotOn()) {
+    if (!localIsAdmin || (!hqSlotOn() && !arkPaOk())) {
         secSfx('deny');
         lobbyDrinkToast(localIsAdmin ? '先にキーカードを差してください' : '操作盤は管理者だけが使えます');
         return;
@@ -502,7 +502,7 @@ function secRefreshPanel() {
     sec.el.querySelector('[data-a=lc]').textContent = '照明: ' + FAC_LIGHT[sec.ctl.lc | 0][0];
 }
 function secOpenPa() {
-    if (!localIsAdmin || !hqSlotOn()) {
+    if (!localIsAdmin || (!hqSlotOn() && !arkPaOk())) {
         secSfx('deny');
         lobbyDrinkToast(localIsAdmin ? '先にキーカードを差してください' : '操作盤は管理者だけが使えます');
         return;
@@ -534,6 +534,9 @@ function secSeatInput() {
     state.moveRight = 0;
 } // 座っている間は左右でカメラを切り替える
 function secRender(i, target) {
+    arkCamDeep(() => secRender1(i, target));
+}
+function secRender1(i, target) {
     const c = SEC_CAMS[i],
         v = [
             [sec.screens, false],
@@ -556,14 +559,15 @@ function secRender(i, target) {
 }
 function secRenderCams(delta) {
     // 部屋に人がいる時だけ。小さい画面は1台ずつ順番に
-    if (!sec.built || gameMode !== 'lobby' || !secInCtl(player.position)) return;
+    const deep = arkCamSeen();
+    if (!sec.built || gameMode !== 'lobby' || (!deep && !secInCtl(player.position))) return;
     const m = isMobileDevice();
     sec.acc += delta;
     sec.bigAcc += delta;
     if (sec.bigAcc > 1 / (m ? 6 : 12)) {
         sec.bigAcc = 0;
         secRender(sec.cam, sec.big);
-    } else if (sec.acc > (m ? 0.45 : 0.2)) {
+    } else if (deep !== 1 && sec.acc > (m ? 0.45 : 0.2)) {
         sec.acc = 0;
         secRender(sec.next, sec.rts[sec.next]);
         sec.next = (sec.next + 1) % SEC_CAMS.length;

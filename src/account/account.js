@@ -126,15 +126,6 @@ const ACC_KEYS = [
             if (v !== renderQuality) setRenderQuality(v);
         },
     },
-    { k: 'breakline_oldpad_v1', dev: 1, ap: (v) => setOldPad(v === '1') },
-    {
-        k: 'hudLayoutOld',
-        dev: 1,
-        ap: () => {
-            hudLayout = hudLoad();
-            applyHudLayout();
-        },
-    },
     {
         k: 'hudLayout',
         dev: 1,

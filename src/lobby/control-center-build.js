@@ -139,7 +139,6 @@ function hqBuild() {
     }
     hq.built = true;
 }
-// 奥の部屋: 木の床・大きな窓・アーケード2台・デスクとパソコン・コクコラーの自販機・窓ぎわのソファ
 function hqBuildRoom() {
     const Y = HQ.Y,
         T = HQ.T,

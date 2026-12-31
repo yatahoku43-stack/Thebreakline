@@ -60,14 +60,14 @@ function applyFpViewRig(mesh, delta) {
         R.w = 0;
         return;
     }
-    const free = R.w * (1 - 0.9 * adsBlend); // のぞいている間は遅れをほぼ無くす(照準がずれないように)
+    const free = R.w * (1 - 0.9 * sightK()); // のぞいている間は遅れをほぼ無くす(照準がずれないように)
     if (gun) R.up += ((equippedGunKind() ? R.liftGun : R.liftOther) - R.up) * smoothK(delta, 12);
     U.updateWorldMatrix(true, false);
     k.q0.setFromEuler(k.e.set(0, state.yaw, 0, 'YXZ')).invert();
     k.q1
         .setFromEuler(
             k.e.set(
-                -((state.pitch + R.up * (1 - adsBlend)) * R.w + R.sy * free),
+                -((state.pitch + R.up * (1 - sightK())) * R.w + R.sy * free),
                 state.yaw + R.sx * free,
                 R.sx * 0.6 * free,
                 'YXZ'

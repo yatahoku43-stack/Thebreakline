@@ -109,7 +109,11 @@ function hqBuildDeep() {
                     hgrBox(x0, Y - 0.2, A.bz0, x1, Y, A.bz1, i % 2 ? 0x5a6076 : 0x535970, { seg: 1.5, skip: 'y-x-x+' });
                     hgrBox(x0, Y + H, A.bz0, x1, Y + H + 0.1, A.bz1, 0x2a3040, { seg: 3, skip: 'y+x-x+' });
                     hgrBox(x0, Y, A.bz0 - 0.2, x1, Y + H, A.bz0, 0x6a7288, S);
-                    hgrBox(x0, Y, A.bz1, x1, Y + H, A.bz1 + 0.2, 0x6a7288, S);
+                    if (hq.bays.some((b) => b.seg === i && b.z === A.bz1 && b.w.includes('orbital'))) {
+                        hgrBox(x0, Y, A.bz1, AK.x - AK.hw, Y + H, A.bz1 + 0.2, 0x6a7288, S);
+                        hgrBox(AK.x + AK.hw, Y, A.bz1, x1, Y + H, A.bz1 + 0.2, 0x6a7288, S);
+                        hgrBox(AK.x - AK.hw, Y + AK.ph, A.bz1, AK.x + AK.hw, Y + H, A.bz1 + 0.2, 0x6a7288, S);
+                    } else hgrBox(x0, Y, A.bz1, x1, Y + H, A.bz1 + 0.2, 0x6a7288, S);
                     for (const z of [A.bz0, A.bz1]) {
                         const s = z < 0 ? 1 : -1;
                         hgrBox(x0 - 0.3, Y, z, x0 + 0.3, Y + H, z + s * 0.55, 0x474e63, { seg: 1 });
@@ -133,7 +137,8 @@ function hqBuildDeep() {
                         hgrBox(x0, Y, z - 0.05, x1, Y + 0.012, z + 0.05, 0xffc21e, { skip: 'y-' });
                     for (const z of [A.bz0 + 2.3, A.bz1 - 2.3])
                         hgrBox(x0, Y, z - 0.03, x1, Y + 0.012, z + 0.03, 0xe8ecf5, { skip: 'y-' });
-                    for (const b of hq.bays) if (b.seg === i) hqBayShape(b);
+                    for (const b of hq.bays)
+                        if (b.seg === i && !(b.w.includes('orbital') && b.z === A.bz1)) hqBayShape(b);
                     // 真ん中の島: 弾薬の箱と作業台
                     if (i && i < 5)
                         for (const z of [9.4, 22.2]) {
@@ -190,11 +195,13 @@ function hqBuildDeep() {
             g.add(q);
             hq.bank[i] = { v: 0, g: q, mats: q.children.map((m) => m.material), fired: false, x: xc };
         }
+        arkRackBuild(g);
         for (const b of hq.bays) {
             const m = hqAdd(g, b.headGeo, hqMat({ map: hq.headTex }), 0, 0, 0);
             m.position.copy(b.head);
             m.rotation.y = b.yaw;
             hq.bank[b.seg].mats.push(m.material);
+            if (b === ark.rack.bay) ark.rack.head = m;
         }
         {
             const m = hqAdd(
@@ -242,6 +249,31 @@ function hqBuildDeep() {
         hq.lamp = hqMat({ color: 0x35ff78 });
         hqAdd(g, new THREE.SphereGeometry(0.03, 10, 8), hq.lamp, sx + 0.13, Y + 1.54, sz);
         hqLabel(g, '照明', 0.3, 0.12, '#10141e', '#ffffff', sx + 0.012, Y + 1.78, sz, Math.PI / 2);
+        {
+            const cv = new THREE.MeshBasicMaterial({
+                color: 0xbfe0ff,
+                transparent: true,
+                opacity: 0.2,
+                depthWrite: false,
+            });
+            hqAdd(g, new THREE.BoxGeometry(0.3, 0.62, 0.44), cv, sx + 0.27, Y + 1.3, sz);
+            g.add(
+                hqCap(() => {
+                    const D = 0xaab4c6,
+                        a = sx + 0.12,
+                        b = sx + 0.425;
+                    for (const z of [-0.225, 0.225])
+                        for (const y of [0.985, 1.615])
+                            hgrBeam([a, Y + y, sz + z], [b, Y + y, sz + z], 0.014, 0.014, D);
+                    for (const y of [0.985, 1.615])
+                        hgrBeam([b, Y + y, sz - 0.23], [b, Y + y, sz + 0.23], 0.014, 0.014, D);
+                    for (const z of [-0.225, 0.225])
+                        hgrBeam([b, Y + 0.98, sz + z], [b, Y + 1.62, sz + z], 0.014, 0.014, D);
+                    hgrBox(b - 0.01, Y + 1.24, sz - 0.21, b + 0.03, Y + 1.36, sz - 0.12, 0xd8ab4a);
+                    hgrBox(b + 0.03, Y + 1.275, sz - 0.173, b + 0.032, Y + 1.325, sz - 0.157, 0x14161e);
+                })
+            );
+        }
         const hb = hqAdd(
             g,
             new THREE.CircleGeometry(0.2, 6),
@@ -288,6 +320,7 @@ function hqMakeBays() {
             t: e[0],
             col: e[1],
             w: e[2],
+            low: e[2].includes('orbital') && e[2].length < 4,
             seg: seg,
             x: x,
             z: z,
@@ -301,6 +334,7 @@ function hqMakeBays() {
         });
     };
     const len = (HQ.bx1 - HQ.bx) / HQ.seg;
+    arkBay(P);
     P.slice(0, 12).forEach((e, i) => {
         const s = i >> 1,
             x = HQ.bx + len * (s + 0.5);
@@ -505,6 +539,7 @@ function hqBayTick() {
                     m.material.dispose();
                 }
             b.mesh = b.plate = null;
+            arkUntake(b);
         } else if (!b.on && d < 9.5 && hq.inDeep) {
             b.on = true;
             b.job = { i: 0, pos: [], col: [], idx: [] };
@@ -528,13 +563,15 @@ function hqBayTick() {
     }
     if (q) {
         const c = J.i % 3,
-            r = J.i < 3 ? 0 : 1,
+            r = J.i < 3 && !work.low ? 0 : 1,
             ox = -1.75 + c * 1.75,
             oy = r ? 1.45 : 2.82,
             off = J.pos.length / 3;
-        for (let i = 0; i < q.pos.length; i += 3) J.pos.push(q.pos[i] + ox, q.pos[i + 1] + oy, q.pos[i + 2] + 0.2);
-        for (const x of q.col) J.col.push(x);
-        for (const x of q.idx) J.idx.push(x + off);
+        if (!arkTakes(work, k, q, ox, oy)) {
+            for (let i = 0; i < q.pos.length; i += 3) J.pos.push(q.pos[i] + ox, q.pos[i + 1] + oy, q.pos[i + 2] + 0.2);
+            for (const x of q.col) J.col.push(x);
+            for (const x of q.idx) J.idx.push(x + off);
+        }
     }
     if (++J.i < work.w.length) return;
     work.job = null;
@@ -583,7 +620,7 @@ function hqBayPlate(b) {
         const c = i % 3,
             r = (i / 3) | 0,
             ox = -1.75 + c * 1.75,
-            oy = r ? 0.9 : 2.24,
+            oy = r || b.low ? 0.9 : 2.24,
             n = pos.length / 3;
         for (const [a, e] of [
             [-1, -1],
@@ -617,9 +654,10 @@ function hqLightSet(on, quiet) {
     if (!quiet) hqSnd('lever', { x: HQ.bx, y: HQ.by + 1.3, z: 18.3 });
 }
 function hqLightKey() {
-    hqLightSet(!hq.lt.on);
-    broadcastEvent('hq', null, { hq: 'lt,' + hq.lt.on });
-}
+    hq.eCd = 0.6;
+    hqSnd('deny', { x: HQ.bx, y: HQ.by + 1.3, z: 18.3 });
+    lobbyDrinkToast('カバーに鍵がかかっています');
+} // スイッチには触れない
 function hqLightTick(delta) {
     const L = hq.lt;
     L.t += delta;

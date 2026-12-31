@@ -194,7 +194,6 @@ function updateRemotePlayerTarget(id, data) {
             entry.act2 = (n | 32 | (((entry.act >> 11) & 1) << 6) | (((entry.act >> 10) & 1 ? 0 : 9) << 8)) << 12;
     } // 前の版の人の飲み物
     const lanceSpinNow = !!(s & NET_FLAG_LANCE_SPIN);
-    if (lanceSpinNow && !entry.lanceSpin) entry.lanceSpinSince = performance.now();
     entry.lanceSpin = lanceSpinNow;
     if (entry.katanaParry) entry.katanaParry.active = entry.parrying;
     if (!wasParrying && entry.parrying && entry.katanaParry) entry.katanaParry.t = 0;

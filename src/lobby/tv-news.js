@@ -13,6 +13,7 @@ const nws = {
     imgs: {},
     ev: {},
     known: {},
+    ny: false,
     wx: null,
     wxAt: 0,
     wxTry: 0,
@@ -331,7 +332,354 @@ const NWS_ODD = [
         0,
         'g',
     ],
+    [
+        'ドラム、太鼓に間違えられる',
+        'お祭りの会場へ運ばれていました。たたかれた感想は「悪くなかった」でした。',
+        '🥁',
+        3,
+        '',
+    ],
+    [
+        '土のう、重い過去を語る',
+        '「中身はずっと砂でした」と打ち明けました。積まれていた仲間も、涙ではなく砂をこぼしました。',
+        '🏜️',
+        5,
+        '',
+    ],
+    [
+        '右足、左足に追い越される',
+        '走るたびに抜かれていることが分かりました。左足も「同じ悩みがある」と話しています。',
+        '👣',
+        0,
+        'g',
+    ],
+    [
+        '看板、書いてある通りにする',
+        '「止まれ」の看板が、設置から一度も動いていません。関係者は手本になると評価しています。',
+        '🛑',
+        2,
+        't',
+    ],
+    [
+        'ハト、豆鉄砲を申請',
+        '「食らう側はもう終わりにしたい」と話しました。担当者は豆の数を確認しています。',
+        '🐦',
+        6,
+        '',
+    ],
+    [
+        '消しゴム、角を失い丸くなる',
+        '若いころはとがっていたそうです。今は、だれとでも仲良くできると話しています。',
+        '🧽',
+        7,
+        '',
+    ],
+    [
+        'ベルトコンベヤー、旅に出る',
+        '10分後、同じ場所に戻ってきました。「景色は変わらなかった」と振り返っています。',
+        '🏭',
+        3,
+        'g',
+    ],
+    ['やかん、すぐ怒ると評判', '100度になると音を立てます。本人は「沸いているだけ」と説明しています。', '🫖', 4, ''],
+    [
+        '双眼鏡、片方が寝ていた',
+        '遠くが半分しか見えなかった原因が判明しました。交代で休むことにしたそうです。',
+        '🔭',
+        1,
+        '',
+    ],
+    ['イカダ、舟と呼ばれて喜ぶ', 'その日は、いつもより2センチ高く浮いていました。', '🛶', 8, 'g'],
+    [
+        '電池、前向きになれない',
+        '「プラスとマイナスの両方を抱えている」と話しています。入れる向きにはご注意ください。',
+        '🔋',
+        0,
+        '',
+    ],
+    ['コンテナ、中が広いと自慢', '「部屋数は1つですが」と付け加えました。内見は受け付けていません。', '🚛', 3, ''],
+    [
+        'キツツキ、連射で失格',
+        '木への攻撃が毎秒20発を記録しました。弾は使っていないため、判定に時間がかかっています。',
+        '🪵',
+        1,
+        'g',
+    ],
+    [
+        '非常口の人、まだ出ていない',
+        '40年間、扉の前で走り続けています。「あと一歩なんです」と話しました。',
+        '🏃',
+        4,
+        't',
+    ],
+    ['スコープ、近くの物に気付かず', '遠くばかり見ていたため、足元の自分のケースを3日間探していました。', '🔍', 5, ''],
+    ['クモ、巣の家賃を払う', '天井の隅で、10年分をまとめて納めました。支払いは糸でした。', '🕸️', 7, ''],
+    [
+        '氷、努力が水の泡',
+        '固めるまでに6時間かかったそうです。専門家は「泡ではなく水です」と訂正しました。',
+        '🧊',
+        8,
+        '',
+    ],
+    ['ネジ、1本足りない', '組み立てた係は「気のせいだ」と話しています。余ったネジは2本ありました。', '🔩', 2, 't'],
+    ['しゃがんだ人、低く評価', '本人は「姿勢の話です」と反論しました。立ち上がると評価も上がりました。', '📉', 0, 'g'],
+    [
+        'フクロウ、昼の試合を寝過ごす',
+        '「夜だと聞いていた」と話しています。目は開いていたため、だれも気付きませんでした。',
+        '🦉',
+        1,
+        '',
+    ],
+    ['ホース、話が長い', '巻かれている間もずっと続いていました。要点は最後の3センチだったそうです。', '🧵', 4, ''],
+    ['浮き輪、中身のなさを認める', '「だから浮ける」と前向きに話しました。会場からは拍手が起きました。', '🛟', 8, ''],
+    ['地図、道に迷う', '「上から見たことしかなかった」と説明しました。現在、案内板に道を聞いています。', '🗺️', 6, 't'],
+    ['懐中電灯、明るい性格', '暗い話題になると、必ず呼ばれるそうです。電池が切れた日は会えません。', '🔦', 7, ''],
+    [
+        'マンホール、ふたをして解決',
+        '開いていた問題がふさがりました。中で考えていた人は、別の穴から出てきました。',
+        '🕳️',
+        6,
+        '',
+    ],
+    [
+        'トマト、赤くなった理由を否定',
+        '「照れたわけではない」と強調しました。緑だったころの写真は公開されていません。',
+        '🍅',
+        5,
+        '',
+    ],
+    [
+        'メジャー、伸びしろを測られる',
+        '測定の結果、5メートルでした。本人は「まだ伸びる」と話し、直後に巻き戻りました。',
+        '📏',
+        2,
+        'g',
+    ],
+    [
+        '磁石、同じ極と距離を置く',
+        '「似た者どうしは難しい」と語りました。冷蔵庫とは、今も良い関係を続けています。',
+        '🧲',
+        3,
+        '',
+    ],
+    ['雷、音が遅れておわび', '「光った時点で出発はしていた」と説明しました。次回は同着を目指します。', '🌩️', 5, 'g'],
+    [
+        '砂時計、逆転勝利',
+        '試合の終わりにひっくり返されました。相手は「もう一度やられた」と肩を落としています。',
+        '⏳',
+        8,
+        'g',
+    ],
 ];
+// お正月(1月1日〜7日)だけのニュース。小ネタの2本に1本がこちらになる。関数の物は、その時の年や日付から作る
+const NWS_NY = [
+    [
+        '門松、竹だったことが判明',
+        '名前に「松」と付いていますが、目立っていたのは竹でした。松は「足元にいます」と話しています。',
+        '🎍',
+        0,
+        'g',
+    ],
+    [
+        'おもち、焼かれて一回り成長',
+        '「少し熱かったが、大きくなれた」と語りました。しょうゆとの共演も決まっています。',
+        '🍡',
+        4,
+        'g',
+    ],
+    [
+        '鏡餅、上下関係に悩む',
+        '上の段は「見晴らしがいい」、下の段は「重い」と話しています。みかんは発言を控えました。',
+        '🍊',
+        0,
+        '',
+    ],
+    ['初日の出、今年も東から', '関係者によると、西から出る案は今年も見送られました。', '🌅', 5, ''],
+    [
+        'しめ縄、ほどけない仲と発表',
+        '「ねじれているほど強い」と話しています。結び目に秘けつがあるそうです。',
+        '🪢',
+        6,
+        '',
+    ],
+    [
+        '獅子舞、頭をかんで表彰',
+        '今年かんだ頭は、すでに200個に達しました。ヘルメットは「硬かった」とのことです。',
+        '🦁',
+        5,
+        'g',
+    ],
+    [
+        'お年玉、袋の方が本体と主張',
+        '「絵柄を見てほしい」と訴えています。中身を先に見る人は、全体の10割でした。',
+        '🧧',
+        7,
+        'g',
+    ],
+    [
+        'こたつ、出られない人が続出',
+        '救助隊が向かいましたが、全員こたつに入りました。みかんの追加を求めています。',
+        '🛋️',
+        4,
+        't',
+    ],
+    ['たこ揚げ、タコが激怒', '揚げ物の話だと誤解していました。空を飛べると聞いて、現在は練習しています。', '🪁', 8, ''],
+    [
+        '羽根つき、墨が足りない',
+        '負けた選手の顔が、完全に黒くなりました。それでも「次は勝つ」と話しています。',
+        '🏸',
+        5,
+        '',
+    ],
+    [
+        '福袋、中身は福と袋',
+        '開けた人は「書いてある通りだった」と話しています。福は、開けた時に出ていきました。',
+        '🛍️',
+        3,
+        '',
+    ],
+    ['だるま、転んで起きる', '7回転んで8回起きました。最初の1回は、寝ていただけとみられます。', '🎎', 0, 'g'],
+    [
+        'おせち、2日目に飽きられる',
+        '重箱は「3日目が本番」と前向きです。黒豆は、まだ半分以上残っています。',
+        '🍱',
+        4,
+        'g',
+    ],
+    [
+        'おみくじ、自分に凶を引く',
+        '「知りたくなかった」と話しています。枝に結ばれてからは、落ち着いた様子です。',
+        '🎋',
+        1,
+        '',
+    ],
+    [
+        '除夜の鐘、109回目を否定',
+        '「数え間違いではなく、余韻です」と説明しました。煩悩が1つ増えた恐れがあります。',
+        '🔔',
+        7,
+        't',
+    ],
+    ['初夢、富士山が満席', '一富士を見たい人が集中しました。二鷹と三なすびには、まだ空きがあります。', '🗻', 6, 'g'],
+    ['年賀状、本人より先に帰省', '実家から「字が元気そうだった」と連絡がありました。本人は渋滞の中です。', '✉️', 6, ''],
+    [
+        'お雑煮、丸か四角かで対立',
+        'おもちの形をめぐる議論は、今年も決着しませんでした。口に入れば同じとの意見もあります。',
+        '🍲',
+        4,
+        't',
+    ],
+    ['こま、目が回ると訴え', '「回っている間は平気だが、止まるとつらい」と話しました。', '🪀', 0, ''],
+    [
+        '寝正月、金メダル級と評価',
+        '3日間ほぼ動かなかった選手が表彰されました。受賞は、布団の中で行われました。',
+        '🛌',
+        7,
+        'g',
+    ],
+    [
+        '書き初め、力が入りすぎる',
+        '「撃破」と書いた紙に穴が空きました。先生は「勢いは満点」と評価しています。',
+        '🖌️',
+        2,
+        '',
+    ],
+    ['初詣、列の先頭が見つからない', '列は会場を1周し、最後の人が最初の人の後ろに並んでいました。', '⛩️', 6, 't'],
+    ['七福神、8人目の応募が殺到', '宝船は「定員は7名です」と発表しました。補欠の席は用意されていません。', '⛵', 8, ''],
+    ['今年の目標、去年と同じ', '紙も去年の物でした。「使い回せて地球に優しい」と本人は話しています。', '📝', 5, ''],
+    [
+        'かるた、読む前に取られる',
+        '早すぎる選手に、読み手が困っています。最近は、息を吸っただけで札が消えるそうです。',
+        '🃏',
+        0,
+        'g',
+    ],
+    () => {
+        const y = nwsYear();
+        return {
+            h: y + '年、始まる',
+            b: y - 1 + '年からの引き継ぎは無事に終わりました。' + (y - 1) + '年は「あとは頼んだ」と話しています。',
+            ic: '🎊',
+            bg: 6,
+        };
+    },
+    () => {
+        const y = nwsYear(),
+            k = nwsJst().getUTCDate();
+        return {
+            h: '今年はあと' + Math.round((Date.UTC(y + 1, 0, 1) - Date.UTC(y, 0, k)) / 86400000) + '日',
+            b: '新年を迎えたばかりですが、もう残りを数え始めました。担当者は「早めの準備が大切」と話しています。',
+            ic: '🗓️',
+            dc: 'g',
+            bg: 0,
+        };
+    },
+    () => {
+        const y = nwsYear(),
+            z = [
+                ['さる', '🐒'],
+                ['とり', '🐓'],
+                ['いぬ', '🐕'],
+                ['いのしし', '🐗'],
+                ['ねずみ', '🐁'],
+                ['うし', '🐄'],
+                ['とら', '🐅'],
+                ['うさぎ', '🐇'],
+                ['たつ', '🐉'],
+                ['へび', '🐍'],
+                ['うま', '🐎'],
+                ['ひつじ', '🐑'],
+            ],
+            c = z[y % 12],
+            b = z[(y + 11) % 12];
+        return {
+            h: 'えとの交代式',
+            b:
+                b[0] +
+                'から' +
+                c[0] +
+                'へ、役目が引き継がれました。次の出番は11年後と聞いて、' +
+                b[0] +
+                'は驚いていました。',
+            ic: c[1],
+            bg: 1,
+        };
+    },
+    () => {
+        const d = nwsJst().getUTCDate();
+        return {
+            h: 'お正月は' + d + '日目',
+            b:
+                d < 7
+                    ? '会場の飾りは、7日まで楽しめます。門松は「あと' + (7 - d) + '日、立ち続けます」と話しています。'
+                    : '会場の飾りは、今日で片付けられます。門松は「ようやく座れる」と話しています。',
+            ic: '🎍',
+            dc: 'g',
+            bg: 0,
+        };
+    },
+    () => {
+        const n = nwsPeople().length + 1;
+        return {
+            h: 'ロビーで新年のあいさつ',
+            b:
+                n > 1
+                    ? '今ロビーには' + n + '人がいます。近くの人に「あけましておめでとう」と声をかけてみてください。'
+                    : '今ロビーにいるのは、あなただけです。放送席から、あけましておめでとうございます。',
+            ic: '🙇',
+            bg: 0,
+        };
+    },
+];
+function nwsJst() {
+    return new Date(nwsTime() + 32400000);
+}
+function nwsYear() {
+    return nwsJst().getUTCFullYear();
+}
+function nwsNy() {
+    return nyIn(nyDate());
+}
 function nwsTime() {
     return Date.now() + (nameServerOffset || 0);
 }
@@ -397,7 +745,48 @@ function nwsWxBest(sign) {
 }
 const _nwsS = new THREE.Vector3(),
     _nwsM = new THREE.Vector3();
-// 今の情勢 20種類。{ h 見出し, b 本文, ic 絵 / face 人の写真 / wp 武器の写真, bg }
+// 下の NWS_LIVE で使う小さな道具
+function nwsWho(f) {
+    return nwsPeople().filter((id) => {
+        const e = remotePlayers[id];
+        return e.localState && f(e.localState, e.mesh.position);
+    });
+}
+function nwsMost(n) {
+    return Object.keys(n).sort((a, b) => n[b] - n[a] || (a < b ? -1 : 1))[0];
+}
+function nwsTopWeapon(i, h, f, bg) {
+    const n = {},
+        add = (w) => {
+            if (w && !isCheatWeapon(w)) n[w] = (n[w] || 0) + 1;
+        };
+    for (const id of nwsPeople()) add(decodeWeaponKey(+String(remoteMeta[id].lo || '').split('.')[i]));
+    add(currentLoadout[LOADOUT_CATEGORIES[i].id]);
+    const k = nwsMost(n);
+    return k ? { h, b: f(WEAPON_DISPLAY_NAME[k] || k, n[k]), wp: k, bg } : null;
+}
+function nwsTopSkin(kind, h, f, bg) {
+    const n = {},
+        L = nwsPeople();
+    for (const id of L) {
+        const v = skinUnpack(remoteMeta[id].sk | 0)[kind];
+        if (v) n[v] = (n[v] || 0) + 1;
+    }
+    const k = nwsMost(n);
+    if (!k) return null;
+    const id = L.find((q) => skinUnpack(remoteMeta[q].sk | 0)[kind] === +k);
+    return { h, b: f(SKINS[kind][k].name, n[k]), face: nwsFace(id), bg };
+}
+function nwsCity(txt, f) {
+    const L = (nws.wx || []).filter((c) => nwsWxText(c.c).indexOf(txt) === 0 && (txt !== '晴れ' || c.c < 2));
+    return L.length ? f(L.length, L[(nws.slot >> 2) % L.length].n) : null;
+}
+function nwsClock(z) {
+    return new Intl.DateTimeFormat('ja-JP', { timeZone: z, hour: 'numeric', hourCycle: 'h23' })
+        .format(new Date(nwsTime()))
+        .replace(/時?$/, '時台');
+}
+// 今の情勢 50種類。{ h 見出し, b 本文, ic 絵 / face 人の写真 / wp 武器の写真, bg }
 const NWS_LIVE = [
     () => {
         const e = nws.ev.skin;
@@ -631,7 +1020,11 @@ const NWS_LIVE = [
         if (!L.length) return null;
         return {
             h: '着席者は' + L.length + '人',
-            b: nwsFace(L[0]).name + 'さんなど' + L.length + '人が座っています。椅子の側から苦情は出ていません。',
+            b:
+                nwsFace(L[0]).name +
+                'さん' +
+                (L.length > 1 ? 'など' + L.length + '人' : '') +
+                'が座っています。椅子の側から苦情は出ていません。',
             ic: '🪑',
             dc: 'g',
             bg: 0,
@@ -671,6 +1064,399 @@ const NWS_LIVE = [
                         : 'こんばんは。今夜もロビーの明かりはついています。',
             ic: '⏰',
             bg: 5,
+        };
+    },
+    () =>
+        nwsTopWeapon(
+            1,
+            'セカンダリの一番人気',
+            (n, k) => '今ロビーでいちばん多いセカンダリは、' + n + 'です。' + k + '人の腰に収まっています。',
+            2
+        ),
+    () =>
+        nwsTopWeapon(
+            2,
+            '近接武器の流行',
+            (n, k) => 'いま選ばれている近接武器の1位は、' + n + 'です。' + k + '人が、相手に近づくつもりでいます。',
+            1
+        ),
+    () =>
+        nwsTopWeapon(
+            3,
+            '道具箱の中身',
+            (n, k) =>
+                'ユーティリティの1位は、' + n + 'でした。' + k + '人が持ち歩いています。使う場所は選んでください。',
+            3
+        ),
+    () =>
+        nwsTopSkin(
+            'head',
+            '頭の流行',
+            (n, k) => 'いま頭の上でいちばん多いのは「' + n + '」です。' + k + '人が身に着けています。',
+            6
+        ),
+    () =>
+        nwsTopSkin(
+            'torso',
+            '服の流行',
+            (n, k) => '今ロビーで多い服は「' + n + '」です。' + k + '人が着ています。おそろいは偶然とみられます。',
+            4
+        ),
+    () =>
+        nwsTopSkin(
+            'shoes',
+            '足元の流行',
+            (n, k) => '足元でいちばん多いのは「' + n + '」です。' + k + '人が履いて、床を踏んでいます。',
+            0
+        ),
+    () => {
+        const n = nwsPeople().filter((id) => !remoteMeta[id].sk).length;
+        return n
+            ? {
+                  h: '飾らない人は' + n + '人',
+                  b:
+                      'スキンを着けていない人が、ロビーに' +
+                      n +
+                      '人います。「素材の良さで勝負している」との見方があります。',
+                  ic: '🧍',
+                  bg: 0,
+              }
+            : null;
+    },
+    () => {
+        const L = nwsWho((s) => s.isRunning);
+        return L.length
+            ? {
+                  h: 'ロビーを走る人',
+                  b:
+                      nwsFace(L[0]).name +
+                      'さん' +
+                      (L.length > 1 ? 'など' + L.length + '人' : '') +
+                      'が走っています。急ぎの用事かどうかは分かっていません。',
+                  face: nwsFace(L[0]),
+                  bg: 4,
+              }
+            : null;
+    },
+    () => {
+        const L = nwsWho((s) => s.onGround === false);
+        return L.length
+            ? {
+                  h: '宙に浮く人を確認',
+                  b: nwsFace(L[0]).name + 'さんの足が、床から離れています。まもなく着地する見込みです。',
+                  face: nwsFace(L[0]),
+                  bg: 5,
+              }
+            : null;
+    },
+    () => {
+        const L = nwsWho((s) => s.crouching);
+        return L.length
+            ? {
+                  h: '低い姿勢の人',
+                  b:
+                      nwsFace(L[0]).name +
+                      'さんがしゃがんでいます。何かを落としたのか、見つかりたくないのかは不明です。',
+                  face: nwsFace(L[0]),
+                  bg: 7,
+              }
+            : null;
+    },
+    () => {
+        const L = nwsWho((s, p) => p.y > 4 && p.y < 9);
+        return L.length
+            ? {
+                  h: '上の階に' + L.length + '人',
+                  b: nwsFace(L[0]).name + 'さんが、広間を見下ろせる高さにいます。手を振ると気付くかもしれません。',
+                  face: nwsFace(L[0]),
+                  bg: 2,
+              }
+            : null;
+    },
+    () => {
+        const L = nwsPeople();
+        let b = null;
+        for (let i = 0; i < L.length; i++)
+            for (let j = i + 1; j < L.length; j++) {
+                const d = remotePlayers[L[i]].mesh.position.distanceTo(remotePlayers[L[j]].mesh.position);
+                if (!b || d < b.d) b = { d, a: L[i], c: L[j] };
+            }
+        return b && b.d < 4
+            ? {
+                  h: '距離は' + b.d.toFixed(1) + 'メートル',
+                  b:
+                      nwsFace(b.a).name +
+                      'さんと' +
+                      nwsFace(b.c).name +
+                      'さんが、すぐ近くにいます。話が弾んでいるのかもしれません。',
+                  face: nwsFace(b.a),
+                  bg: 8,
+              }
+            : null;
+    },
+    () => {
+        const n = nwsWho((s) => !s.isRunning && !(s.moveForward || s.moveRight) && !s.sitting).length;
+        return n > 1
+            ? {
+                  h: '立ち止まる' + n + '人',
+                  b: 'ロビーで' + n + '人が立ち止まっています。考え事か、設定の画面を開いているとみられます。',
+                  ic: '🧍',
+                  dc: 'g',
+                  bg: 0,
+              }
+            : null;
+    },
+    () => {
+        const n = Object.keys(lobbyTv.list || {}).filter((k) => lobbyTv.list[k]).length;
+        return n
+            ? {
+                  h: '試合が' + n + '件進行中',
+                  b: 'ただいま' + n + '件の試合が行われています。まもなく中継に切り替わるかもしれません。',
+                  ic: '⚔️',
+                  bg: 5,
+              }
+            : null;
+    },
+    () =>
+        nwsCity('雪', (n, c) => ({
+            h: '雪の街は' + n + 'か所',
+            b:
+                '県庁所在地のうち、' +
+                c +
+                (n > 1 ? 'など' + n + 'か所' : '') +
+                'で雪が降っています。足元にお気をつけください。',
+            ic: '🌨️',
+            dc: 'g',
+            bg: 1,
+        })),
+    () =>
+        nwsCity('雨', (n, c) => ({
+            h: '雨の街は' + n + 'か所',
+            b:
+                c +
+                (n > 1 ? 'など' + n + 'か所' : '') +
+                'で雨が降っています。ロビーの屋根は、今のところ持ちこたえています。',
+            ic: '☔',
+            dc: 'g',
+            bg: 6,
+        })),
+    () =>
+        nwsCity('晴れ', (n, c) => ({
+            h: '晴れの街は' + n + 'か所',
+            b: '47か所のうち' + n + 'か所が晴れています。' + c + 'の空は、特に何も隠していません。',
+            ic: '🌤️',
+            dc: 'g',
+            bg: 5,
+        })),
+    () =>
+        nwsCity('霧', (n, c) => ({
+            h: '霧の街を観測',
+            b: c + 'で霧が出ています。見えないだけで、街はちゃんとそこにあります。',
+            ic: '🌫️',
+            bg: 1,
+        })),
+    () =>
+        nwsCity('雷雨', (n, c) => ({
+            h: '雷の街を観測',
+            b: c + 'で雷雨になっています。近くの方は、建物の中でお過ごしください。',
+            ic: '⛈️',
+            dc: 't',
+            bg: 2,
+        })),
+    () => {
+        const a = nwsWxBest(1),
+            b = nwsWxBest(-1);
+        return (
+            a &&
+            b && {
+                h: '全国の温度差' + (a.t - b.t).toFixed(1) + '度',
+                b:
+                    a.n +
+                    'の' +
+                    a.t.toFixed(1) +
+                    '度に対し、' +
+                    b.n +
+                    'は' +
+                    b.t.toFixed(1) +
+                    '度です。同じ服で出かけるのは難しそうです。',
+                ic: '🌡️',
+                dc: 'g',
+                bg: 5,
+            }
+        );
+    },
+    () => {
+        const W = nws.wx;
+        if (!W) return null;
+        const m = W.reduce((q, c) => q + c.t, 0) / W.length;
+        return {
+            h: '全国の平均は' + m.toFixed(1) + '度',
+            b: '県庁所在地47か所の気温を平均しました。この気温ちょうどの街は、ほとんどありません。',
+            ic: '🧮',
+            dc: 'g',
+            bg: 0,
+        };
+    },
+    () => {
+        const W = nws.wx;
+        if (!W) return null;
+        const c = W[(nws.slot * 7) % W.length];
+        return {
+            h: '今の' + c.n,
+            b:
+                c.n +
+                'は' +
+                nwsWxText(c.c) +
+                '、気温は' +
+                c.t.toFixed(1) +
+                '度です。お住まいの方は、窓の外でもご確認いただけます。',
+            ic: nwsWxIcon(c.c, c.d),
+            bg: 4,
+        };
+    },
+    () => {
+        const n = (nws.wx || []).filter((c) => c.t < 0).length;
+        return n
+            ? {
+                  h: '氷点下の街は' + n + 'か所',
+                  b: '県庁所在地のうち' + n + 'か所で、気温が0度を下回っています。水たまりは床に変わりました。',
+                  ic: '🧊',
+                  dc: 'g',
+                  bg: 8,
+              }
+            : null;
+    },
+    () => {
+        const g = (n) => (nws.wx || []).find((c) => c.n === n),
+            a = g('東京'),
+            b = g('大阪');
+        if (!a || !b) return null;
+        const d = Math.abs(a.t - b.t);
+        return {
+            h: '東京と大阪の気温',
+            b:
+                '東京は' +
+                a.t.toFixed(1) +
+                '度、大阪は' +
+                b.t.toFixed(1) +
+                '度です。' +
+                (d < 0.05
+                    ? '同点のため、延長戦に入りました。'
+                    : (a.t > b.t ? '東京' : '大阪') + 'が' + d.toFixed(1) + '度のリードです。'),
+            ic: '🌡️',
+            bg: 4,
+        };
+    },
+    () => {
+        const t0 = nwsTime() / 1000,
+            up = (t) => {
+                skyReal(t, _nwsS, _nwsM);
+                return _nwsS.y > -0.0145;
+            },
+            a = up(t0);
+        let t = t0;
+        do {
+            t += 60;
+        } while (up(t) === a && t < t0 + 86400);
+        const d = new Date(t * 1000 + 32400000);
+        return {
+            h: a ? '次の日の入り' : '次の日の出',
+            b:
+                '東京の' +
+                (a ? '日の入り' : '日の出') +
+                'は、' +
+                d.getUTCHours() +
+                '時' +
+                ('0' + d.getUTCMinutes()).slice(-2) +
+                '分ごろです。' +
+                (a ? '屋上の夕焼けは、その少し前が見ごろです。' : '屋上からは、東の空をご覧ください。'),
+            ic: a ? '🌇' : '🌅',
+            bg: 6,
+        };
+    },
+    () => {
+        skyReal(nwsTime() / 1000, _nwsS, _nwsM);
+        const k = Math.round((1 - _nwsS.dot(_nwsM)) * 50);
+        return {
+            h: '今日の月は' + k + '%',
+            b:
+                '月の' +
+                k +
+                '%が光っています。' +
+                (k > 95
+                    ? 'ほぼ満月です。隠れる側には不利な夜になります。'
+                    : k < 5
+                      ? 'ほぼ新月です。探しても見つからないかもしれません。'
+                      : '残りの' + (100 - k) + '%は、今日はお休みです。'),
+            ic: k > 95 ? '🌕' : k < 5 ? '🌑' : '🌗',
+            bg: 7,
+        };
+    },
+    () => {
+        const k = nwsJst().getUTCDay();
+        return {
+            h: '本日は' + '日月火水木金土'[k] + '曜日',
+            b:
+                k === 0
+                    ? '日曜日です。明日のことは、明日の自分が考える予定です。'
+                    : k === 6
+                      ? '土曜日です。試合の時間は、たっぷりあります。'
+                      : k === 5
+                        ? '金曜日です。あと少しで週末に入ります。'
+                        : '土曜日まで、あと' + (6 - k) + '日です。今日の分は、今日のうちに遊んでおきましょう。',
+            ic: '📆',
+            bg: 0,
+        };
+    },
+    () => {
+        const d = nwsJst(),
+            y = d.getUTCFullYear(),
+            a = Date.UTC(y, 0, 1),
+            k = Math.floor(((d.getTime() - a) / (Date.UTC(y + 1, 0, 1) - a)) * 1000) / 10;
+        return {
+            h: y + '年は' + k.toFixed(1) + '%経過',
+            b: '今年の進み具合です。早送りと巻き戻しは、今年もできません。',
+            ic: '⏳',
+            dc: 'g',
+            bg: 2,
+        };
+    },
+    () => {
+        const m = nwsJst().getUTCMonth();
+        return {
+            h: m + 1 + '月のお知らせ',
+            b: [
+                '1月です。寒さで動きがかたくなるので、試合の前に体を温めてください。',
+                '2月です。日数が少ないので、早めに遊んでおくことをおすすめします。',
+                '3月です。屋上の風が、少しやわらかくなりました。',
+                '4月です。新しい対戦相手に会える季節です。',
+                '5月です。連休の疲れは、休憩室のソファーへどうぞ。',
+                '6月です。雨の日は、屋根のある所で撃ち合いましょう。',
+                '7月です。スプラッシュの水が、いちばん気持ちのよい季節です。',
+                '8月です。水分は、自販機でこまめにとってください。',
+                '9月です。夕方の屋上がおすすめです。',
+                '10月です。試合にも食事にも向いた季節です。',
+                '11月です。温かい缶が手放せなくなってきました。',
+                '12月です。今年の負けは、今年のうちに取り返しましょう。',
+            ][m],
+            ic: ['⛄', '🫘', '🌸', '🌱', '🎏', '☔', '🌻', '🍉', '🎑', '🍁', '🍂', '🧣'][m],
+            bg: [1, 1, 5, 5, 0, 6, 8, 8, 6, 1, 4, 1][m],
+        };
+    },
+    () => {
+        const h = (nwsJst().getUTCHours() + 24) % 24;
+        return {
+            h: '世界の今の時刻',
+            b:
+                '日本が' +
+                h +
+                '時台の今、ロンドンは' +
+                nwsClock('Europe/London') +
+                '、ニューヨークは' +
+                nwsClock('America/New_York') +
+                'です。対戦相手は起きているでしょうか。',
+            ic: '🌍',
+            bg: 6,
         };
     },
 ];
@@ -768,9 +1554,14 @@ function nwsBand(reset) {
         W = 4096,
         H = 64,
         N = NWS_CITY.length + 1;
-    x.fillStyle = '#7d7cc4';
+    x.fillStyle = nws.ny ? '#b81a28' : '#7d7cc4';
     x.fillRect(0, 0, W, H);
-    x.fillStyle = '#0d0d1c';
+    if (nws.ny) {
+        x.fillStyle = '#e9c25a';
+        x.fillRect(0, 0, W, 4);
+        x.fillRect(0, H - 4, W, 4);
+    }
+    x.fillStyle = nws.ny ? '#fff6e2' : '#0d0d1c';
     x.textBaseline = 'middle';
     x.textAlign = 'left';
     for (let i = 0; i < 16; i++) {
@@ -839,8 +1630,9 @@ function nwsWrap(x, s, w) {
     let q = '';
     for (const c of s) {
         if (x.measureText(q + c).width > w && !/[。、」）)ー]/.test(c)) {
-            L.push(q);
-            q = c;
+            const o = /[「（(]$/.test(q) ? q.slice(-1) : '';
+            L.push(o ? q.slice(0, -1) : q);
+            q = o + c;
         } else q += c;
     }
     if (q) L.push(q);
@@ -849,7 +1641,7 @@ function nwsWrap(x, s, w) {
 function nwsText(x, s, X, Y, lw) {
     x.lineJoin = 'round';
     x.lineWidth = lw;
-    x.strokeStyle = '#6660b8';
+    x.strokeStyle = nws.ny ? '#8c0f1d' : '#6660b8';
     x.strokeText(s, X, Y);
     x.fillStyle = '#ffffff';
     x.fillText(s, X, Y);
@@ -873,16 +1665,102 @@ function nwsPick(slot) {
             }
         }
     const o = slot - (slot >> 2),
-        q = NWS_ODD[(o * 23 + Math.floor(o / n) * 7) % n];
-    return { h: q[0], b: q[1], ic: q[2], bg: q[3], dc: q[4] }; // 23 は 60 と割り切れないので、60本が1回ずつ出る
+        q = NWS_ODD[(o * 23 + Math.floor(o / n) * 7) % n],
+        c = nws.ny && o % 2 === 0 ? NWS_NY[((o >> 1) * 11) % NWS_NY.length] : q;
+    if (typeof c === 'function') return c();
+    return { h: c[0], b: c[1], ic: c[2], bg: c[3], dc: c[4] }; // 23 は 90 と、11 は 30 と共通の約数が無いので、全部が1回ずつ出る
+}
+// お正月の画面: 金の青海波・紅白の幕・梅の花と、写真のまわりの金の枠
+function nwsNyBack(x, W, H) {
+    x.save();
+    x.strokeStyle = 'rgba(240,207,106,0.17)';
+    x.lineWidth = 2;
+    const R = 44;
+    for (let j = 0; j < 15; j++)
+        for (let i = -1; i < 13; i++)
+            for (const k of [1, 0.68, 0.36]) {
+                x.beginPath();
+                x.arc((i + (j % 2) / 2) * R * 2, H - j * R * 0.94 + 60, R * k, Math.PI, 0);
+                x.stroke();
+            }
+    for (let i = 0; i < 16; i++) {
+        const w = W / 16;
+        x.fillStyle = i % 2 ? '#fbf6ee' : '#c8202e';
+        x.beginPath();
+        x.moveTo(i * w, 0);
+        x.lineTo((i + 1) * w, 0);
+        x.lineTo((i + 1) * w, 13);
+        x.quadraticCurveTo((i + 0.5) * w, 27, i * w, 13);
+        x.fill();
+    }
+    x.fillStyle = '#e9c25a';
+    x.fillRect(0, 0, W, 4);
+    for (const [a, b, s, c] of [
+        [0.955, 0.6, 34, '#ff9db0'],
+        [0.895, 0.8, 24, '#fff1f3'],
+        [0.975, 0.79, 17, '#ff9db0'],
+        [0.03, 0.8, 28, '#ff9db0'],
+        [0.1, 0.76, 15, '#fff1f3'],
+        [0.42, 0.86, 13, '#ff9db0'],
+    ]) {
+        x.save();
+        x.translate(a * W, b * H);
+        x.rotate(a * 9);
+        x.globalAlpha = 0.85;
+        x.fillStyle = c;
+        for (let i = 0; i < 5; i++) {
+            const t = (i / 5) * 6.2832;
+            x.beginPath();
+            x.arc(Math.cos(t) * s * 0.55, Math.sin(t) * s * 0.55, s * 0.46, 0, 7);
+            x.fill();
+        }
+        x.fillStyle = '#f5c542';
+        x.beginPath();
+        x.arc(0, 0, s * 0.22, 0, 7);
+        x.fill();
+        x.restore();
+    }
+    x.restore();
+}
+function nwsNyFrame(x, X, Y, P) {
+    x.save();
+    x.translate(X, Y);
+    x.rotate(-0.012);
+    x.strokeStyle = '#e9c25a';
+    x.lineWidth = 9;
+    x.strokeRect(-P / 2, -P / 2, P, P);
+    x.strokeStyle = '#8c0f1d';
+    x.lineWidth = 2;
+    x.strokeRect(-P / 2 + 6, -P / 2 + 6, P - 12, P - 12);
+    x.translate(P / 2 - 8, -P / 2 + 8);
+    x.rotate(0.62);
+    for (const s of [-1, 1]) {
+        x.fillStyle = s < 0 ? '#d42532' : '#fbf6ee';
+        x.beginPath();
+        x.moveTo(0, 0);
+        x.quadraticCurveTo(s * 34, -34, s * 52, -4);
+        x.quadraticCurveTo(s * 34, 20, 0, 0);
+        x.fill();
+        x.beginPath();
+        x.moveTo(0, 0);
+        x.lineTo(s * 13, 52);
+        x.lineTo(s * 27, 46);
+        x.closePath();
+        x.fill();
+    }
+    x.fillStyle = '#e9c25a';
+    x.beginPath();
+    x.arc(0, 0, 11, 0, 7);
+    x.fill();
+    x.restore(); // 水引
 }
 function nwsPaint(x, q, W, H) {
     // 1本分を描く
     const im = nwsImg(getDuelMapThumbnail(DUEL_MAPS[q.bg]));
     {
         const g = x.createLinearGradient(0, 0, W, H);
-        g.addColorStop(0, '#2b6f9e');
-        g.addColorStop(1, '#274063');
+        g.addColorStop(0, nws.ny ? '#c22a34' : '#2b6f9e');
+        g.addColorStop(1, nws.ny ? '#6b0d1b' : '#274063');
         x.fillStyle = g;
         x.fillRect(0, 0, W, H);
     }
@@ -891,9 +1769,10 @@ function nwsPaint(x, q, W, H) {
             w = im.naturalWidth * s,
             h = im.naturalHeight * s;
         x.drawImage(im, (W - w) / 2, (H - h) / 2, w, h);
-        x.fillStyle = 'rgba(28,40,92,0.30)';
+        x.fillStyle = nws.ny ? 'rgba(132,8,22,0.70)' : 'rgba(28,40,92,0.30)';
         x.fillRect(0, 0, W, H);
     }
+    if (nws.ny) nwsNyBack(x, W, H);
     // 左の写真(少しだけ傾ける)
     const P = 292;
     x.save();
@@ -907,7 +1786,7 @@ function nwsPaint(x, q, W, H) {
     x.beginPath();
     x.rect(-P / 2, -P / 2, P, P);
     x.clip();
-    const hue = (q.h.charCodeAt(0) * 7 + q.h.length * 41) % 360,
+    const hue = nws.ny ? 32 + (q.h.length % 14) : (q.h.charCodeAt(0) * 7 + q.h.length * 41) % 360,
         g = x.createRadialGradient(0, -20, 20, 0, 0, P * 0.75);
     g.addColorStop(0, 'hsl(' + hue + ',42%,46%)');
     g.addColorStop(1, 'hsl(' + ((hue + 30) % 360) + ',50%,11%)');
@@ -981,6 +1860,7 @@ function nwsPaint(x, q, W, H) {
         }
     }
     x.restore();
+    if (nws.ny) nwsNyFrame(x, 52 + P / 2, 78 + P / 2, P);
     // 右の見出しと本文(斜めの字に紫の縁)
     const F = 'Menlo,Consolas,"Hiragino Sans","Noto Sans JP",monospace',
         X = 384,
@@ -1003,7 +1883,7 @@ function nwsPaint(x, q, W, H) {
     x.restore();
     x.font = 'bold 24px ' + F;
     x.textAlign = 'right';
-    nwsText(x, 'BREAK LINE NEWS', W - 28, 46, 6);
+    nwsText(x, nws.ny ? '謹賀新年  BREAK LINE NEWS' : 'BREAK LINE NEWS', W - 28, 46, 6);
     x.textAlign = 'left';
 }
 function nwsUpdate(dt) {
@@ -1014,6 +1894,11 @@ function nwsUpdate(dt) {
         slot = window.__nwsSlot !== undefined ? window.__nwsSlot : Math.floor(nwsTime() / 1000 / NWS.sec);
     nwsWxLoad();
     if (slot !== nws.slot || !nws.item) {
+        const ny = nwsNy();
+        if (ny !== nws.ny) {
+            nws.ny = ny;
+            nwsBand();
+        }
         nws.prev = nws.item;
         nws.item = nwsPick(slot);
         nws.anim = 0;
@@ -1056,7 +1941,7 @@ function nwsUpdate(dt) {
         x.clip();
         x.drawImage(nws.pg, 0, 0);
         x.restore();
-        x.fillStyle = '#8f8be0';
+        x.fillStyle = nws.ny ? '#f0cf6a' : '#8f8be0';
         x.beginPath();
         x.moveTo(c, 0);
         x.lineTo(c + 46, 0);

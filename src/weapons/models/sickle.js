@@ -22,8 +22,8 @@ const SICKLE_CONFIG = {
     range: 2.8,
     cooldown: 0.75,
     comboResetTime: 0.9,
-    damageBody: 40,
-    damageHead: 40,
+    damageBody: 35,
+    damageHead: 35,
     hitTime: 0.2,
     swingDuration: 0.4,
 
@@ -32,10 +32,7 @@ const SICKLE_CONFIG = {
     dashMaxTime: 0.45,
     dashStepMax: 0.12,
     dashCooldown: 5.0,
-    dashHitCooldown: 0.35,
-    dashDamageBody: 45,
-    dashDamageHead: 45,
-};
+}; // ダッシュは動くだけ(ダメージなし・振らない)
 function buildSickleModel() {
     const wrapper = new THREE.Group();
     const G = SICKLE_GEO;

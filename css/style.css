@@ -35,12 +35,12 @@ canvas.loaded {
     right: 14px;
     z-index: 26;
     display: flex;
-    gap: 10px;
+    gap: 12px;
     pointer-events: none;
-}
+} /* 大きさは前の画面と同じ(枠86・クイック78・虫眼鏡57/スマホ47)。変えたら hudBars も直す */
 .slot {
-    width: 70px;
-    height: 70px;
+    width: 86px;
+    height: 86px;
     box-sizing: border-box;
     background: rgba(44, 41, 50, 0.62);
     border-radius: 50%;
@@ -50,20 +50,14 @@ canvas.loaded {
     align-items: center;
     justify-content: center;
     color: #fff;
-    font-size: 27px;
+    font-size: 31px;
     transition: background 0.1s;
 }
 .slot.active {
     background: var(--hot);
 }
 body.pad:not(.lba) #slot-bar {
-    top: calc(14 * var(--u));
-    right: calc(25 * var(--u));
-    gap: calc(9 * var(--u));
-}
-body.pad:not(.lba) .slot {
-    width: max(52px, calc(45 * var(--u)));
-    height: max(52px, calc(45 * var(--u)));
+    top: 58px;
 }
 body.pad .slot-key {
     display: none;
@@ -107,16 +101,6 @@ body.pad .slot-key {
 .slot-am .no {
     color: #ff6b6b;
 }
-body.pad .slot-am {
-    font-size: calc(6px + 5 * var(--u));
-}
-body.pad .slot-am b {
-    font-size: calc(9px + 5 * var(--u));
-}
-body.pad .slot-am svg {
-    width: 9px;
-    height: 8px;
-}
 .slot-icon {
     width: 52px;
     height: 52px;
@@ -142,8 +126,8 @@ img.weapon-photo {
     user-select: none;
 }
 .slot-icon-host img.slot-icon.weapon-photo {
-    width: 108%;
-    height: 108%;
+    width: 94%;
+    height: 94%;
     flex: none;
 }
 .loadout-option img.loadout-opt-icon.weapon-photo {
@@ -257,8 +241,8 @@ img.weapon-photo {
     pointer-events: none;
 }
 .quick-slot {
-    width: 54px;
-    height: 54px;
+    width: 78px;
+    height: 78px;
     pointer-events: auto;
     cursor: pointer;
     display: flex;
@@ -267,14 +251,11 @@ img.weapon-photo {
     position: relative;
     transition: opacity 0.15s;
 }
-body.pad:not(.lba) #quick-bar {
-    right: calc(25 * var(--u) + (max(52px, 45 * var(--u)) - max(40px, 34 * var(--u))) / 2);
-    gap: calc(9 * var(--u) + max(52px, 45 * var(--u)) - max(40px, 34 * var(--u)));
-}
-body.pad:not(.lba) .quick-slot {
-    width: max(40px, calc(34 * var(--u)));
-    height: max(40px, calc(34 * var(--u)));
-}
+@media (max-height: 460px) {
+    body.pad:not(.lba) #quick-bar {
+        right: 216px;
+    }
+} /* 背の低い画面では、発射とスライドの下に隠れるので、その左へ出す */
 .quick-slot svg {
     width: 62%;
     height: 62%;
@@ -404,6 +385,16 @@ body.pad:not(.lba) .quick-slot {
 #ads-vig.on {
     opacity: 1;
 }
+#dash-lines {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 23;
+    pointer-events: none;
+    display: none;
+    filter: none;
+} /* 鎌のダッシュの白い集中線 */
 /* 持っている武器の名前(右下) */
 #wname {
     position: fixed;
@@ -496,26 +487,7 @@ body.duel-result-active #ads-vig {
     left: 33px;
     top: 33px;
 }
-/* スマホの操作ボタン。ふちの無い濃い灰色の円から、絵をくり抜く(絵は game.js の PAD_ICON)。--ps=右へ寄せる分 / --pu=上へ上げる分。場所を変えたら HUD_OLD も見る */
-#mobile-controls {
-    --ps: 0px;
-    --pu: clamp(0px, calc((100vh - 390px) * 0.22), 110px);
-}
-@media (max-width: 740px) {
-    #mobile-controls {
-        --ps: 16px;
-    }
-}
-@media (max-width: 500px) {
-    #mobile-controls {
-        --pu: 150px;
-    }
-}
-@media (max-width: 740px) and (min-width: 501px) {
-    body.pad #play-btn {
-        width: 150px;
-    }
-} /* しゃがむボタンと重ならないように */
+/* スマホの操作ボタン。ふちの無い濃い灰色の円から、絵をくり抜く(絵は game.js の PAD_ICON)。のぞき込みは、開いたチャットの右横。場所や大きさを変えたら hudDefault も直す */
 #jump-btn,
 #slide-btn,
 #fire-btn,
@@ -537,46 +509,52 @@ body.duel-result-active #ads-vig {
     display: block;
 }
 #jump-btn {
-    width: calc(92 * var(--u));
-    height: calc(92 * var(--u));
-    right: calc(61 * var(--u) - var(--ps));
-    bottom: calc(29 * var(--u) + var(--pu));
+    width: 98px;
+    height: 98px;
+    right: 26px;
+    bottom: 26px;
 }
 #slide-btn {
-    width: calc(80 * var(--u));
-    height: calc(80 * var(--u));
-    right: calc(180 * var(--u) - var(--ps));
-    bottom: calc(17 * var(--u) + var(--pu));
-}
-#ads-btn {
-    width: calc(80 * var(--u));
-    height: calc(80 * var(--u));
-    right: calc(67 * var(--u) - var(--ps));
-    bottom: calc(148 * var(--u) + var(--pu));
+    width: 86px;
+    height: 86px;
+    right: 26px;
+    bottom: 132px;
 }
 #fire-btn {
-    width: calc(80 * var(--u));
-    height: calc(80 * var(--u));
-    right: calc(150 * var(--u) - var(--ps));
-    bottom: calc(106 * var(--u) + var(--pu));
+    width: 98px;
+    height: 98px;
+    right: 106px;
+    bottom: 106px;
 }
 #reload-btn {
-    width: calc(58 * var(--u));
-    height: calc(58 * var(--u));
-    right: calc(245 * var(--u) - var(--ps));
-    bottom: calc(93 * var(--u) + var(--pu));
+    width: 82px;
+    height: 82px;
+    right: 208px;
+    bottom: 30px;
 }
 #bolt-btn {
-    width: calc(50 * var(--u));
-    height: calc(50 * var(--u));
-    right: calc(238 * var(--u) - var(--ps));
-    bottom: calc(163 * var(--u) + var(--pu));
+    width: 82px;
+    height: 82px;
+    right: 208px;
+    bottom: 116px;
+}
+#ads-btn {
+    width: 82px;
+    height: 82px;
+    left: 298px;
+    top: 110px;
+}
+@media (max-width: 700px) {
+    #ads-btn {
+        left: 244px;
+        top: 132px;
+    }
 }
 #view-toggle-btn {
     top: 20px;
     left: 20px;
-    width: max(48px, calc(45 * var(--u)));
-    height: max(48px, calc(45 * var(--u)));
+    width: 66px;
+    height: 66px;
 }
 .pad-i {
     display: block;
@@ -1712,9 +1690,19 @@ body.bl-resume #chat-panel {
         gap: 6px;
     }
     .slot {
-        width: 55px;
-        height: 55px;
+        width: 59px;
+        height: 59px;
         font-size: 22px;
+    }
+    .slot-am {
+        font-size: 10px;
+    }
+    .slot-am b {
+        font-size: 14px;
+    }
+    .slot-am svg {
+        width: 9px;
+        height: 8px;
     }
     .slot-cd-ring {
         left: -6px;
@@ -9039,8 +9027,8 @@ body.lba #slot-bar {
 }
 /* 武器を眺めるボタン(虫眼鏡)。クイックの左に並ぶ */
 #inspect-btn {
-    width: 44px;
-    height: 44px;
+    width: 57px;
+    height: 57px;
     align-self: center;
     pointer-events: auto;
     cursor: pointer;
@@ -9051,13 +9039,17 @@ body.lba #slot-bar {
 #inspect-btn.dim {
     opacity: 0.45;
 }
-body.pad #inspect-btn {
+body.pad:not(.lba) #inspect-btn {
     position: fixed;
-    top: 20px;
-    left: calc(20px + max(48px, 45 * var(--u)) + 15 * var(--u));
-    width: max(48px, calc(45 * var(--u)));
-    height: max(48px, calc(45 * var(--u)));
-} /* 視点切替のとなり */
+    top: 8px;
+    right: 16px;
+    width: 47px;
+    height: 47px;
+}
+body.pad.lba #inspect-btn {
+    width: 40px;
+    height: 40px;
+}
 body.hud-editing #inspect-btn {
     display: flex !important;
 }
@@ -11431,295 +11423,4 @@ body.hud-editing #lobby-top-btns {
 .dn-i:disabled em {
     background: rgba(255, 255, 255, 0.16);
     color: #e8dcc4;
-}
-
-/* ===== 前の操作画面(設定でオンの間だけ。body.oldpad) ===== 新しい形の決まりを上書きするので、必ず一番下に置く */
-.old-i {
-    display: none;
-}
-body.oldpad .pad-i {
-    display: none !important;
-}
-body.oldpad #slot-bar {
-    gap: 12px;
-}
-body.oldpad:not(.lba) #slot-bar {
-    top: 14px;
-    right: 14px;
-}
-body.oldpad.pad:not(.lba) #slot-bar {
-    top: 58px;
-    gap: 12px;
-}
-body.oldpad .slot,
-body.oldpad .quick-slot,
-body.oldpad #inspect-btn,
-body.oldpad #mobile-controls .icon-btn {
-    box-sizing: content-box;
-}
-body.oldpad .slot {
-    background: rgba(20, 22, 26, 0.35);
-    border: 3px solid rgba(255, 255, 255, 0.85);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
-    font-size: 31px;
-    transition:
-        border-color 0.15s,
-        box-shadow 0.15s;
-}
-body.oldpad:not(.lba) .slot {
-    width: 80px;
-    height: 80px;
-}
-body.oldpad .slot.active {
-    background: rgba(20, 22, 26, 0.35);
-    border-color: #ffd54f;
-    box-shadow:
-        0 0 20px rgba(255, 213, 79, 0.7),
-        0 4px 16px rgba(0, 0, 0, 0.4);
-}
-body.oldpad .slot-key {
-    display: block;
-}
-body.oldpad .slot-icon-host img.slot-icon.weapon-photo {
-    width: 84%;
-    height: 84%;
-}
-body.oldpad #wname,
-body.oldpad .slot:not(.active) .slot-am,
-body.oldpad .slot-am:empty,
-body.oldpad .slot-am svg {
-    display: none;
-} /* 残弾は、持っている枠の右下の札だけ */
-body.oldpad .slot-am {
-    display: block;
-    left: auto;
-    transform: none;
-    text-shadow: none;
-    right: -6px;
-    bottom: -6px;
-    z-index: 6;
-    background: rgba(20, 20, 25, 0.82);
-    color: #ffd54f;
-    padding: 3px 7px;
-    border-radius: 7px;
-    font: bold 12px monospace;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
-}
-body.oldpad .slot-am b {
-    font: inherit;
-    letter-spacing: 0;
-}
-body.oldpad .slot-am span::before {
-    content: ' / ';
-    white-space: pre;
-    color: #ffd54f;
-}
-body.oldpad.hud-editing #mobile-controls .icon-btn:not(#bolt-btn) {
-    display: flex !important;
-}
-body.oldpad:not(.lba) #quick-bar {
-    right: 14px;
-    gap: 16px;
-}
-body.oldpad .quick-slot {
-    background: rgba(20, 22, 26, 0.35);
-    border: 3px solid rgba(255, 255, 255, 0.75);
-    border-radius: 14px;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
-}
-body.oldpad:not(.lba) .quick-slot {
-    width: 72px;
-    height: 72px;
-}
-body.oldpad .quick-slot.active {
-    border-color: #ffd54f;
-    box-shadow:
-        0 0 16px rgba(255, 213, 79, 0.65),
-        0 4px 14px rgba(0, 0, 0, 0.4);
-}
-body.oldpad .quick-slot > svg:not(.pad-i) {
-    display: block;
-}
-body.oldpad #inspect-btn {
-    width: 52px;
-    height: 52px;
-    background: rgba(20, 22, 26, 0.35);
-    border: 2.5px solid rgba(255, 255, 255, 0.65);
-    border-radius: 50%;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
-}
-body.oldpad #inspect-btn > svg:not(.pad-i) {
-    display: block;
-    width: 60%;
-    height: 60%;
-    fill: none;
-    stroke: #e8e8e8;
-    stroke-width: 2.2;
-    stroke-linecap: round;
-    pointer-events: none;
-}
-body.oldpad #inspect-btn .gl {
-    stroke-width: 1.3;
-    opacity: 0.8;
-}
-body.oldpad #inspect-btn.active {
-    border-color: #ffd54f;
-    box-shadow: 0 0 14px rgba(255, 213, 79, 0.6);
-}
-body.oldpad #inspect-btn.active svg {
-    stroke: #ffd54f;
-}
-body.oldpad.pad:not(.lba) #inspect-btn {
-    position: fixed;
-    left: auto;
-    top: 8px;
-    right: 16px;
-    width: 42px;
-    height: 42px;
-}
-body.oldpad.pad.lba #inspect-btn {
-    position: static;
-    width: 40px;
-    height: 40px;
-}
-body.oldpad #joystick-base {
-    background: rgba(20, 22, 26, 0.45);
-    border-color: rgba(255, 255, 255, 0.75);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
-}
-body.oldpad #joystick-knob {
-    background: rgba(255, 255, 255, 0.85);
-    border-color: rgba(20, 22, 26, 0.6);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
-}
-body.oldpad #mobile-controls .icon-btn {
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    color: #fff;
-    font-weight: bold;
-    background: rgba(20, 22, 26, 0.5);
-    border: 3px solid rgba(255, 255, 255, 0.75);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
-}
-body.oldpad #mobile-controls .icon-btn > svg {
-    display: block;
-    width: 58%;
-    height: 58%;
-    fill: none;
-    stroke: #f0f0f0;
-    stroke-width: 2.2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    pointer-events: none;
-}
-body.oldpad #jump-btn,
-body.oldpad #slide-btn,
-body.oldpad #view-toggle-btn {
-    display: flex;
-}
-body.oldpad #view-toggle-btn .old-i {
-    display: block;
-}
-body.oldpad #mobile-controls #jump-btn {
-    width: 92px;
-    height: 92px;
-    right: 26px;
-    bottom: 26px;
-}
-body.oldpad #mobile-controls #slide-btn {
-    width: 80px;
-    height: 80px;
-    right: 26px;
-    bottom: 132px;
-}
-body.oldpad #mobile-controls #jump-btn > svg,
-body.oldpad #mobile-controls #slide-btn > svg {
-    width: 50%;
-    height: 50%;
-}
-body.oldpad #mobile-controls #slide-btn-icon-slide[style*='none'] ~ .old-slide,
-body.oldpad #mobile-controls #slide-btn-icon-slide:not([style*='none']) ~ .old-crouch {
-    display: none;
-}
-body.oldpad #mobile-controls #view-toggle-btn {
-    top: 20px;
-    left: 20px;
-    width: 60px;
-    height: 60px;
-    font-size: 11px;
-}
-body.oldpad #mobile-controls #fire-btn {
-    right: 106px;
-    bottom: 106px;
-    width: 92px;
-    height: 92px;
-    background: linear-gradient(135deg, #dc2626, #991b1b);
-    border-color: rgba(248, 113, 113, 0.7);
-}
-body.oldpad #mobile-controls #fire-btn > svg {
-    width: 46%;
-    height: 46%;
-}
-body.oldpad #mobile-controls #reload-btn {
-    right: 208px;
-    bottom: 30px;
-    width: 76px;
-    height: 76px;
-    background: rgba(30, 41, 59, 0.7);
-    border-color: rgba(196, 181, 253, 0.7);
-}
-body.oldpad #mobile-controls #bolt-btn {
-    right: 208px;
-    bottom: 116px;
-    width: 76px;
-    height: 76px;
-    background: rgba(30, 41, 59, 0.7);
-    border-color: rgba(147, 197, 253, 0.7);
-}
-body.oldpad #mobile-controls #ads-btn {
-    right: 208px;
-    bottom: 202px;
-    width: 76px;
-    height: 76px;
-    background: rgba(30, 60, 41, 0.7);
-    border-color: rgba(134, 239, 172, 0.7);
-}
-body.oldpad #mobile-controls #ads-btn.active {
-    background: rgba(21, 128, 61, 0.85);
-    border-color: rgba(187, 247, 208, 0.9);
-}
-body.oldpad #mobile-controls #fire-btn.cooling,
-body.oldpad #mobile-controls #ads-btn.cooling {
-    opacity: 1;
-    background: rgba(45, 45, 50, 0.7);
-    border-color: rgba(150, 150, 155, 0.6);
-}
-body.oldpad #mobile-controls .cooling > svg {
-    opacity: 0.45;
-}
-body.oldpad #fire-btn:active,
-body.oldpad #reload-btn:active,
-body.oldpad #ads-btn:active,
-body.oldpad #inspect-btn:active {
-    transform: scale(0.94);
-}
-@media (max-width: 520px) {
-    body.oldpad:not(.lba) #slot-bar,
-    body.oldpad.pad:not(.lba) #slot-bar {
-        gap: 6px;
-    }
-    body.oldpad:not(.lba) .slot {
-        width: 55px;
-        height: 55px;
-        border-width: 2px;
-        font-size: 22px;
-    }
-    body.oldpad .slot-am {
-        right: -4px;
-        bottom: -4px;
-        font-size: 9px;
-        padding: 2px 5px;
-        border-radius: 5px;
-    }
 }

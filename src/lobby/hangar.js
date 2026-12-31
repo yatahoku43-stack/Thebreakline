@@ -48,6 +48,10 @@ function hgrRgb(h) {
 }
 // 1点の明るさ: 面の向きの明るさ + 上の灯り + 床ぎわの暗がり
 function hgrShade(x, y, z, nx, ny, nz, c, out) {
+    if (hgr.ark) {
+        arkShade(x, y, z, nx, ny, nz, c, out);
+        return;
+    }
     let amb = ny > 0.5 ? 0.64 : ny < -0.5 ? 0.5 : 0.57 + 0.05 * Math.abs(nx) + 0.03 * nx - 0.02 * nz;
     let lit = 0;
     if (!hgr.unlit) {
@@ -82,6 +86,12 @@ function hgrShade(x, y, z, nx, ny, nz, c, out) {
 }
 // 四角い面(a→b→c→dの順)。segごとに分割して灯りのムラを出す
 function hgrQuad(a, b, c, d, color, seg, glow) {
+    if (hgr.xf) {
+        a = hgr.xf(a);
+        b = hgr.xf(b);
+        c = hgr.xf(c);
+        d = hgr.xf(d);
+    }
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
         v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
     let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];

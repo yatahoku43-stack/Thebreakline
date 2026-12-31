@@ -45,7 +45,7 @@ function computeThrowStart(kind) {
     const pos = eye
         .clone()
         .addScaledVector(fwd, 0.55)
-        .addScaledVector(right, -0.18)
+        .addScaledVector(right, 0.18)
         .add(new THREE.Vector3(0, -0.05, 0));
 
     raycaster.set(eye, pos.clone().sub(eye).normalize());
@@ -78,7 +78,7 @@ function tryThrow(noCook) {
     throwAnim.released = false;
     throwAnim.kind = kind;
 
-    throwAnim.cooking = kind === 'grenade' && !noCook;
+    throwAnim.cooking = kind !== 'warpstone' && !noCook; // 押している間は振りかぶったまま狙う。放すと投げる(グレネードは導火線が進む)
     throwAnim.cookStart = performance.now();
     throwAnim.cooked = 0;
     if (kind === 'grenade')
@@ -131,13 +131,16 @@ function updateThrowAnim(delta) {
             const blink = Math.sin(throwAnim.cooked * (10 + (throwAnim.cooked / GRENADE.fuse) * 40)) > 0.6;
             setProjectileTint({ mesh: held }, blink ? 0xff3b3b : 0x000000, blink ? 0.9 : 0);
         }
-        if (throwAnim.cooking && throwAnim.t > GRENADE.cookHoldT) throwAnim.t = GRENADE.cookHoldT;
         if (!throwAnim.released && throwAnim.cooked >= GRENADE.fuse) {
             explodeCookedGrenadeInHand();
             return;
         }
     }
 
+    if (throwAnim.cooking && throwAnim.t > GRENADE.cookHoldT) {
+        throwAnim.t = GRENADE.cookHoldT;
+        throwAnim.cooldownLeft = THROW_ANIM.duration + THROW_ANIM.cooldownAfter;
+    }
     throwAnim.progress = Math.min(1, throwAnim.t / THROW_ANIM.duration);
     if (!throwAnim.released && throwAnim.t >= THROW_ANIM.releaseTime) {
         throwAnim.released = true;
@@ -188,6 +191,109 @@ function releaseThrowable(kind) {
     });
 }
 
+// 投げる前の予測線: 実物と同じ stepProjectile で飛ばした通り道に玉を並べ、落ちる所に輪を置く。自分にだけ見える
+var throwAim = { on: false, dots: null, ring: null, n: 0, tick: 0 };
+const _taM = new THREE.Matrix4(),
+    _taQ = new THREE.Quaternion(),
+    _taS = new THREE.Vector3(),
+    _taV = new THREE.Vector3();
+function throwAimPath(kind) {
+    const s = computeThrowStart(kind),
+        p = { kind, pos: s.pos, vel: s.vel, life: 0, spin: new THREE.Vector3(), isLocalOwner: false },
+        pts = [s.pos.clone()],
+        dt = 1 / 60;
+    const stop = kind === 'molotov' || kind === 'smoke' || kind === 'satchel',
+        fuse =
+            kind === 'grenade'
+                ? Math.max(0.1, GRENADE.fuse - throwAnim.cooked - (THROW_ANIM.releaseTime - GRENADE.cookHoldT))
+                : kind === 'flash'
+                  ? FLASH.fuse
+                  : 4;
+    for (let t = 0; t < fuse; t += dt) {
+        const r = stepProjectile(p, dt);
+        p.life += dt;
+        pts.push(p.pos.clone());
+        if (stop && r.collided) break;
+        if (r.collided && p.vel.lengthSq() < 0.3) break;
+        if (p.pos.y < -60) break;
+    }
+    return pts;
+}
+function updateThrowAim() {
+    const A = throwAim,
+        on =
+            throwAnim.active &&
+            throwAnim.cooking &&
+            !pvp.isDown &&
+            performance.now() - throwAnim.cookStart > 130 &&
+            !isFrozenSelf();
+    if (!on) {
+        if (A.on) {
+            A.on = false;
+            A.dots.visible = A.ring.visible = false;
+        }
+        return;
+    }
+    if (!A.dots) {
+        const mat = new THREE.MeshBasicMaterial({
+            color: 0xffffff,
+            fog: false,
+            toneMapped: false,
+            depthTest: false,
+            transparent: true,
+        });
+        A.dots = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), mat, 90);
+        A.ring = new THREE.Mesh(
+            new THREE.TorusGeometry(0.3, 0.028, 6, 28),
+            new THREE.MeshBasicMaterial({
+                color: 0x00baff,
+                fog: false,
+                toneMapped: false,
+                depthTest: false,
+                transparent: true,
+            })
+        );
+        A.ring.geometry.rotateX(Math.PI / 2);
+        for (const m of [A.dots, A.ring]) {
+            m.renderOrder = 60;
+            m.frustumCulled = false;
+            /* 手や武器に隠れないように、最後に上から描く */ m.raycast = () => {};
+            m.userData.noCull = true;
+            scene.add(m);
+        }
+    }
+    if (A.on && (A.tick ^= 1)) return; // 2コマに1回で足りる
+    A.on = true;
+    const P = throwAimPath(throwAnim.kind),
+        D = A.dots,
+        cam = camera.getWorldPosition(_taV);
+    let n = 0,
+        left = 0.5;
+    for (let i = 1; i < P.length && n < 90; i++) {
+        // 0.42mごとに1つ
+        const L = P[i - 1].distanceTo(P[i]);
+        let a = left;
+        while (a <= L && n < 90) {
+            _taS.copy(P[i - 1]).lerp(P[i], a / L);
+            const d = _taS.distanceTo(cam);
+            if (d > 0.7) {
+                const r = Math.max(0.018, Math.min(0.075, d * 0.0052));
+                _taM.makeScale(r, r, r).setPosition(_taS);
+                D.setMatrixAt(n++, _taM);
+            }
+            a += 0.42;
+        }
+        left = a - L;
+    }
+    D.count = n;
+    D.instanceMatrix.needsUpdate = true;
+    D.visible = n > 0;
+    const e = P[P.length - 1];
+    A.ring.position.copy(e);
+    A.ring.position.y -= PROJ_RADIUS - 0.03;
+    A.ring.scale.setScalar(Math.max(1, Math.min(2.2, e.distanceTo(cam) * 0.08)));
+    A.ring.visible = true;
+}
 function releaseGrenadeCook() {
     if (throwAnim.active && throwAnim.cooking) throwAnim.cooking = false;
 }

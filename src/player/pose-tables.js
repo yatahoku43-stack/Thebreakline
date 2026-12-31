@@ -310,25 +310,6 @@ const SICKLE_REAP_KEYS = (() => {
         K(SICKLE_BLADE_L, big),
     ];
 })();
-// ダッシュの薙ぎ: 踏み出すと同時に右後ろへ構え、進みながら左へ大きく振り抜く。dsw は 0→1 の進み(振っていない時は -1)
-const SICKLE_DASH_SWING = 0.48;
-const SICKLE_DASH_KEYS = [
-    [0, -0.6, 0.5, 0.04, 0, 0.04],
-    [0.16, -1.4, 1, 0.14, -0.08, 0.18],
-    [0.32, -0.6, 1, 0.07, 0.08, 0.06],
-    [0.5, 0.55, 1, -0.05, 0.12, -0.14],
-    [0.68, 1.35, 1, -0.11, 0.04, -0.22],
-    [1, 1.15, 0.85, -0.04, 0, -0.08],
-].map((q) => ({ p: q[0], yaw: q[1], reach: q[2], spin: SICKLE_BLADE_L, y: q[3], z: q[4], roll: q[5] }));
-function sickleDsw(sk) {
-    return sk && !sk.swinging && sk.dsw >= 0 ? sk.dsw : -1;
-}
-function stepSickleDsw(sk, delta) {
-    if (sk.dsw >= 0) {
-        sk.dsw += delta / SICKLE_DASH_SWING;
-        if (sk.dsw >= 1 || sk.swinging) sk.dsw = -1;
-    }
-}
 const SICKLE_REAP_FIELDS = ['yaw', 'reach', 'spin', 'y', 'z', 'roll'];
 const SICKLE_REAP_JOIN = 0.24; // 振り始めのこの割合で、今の姿勢(前の振りの終わり)から滑らかにつなぐ
 const SICKLE_REAP_BACK = 9; // 振り終わってから構えへ戻る速さ
@@ -339,17 +320,12 @@ function sickleReapOf(mesh) {
 function stepSickleReap(mesh, sk, delta, anim, running) {
     const st = sickleReapOf(mesh),
         c = st.cur;
-    const dsw = sickleDsw(sk),
-        prog = dsw >= 0 ? dsw : sk ? sk.progress : 0;
-    if (sk && (sk.swinging || dsw >= 0)) {
+    const prog = sk ? sk.progress : 0;
+    if (sk && sk.swinging) {
         if (!st.from || prog < st.p) st.from = c.slice();
         st.p = prog;
-        const T = sampleKeysPchip(
-                dsw >= 0 ? SICKLE_DASH_KEYS : SICKLE_REAP_KEYS[Math.max(0, Math.min(2, sk.stage))],
-                SICKLE_REAP_FIELDS,
-                prog
-            ),
-            u = Math.min(1, prog / (dsw >= 0 ? 0.14 : SICKLE_REAP_JOIN)),
+        const T = sampleKeysPchip(SICKLE_REAP_KEYS[Math.max(0, Math.min(2, sk.stage))], SICKLE_REAP_FIELDS, prog),
+            u = Math.min(1, prog / SICKLE_REAP_JOIN),
             k = u * u * (3 - 2 * u);
         for (let i = 0; i < 6; i++) c[i] = st.from[i] + (T[SICKLE_REAP_FIELDS[i]] - st.from[i]) * k;
     } else {

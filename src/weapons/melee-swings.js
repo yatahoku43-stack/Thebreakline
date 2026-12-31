@@ -492,8 +492,6 @@ function deflectProjectileAt(pr, c) {
 
 function updateSickleAttack(delta) {
     if (sickleAttack.cooldownLeft > 0) sickleAttack.cooldownLeft = Math.max(0, sickleAttack.cooldownLeft - delta);
-    if (sickleAttack.dashHitCooldownLeft > 0)
-        sickleAttack.dashHitCooldownLeft = Math.max(0, sickleAttack.dashHitCooldownLeft - delta);
     if (sickleAttack.dashCooldownLeft > 0) {
         sickleAttack.dashCooldownLeft = Math.max(0, sickleAttack.dashCooldownLeft - delta);
         if (sickleAttack.dashCooldownLeft === 0) updateSickleDashUI();
@@ -503,10 +501,8 @@ function updateSickleAttack(delta) {
         sickleAttack.swinging = false;
         sickleAttack.progress = 0;
         if (sickleAttack.dashing) stopSickleDash();
-        sickleAttack.dsw = -1;
         return;
     }
-    stepSickleDsw(sickleAttack, delta);
 
     if (sickleAttack.swinging) {
         sickleAttack.t += delta;
@@ -535,11 +531,28 @@ function updateSickleAttack(delta) {
 
     if (sickleAttack.dashing) {
         sickleAttack.dashT += delta;
-        const yaw = sickleAttack.dashYaw;
-
-        const pitch = sickleAttack.dashHitGround ? 0 : sickleAttack.dashPitch;
-        const horizRatio = Math.cos(pitch);
-        const vertRatio = Math.sin(pitch);
+        // 進む向き: 押している方向へ。横だけなら真横、前と横なら斜め。何も押していない時と後ろだけの時は、向いている方へ
+        let df = Math.max(0, state.moveForward),
+            dr = state.moveRight;
+        const dm = Math.hypot(df, dr);
+        if (dm < 0.2) {
+            df = 1;
+            dr = 0;
+        } else {
+            df /= dm;
+            dr /= dm;
+        }
+        const pitch = sickleAttack.dashHitGround ? 0 : sickleAttack.dashPitch,
+            sy = Math.sin(sickleAttack.dashYaw),
+            cy = Math.cos(sickleAttack.dashYaw);
+        const hx = sy * Math.cos(pitch) * df - cy * dr,
+            hz = cy * Math.cos(pitch) * df + sy * dr; // 右は (-cos, sin)
+        const horizRatio = Math.hypot(hx, hz),
+            vertRatio = Math.sin(pitch) * df,
+            dirX = horizRatio > 1e-4 ? hx / horizRatio : 0,
+            dirZ = horizRatio > 1e-4 ? hz / horizRatio : 0;
+        sickleAttack.dashDX = dr;
+        sickleAttack.dashDZ = df; // 集中線の中心をずらすのに使う
 
         let want = Math.min(SICKLE_CONFIG.dashSpeed * delta, sickleAttack.dashDistLeft);
 
@@ -548,7 +561,7 @@ function updateSickleAttack(delta) {
             const hStep = stepLen * horizRatio;
             const before = player.position.x,
                 beforeZ = player.position.z;
-            tryMove(Math.sin(yaw) * hStep, Math.cos(yaw) * hStep);
+            tryMove(dirX * hStep, dirZ * hStep);
 
             const ny = player.position.y + stepLen * vertRatio;
             const gy = groundHeightAt(player.position.x, player.position.z, ny);
@@ -564,11 +577,6 @@ function updateSickleAttack(delta) {
 
             if (Math.abs(horizRatio) > 0.15 && movedH < hStep * 0.5) break;
         }
-        if (sickleAttack.dashHitCooldownLeft <= 0) {
-            const hit = resolveSickleDashHit();
-            if (hit) sickleAttack.dashHitCooldownLeft = SICKLE_CONFIG.dashHitCooldown;
-        }
-
         if (sickleAttack.dashDistLeft <= 0 || sickleAttack.dashT >= SICKLE_CONFIG.dashMaxTime) stopSickleDash();
     }
 }
@@ -591,37 +599,6 @@ function resolveSickleHit(stage) {
     } else {
         applyDamageToDummy(target.dummy, target.part, sickleKeyNow(), target.distance);
     }
-}
-
-const SICKLE_DASH_SWEEP_HALF = 0.55;
-const _sickleDashKeys = [
-    { p: 0, th: 0, tilt: 0 },
-    { p: 1, th: 0, tilt: 0 },
-];
-function resolveSickleDashHit() {
-    meleeBasis(state.yaw, state.pitch);
-    const cfg = MELEE_SWEEP_CONFIG.sickle;
-    let found = null;
-
-    for (const th of [SICKLE_DASH_SWEEP_HALF, 0, -SICKLE_DASH_SWEEP_HALF]) {
-        meleeBladeDir(th, 0);
-        meleePivot(state.yaw, state.pitch, cfg, _mPivot);
-        const a = _mPivot.clone().addScaledVector(_mDir, cfg.base);
-        const b = _mPivot.clone().addScaledVector(_mDir, cfg.reach);
-        const hit = meleeSegmentTarget(a, b);
-        if (hit) {
-            found = hit;
-            break;
-        }
-    }
-    if (!found) return false;
-    crosshairKick = 8;
-    if (found.kind === 'player') {
-        applySickleDamageToRemotePlayer(found.remoteId, found.part, found.distance);
-    } else {
-        applyDamageToDummy(found.dummy, found.part, sickleKeyNow(), found.distance);
-    }
-    return true;
 }
 
 function applySickleDamageToRemotePlayer(remoteId, part, distance) {

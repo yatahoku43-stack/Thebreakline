@@ -368,6 +368,13 @@ function canStartQuickAction() {
 }
 
 function updateQuickActionCooldown(delta) {
+    {
+        const c = quickMeleeCooling();
+        if (c !== quickAction.mc) {
+            quickAction.mc = c;
+            updateQuickBarUI();
+        }
+    } // 能力が戻った・使った瞬間に、ボタンの色を替える
     if (quickAction.cooldownLeft <= 0) return;
     const wasOnCooldown = quickAction.cooldownLeft > 0;
     quickAction.cooldownLeft = Math.max(0, quickAction.cooldownLeft - delta);
@@ -544,6 +551,13 @@ function fireQuickUtilityAction() {
     return null;
 }
 
+// 構えるボタンの能力を使うメレー(ナイフの突き・鎌のダッシュ・カタナの受け流し・トロウルの壁)は、それが戻るまでクイックメレーも使えない
+function quickMeleeCooling() {
+    const m = currentLoadout.melee;
+    if (!['knife', 'sickle', 'candycane', 'katana', 'trowel'].includes(m)) return false;
+    const c = slotAbilityCooldown(m);
+    return !!(c && c[0] > 0);
+}
 function tryQuickMelee() {
     if (!canStartQuickAction()) return;
     const meleeItem = currentLoadout.melee;
@@ -551,6 +565,10 @@ function tryQuickMelee() {
     const meleeSlot = LOADOUT_CATEGORIES.findIndex((c) => c.id === 'melee');
 
     if (currentHotbarSlot === meleeSlot) return;
+    if (quickMeleeCooling()) {
+        gunAudio.playDryClick();
+        return;
+    }
     resetDamagePopupStacks();
     quickAction.active = true;
     quickAction.kind = 'melee';

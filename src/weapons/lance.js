@@ -11,8 +11,7 @@ const LANCE = {
     spinSpeed: 15,
     spinMoveMult: 0.1,
     deflectRadius: 1.15,
-    spinSureSec: 1.5,
-    spinDeflectChance: 0.9,
+    guardCos: 0.25, // 前から、横およそ75度まで
     spinStopSec: 0.5,
     bounceSpeed: 13.5,
     stickDepth: 0.22,
@@ -391,7 +390,6 @@ function updateLance(delta) {
             if (!lanceState.spinning && lanceState.adsT >= LANCE.spinHoldSec) {
                 a.thrustT = -1;
                 lanceState.spinning = true;
-                lanceState.spinSince = performance.now();
             }
         }
     }
@@ -506,9 +504,59 @@ function allStuckLances() {
     return out;
 }
 
-function updateLanceDeflection() {
+const LANCE_GUARDS = [
+    'rpg',
+    'launcher',
+    'grenade',
+    'tnt',
+    'satchel',
+    'orbital',
+    'flare',
+    'molotov',
+    'kar98k',
+    'nailgun',
+    'hmg',
+    'boomerang',
+];
+function lanceSpinningNow() {
+    return lanceState.spinning && lanceState.anim.spinW > 0.6 && isLanceHeldNow() && !pvp.isDown;
+}
+// 受ける側の最後の見張り: 回している間は、前からの弾と爆発を通さない(線で当たる銃や、通信の遅れで抜けた分)
+function lanceGuards(kind, src, fromId) {
+    if (
+        fromId === localPlayerId ||
+        !src ||
+        !lanceSpinningNow() ||
+        !(SHIELD_BLOCKABLE_WEAPONS.includes(kind) || LANCE_GUARDS.includes(kind))
+    )
+        return false;
+    const dx = src.x - player.position.x,
+        dz = src.z - player.position.z,
+        d = Math.hypot(dx, dz);
+    if (d > 0.05 && (dx * Math.sin(state.yaw) + dz * Math.cos(state.yaw)) / d < LANCE.guardCos) return false;
+    const p = player.position.clone().add(new THREE.Vector3(Math.sin(state.yaw) * 0.7, 1.1, Math.cos(state.yaw) * 0.7));
+    spawnBulletImpact(p, 0xffe2a8);
+    playLanceDeflectSound(p);
+    return true;
+}
+const _lcD = new THREE.Vector3(),
+    _lcP = new THREE.Vector3();
+// このコマで進む線が、前から円の中を通るか。速い弾は1コマで飛び越えるので、点ではなく線で見る
+function lanceCross(pos, vel, delta, c, R) {
+    _lcD.copy(vel);
+    if (_lcD.x * c.back.x + _lcD.z * c.back.z <= 0) return null;
+    const L = _lcD.length() * delta,
+        L2 = L * L;
+    _lcD.multiplyScalar(delta);
+    const t = L2 > 1e-9 ? Math.max(0, Math.min(1, _lcP.subVectors(c.pos, pos).dot(_lcD) / L2)) : 0;
+    _lcP.copy(pos).addScaledVector(_lcD, t);
+    if (_lcP.distanceTo(c.pos) > R) return null;
+    const p = _lcP.clone();
+    return pos.distanceTo(p) > 1.5 && isBlockedByWall(pos, p) ? null : p;
+}
+function updateLanceDeflection(delta) {
     const centers = [];
-    if (lanceState.spinning && lanceState.anim.spinW > 0.6 && isLanceHeldNow() && !pvp.isDown) {
+    if (lanceSpinningNow()) {
         const f = new THREE.Vector3(Math.sin(state.yaw), 0, Math.cos(state.yaw));
         centers.push({
             pos: player.position
@@ -517,8 +565,6 @@ function updateLanceDeflection() {
                 .addScaledVector(f, 0.6),
             back: f.clone().negate(),
             isSelf: true,
-            key: 'self',
-            since: lanceState.spinSince || 0,
         });
     }
     for (const rid in remotePlayers) {
@@ -533,24 +579,17 @@ function updateLanceDeflection() {
                 .addScaledVector(f, 0.6),
             back: f.clone().negate(),
             id: rid,
-            key: rid,
-            since: e.lanceSpinSince || 0,
         });
     }
     if (!centers.length) return;
-    const R = LANCE.deflectRadius,
-        nowMs = performance.now();
+    const R = LANCE.deflectRadius;
     for (const b of bullets) {
         if (b.deflected || b.weaponKind === 'lanceThrow') continue;
         for (const c of centers) {
             if ((c.isSelf && b.isLocalOwner) || (!c.isSelf && b.ownerId === c.id)) continue;
-            if (b.pos.distanceTo(c.pos) > R) continue;
-
-            if (nowMs - c.since > LANCE.spinSureSec * 1000) {
-                const rolls = b.lanceRolls || (b.lanceRolls = {});
-                if (rolls[c.key] === undefined) rolls[c.key] = Math.random() < LANCE.spinDeflectChance;
-                if (!rolls[c.key]) continue;
-            }
+            const at = lanceCross(b.pos, b.vel, delta, c, R);
+            if (!at) continue;
+            b.pos.copy(at);
 
             const sp = b.vel.length();
             const side = new THREE.Vector3(-c.back.z, 0, c.back.x).multiplyScalar((Math.random() - 0.5) * 0.8);
@@ -571,7 +610,10 @@ function updateLanceDeflection() {
         if (pr.deflected) continue;
         for (const c of centers) {
             if ((c.isSelf && pr.isLocalOwner) || (!c.isSelf && pr.ownerId === c.id)) continue;
-            if (pr.pos.distanceTo(c.pos) > R + 0.2) continue;
+            const at = lanceCross(pr.pos, pr.vel, delta, c, R + 0.2);
+            if (!at) continue;
+            pr.pos.copy(at);
+            if (pr.prevPos) pr.prevPos.copy(at);
             pr.vel
                 .copy(c.back)
                 .multiplyScalar(16)

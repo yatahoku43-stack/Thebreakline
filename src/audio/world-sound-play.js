@@ -327,9 +327,169 @@ function snxFloorAt(p) {
 }
 
 // ---------- 毎フレーム: 場所の切り替え・環境音・構え ----------
+// ロビーの屋上: 曲もテレビの音も無く、東京の外の音だけ。朝・昼・夕方・夜で変わる(空と同じ時計。虫の声は6〜10月の夜だけ)
+var roofOn = false;
+function roofHere() {
+    try {
+        return gameMode === 'lobby' && cigOnRoof(player.position);
+    } catch (e) {
+        return false;
+    }
+} // 起動の途中は、まだ無い
+function roofKey() {
+    const d = new Date((skyClock() + 9 * 3600) * 1000),
+        h = d.getUTCHours(),
+        m = d.getUTCMonth() + 1;
+    return h >= 5 && h < 8
+        ? 'roofAm'
+        : h >= 8 && h < 16
+          ? 'roofDay'
+          : h >= 16 && h < 19
+            ? 'roofEve'
+            : m >= 6 && m <= 10
+              ? 'roofBug'
+              : 'roofNight';
+}
+Object.assign(SNX_BED, {
+    city: [
+        ['lowpass', 170, 0.7, 1.5, 0.2],
+        ['bandpass', 430, 0.6, 0.5, 0.35],
+    ],
+    bug: [
+        ['bandpass', 4200, 16, 1.6, 0.35],
+        ['bandpass', 5200, 20, 0.9, 0.6],
+    ],
+});
+Object.assign(SNX_DEF, {
+    a_crow: {
+        dur: 1.25,
+        k: 3,
+        v: 0.05,
+        parts: [0, 0.52].flatMap((t) => [
+            { w: 'sawtooth', f0: 690, f1: 540, a: 0.03, d: 0.4, g: 0.42, t },
+            { n: 'bandpass', f0: 1500, f1: 1150, q: 2.2, a: 0.03, d: 0.38, g: 0.9, t },
+        ]),
+    },
+    a_train: {
+        dur: 6.2,
+        k: 2,
+        v: 0.06,
+        lo: 1,
+        parts: [{ n: 'lowpass', f0: 210, f1: 170, a: 2.0, d: 6.0, g: 1.3 }].concat(
+            [0.9, 1.08, 1.9, 2.08, 2.9, 3.08, 3.9, 4.08].map((t) => ({
+                n: 'bandpass',
+                f0: 340,
+                q: 2,
+                d: 0.14,
+                g: 1.5,
+                t,
+            }))
+        ),
+    },
+    a_horn: {
+        dur: 0.6,
+        k: 2,
+        v: 0.022,
+        parts: [415, 523].map((f) => ({ w: 'triangle', f0: f, a: 0.02, d: 0.42, g: 0.5 })),
+    },
+    a_siren: {
+        dur: 5.4,
+        k: 1,
+        v: 0.016,
+        parts: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({
+            f0: i % 2 ? 770 : 960,
+            a: 0.04,
+            d: 0.7,
+            g: 0.55 * Math.sin(((i + 0.6) / 8) * Math.PI),
+            t: i * 0.65,
+        })),
+    },
+    a_cricket: {
+        dur: 1.5,
+        k: 3,
+        v: 0.03,
+        parts: [0, 0.48, 0.96].flatMap((q) =>
+            [0, 1, 2, 3, 4, 5, 6].map((i) => ({ f0: 4350, a: 0.008, d: 0.045, g: 0.5, t: q + i * 0.052 }))
+        ),
+    },
+});
+SNX_PLACE.ark = [
+    'lobby',
+    [
+        ['air', 0.045],
+        ['hum', 0.03],
+    ],
+    [],
+];
+Object.assign(SNX_PLACE, {
+    roofAm: [
+        'out',
+        [
+            ['city', 0.05],
+            ['wind', 0.03],
+        ],
+        [
+            ['a_bird', 1.8, 6],
+            ['a_crow', 9, 24],
+            ['a_train', 30, 70],
+        ],
+    ],
+    roofDay: [
+        'out',
+        [
+            ['city', 0.085],
+            ['wind', 0.04],
+        ],
+        [
+            ['a_bird', 9, 26],
+            ['a_horn', 16, 45],
+            ['a_train', 25, 60],
+        ],
+    ],
+    roofEve: [
+        'out',
+        [
+            ['city', 0.075],
+            ['wind', 0.036],
+        ],
+        [
+            ['a_crow', 5, 15],
+            ['a_train', 22, 55],
+            ['a_horn', 25, 60],
+        ],
+    ],
+    roofNight: [
+        'out',
+        [
+            ['city', 0.036],
+            ['wind', 0.05],
+        ],
+        [
+            ['a_train', 45, 110],
+            ['a_siren', 60, 170],
+        ],
+    ],
+    roofBug: [
+        'out',
+        [
+            ['city', 0.034],
+            ['wind', 0.024],
+            ['bug', 0.02],
+        ],
+        [
+            ['a_cricket', 1.2, 4],
+            ['a_train', 45, 110],
+            ['a_siren', 70, 180],
+        ],
+    ],
+});
 function snxPlaceKey() {
     return gameMode === 'lobby'
-        ? 'lobby'
+        ? ark && arkHere()
+            ? 'ark'
+            : roofHere()
+              ? roofKey()
+              : 'lobby'
         : gameMode === 'arena'
           ? 'range'
           : SNX_PLACE[activeDuelMap]

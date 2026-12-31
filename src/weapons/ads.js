@@ -8,20 +8,29 @@ const IRON_SIGHT_CONFIG = {
     exogun: { fov: 54, eyeDist: 0.55, speed: 12 },
     erifle: { fov: 50, eyeDist: 0.44, speed: 11 },
     uzi: { fov: 54, eyeDist: 0.25, speed: 14 }, // 輪の照準なので、目を近づける
+    // hip: 覗かずに寄るだけ。銃の構えもレティクルもそのまま
+    epistol: { fov: 52, speed: 14, hip: true },
+    rpg: { fov: 48, speed: 11, hip: true },
 };
 function ironSightConfigOf(kind) {
     return IRON_SIGHT_CONFIG[kind] || null;
 }
+function hipAdsNow() {
+    return isHolding('epistol') || isHolding('rpg');
+}
+function sightK() {
+    return adsBlend > 0 && hipAdsNow() ? 0 : adsBlend;
+} // 銃を目の前へ持ってくる割合(寄るだけの銃では0のまま)
 
 function adsCapableKind() {
-    const kind = equippedGunKind();
+    const kind = isHolding('rpg') ? 'rpg' : equippedGunKind();
     if (!kind) return null;
     if (kind === 'sniper' || kind === 'crossbow' || IRON_SIGHT_CONFIG[kind]) return kind;
     return null;
 }
 
 function isIronSightAdsNow() {
-    return state.adsActive && !!ironSightConfigOf(equippedGunKind());
+    return state.adsActive && !hipAdsNow() && !!ironSightConfigOf(equippedGunKind());
 }
 
 function canStartAds() {
@@ -55,7 +64,7 @@ function setAdsActive(active) {
     if (player.userData.heldGun) {
         player.userData.heldGun.visible = !scoped;
     }
-    if (crosshairEl) crosshairEl.style.display = next ? 'none' : '';
+    if (crosshairEl) crosshairEl.style.display = next && !hipAdsNow() ? 'none' : '';
 
     if (shotgunCrosshairEl && next) shotgunCrosshairEl.style.display = 'none';
     if (!next) resetAdsRig();
@@ -224,7 +233,6 @@ function toggleAds() {
         pressBriefcaseAds();
         return;
     }
-    if (isHolding('epistol')) return;
     if (isHolding('dagger')) return;
     if (isHolding('gunblade')) {
         startGunbladeDash();

@@ -67,7 +67,6 @@ function updateRemotePlayers(delta) {
         const sk = remotePlayers[skid].sickleAttack;
         if (!sk) continue;
         if (sk.dashing) sk.dashT = (sk.dashT || 0) + delta;
-        stepSickleDsw(sk, delta);
         if (!sk.swinging) continue;
         sk.t += delta;
         sk.progress = Math.min(1, sk.t / SICKLE_CONFIG.swingDuration);

@@ -182,7 +182,14 @@ function handleRemoteEvent(data) {
     if (data.type === 'fire' && entry.localState && entry.localState.isRunning)
         entry.localState.runHoldTime = Math.min(entry.localState.runHoldTime, RUN_POSE_DELAY - RUN_CARRY_FIRE_HOLD);
     if (data.ins && HD[entry.weaponKey] && HD[entry.weaponKey].step) {
-        hdPlay(entry.mesh, 'inspect');
+        hdPlay(
+            entry.mesh,
+            entry.weaponKey === 'fist' && data.ins > 1 && lbaFrom(data.from)
+                ? data.ins === 3
+                    ? 'clapOff'
+                    : 'clapOn'
+                : 'inspect'
+        );
         return;
     }
     snxAs(entry, () => {
@@ -337,8 +344,7 @@ const REMOTE_WEAPON_EVENT_HANDLERS = {
         if (data.dashStart) {
             entry.sickleAttack.dashing = true;
             entry.sickleAttack.dashT = 0;
-            entry.sickleAttack.dsw = 0;
-            if (entry.mesh) playSickleSwingSound(2, entry.mesh.position);
+            if (entry.mesh) playSickleDashSound(entry.mesh.position);
         } else if (data.dashEnd) {
             entry.sickleAttack.dashing = false;
         } else {

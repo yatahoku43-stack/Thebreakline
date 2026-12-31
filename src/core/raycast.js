@@ -1008,6 +1008,7 @@ function tvmLevel() {
     let lv = 0,
         at = null;
     const p = player.position;
+    if (roofOn) return [0, null]; // 屋上は、小さなテレビも映像だけ
     if (gameMode === 'lobby' && !lobbyTv.live && lobbyTv.built) {
         if (p.y > -1 && p.y < 4) {
             const dx = Math.max(0, BREAK.xBack - p.x, p.x - BREAK.wallX),
@@ -1015,16 +1016,6 @@ function tvmLevel() {
                 d = Math.hypot(dx, dz);
             lv = d <= 0 ? 1 - 0.3 * Math.min(1, (p.x - LOBBY_TV.x) / 7) : Math.max(0, 0.42 * (1 - d / 5));
             at = LOBBY_TV;
-        }
-        if (lobbyTv.mini) {
-            const M = LOBBY_TV_MINI,
-                y = ELV.y[2] + 1.1,
-                d = Math.hypot(p.x - M.x, p.z - M.z, (p.y + 1.2 - y) * 2),
-                v = Math.max(0, Math.min(1, 1 - (d - 2) / 7));
-            if (v > lv) {
-                lv = v;
-                at = { x: M.x, y, z: M.z };
-            }
         }
     }
     if (!lobbyTv.live && holo.tvLv > lv) {
@@ -1063,6 +1054,13 @@ function tvmLoad() {
 }
 function updateTvm(dt) {
     if (!tvm) return;
+    {
+        const r = roofHere();
+        if (r !== roofOn) {
+            roofOn = r;
+            applyLobbyBgmState();
+        }
+    }
     let [lv, at] = tvmLevel();
     if (paBgmHush || facBgmOff || document.hidden) lv = 0;
     const ctx = lobbyAudioListener.context;

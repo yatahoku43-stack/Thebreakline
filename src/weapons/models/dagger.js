@@ -165,15 +165,12 @@ function buildDaggerModel() {
 
 function buildDaggerTracer() {
     const root = new THREE.Group();
-    const spin = new THREE.Group();
-    const inner = addDaggerMeshes(new THREE.Group());
+    const inner = addDaggerMeshes(new THREE.Group()); // 刃の先は +Z。飛ぶ向き(+Y)へ起こす。回さず、刃を先にしたまま飛ばす
     inner.rotation.x = -Math.PI / 2;
     inner.scale.setScalar(DAGGER_SCALE);
     inner.position.y = -0.114 * DAGGER_SCALE;
-    spin.add(inner);
-    root.add(spin);
+    root.add(inner);
     root.userData.tracerLen = DAGGER_LEN;
-    root.userData.spin = spin;
     root.traverse((o) => {
         o.castShadow = false;
         o.raycast = () => {};

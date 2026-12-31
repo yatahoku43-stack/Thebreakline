@@ -39,7 +39,7 @@ function lobbyBgmTargets() {
         vol = Math.min(vol, LOBBY_BGM_VOLUME_ROOM);
         freq = Math.min(freq, LOBBY_BGM_LOWPASS_ROOM);
     }
-    if (paBgmHush || facBgmOff) vol = 0;
+    if (paBgmHush || facBgmOff || roofOn || (ark && arkHere())) vol = 0;
     return { vol: vol * (1 - (tvm ? TVM.duck * tvm.duck : 0)), freq: freq }; // テレビのニュースの曲・映している動画の音が聞こえる間は下げる
 }
 function applyLobbyBgmState() {
@@ -85,18 +85,46 @@ function refreshLobbyBgmVolume() {
 }
 
 let lobbyBgmLoaded = false;
-// テーマ曲(ロビーBGM)は GitHub の sfx/theme.mp3 から読む。読めなければ予備を使う(sfx/lobby_bgm.mp3 は、12/22〜27に流していた曲)
-const LOBBY_BGM_URL = (typeof window !== 'undefined' && window.BL_BASE ? window.BL_BASE : './') + 'sfx/theme.mp3';
+// ロビーの曲は sfx/ から読む。2027年1月1日(日本時間)からは lobbynewyear.mp3、その前は theme.mp3。読めない時は、theme → 予備 の順(sfx/lobby_bgm.mp3 は、12/22〜27に流していた曲)
+const LOBBY_BGM_BASE = (typeof window !== 'undefined' && window.BL_BASE ? window.BL_BASE : './') + 'sfx/',
+    LOBBY_BGM_NEWYEAR_FROM = '2027-01-01';
 const LOBBY_BGM_FALLBACK_URL =
     'https://res.cloudinary.com/fz4rag2y/video/upload/v1789632462/RPReplay_Final1789632098_oktze8.mp3';
-function onLobbyBgmBuffer(buffer) {
-    lobbyBgm.setBuffer(buffer);
-    lobbyBgmLoaded = true;
-    lobbyBgmStart();
+let lobbyBgmName = '';
+function lobbyBgmWant() {
+    let d;
+    try {
+        d = nyDate();
+    } catch (e) {
+        d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+    }
+    return d >= LOBBY_BGM_NEWYEAR_FROM ? 'lobbynewyear' : 'theme';
+} // 起動の途中は、サーバーの時計がまだ無いので端末の時計
+function lobbyBgmPick() {
+    // 日付が変わったら、ロビーにいるまま次の曲へ替える(ロビーの間、5秒ごとに見る)
+    const want = lobbyBgmWant();
+    if (want === lobbyBgmName) return;
+    lobbyBgmName = want;
+    const on = (buffer) => {
+        if (lobbyBgmName !== want) return;
+        if (lobbyBgm.isPlaying) lobbyBgm.stop();
+        lobbyBgm.setBuffer(buffer);
+        lobbyBgmLoaded = true;
+        lobbyBgmStart();
+    };
+    const emb = (window.BL_SFX || {})[want],
+        L = [
+            emb ? 'data:audio/mpeg;base64,' + emb : LOBBY_BGM_BASE + want + '.mp3',
+            LOBBY_BGM_BASE + 'theme.mp3',
+            LOBBY_BGM_FALLBACK_URL,
+        ].filter((u, i, a) => a.indexOf(u) === i),
+        go = (i) => {
+            if (i < L.length && lobbyBgmName === want)
+                new THREE.AudioLoader().load(L[i], on, undefined, () => go(i + 1));
+        };
+    go(0);
 }
-new THREE.AudioLoader().load(LOBBY_BGM_URL, onLobbyBgmBuffer, undefined, () => {
-    new THREE.AudioLoader().load(LOBBY_BGM_FALLBACK_URL, onLobbyBgmBuffer);
-});
+lobbyBgmPick();
 
 function updateLobbyBgmPosition() {
     lobbyBgmEmitter.position.set(player.position.x, LOBBY_BGM_CEILING_Y, player.position.z);

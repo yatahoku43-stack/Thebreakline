@@ -5,7 +5,7 @@ function finalizeHeldGunPose(mesh) {
     if (data.heldGun.parent !== gunAttach) return;
 
     if (mesh === player) {
-        const ironBlend = !state.thirdPerson && ironSightConfigOf(equippedGunKind()) ? adsBlend : 0;
+        const ironBlend = !state.thirdPerson && ironSightConfigOf(equippedGunKind()) ? sightK() : 0;
         applyAdsRigAlignment(mesh, ironBlend);
     }
 

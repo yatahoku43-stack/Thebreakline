@@ -485,6 +485,7 @@ function exoDirectIsHead(direct) {
 
 function burstExoOrb(pos, ownerId, isLocalOwner, direct, origin) {
     playExoBurstSound(pos);
+    jumpPadBlast(pos, EXO.splashRadius, EXO.dmgBody, isLocalOwner);
     spawnSoftGlowFlash(pos, 0xb8ff4a, 3.2, 200);
     for (let i = 0; i < 18; i++) {
         const v = new THREE.Vector3((Math.random() - 0.5) * 8, Math.random() * 6, (Math.random() - 0.5) * 8);

@@ -995,7 +995,7 @@ function updateQuickBarUI() {
     const meleeBtn = document.getElementById('quick-melee-btn');
     if (meleeBtn) {
         const meleeSlot = LOADOUT_CATEGORIES.findIndex((c) => c.id === 'melee');
-        const onCooldown = currentHotbarSlot === meleeSlot || quickAction.cooldownLeft > 0;
+        const onCooldown = currentHotbarSlot === meleeSlot || quickAction.cooldownLeft > 0 || quickMeleeCooling();
         meleeBtn.classList.toggle('empty', !currentLoadout.melee);
         meleeBtn.classList.toggle('on-cooldown', !!currentLoadout.melee && onCooldown);
         meleeBtn.classList.toggle('active', quickAction.active && quickAction.kind === 'melee');

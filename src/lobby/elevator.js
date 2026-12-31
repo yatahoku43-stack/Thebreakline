@@ -52,13 +52,14 @@ const elv = {
 };
 // hgr の組み立て関数で作った形を、本体に混ぜずに別のメッシュとして取り出す
 function hgrCapture(fn, o) {
-    const keep = ['pos', 'col', 'idx', 'gp', 'gc', 'gi', 'spots', 'unlit', 'floorY'].map((k) => [k, hgr[k]]);
+    const keep = ['pos', 'col', 'idx', 'gp', 'gc', 'gi', 'spots', 'unlit', 'floorY', 'ark'].map((k) => [k, hgr[k]]);
     hgr.pos = [];
     hgr.col = [];
     hgr.idx = [];
     hgr.gp = [];
     hgr.gc = [];
     hgr.gi = [];
+    hgr.ark = null;
     Object.assign(hgr, o);
     fn();
     const g = new THREE.Group(),

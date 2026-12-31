@@ -13,6 +13,10 @@ function hqActFire(a) {
         if (me && sec.paOpen) secClosePa();
         return;
     }
+    if (a.kind === 'pull') {
+        if (a.ok) dpFire(a.spot, 0);
+        return;
+    }
     hqSnd(a.kind === 'ins' ? 'push' : '', pos);
     hqSnd(a.ok ? 'ok' : 'deny', pos);
     if (!a.ok) {
@@ -51,7 +55,7 @@ function hqActsTick(delta) {
 }
 function hqSpotPos(i) {
     const s = HQ_SPOT[i];
-    return { x: s[0], y: s[1] + (i === 6 ? lft.y : i === 10 ? dp.lift.y : 0), z: s[2] };
+    return { x: s[0], y: s[1] + (i === 6 ? lft.y : i === 10 ? dp.lift.y : i === 15 ? ark.lift.y : 0), z: s[2] };
 }
 function hqLed(i, v) {
     const l = hq.led[i];
@@ -169,6 +173,13 @@ function poseHq(mesh) {
         k.c.copy(cp).addScaledVector(n, 0.065);
         k.c.y -= 0.075;
     }
+    if (a.kind === 'pull') {
+        inHand = false;
+        k.c.set(P.x, P.y - 0.02, P.z).addScaledVector(n, 0.05 + 0.13 * ss((t - 0.7) / 0.26));
+        dir.copy(n).multiplyScalar(-0.95);
+        dir.y += 0.25;
+        wide.set(side, 0.2, 0);
+    } // 手を当てて、手前へ引く
     // 今の手の場所から、狙いの場所へ
     d.gunAttachPoints[i].getWorldPosition(k.s);
     const HP = k.H.p.copy(k.s).lerp(k.c, w);
@@ -270,6 +281,15 @@ function hqSnd(kind, pos, vol) {
         } else if (kind === 'lever') {
             noise(1500, 1.5, 0, 0.06, 0.7);
             tone('triangle', 180, 70, 0.02, 0.12, 0.35);
+        } else if (kind === 'chain') {
+            for (let i = 0; i < 9; i++) {
+                const t = i * 0.055 + Math.random() * 0.03;
+                noise(3800 + Math.random() * 2600, 5, t, 0.05, 0.42 * (1 - i / 12));
+                tone('triangle', 1900 + Math.random() * 1500, 1500, t, 0.06, 0.035);
+            }
+            tone('triangle', 150, 82, 0, 0.13, 0.34);
+            noise(420, 1.4, 0, 0.09, 0.7);
+            tone('triangle', 140, 78, 0.19, 0.12, 0.24);
         } else if (kind === 'bank') {
             noise(1200, 0.8, 0, 0.1, 0.8);
             tone('triangle', 110, 38, 0, 0.35, 0.5);

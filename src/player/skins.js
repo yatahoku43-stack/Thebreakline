@@ -898,6 +898,660 @@ SKINS.shoes.push(
         },
     }
 );
+// 頭と靴の追加(第3弾・10種ずつ)。胴の衣装とそろえられる物が中心。番号がずれないように、必ず後ろへ足す(頭と靴は32まで)
+function skDome(g, r, k, mat, y, o) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 12, 0, Math.PI * 2, 0, Math.PI * k), mat);
+    m.position.y = y || 0;
+    if (o) m.scale.set(o[0], o[1], o[2]);
+    m.raycast = () => {};
+    g.add(m);
+    return m;
+}
+function skShell(g, r, y0, y1, a, mat, h) {
+    const m = new THREE.Mesh(
+        new THREE.SphereGeometry(r, 24, 12, Math.PI * 1.5 - a, a * 2, y0 * Math.PI, (y1 - y0) * Math.PI),
+        mat
+    );
+    if (h) m.position.y = h;
+    m.raycast = () => {};
+    mat.side = THREE.DoubleSide;
+    g.add(m);
+    return m;
+} // 球の殻の一部。真後ろを中心に、左右へ a ずつ(顔の所は開く)
+SKINS.head.push(
+    {
+        id: 'silkhat',
+        name: 'シルクハット',
+        icon: '🎩',
+        build(D, mk) {
+            const g = new THREE.Group(),
+                h = new THREE.Group(),
+                k = mk(0x1c1e27, { roughness: 0.35 }),
+                r = mk(0xa81e35);
+            h.position.set(0, 0.24, -0.02);
+            h.rotation.set(-0.06, 0, -0.1);
+            g.add(h);
+            skCyl(h, 0.58, 0.58, 0.03, 28, k, 0, 0, 0);
+            skTorus(h, 0.575, 0.022, k, 0, 0.012, 0, Math.PI / 2, 0, 0);
+            skCyl(h, 0.41, 0.36, 0.5, 26, k, 0, 0.26, 0);
+            skCyl(h, 0.372, 0.366, 0.09, 26, r, 0, 0.065, 0);
+            skTorus(h, 0.4, 0.014, k, 0, 0.51, 0, Math.PI / 2, 0, 0);
+            return g;
+        },
+    },
+    {
+        id: 'cowboy',
+        name: 'カウボーイハット',
+        icon: '🤠',
+        build(D, mk) {
+            const g = new THREE.Group(),
+                b = mk(0x9a6233, { side: THREE.DoubleSide }),
+                d = mk(0x4a2b14),
+                au = mk(0xf0c04a, { metalness: 0.5 });
+            const geo = new THREE.RingGeometry(0.34, 0.7, 36, 5),
+                p = geo.attributes.position;
+            for (let i = 0; i < p.count; i++) {
+                const x = p.getX(i),
+                    z = p.getY(i),
+                    q = Math.max(0, Math.abs(x) - 0.3) / 0.4;
+                p.setXYZ(i, x * (1 - q * 0.12), 0.24 + q * q * 0.26 - Math.max(0, Math.abs(z) - 0.42) * 0.22, z);
+            }
+            geo.computeVertexNormals();
+            const m = new THREE.Mesh(geo, b);
+            m.raycast = () => {};
+            g.add(m);
+            skCyl(g, 0.29, 0.385, 0.3, 24, b, 0, 0.38, 0);
+            for (const s of [-1, 1]) skSph(g, 0.17, b, s * 0.12, 0.53, 0, 0.95, 0.55, 1.45);
+            skCyl(g, 0.382, 0.39, 0.055, 24, d, 0, 0.275, 0);
+            skBox(g, 0.08, 0.06, 0.02, au, 0, 0.275, 0.39);
+            return g;
+        },
+    },
+    {
+        id: 'piratehat',
+        name: '海賊の帽子',
+        icon: '🏴‍☠️',
+        build(D, mk) {
+            const g = new THREE.Group(),
+                k = mk(0x1d1a22, { side: THREE.DoubleSide }),
+                au = mk(0xe6b84a, { metalness: 0.5 });
+            skDome(g, 0.43, 0.46, k, 0.05);
+            const sh = new THREE.Shape();
+            sh.moveTo(-0.62, 0.02);
+            sh.quadraticCurveTo(-0.44, 0.24, -0.3, 0.25);
+            sh.quadraticCurveTo(0, 0.52, 0.3, 0.25);
+            sh.quadraticCurveTo(0.44, 0.24, 0.62, 0.02);
+            sh.quadraticCurveTo(0, -0.1, -0.62, 0.02);
+            for (const f of [-1, 1]) {
+                const m = new THREE.Mesh(
+                    new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: false, curveSegments: 10 }),
+                    k
+                );
+                m.position.set(0, 0.2, f > 0 ? 0.36 : -0.39);
+                m.rotation.x = f * -0.16;
+                m.raycast = () => {};
+                g.add(m);
+            }
+            const c = new THREE.CatmullRomCurve3(
+                    [
+                        [-0.62, 0.22],
+                        [-0.42, 0.42],
+                        [-0.28, 0.46],
+                        [0, 0.6],
+                        [0.28, 0.46],
+                        [0.42, 0.42],
+                        [0.62, 0.22],
+                    ].map((q) => new THREE.Vector3(q[0], q[1], 0.375 - (q[1] - 0.2) * 0.16))
+                ),
+                t = new THREE.Mesh(new THREE.TubeGeometry(c, 30, 0.016, 6), au);
+            t.raycast = () => {};
+            g.add(t);
+            const f = skFace(
+                g,
+                0.26,
+                0.24,
+                (q, W, H) => {
+                    q.fillStyle = '#1d1a22';
+                    q.fillRect(0, 0, W, H);
+                    q.strokeStyle = '#f4f0e4';
+                    q.lineWidth = H * 0.09;
+                    q.lineCap = 'round';
+                    for (const s of [-1, 1]) {
+                        q.beginPath();
+                        q.moveTo(W * (0.5 - s * 0.36), H * 0.62);
+                        q.lineTo(W * (0.5 + s * 0.36), H * 0.92);
+                        q.stroke();
+                    }
+                    q.fillStyle = '#f4f0e4';
+                    q.beginPath();
+                    q.arc(W / 2, H * 0.36, H * 0.27, 0, 7);
+                    q.fill();
+                    q.fillRect(W * 0.36, H * 0.46, W * 0.28, H * 0.24);
+                    q.fillStyle = '#1d1a22';
+                    for (const s of [-1, 1]) {
+                        q.beginPath();
+                        q.arc(W / 2 + s * W * 0.105, H * 0.36, H * 0.075, 0, 7);
+                        q.fill();
+                    }
+                },
+                0.4,
+                0.372
+            );
+            if (f && f.rotation) f.rotation.x = -0.16;
+            return g;
+        },
+    },
+    {
+        id: 'chefhat',
+        name: 'コック帽',
+        icon: '👨‍🍳',
+        build(D, mk) {
+            const g = new THREE.Group(),
+                w = mk(0xfafafa),
+                e = mk(0xe6e9ee);
+            skCyl(g, 0.4, 0.395, 0.24, 24, w, 0, 0.32, 0);
+            for (let i = 0; i < 16; i++) {
+                const a = (i / 16) * Math.PI * 2;
+                skBox(g, 0.012, 0.23, 0.012, e, Math.sin(a) * 0.398, 0.32, Math.cos(a) * 0.398, 0, a, 0);
+            }
+            for (let i = 0; i < 7; i++) {
+                const a = (i / 7) * Math.PI * 2;
+                skSph(g, 0.205, w, Math.sin(a) * 0.27, 0.54, Math.cos(a) * 0.27, 1, 0.85, 1);
+            }
+            skSph(g, 0.3, w, 0, 0.6, 0, 1, 0.6, 1);
+            return g;
+        },
+    },
+    {
+        id: 'ninjahood',
+        name: '忍び頭巾',
+        icon: '🥷',
+        build(D, mk) {
+            const g = new THREE.Group(),
+                k = mk(0x222738),
+                m = mk(0xb9c2d0, { metalness: 0.5, roughness: 0.3 }),
+                r = mk(0xa3202f);
+            skShell(g, 0.445, 0, 0.4, Math.PI, k);
+            skShell(g, 0.445, 0.4, 0.555, 2.35, k);
+            skShell(g, 0.445, 0.555, 0.98, Math.PI, k);
+            skBox(g, 0.3, 0.11, 0.04, m, 0, 0.225, 0.425, -0.5, 0, 0);
+            for (const s of [-1, 1]) skSph(g, 0.016, k, s * 0.115, 0.236, 0.446);
+            skTorus(g, 0.4, 0.022, r, 0, 0.215, 0, Math.PI / 2, 0, 0);
+            skSph(g, 0.055, r, 0, 0.2, -0.43);
+            for (const s of [-1, 1]) skBox(g, 0.075, 0.36, 0.014, r, s * 0.075, 0.02, -0.5, 0.24, 0, s * 0.26);
+            return g;
+        },
+    },
+    {
+        id: 'kabuto',
+        name: '武者の兜',
+        icon: '🏯',
+        build(D, mk) {
+            const g = new THREE.Group(),
+                k = mk(0x23262f, { metalness: 0.35, roughness: 0.4 }),
+                r = mk(0xb81f2f),
+                au = mk(0xe8b94a, { metalness: 0.5, roughness: 0.3 });
+            skDome(g, 0.455, 0.46, k, 0.04);
+            for (let i = 0; i < 10; i++) {
+                const a = (i / 10) * Math.PI * 2,
+                    t = new THREE.Mesh(new THREE.TorusGeometry(0.455, 0.008, 4, 10, Math.PI * 0.42), au);
+                t.position.y = 0.04;
+                t.rotation.set(0, a, Math.PI * 0.08);
+                t.raycast = () => {};
+                g.add(t);
+            }
+            skSph(g, 0.05, au, 0, 0.5, 0, 1, 0.6, 1);
+            for (let i = 0; i < 4; i++) {
+                const m = new THREE.Mesh(
+                    new THREE.CylinderGeometry(
+                        0.455 + i * 0.045,
+                        0.485 + i * 0.045,
+                        0.085,
+                        24,
+                        1,
+                        true,
+                        Math.PI * 0.36,
+                        Math.PI * 1.28
+                    ),
+                    mk(i % 2 ? 0xb81f2f : 0x23262f, { side: THREE.DoubleSide })
+                );
+                m.position.y = 0.06 - i * 0.08;
+                m.raycast = () => {};
+                g.add(m);
+            }
+            skBox(g, 0.46, 0.028, 0.15, k, 0, 0.14, 0.455, 0.55, 0, 0);
+            skBox(g, 0.46, 0.016, 0.016, au, 0, 0.1, 0.52);
+            for (const s of [-1, 1]) {
+                const c = new THREE.CatmullRomCurve3(
+                        [
+                            [0.03, 0.22, 0.45],
+                            [0.17, 0.34, 0.47],
+                            [0.27, 0.55, 0.44],
+                            [0.29, 0.8, 0.38],
+                        ].map((q) => new THREE.Vector3(s * q[0], q[1], q[2]))
+                    ),
+                    n = 12,
+                    geo = new THREE.TubeGeometry(c, n, 0.04, 6),
+                    p = geo.attributes.position;
+                for (let i = 0; i <= n; i++) {
+                    const o = c.getPoint(i / n),
+                        f = 1 - (i / n) * 0.85;
+                    for (let j = 0; j <= 6; j++) {
+                        const q = i * 7 + j;
+                        p.setXYZ(
+                            q,
+                            o.x + (p.getX(q) - o.x) * f,
+                            o.y + (p.getY(q) - o.y) * f,
+                            o.z + (p.getZ(q) - o.z) * f * 0.5
+                        );
+                    }
+                }
+                geo.computeVertexNormals();
+                const m = new THREE.Mesh(geo, au);
+                m.raycast = () => {};
+                g.add(m);
+                skBox(g, 0.1, 0.13, 0.03, r, s * 0.455, 0.12, 0.2, 0, s * 1.0, 0);
+            }
+            skSph(g, 0.065, r, 0, 0.225, 0.46, 1, 1, 0.45);
+            return g;
+        },
+    },
+    {
+        id: 'knighthelm',
+        name: '騎士の兜',
+        icon: '⚔️',
+        build(D, mk) {
+            const g = new THREE.Group(),
+                m = mk(0xb9c2d0, { metalness: 0.5, roughness: 0.3 }),
+                d = mk(0x7b8596, { metalness: 0.5 }),
+                k = mk(0x0d0f15),
+                b = mk(0x2458ad);
+            skDome(g, 0.455, 0.5, m, 0.02);
+            skCyl(g, 0.455, 0.43, 0.32, 26, m, 0, -0.14, 0);
+            skCyl(g, 0.445, 0.47, 0.05, 26, d, 0, -0.31, 0);
+            skBox(g, 0.44, 0.045, 0.06, k, 0, 0.055, 0.425);
+            skBox(g, 0.05, 0.4, 0.04, d, 0, -0.03, 0.452);
+            skTorus(g, 0.458, 0.018, d, 0, 0.11, 0, Math.PI / 2, 0, 0);
+            for (const s of [-1, 1]) {
+                for (let i = 0; i < 4; i++)
+                    for (let j = 0; j < 2; j++)
+                        skSph(
+                            g,
+                            0.016,
+                            k,
+                            s * (0.1 + i * 0.055),
+                            -0.08 - j * 0.07,
+                            Math.sqrt(0.449 * 0.449 - Math.pow(0.1 + i * 0.055, 2)) - 0.004
+                        );
+                skCyl(g, 0.045, 0.045, 0.03, 12, d, s * 0.46, 0.06, 0.04, 0, 0, Math.PI / 2);
+            }
+            for (let i = 0; i < 8; i++) {
+                const a = -0.55 + i * 0.27;
+                skSph(g, 0.085 - i * 0.004, b, 0, 0.02 + Math.cos(a) * 0.53, -Math.sin(a) * 0.53, 0.62, 1, 1.15);
+            }
+            return g;
+        },
+    },
+    {
+        id: 'dinohood',
+        name: '恐竜のフード',
+        icon: '🦖',
+        build(D, mk) {
+            const g = new THREE.Group(),
+                c = mk(0x4fae4a),
+                o = mk(0xff8a3a),
+                w = mk(0xffffff),
+                k = mk(0x14161d);
+            skShell(g, 0.455, 0, 0.36, Math.PI, c);
+            skShell(g, 0.455, 0.36, 0.92, 2.12, c);
+            skSph(g, 0.25, c, 0, 0.36, 0.33, 1.12, 0.52, 1.0);
+            for (const s of [-1, 1]) {
+                skSph(g, 0.022, k, s * 0.07, 0.42, 0.56);
+                skSph(g, 0.1, c, s * 0.21, 0.45, 0.17);
+                skSph(g, 0.075, w, s * 0.232, 0.468, 0.225);
+                skSph(g, 0.04, k, s * 0.245, 0.472, 0.275);
+            }
+            for (let i = 0; i < 7; i++) {
+                const a = (i - 3) * 0.17;
+                skCone(g, 0.03, 0.075, w, Math.sin(a) * 0.29, 0.255, 0.33 + Math.cos(a) * 0.225, Math.PI, 0, 0);
+            }
+            for (let i = 0; i < 5; i++) {
+                const a = 0.15 + i * 0.42;
+                skCone(g, 0.085 - i * 0.007, 0.17 - i * 0.012, o, 0, Math.cos(a) * 0.51, -Math.sin(a) * 0.51, -a, 0, 0);
+            }
+            return g;
+        },
+    },
+    {
+        id: 'robothead',
+        name: 'ロボットの頭',
+        icon: '🤖',
+        build(D, mk) {
+            const g = new THREE.Group(),
+                m = mk(0xc4ccd8, { metalness: 0.4, roughness: 0.4 }),
+                d = mk(0x3c4452),
+                y = mk(0xffb52e, { emissive: 0x7a4a00 }),
+                r = mk(0xff4a4a, { emissive: 0xb01010 });
+            skBox(g, 0.9, 0.84, 0.88, m, 0, 0.05, 0);
+            skBox(g, 0.94, 0.06, 0.92, d, 0, -0.35, 0);
+            skBox(g, 0.94, 0.06, 0.92, d, 0, 0.46, 0);
+            skFace(
+                g,
+                0.74,
+                0.54,
+                (q, W, H) => {
+                    q.fillStyle = '#06141a';
+                    q.fillRect(0, 0, W, H);
+                    q.fillStyle = '#39ffb0';
+                    for (const s of [-1, 1]) {
+                        q.beginPath();
+                        q.arc(W / 2 + s * W * 0.22, H * 0.4, H * 0.15, 0, 7);
+                        q.fill();
+                    }
+                    q.fillRect(W * 0.32, H * 0.72, W * 0.36, H * 0.07);
+                    for (const s of [-1, 1]) q.fillRect(W / 2 + s * W * 0.18 - H * 0.035, H * 0.64, H * 0.07, H * 0.12);
+                    q.fillStyle = 'rgba(0,0,0,0.25)';
+                    for (let i = 0; i < H; i += 8) q.fillRect(0, i, W, 3);
+                },
+                0.05,
+                0.446
+            );
+            for (const s of [-1, 1]) {
+                skCyl(g, 0.12, 0.12, 0.08, 16, d, s * 0.48, 0.02, 0, 0, 0, Math.PI / 2);
+                skCyl(g, 0.06, 0.06, 0.1, 12, y, s * 0.495, 0.02, 0, 0, 0, Math.PI / 2);
+            }
+            skCyl(g, 0.018, 0.018, 0.2, 8, d, 0, 0.57, 0);
+            skSph(g, 0.06, r, 0, 0.69, 0);
+            return g;
+        },
+    },
+    {
+        id: 'firehair',
+        name: '炎の髪',
+        icon: '🔥',
+        build(D, mk) {
+            const g = new THREE.Group(),
+                C = [
+                    mk(0xff3a10, { emissive: 0xc02000 }),
+                    mk(0xff8a1a, { emissive: 0xc05000 }),
+                    mk(0xffd94a, { emissive: 0xb07a00 }),
+                ];
+            skDome(g, 0.435, 0.36, C[0], 0.03);
+            let n = 5;
+            const R = () => (n = (n * 16807) % 2147483647) / 2147483647;
+            for (let k = 0; k < 3; k++)
+                for (let i = 0, N = [12, 9, 4][k]; i < N; i++) {
+                    const a = (i / N) * Math.PI * 2 + k * 0.4,
+                        t = [0.92, 0.56, 0.2][k],
+                        h = [0.3, 0.44, 0.58][k] * (0.85 + R() * 0.35),
+                        x = Math.sin(t) * Math.sin(a),
+                        y = Math.cos(t),
+                        z = Math.sin(t) * Math.cos(a);
+                    if (z > 0.62) continue;
+                    const d = new THREE.Vector3(x * 0.42, 1, z * 0.42 - 0.22).normalize(),
+                        m = skCone(
+                            g,
+                            [0.1, 0.12, 0.13][k],
+                            h,
+                            C[k],
+                            x * 0.38 + d.x * h * 0.38,
+                            0.03 + y * 0.38 + d.y * h * 0.38,
+                            z * 0.38 + d.z * h * 0.38
+                        );
+                    (m && m.isMesh ? m : g.children[g.children.length - 1]).quaternion.setFromUnitVectors(
+                        new THREE.Vector3(0, 1, 0),
+                        d
+                    );
+                }
+            return g;
+        },
+    }
+);
+SKINS.shoes.push(
+    {
+        id: 'loafer',
+        name: '革靴',
+        icon: '👞',
+        build(D, mk) {
+            const g = new THREE.Group(),
+                b = mk(0x3a1d12, { roughness: 0.25 }),
+                k = mk(0x17110e),
+                au = mk(0xf0c04a, { metalness: 0.5 });
+            skBox(g, 0.152, 0.022, 0.31, k, 0, 0.011, 0.06);
+            skBox(g, 0.145, 0.03, 0.09, k, 0, 0.022, -0.05);
+            skBox(g, 0.142, 0.07, 0.2, b, 0, 0.065, 0.0);
+            skSph(g, 0.076, b, 0, 0.05, 0.14, 0.95, 0.72, 1.15);
+            skBox(g, 0.146, 0.016, 0.05, k, 0, 0.096, 0.075, 0.2, 0, 0);
+            skBox(g, 0.05, 0.02, 0.02, au, 0, 0.102, 0.085, 0.2, 0, 0);
+            return g;
+        },
+    },
+    {
+        id: 'westernboot',
+        name: 'ウエスタンブーツ',
+        icon: '🤠',
+        build(D, mk, side) {
+            const g = new THREE.Group(),
+                b = mk(0x8a5128),
+                d = mk(0x4a2b14),
+                au = mk(0xf0c04a, { metalness: 0.6 });
+            skCyl(g, 0.095, 0.078, 0.26, 14, b, 0, 0.19, -0.02);
+            for (const s of [-1, 1]) skBox(g, 0.018, 0.07, 0.1, b, s * 0.088, 0.33, -0.02);
+            skTorus(g, 0.094, 0.009, d, 0, 0.315, -0.02, Math.PI / 2, 0, 0);
+            skBox(g, 0.13, 0.07, 0.18, b, 0, 0.07, 0.04);
+            skCone(g, 0.066, 0.13, b, 0, 0.062, 0.185, Math.PI / 2, 0, 0);
+            skBox(g, 0.14, 0.02, 0.22, d, 0, 0.028, 0.1);
+            skBox(g, 0.12, 0.05, 0.08, d, 0, 0.025, -0.055);
+            skTorus(g, 0.085, 0.008, au, 0, 0.1, -0.02, Math.PI / 2, 0, 0);
+            skCyl(g, 0.034, 0.034, 0.008, 8, au, 0, 0.1, -0.135, 0, 0, Math.PI / 2);
+            for (let i = 0; i < 6; i++) {
+                const a = (i / 6) * Math.PI * 2;
+                skCone(g, 0.01, 0.03, au, 0, 0.1 + Math.cos(a) * 0.042, -0.135 + Math.sin(a) * 0.042, a, 0, 0);
+            }
+            return g;
+        },
+    },
+    {
+        id: 'rainboot',
+        name: '長ぐつ',
+        icon: '☔',
+        build(D, mk) {
+            const g = new THREE.Group(),
+                y = mk(0xffc81e, { roughness: 0.2 }),
+                w = mk(0xf6f6f6),
+                k = mk(0x8a5a10);
+            skCyl(g, 0.098, 0.084, 0.24, 14, y, 0, 0.18, -0.01);
+            skTorus(g, 0.098, 0.014, w, 0, 0.3, -0.01, Math.PI / 2, 0, 0);
+            skBox(g, 0.15, 0.07, 0.2, y, 0, 0.06, 0.03);
+            skSph(g, 0.082, y, 0, 0.055, 0.14, 0.95, 0.8, 1.05);
+            skBox(g, 0.162, 0.026, 0.32, k, 0, 0.013, 0.06);
+            skBox(g, 0.155, 0.014, 0.31, w, 0, 0.034, 0.06);
+            return g;
+        },
+    },
+    {
+        id: 'roller',
+        name: 'ローラースケート',
+        icon: '🛼',
+        build(D, mk) {
+            const g = new THREE.Group(),
+                w = mk(0xfafafa),
+                p = mk(0xff5fa8),
+                c = mk(0x38d6e8),
+                d = mk(0x8a929e, { metalness: 0.5 });
+            skBox(g, 0.142, 0.075, 0.27, w, 0, 0.115, 0.05);
+            skCyl(g, 0.082, 0.076, 0.16, 12, w, 0, 0.22, -0.02);
+            skTorus(g, 0.082, 0.012, p, 0, 0.3, -0.02, Math.PI / 2, 0, 0);
+            skBox(g, 0.146, 0.018, 0.1, p, 0, 0.13, 0.12, 0.25, 0, 0);
+            for (let i = 0; i < 3; i++) skBox(g, 0.09, 0.01, 0.012, c, 0, 0.165 + i * 0.035, 0.064 - i * 0.004);
+            skBox(g, 0.12, 0.02, 0.28, d, 0, 0.068, 0.05);
+            for (const s of [-1, 1])
+                for (const z of [-0.045, 0.15]) {
+                    skCyl(g, 0.036, 0.036, 0.036, 14, p, s * 0.064, 0.036, z, 0, 0, Math.PI / 2);
+                    skCyl(g, 0.014, 0.014, 0.04, 8, w, s * 0.064, 0.036, z, 0, 0, Math.PI / 2);
+                }
+            skCyl(g, 0.024, 0.03, 0.045, 10, c, 0, 0.055, 0.205, 0.5, 0, 0);
+            return g;
+        },
+    },
+    {
+        id: 'iceskate',
+        name: 'スケート靴',
+        icon: '⛸️',
+        build(D, mk) {
+            const g = new THREE.Group(),
+                w = mk(0xf2f6fc),
+                b = mk(0x4aa8ff),
+                m = mk(0xd6e2f0, { metalness: 0.6, roughness: 0.2 });
+            skBox(g, 0.138, 0.075, 0.27, w, 0, 0.115, 0.05);
+            skCyl(g, 0.082, 0.074, 0.18, 12, w, 0, 0.23, -0.02);
+            skTorus(g, 0.084, 0.018, b, 0, 0.32, -0.02, Math.PI / 2, 0, 0);
+            for (let i = 0; i < 4; i++) skBox(g, 0.085, 0.009, 0.012, b, 0, 0.16 + i * 0.034, 0.064 - i * 0.003);
+            skBox(g, 0.14, 0.02, 0.28, b, 0, 0.07, 0.05);
+            for (const z of [-0.04, 0.13]) skBox(g, 0.035, 0.045, 0.05, m, 0, 0.042, z);
+            skBox(g, 0.014, 0.028, 0.34, m, 0, 0.016, 0.06);
+            skBox(g, 0.014, 0.03, 0.04, m, 0, 0.028, 0.238, -0.7, 0, 0);
+            return g;
+        },
+    },
+    {
+        id: 'tabi',
+        name: '忍びの足袋',
+        icon: '🥷',
+        build(D, mk) {
+            const g = new THREE.Group(),
+                k = mk(0x222738),
+                d = mk(0x141824),
+                r = mk(0xa3202f),
+                w = mk(0xc9a86a);
+            skCyl(g, 0.074, 0.07, 0.26, 12, k, 0, 0.18, -0.02);
+            for (let i = 0; i < 4; i++)
+                skTorus(
+                    g,
+                    0.076,
+                    0.009,
+                    i === 3 ? r : d,
+                    0,
+                    0.12 + i * 0.055,
+                    -0.02,
+                    Math.PI / 2 + (i % 2 ? 0.16 : -0.16),
+                    0,
+                    0
+                );
+            skBox(g, 0.13, 0.065, 0.18, k, 0, 0.065, 0.01);
+            skBox(g, 0.076, 0.06, 0.12, k, -0.026, 0.062, 0.14);
+            skBox(g, 0.038, 0.06, 0.12, k, 0.046, 0.062, 0.14);
+            skBox(g, 0.145, 0.028, 0.31, w, 0, 0.014, 0.06);
+            for (const s of [-1, 1]) skBox(g, 0.02, 0.016, 0.13, r, s * 0.034, 0.1, 0.085, 0.12, -s * 0.42, 0);
+            return g;
+        },
+    },
+    {
+        id: 'catpaw',
+        name: 'ねこの足',
+        icon: '🐾',
+        build(D, mk) {
+            const g = new THREE.Group(),
+                c = mk(0xf3a65a),
+                w = mk(0xfff4e4),
+                p = mk(0xff9fb0);
+            skCyl(g, 0.088, 0.086, 0.17, 14, c, 0, 0.17, -0.02);
+            skTorus(g, 0.088, 0.026, w, 0, 0.25, -0.02, Math.PI / 2, 0, 0);
+            skSph(g, 0.115, w, 0, 0.082, 0.07, 0.86, 0.7, 1.32);
+            for (const x of [-1, 0, 1]) {
+                skSph(g, 0.046, w, x * 0.058, 0.055, 0.195 - Math.abs(x) * 0.014);
+                skSph(g, 0.022, p, x * 0.058, 0.066, 0.235 - Math.abs(x) * 0.014, 1, 1, 0.5);
+            }
+            return g;
+        },
+    },
+    {
+        id: 'dinofoot',
+        name: '恐竜の足',
+        icon: '🦖',
+        build(D, mk) {
+            const g = new THREE.Group(),
+                c = mk(0x4fae4a),
+                d = mk(0x3a8a3a),
+                o = mk(0xff8a3a),
+                w = mk(0xfdf6e0);
+            skCyl(g, 0.09, 0.094, 0.2, 12, c, 0, 0.17, -0.02);
+            for (let i = 0; i < 3; i++) skCone(g, 0.032, 0.07, o, 0, 0.12 + i * 0.065, -0.125, -Math.PI / 2, 0, 0);
+            skSph(g, 0.115, c, 0, 0.075, 0.05, 0.88, 0.65, 1.2);
+            for (const x of [-1, 0, 1]) {
+                skSph(g, 0.05, c, x * 0.06, 0.05, 0.165 - Math.abs(x) * 0.012, 1, 0.95, 1.3);
+                skCone(g, 0.026, 0.085, w, x * 0.066, 0.034, 0.255 - Math.abs(x) * 0.014, Math.PI / 2, 0, 0);
+            }
+            for (const [x, y, z] of [
+                [-0.075, 0.19, 0.03],
+                [0.07, 0.22, 0.03],
+                [0.04, 0.14, 0.066],
+            ])
+                skSph(g, 0.02, d, x, y, z);
+            return g;
+        },
+    },
+    {
+        id: 'robofoot',
+        name: 'ロボットの足',
+        icon: '🤖',
+        build(D, mk) {
+            const g = new THREE.Group(),
+                m = mk(0xc4ccd8, { metalness: 0.4, roughness: 0.4 }),
+                d = mk(0x3c4452),
+                y = mk(0x39ffb0, { emissive: 0x10a060 });
+            skBox(g, 0.17, 0.07, 0.17, m, 0, 0.06, -0.01);
+            skBox(g, 0.17, 0.055, 0.13, m, 0, 0.052, 0.155, 0.12, 0, 0);
+            skBox(g, 0.176, 0.026, 0.33, d, 0, 0.013, 0.06);
+            skBox(g, 0.1, 0.012, 0.012, y, 0, 0.058, 0.222);
+            skCyl(g, 0.06, 0.06, 0.09, 12, d, 0, 0.13, -0.02);
+            skBox(g, 0.16, 0.15, 0.16, m, 0, 0.24, -0.02);
+            skBox(g, 0.08, 0.05, 0.012, y, 0, 0.255, 0.064);
+            for (const s of [-1, 1]) {
+                skCyl(g, 0.032, 0.032, 0.018, 12, d, s * 0.085, 0.24, -0.02, 0, 0, Math.PI / 2);
+                skCyl(g, 0.012, 0.012, 0.12, 6, d, s * 0.05, 0.12, 0.05, -0.5, 0, 0);
+            }
+            return g;
+        },
+    },
+    {
+        id: 'crystalshoe',
+        name: 'クリスタルの靴',
+        icon: '💎',
+        build(D, mk) {
+            const g = new THREE.Group(),
+                a = mk(0x7fe4ff, { emissive: 0x145a78, roughness: 0.15 }),
+                b = mk(0xc6a4ff, { emissive: 0x3c1f78, roughness: 0.15 }),
+                d = mk(0x26304a);
+            skBox(g, 0.15, 0.08, 0.29, d, 0, 0.066, 0.06);
+            skBox(g, 0.162, 0.028, 0.31, a, 0, 0.014, 0.06);
+            skCyl(g, 0.074, 0.078, 0.15, 6, d, 0, 0.17, -0.02);
+            for (let i = 0; i < 7; i++) {
+                const t = (i / 7) * Math.PI * 2;
+                skCone(
+                    g,
+                    0.03,
+                    0.13 + (i % 3) * 0.035,
+                    i % 2 ? b : a,
+                    Math.sin(t) * 0.082,
+                    0.21,
+                    -0.02 + Math.cos(t) * 0.082,
+                    Math.cos(t) * 0.35,
+                    0,
+                    -Math.sin(t) * 0.35
+                );
+            }
+            for (const [x, z, h, c] of [
+                [0, 0.17, 0.11, a],
+                [-0.045, 0.13, 0.08, b],
+                [0.045, 0.13, 0.08, b],
+                [0, 0.1, 0.07, b],
+            ])
+                skCone(g, 0.03, h, c, x, 0.1 + h * 0.35, z, 0.35, 0, -x * 6);
+            return g;
+        },
+    }
+);
 // 胴の追加(第3弾)。番号がずれないように、必ず後ろへ足す
 function skFace(g, w, h, draw, y, z, back, px) {
     // 前か後ろに貼る絵

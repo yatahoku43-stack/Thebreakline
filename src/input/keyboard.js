@@ -57,6 +57,138 @@ window.addEventListener('keyup', (e) => {
     if (!isChatTyping()) keys[k] = false;
 });
 
+// ---- スライディングジャンプ: 滑っている時・滑り終わってすぐのジャンプは2割高く、空中にいる間だけ速く動ける。体の後ろに白い尾を引く ----
+const SLJ = { up: Math.sqrt(1.2), air: 1.12, grace: 0.4 }; // 高さは速さの2乗
+var slj = { on: false, endAt: -9 };
+function sljSpeedMult() {
+    return slj.on && !state.onGround ? SLJ.air : 1;
+}
+function sljReady() {
+    return state.sliding || performance.now() / 1000 - slj.endAt < SLJ.grace;
+}
+function sljGo() {
+    slj.on = true;
+    slj.endAt = -9;
+    return SLJ.up;
+}
+const sljTails = new Map(),
+    _sjV = [0, 1, 2, 3].map(() => new THREE.Vector3());
+const SLJ_TAIL = {
+    life: 0.5,
+    max: 40,
+    rows: [
+        [0, 1.02, 0.15],
+        [0.17, 0.34, 0.075],
+        [-0.17, 0.34, 0.075],
+    ],
+}; // [左右, 高さ, 太さ]: 背中と両足
+function sljTail(mesh, on, delta) {
+    let t = sljTails.get(mesh);
+    if (!t && !on) return;
+    const T = SLJ_TAIL,
+        R = T.rows.length;
+    if (!t) {
+        const n = T.max * 3 * R,
+            geo = new THREE.BufferGeometry(),
+            idx = [];
+        for (let r = 0; r < R; r++)
+            for (let i = 0; i < T.max - 1; i++) {
+                const a = (r * T.max + i) * 3;
+                for (const k of [0, 1]) idx.push(a + k, a + k + 1, a + k + 3, a + k + 1, a + k + 4, a + k + 3);
+            }
+        geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+        geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+        geo.setIndex(idx);
+        const m = new THREE.Mesh(
+            geo,
+            new THREE.MeshBasicMaterial({
+                vertexColors: true,
+                blending: THREE.AdditiveBlending,
+                transparent: true,
+                depthWrite: false,
+                side: THREE.DoubleSide,
+                fog: false,
+            })
+        );
+        m.frustumCulled = false;
+        m.renderOrder = 6;
+        m.raycast = () => {};
+        m.userData.noCull = true;
+        scene.add(m);
+        t = { m, geo, pts: [] };
+        sljTails.set(mesh, t);
+    }
+    for (const q of t.pts) q.a += delta;
+    while (t.pts.length && t.pts[0].a > T.life) t.pts.shift();
+    if (on) {
+        t.pts.push({ x: mesh.position.x, y: mesh.position.y, z: mesh.position.z, w: mesh.rotation.y, a: 0 });
+        if (t.pts.length > T.max) t.pts.shift();
+    }
+    const P = t.pts;
+    t.m.visible = P.length > 1;
+    if (!t.m.visible) return;
+    const pos = t.geo.attributes.position,
+        col = t.geo.attributes.color,
+        [c, d, s, e] = _sjV;
+    camera.getWorldPosition(e);
+    for (let r = 0; r < R; r++)
+        for (let i = 0; i < T.max; i++) {
+            // 真ん中が明るく、両ふちと後ろの端で消える帯(黒 = 見えない)
+            const q = P[Math.min(i, P.length - 1)],
+                b = P[Math.min(i + 1, P.length - 1)],
+                o = P[Math.max(0, Math.min(i, P.length - 1) - 1)],
+                [sx, h, w] = T.rows[r],
+                k = Math.max(0, 1 - q.a / T.life) * Math.min(1, i / 4),
+                v = (r * T.max + i) * 3;
+            c.set(q.x + Math.cos(q.w) * sx, q.y + h, q.z - Math.sin(q.w) * sx);
+            d.set(b.x - o.x, b.y - o.y, b.z - o.z);
+            s.copy(e).sub(c);
+            const near = Math.max(0, Math.min(1, (s.length() - 0.9) / 1.1));
+            s.cross(d);
+            const L = s.length();
+            s.multiplyScalar(L > 1e-5 ? (w * (0.25 + 0.75 * k)) / L : 0);
+            pos.setXYZ(v, c.x + s.x, c.y + s.y, c.z + s.z);
+            pos.setXYZ(v + 1, c.x, c.y, c.z);
+            pos.setXYZ(v + 2, c.x - s.x, c.y - s.y, c.z - s.z);
+            const g = k * k * 0.85 * near;
+            col.setXYZ(v, 0, 0, 0);
+            col.setXYZ(v + 1, g, g, g);
+            col.setXYZ(v + 2, 0, 0, 0);
+        }
+    pos.needsUpdate = col.needsUpdate = true;
+}
+function updateSlj(delta) {
+    if (
+        slj.on &&
+        (state.onGround ||
+            pvp.isDown ||
+            lobbySeat.active ||
+            state.sliding ||
+            adminState.fly ||
+            grappleSelfMoving() ||
+            rpgBlast.airborne)
+    )
+        slj.on = false; // 着地した瞬間に、速さは元へ戻る
+    sljTail(player, slj.on && player.visible, delta);
+    for (const id in remotePlayers) {
+        // ほかの人の分は、滑っていた人が宙に浮いたことから分かる(通信は増やさない)
+        const e = remotePlayers[id],
+            L = e.localState;
+        if (!e.mesh || !L) continue;
+        const now = performance.now() / 1000;
+        if (L.sliding && L.onGround !== false) e.sjAt = now;
+        if (L.onGround !== false || e.isDown) e.sjOn = false;
+        else if (!e.sjOn && now - (e.sjAt || -9) < SLJ.grace && L.onGround === false && !L.sliding) e.sjOn = true;
+        sljTail(e.mesh, !!e.sjOn && e.mesh.visible, delta);
+    }
+    for (const [k, t] of sljTails)
+        if (k !== player && !k.parent) {
+            scene.remove(t.m);
+            t.geo.dispose();
+            t.m.material.dispose();
+            sljTails.delete(k);
+        }
+}
 function tryJump() {
     if (lobbySeat.active) {
         lobbySeatStand();
@@ -65,13 +197,14 @@ function tryJump() {
     if (grappledStunned()) return;
     if (adminFx.frozen) return;
     if (state.onGround) {
+        const up = sljReady() ? sljGo() : 1;
         if (state.sliding) {
             state.sliding = false;
             state.slideCooldown = SLIDE_COOLDOWN;
         }
 
         if (state.crouching) state.crouching = false;
-        state.velocityY = JUMP_SPEED * adminJumpMul();
+        state.velocityY = JUMP_SPEED * up * adminJumpMul();
         state.onGround = false;
         state.airJumpsUsed = 0;
         return;
@@ -95,7 +228,7 @@ function toggleSlide() {
         state.sliding = false;
         state.slideCooldown = SLIDE_COOLDOWN;
         if (state.onGround) {
-            state.velocityY = SLIDE_CANCEL_HOP_SPEED;
+            state.velocityY = SLIDE_CANCEL_HOP_SPEED * sljGo();
             state.onGround = false;
         }
         return;

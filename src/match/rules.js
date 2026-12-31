@@ -390,6 +390,7 @@ function applyIncomingHit(amount, isHeadshot, fromId, weaponKind, sourcePos) {
         src = remotePlayers[fromId].mesh.position;
     }
 
+    if (lanceGuards(weaponKind, src, fromId)) return;
     if (isAdminOneShotFrom(fromId)) amount = pvp.hp + 999;
     else amount = shieldAbsorbDamage(amount, weaponKind, src);
 

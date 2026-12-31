@@ -13,7 +13,7 @@ function layoutUnderSlotBar() {
     }
     const quickBar = document.getElementById('quick-bar');
     if (quickBar && h) {
-        const t = Math.round(top + h + (hudOld() ? 14 : isMobileDevice() ? 8 * hudU() : 12)) + 'px';
+        const t = Math.round(top + h + 14) + 'px';
         if (quickBar.style.top !== t) {
             quickBar.style.top = t;
             if (typeof applyHudLayout === 'function') applyHudLayout();

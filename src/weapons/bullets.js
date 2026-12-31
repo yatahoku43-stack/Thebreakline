@@ -40,7 +40,7 @@ const BULLET_CONFIG = {
     },
     dagger: {
         speed: 24,
-        gravity: -7.5,
+        gravity: 0,
         range: 70,
         tracerLen: 0.46,
         tracerRadius: 0.02,
@@ -139,14 +139,14 @@ const WEAPON_SPREAD = {
     },
 
     wildcat: {
-        base: 0.03,
-        move: 0.018,
-        run: 0.028,
-        air: 0.05,
+        base: 0.022,
+        move: 0.012,
+        run: 0.02,
+        air: 0.04,
         crouch: 0.75,
         ads: 0.5,
-        bloom: 0.004,
-        bloomMax: 0.02,
+        bloom: 0.003,
+        bloomMax: 0.014,
         recover: 0.2,
     },
 

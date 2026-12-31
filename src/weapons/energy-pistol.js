@@ -129,7 +129,11 @@ function tryFireEpistol() {
         if (target.kind === 'player') queueEpistolHit(target.remoteId, target.part, target.distance);
         else applyDamageToDummy(target.dummy, target.part, 'epistol', target.distance);
     } else {
-        spawnEpistolSpark(resolveAimPoint(eye, dir));
+        const end = resolveAimPoint(eye, dir),
+            jp = jumpPadRay(eye, end);
+        spawnEpistolSpark(jp ? jp.point : end);
+        if (jp && jp.d <= EPISTOL.range)
+            jumpPadHurt(jp.pad, computeWeaponDamage('epistol', 'body', jp.d), true, jp.point);
     }
     if (!state.thirdPerson) {
         fpRecoilOffset.z += 0.006;

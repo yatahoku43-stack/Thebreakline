@@ -1,4 +1,3 @@
-// ===== 下の階の通路とエレベーター(接頭辞 dp*) =====
 // 位置はどれも x82 より東。床は -28(通路)と -38(扉の前と、その奥)。歩く判定は dpBlocked / dpGround、知らせは 'hq' イベントに乗せる(場所の番号 8〜12)
 // 扉を動かせて、奥へ入れるのは本物の管理者だけ。扉の動きは dp.door.t(0〜DP.sec 秒)だけで決まるので、閉じる時は逆に進めるだけ
 const DP = {
@@ -106,12 +105,18 @@ function dpLit(p) {
     return p.y > -33 ? 0.3 : p.x < DP.ax1 ? 0.55 : 0.12 + 0.7 * dp.v;
 }
 function dpOk(spot, cd) {
+    if (spot >= 13) return arkOk(spot, cd);
     return spot === 0 || (spot >= 11 ? adminReal() : cd === 1 || spot === 9 || (spot === 10 && dp.lift.at === 1));
-} // 上がる方は、誰でも使える(取り残されないように)
+}
 function dpRemoteOk(id, spot, ad) {
+    if (spot >= 13) return arkRemoteOk(id, spot, ad);
     return spot >= 11 ? lbaFrom(id) : ad || spot === 0 || spot === 9 || (spot === 10 && dp.lift.at === 1);
 }
 function dpFire(spot, go) {
+    if (spot >= 13) {
+        arkFire(spot, go);
+        return;
+    }
     if (spot >= 11) {
         dp.door.want = go === 1 ? 1 : 0;
         dp.door.idle = 0;
@@ -857,7 +862,6 @@ function dpPuffTick(dt) {
     P.m.instanceColor.needsUpdate = true;
 }
 
-// ---- 奥の部屋 ----
 function dpBuildC() {
     const F = lobbyHF,
         keep = F.data;
@@ -1643,7 +1647,7 @@ function dpTick(dt) {
     const p = player.position,
         L = dp.lift,
         D = dp.door,
-        deep = p.y < -6;
+        deep = p.y < -6 && p.y > -46;
     if (deep && p.x > 60 && !dp.a) dpBuildA();
     if (deep && p.x > 83 && !dp.b) dpBuildB();
     if (deep && p.x > 87 && !dp.c) dpBuildC();
@@ -1698,10 +1702,10 @@ function dpTick(dt) {
         }
     }
     dpLiftPose();
-    const down = p.y < DP.y0 - 1.5,
+    const down = p.y < DP.y0 - 1.5 && p.y > -46,
         ride = dpIn(p);
     // 扉: 誰もいなくなったら閉じておく。戸口に人がいる間は閉じない
-    const any = dpPeople((q) => q.y < -33);
+    const any = dpPeople((q) => q.y < -33 && q.y > -46);
     D.idle = any ? 0 : D.idle + dt;
     if (D.want && D.idle > 15) D.want = 0;
     if (!any && !D.want && !down) {
@@ -1892,7 +1896,7 @@ function dpTick(dt) {
             lobbyDrinkToast('この先は管理者だけが入れます');
         }
     }
-    if (p.x > 81 && p.x < 140 && p.y < -39) {
+    if (p.x > 81 && p.x < 140 && p.y < -39 && p.y > -46) {
         p.y = DP.y1;
         state.velocityY = 0;
     }

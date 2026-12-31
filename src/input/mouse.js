@@ -381,81 +381,31 @@ document.addEventListener('mousemove', (e) => {
     state.pitch = Math.max(-1.3, Math.min(1.3, state.pitch));
 });
 
-// ===== エレベーターの中は、いつも3人称(接頭辞 ride*) =====
-//   乗った時に3人称へ替え、降りたら元の視点へ戻す。かごは2.3m四方なので、普段の4.2m後ろではなく、かごの中の天井近くから肩越しに見る
-var ride = {
-    on: false,
-    was: false,
-    off: new THREE.Vector3(),
-    side: 1,
-    cab: { x0: 0, x1: 0, z0: 0, z1: 0, y: 0, h: 0 },
-};
+// ===== エレベーターの中は、いつも1人称(接頭辞 ride*) =====
+//   乗った時に1人称へ替え、降りたら元の視点へ戻す(中では視点の切り替えも効かない)
+var ride = { on: false, was: false };
 function rideCab() {
-    // 今乗っているかごの内側。乗っていなければ null
-    if (gameMode !== 'lobby' || duel.active) return null;
-    const p = player.position,
-        C = ride.cab,
-        set = (x0, x1, cz, hw, y, h) => {
-            C.x0 = x0;
-            C.x1 = x1;
-            C.z0 = cz - hw;
-            C.z1 = cz + hw;
-            C.y = y;
-            C.h = h;
-            return C;
-        };
-    if (elv.built && elvInCab(p)) return set(ELV.bx, ELV.fx, ELV.cz, ELV.hw, elv.y, 2.6);
-    if (hq.built && lftIn(p)) return set(LF.bx, LF.fx, LF.cz, LF.hw, lft.y, 2.6);
-    if (gal.built && galIn(p)) return set(G3L.bx, G3L.fx, G3L.cz, G3L.hw, gal.y, 2.6);
-    if (dp.car && dpIn(p)) return set(DP.lx0, DP.lx1, DP.cz, DP.lh, dp.lift.y, 2.35);
-    return null;
+    if (gameMode !== 'lobby' || duel.active) return false;
+    const p = player.position;
+    return !!(
+        (elv.built && elvInCab(p)) ||
+        (hq.built && lftIn(p)) ||
+        (gal.built && galIn(p)) ||
+        (dp.car && dpIn(p)) ||
+        (ark.car && arkIn(p))
+    );
 }
 function rideStep() {
-    // 姿勢を作る前に、毎フレーム
-    const C = rideCab();
-    if (C) {
+    if (rideCab()) {
         if (!ride.on) {
             ride.on = true;
             ride.was = state.thirdPerson;
-            ride.off.set(0, 0, 0);
         }
-        state.thirdPerson = true;
+        state.thirdPerson = false;
     } else if (ride.on) {
         ride.on = false;
         if (!duel.active) state.thirdPerson = ride.was;
     }
-}
-const _rideA = new THREE.Vector3();
-function rideCamera(delta) {
-    // カメラを置く。乗っていなければ false(普段の3人称)
-    const C = ride.on && rideCab();
-    if (!C) return false;
-    const p = player.position,
-        fx = Math.sin(state.yaw),
-        fz = Math.cos(state.yaw),
-        m = 0.15,
-        cl = (v, a, b) => Math.max(a, Math.min(b, v)),
-        cx = (v) => cl(v, C.x0 + m, C.x1 - m),
-        cz = (v) => cl(v, C.z0 + m, C.z1 - m);
-    let x = cx(p.x - fx * 1.7),
-        z = cz(p.z - fz * 1.7);
-    const d = Math.hypot(x - p.x, z - p.z);
-    if (d < 1.4) {
-        // 壁を背にしている時は、広い方の肩の横へよける
-        const k = ((C.x0 + C.x1) / 2 - p.x) * fz - ((C.z0 + C.z1) / 2 - p.z) * fx;
-        if (Math.abs(k) > 0.15) ride.side = k > 0 ? 1 : -1;
-        const s = Math.sqrt(1.96 - d * d) * ride.side;
-        x = cx(x + fz * s);
-        z = cz(z - fx * s);
-    }
-    const first = ride.off.lengthSq() === 0,
-        T = _rideA.set(x - p.x, C.y + C.h - 0.3 - p.y, z - p.z);
-    if (first) ride.off.copy(T);
-    else ride.off.lerp(T, smoothK(delta, 9));
-    camera.position.copy(p).add(ride.off);
-    const f = Math.cos(state.pitch) * 0.7;
-    camera.lookAt(_rideA.set(p.x + fx * f, p.y + 1.02 + Math.sin(state.pitch) * 1.8, p.z + fz * f));
-    return true;
 }
 function toggleView() {
     if (duel.active || ride.on) return;
@@ -480,54 +430,6 @@ function isMobileDevice() {
     return blInput === 'touch';
 }
 document.body.classList.toggle('pad', isMobileDevice()); // 操作ボタンの見た目(スマホの操作の間だけ)
-// ===== 前の操作画面(接頭辞 oldPad*) =====  設定でオンの間だけ body.oldpad。見た目は style.css の一番下。並べ替えた配置は、新しい形と別に覚える
-const OLD_PAD_KEY = 'breakline_oldpad_v1',
-    HUD_OLD_LAYOUT_KEY = 'hudLayoutOld';
-const OLD_PAD_ICON = {
-    'jump-btn':
-        '<svg class="old-i" viewBox="0 0 24 24"><path d="M12 20 L12 5 M12 5 L6.5 10.5 M12 5 L17.5 10.5" /></svg>',
-    'fire-btn':
-        '<svg class="old-i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="1.4" fill="#f0f0f0" stroke="none" /></svg>',
-    'reload-btn':
-        '<svg class="old-i" viewBox="0 0 24 24"><path d="M4.5 12 A7.5 7.5 0 1 1 7.2 17.6" /><path d="M4.5 12 L3.8 8.2 M4.5 12 L8.2 11" /></svg>',
-    'ads-btn':
-        '<svg class="old-i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M12 2.5 L12 6 M12 18 L12 21.5 M2.5 12 L6 12 M18 12 L21.5 12" /><circle cx="12" cy="12" r="1.6" fill="#f0f0f0" stroke="none" /></svg>',
-    'slide-btn':
-        '<svg class="old-i old-slide" viewBox="0 0 24 24"><path d="M4 20 L13 11 M13 11 L9.5 10.3 M13 11 L13.7 14.5" /><path d="M13 11 L20 6 L17.5 5.3 M20 6 L19.2 8.4" /></svg><svg class="old-i old-crouch" viewBox="0 0 24 24"><path d="M7 3 L7 8" /><path d="M4.5 5.5 L7 8 L9.5 5.5" /><circle cx="15.2" cy="4.3" r="1.9" fill="#f0f0f0" stroke="none" /><path d="M15.2 7.2 C12.6 7.2 11.2 9 11.4 11.2 C11.5 12.2 12.2 12.7 13 12.4 L14.3 11.9 L13.6 17.5 L10.8 20.6" /><path d="M14.3 11.9 L15.6 17.2 L18.6 19.4" /></svg>',
-    'view-toggle-btn': '<span class="old-i">視点<br>切替</span>',
-};
-function hudOld() {
-    return document.body.classList.contains('oldpad');
-}
-function oldPadClass(on) {
-    if (on && !document.querySelector('.old-i'))
-        for (const id in OLD_PAD_ICON) document.getElementById(id).insertAdjacentHTML('beforeend', OLD_PAD_ICON[id]);
-    document.body.classList.toggle('oldpad', !!on);
-}
-function setOldPad(on, save) {
-    oldPadClass(on);
-    if (save)
-        try {
-            localStorage.setItem(OLD_PAD_KEY, on ? '1' : '0');
-        } catch (e) {}
-    const t = document.getElementById('settings-oldpad-toggle');
-    if (t) t.checked = !!on;
-    hudLayout = hudLoad();
-    layoutUnderSlotBar();
-    applyHudLayout();
-}
-{
-    let on = false;
-    try {
-        on = localStorage.getItem(OLD_PAD_KEY) === '1';
-    } catch (e) {}
-    oldPadClass(on);
-    const t = document.getElementById('settings-oldpad-toggle');
-    if (t) {
-        t.checked = on;
-        t.addEventListener('change', () => setOldPad(t.checked, true));
-    }
-}
 function blSetInput(v) {
     if (isMobileDevice() === (v === 'touch')) return;
     blInput = v;

@@ -757,6 +757,13 @@ function tryFireErifle(due) {
         fpRecoilPitch -= 0.008;
     }
 
+    for (let q = 0; q < tr.pts.length - 1; q++) {
+        const jp = jumpPadRay(tr.pts[q], tr.pts[q + 1]);
+        if (jp) {
+            jumpPadHurt(jp.pad, ERIFLE.dmgBody, true, jp.point);
+            break;
+        }
+    }
     const h = tr.hit;
     if (h && h.kind === 'dummy') applyDamageToDummy(h.dummy, h.part, 'erifle', h.dist);
     else if (h && h.kind === 'player') {

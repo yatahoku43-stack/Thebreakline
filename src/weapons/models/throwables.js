@@ -10,7 +10,7 @@ const THROWABLE_CONFIG = {
 
     flash: { key: 'flash', maxCount: 2, cooldown: 0.9, hasPinPull: true },
 
-    satchel: { key: 'satchel', maxCount: 4, cooldown: 0.5, isSatchel: true },
+    satchel: { key: 'satchel', maxCount: 3, cooldown: 0.5, isSatchel: true },
 
     warpstone: { key: 'warpstone', maxCount: 1, cooldown: 0.5 },
 };
@@ -71,7 +71,7 @@ function updateGrenadeRegen(delta) {
 }
 
 const SATCHEL = {
-    maxPlaced: 4,
+    maxPlaced: 3,
     radius: 6.4,
     coreRadius: 1.6,
     damageMax: 65,

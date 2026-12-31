@@ -554,6 +554,317 @@ function galFixRemotes() {
     }
 }
 
+const EXD = { y: 4.7, z: 5 }; // シャッターの1枚分(z3〜7)に置く
+const exd = { g: null, chain: null, glass: null, t: 9, cd: 0, acc: 9 };
+function exdChain(L, geos) {
+    // 折れ線に沿って、輪を1つおきに90度ひねって並べる
+    const link = new THREE.TorusGeometry(0.04, 0.0145, 6, 10).toNonIndexed(),
+        M = new THREE.Matrix4(),
+        q = new THREE.Quaternion(),
+        tw = new THREE.Quaternion(),
+        X = new THREE.Vector3(1, 0, 0),
+        step = 0.084;
+    let n = 0;
+    for (let i = 1; i < L.length; i++) {
+        const a = new THREE.Vector3(...L[i - 1]),
+            b = new THREE.Vector3(...L[i]),
+            d = b.clone().sub(a),
+            len = d.length(),
+            k = Math.max(1, Math.round(len / step));
+        d.normalize();
+        q.setFromUnitVectors(X, d);
+        for (let j = 0; j < k; j++, n++) {
+            const g = link.clone();
+            g.scale(1.42, 1, 1);
+            g.applyMatrix4(
+                M.compose(
+                    a.clone().addScaledVector(d, (len * (j + 0.5)) / k),
+                    q.clone().multiply(tw.setFromAxisAngle(X, n % 2 ? Math.PI / 2 : 0)),
+                    new THREE.Vector3(1, 1, 1)
+                )
+            );
+            geos.push(g);
+        }
+    }
+}
+function exdSag(a, b, sag) {
+    const o = [];
+    for (let i = 0; i <= 12; i++) {
+        const t = i / 12;
+        o.push([
+            a[0] + (b[0] - a[0]) * t + Math.sin(t * Math.PI) * 0.03,
+            a[1] + (b[1] - a[1]) * t - Math.sin(t * Math.PI) * sag,
+            a[2] + (b[2] - a[2]) * t,
+        ]);
+    }
+    return o;
+}
+function exdBuild() {
+    const X = HGR.x0,
+        Y = EXD.y,
+        Z = EXD.z,
+        f = hgrFrame('x+', X),
+        g = (exd.g = new THREE.Group()),
+        W = 1.12,
+        T = Y + 2.56;
+    g.userData.noMerge = true;
+    lobbyGroup.add(g);
+    g.add(
+        hgrCapture(
+            () => {
+                const D = 0x39435c,
+                    S = 0x8d96aa,
+                    b = (u0, y0, v0, u1, y1, v1, c, o) => f.box(Z + u0, y0, v0, Z + u1, y1, v1, c, o);
+                // 壁の囲い(シャッターと同じ枠)と、扉の枠
+                b(-2.16, Y, 0, -2, Y + 3.26, 0.12, HC.grey);
+                b(2, Y, 0, 2.16, Y + 3.26, 0.12, HC.grey);
+                b(-2, Y + 3.1, 0, 2, Y + 3.26, 0.12, HC.grey);
+                b(-2, Y, 0, -W - 0.16, Y + 3.1, 0.05, 0x59627c, { seg: 0.6 });
+                b(W + 0.16, Y, 0, 2, Y + 3.1, 0.05, 0x59627c, { seg: 0.6 });
+                b(-W - 0.16, T + 0.12, 0, W + 0.16, Y + 3.1, 0.05, 0x59627c, { seg: 0.6 });
+                b(-W - 0.16, Y, 0, -W, T + 0.12, 0.15, D, { seg: 0.5 });
+                b(W, Y, 0, W + 0.16, T + 0.12, 0.15, D, { seg: 0.5 });
+                b(-W, T, 0, W, T + 0.12, 0.15, D, { seg: 0.5 });
+                b(-W, Y, 0, W, Y + 0.03, 0.2, 0x8a90a0);
+                // ガラスの扉2枚の縁と、押し棒
+                for (const s of [-1, 1]) {
+                    const q = (a, c) => [Math.min(s * a, s * c), Math.max(s * a, s * c)],
+                        e = (a, y0, c, y1, v0, v1, col) => {
+                            const [u0, u1] = q(a, c);
+                            b(u0, y0, v0, u1, y1, v1, col, { seg: 0.5 });
+                        };
+                    e(0.012, Y + 0.03, 0.11, T, 0.02, 0.09, S);
+                    e(W - 0.1, Y + 0.03, W, T, 0.02, 0.09, S);
+                    e(0.11, Y + 0.03, W - 0.1, Y + 0.3, 0.02, 0.09, S);
+                    e(0.11, T - 0.12, W - 0.1, T, 0.02, 0.09, S);
+                    e(0.16, Y + 1.0, W - 0.16, Y + 1.07, 0.12, 0.17, 0xd9dee8);
+                    e(0.18, Y + 0.98, 0.24, Y + 1.09, 0.08, 0.16, D);
+                    e(W - 0.24, Y + 0.98, W - 0.18, Y + 1.09, 0.08, 0.16, D);
+                    for (const y of [0.5, 1.3, 2.2]) e(W - 0.02, Y + y, W + 0.03, Y + y + 0.16, 0.08, 0.12, D);
+                }
+                // 横に渡した太い鉄の棒と、受け金
+                b(-W - 0.3, Y + 1.44, 0.18, W + 0.3, Y + 1.58, 0.25, 0xd8842a, { seg: 0.4 });
+                for (let i = 0; i < 12; i++) {
+                    const u = Z - W - 0.2 + i * 0.215;
+                    f.beam([u, Y + 1.445, 0.253], [u + 0.09, Y + 1.575, 0.253], 0.006, 0.055, 0x1c2230);
+                }
+                for (const s of [-1, 1]) {
+                    b(s * (W + 0.18) - 0.07, Y + 1.36, 0.05, s * (W + 0.18) + 0.07, Y + 1.66, 0.29, D);
+                    for (const y of [1.4, 1.62])
+                        b(s * (W + 0.18) - 0.02, Y + y - 0.02, 0.29, s * (W + 0.18) + 0.02, Y + y + 0.02, 0.305, S);
+                }
+                for (const [u, y] of [
+                    [-W - 0.08, 0.42],
+                    [W + 0.08, 0.42],
+                    [-W - 0.08, 2.3],
+                    [W + 0.08, 2.3],
+                    [-W - 0.08, 1.95],
+                    [W + 0.08, 0.75],
+                ]) {
+                    b(u - 0.055, Y + y - 0.055, 0.15, u + 0.055, Y + y + 0.055, 0.17, S);
+                    b(u - 0.02, Y + y - 0.02, 0.17, u + 0.02, Y + y + 0.02, 0.24, D);
+                }
+                // 床の黄色と黒のしま、看板の箱
+                for (let i = 0; i < 16; i++)
+                    hgrQuad(
+                        [X + 0.3, Y + 0.02, Z - 1.6 + i * 0.2],
+                        [X + 0.3, Y + 0.02, Z - 1.5 + i * 0.2],
+                        [X + 0.52, Y + 0.02, Z - 1.4 + i * 0.2],
+                        [X + 0.52, Y + 0.02, Z - 1.5 + i * 0.2],
+                        0xffc21e,
+                        0,
+                        true
+                    );
+                b(-0.52, Y + 2.76, 0.05, 0.52, Y + 3.06, 0.19, 0x20242f);
+            },
+            { spots: [[X + 1.3, Y + 3.3, Z, 0.95, 60, 1]], unlit: false, floorY: Y }
+        )
+    );
+    // 曇りガラス: 外の光がにじむだけで、形は分からない。昼夜の明るさは exdTick
+    const gt = hqTex(256, 512, (k, w, h) => {
+        const q = k.createLinearGradient(0, 0, 0, h);
+        q.addColorStop(0, '#e9f3fb');
+        q.addColorStop(0.55, '#cfdfec');
+        q.addColorStop(1, '#8fa3b6');
+        k.fillStyle = q;
+        k.fillRect(0, 0, w, h);
+        let r = 7;
+        const R = () => (r = (r * 16807) % 2147483647) / 2147483647;
+        for (let i = 0; i < 26; i++) {
+            const x = R() * w,
+                y = h * (0.35 + R() * 0.6),
+                s = 26 + R() * 70,
+                a = k.createRadialGradient(x, y, 0, x, y, s),
+                c = R() < 0.4 ? '255,236,196' : R() < 0.5 ? '120,146,172' : '236,246,255';
+            a.addColorStop(0, 'rgba(' + c + ',0.34)');
+            a.addColorStop(1, 'rgba(' + c + ',0)');
+            k.fillStyle = a;
+            k.fillRect(0, 0, w, h);
+        }
+        for (let i = 0; i < 5200; i++) {
+            k.fillStyle = R() < 0.5 ? 'rgba(255,255,255,0.10)' : 'rgba(40,60,84,0.06)';
+            k.fillRect(R() * w, R() * h, 1.6, 1.6);
+        }
+    });
+    exd.glass = hqMat({ map: gt });
+    for (const s of [-1, 1])
+        hqAdd(
+            g,
+            new THREE.PlaneGeometry(W - 0.2, 2.16),
+            exd.glass,
+            X + 0.045,
+            Y + 1.37,
+            Z + (s * (0.11 + W - 0.1)) / 2
+        ).rotation.y = Math.PI / 2;
+    // 看板と張り紙
+    const sg = hqTex(512, 148, (k, w, h) => {
+        k.fillStyle = '#0a8a4c';
+        k.fillRect(0, 0, w, h);
+        k.strokeStyle = '#eafff3';
+        k.lineWidth = 6;
+        k.strokeRect(9, 9, w - 18, h - 18);
+        k.fillStyle = '#f4fff9';
+        k.textBaseline = 'middle';
+        k.textAlign = 'center';
+        k.font = '900 80px sans-serif';
+        k.fillText('出口', 165, h * 0.53);
+        k.font = '800 56px sans-serif';
+        k.fillText('EXIT', 330, h * 0.53);
+        k.beginPath();
+        k.moveTo(478, h / 2);
+        k.lineTo(436, h / 2 - 30);
+        k.lineTo(436, h / 2 + 30);
+        k.fill();
+    });
+    hqAdd(g, new THREE.PlaneGeometry(1.0, 0.288), hqMat({ map: sg }), X + 0.196, Y + 2.91, Z).rotation.y = Math.PI / 2;
+    hqLabel(g, '準備中  立入禁止', 0.62, 0.17, '#f4c21c', '#1a1d26', X + 0.056, Y + 1.98, Z + 1.64, Math.PI / 2);
+    hqLabel(g, '開放の日をお待ちください', 0.62, 0.1, '#f7f8fb', '#2a3142', X + 0.056, Y + 1.83, Z + 1.64, Math.PI / 2);
+    // 鎖と南京錠: 調べた時に揺れるので、別の形
+    const C = (exd.chain = new THREE.Group());
+    C.position.set(X, Y, Z);
+    g.add(C);
+    const geos = [],
+        v = 0.215;
+    exdChain(exdSag([v, 2.3, -W - 0.08], [v, 0.42, W + 0.08], 0.1), geos);
+    exdChain(exdSag([v, 2.3, W + 0.08], [v, 0.42, -W - 0.08], 0.1), geos);
+    exdChain(
+        exdSag([v + 0.05, 1.95, -W - 0.08], [v + 0.05, 1.98, 0], 0.16).concat(
+            exdSag([v + 0.05, 1.98, 0], [v + 0.05, 0.75, W + 0.08], 0.13)
+        ),
+        geos
+    );
+    exdChain(exdSag([v + 0.02, 0.42, -W - 0.08], [v + 0.02, 0.42, W + 0.08], 0.16), geos);
+    exdChain(exdSag([v + 0.02, 2.3, -W - 0.08], [v + 0.02, 2.3, W + 0.08], 0.22), geos);
+    exdChain(
+        [
+            [0.17, 1.1, -0.2],
+            [0.25, 1.17, -0.08],
+            [0.26, 1.18, 0.08],
+            [0.17, 1.1, 0.2],
+            [0.12, 0.96, 0.18],
+            [0.24, 0.92, 0.05],
+            [0.24, 0.92, -0.05],
+            [0.12, 0.96, -0.18],
+            [0.17, 1.1, -0.2],
+        ],
+        geos
+    ); // 押し棒どうしを巻く
+    const cm = new THREE.Mesh(
+            mergeSimpleGeometries(geos),
+            new THREE.MeshStandardMaterial({ color: 0xa2a9b5, roughness: 0.42, metalness: 0.35 })
+        ),
+        lk = (y, z, s, c, r) => {
+            const o = new THREE.Group();
+            o.position.set(v + 0.075, y, z);
+            o.rotation.x = r;
+            o.scale.setScalar(s);
+            const bm = new THREE.MeshStandardMaterial({ color: c, roughness: 0.38, metalness: 0.35 }),
+                sm = new THREE.MeshStandardMaterial({ color: 0xc8ced8, roughness: 0.3, metalness: 0.4 });
+            for (const [q, m, y2, x2] of [
+                [new THREE.BoxGeometry(0.075, 0.17, 0.2), bm, -0.1, 0],
+                [new THREE.TorusGeometry(0.066, 0.017, 7, 14, Math.PI), sm, 0.025, 0],
+                [new THREE.CylinderGeometry(0.017, 0.017, 0.05, 7).translate(0, 0, 0.066), sm, 0.005, 0],
+                [new THREE.CylinderGeometry(0.017, 0.017, 0.05, 7).translate(0, 0, -0.066), sm, 0.005, 0],
+                [
+                    new THREE.BoxGeometry(0.006, 0.055, 0.02),
+                    new THREE.MeshBasicMaterial({ color: 0x14171f }),
+                    -0.12,
+                    0.039,
+                ],
+                [
+                    new THREE.CylinderGeometry(0.02, 0.02, 0.006, 12),
+                    new THREE.MeshBasicMaterial({ color: 0x14171f }),
+                    -0.095,
+                    0.039,
+                ],
+            ]) {
+                const m2 = new THREE.Mesh(q, m);
+                m2.position.set(x2, y2, 0);
+                if (q.type === 'TorusGeometry') m2.rotation.y = Math.PI / 2;
+                if (y2 === -0.095) m2.rotation.z = Math.PI / 2;
+                m2.userData.noMerge = true;
+                o.add(m2);
+            }
+            C.add(o);
+        };
+    cm.userData.noMerge = true;
+    C.add(cm);
+    lk(1.24, 0, 1.25, 0xc99a36, 0.06);
+    lk(0.9, 0.02, 0.95, 0x3f6fb0, -0.1);
+    lk(1.9, -0.03, 0.85, 0xb23a34, 0.12);
+    lk(0.66, 0.86, 0.75, 0xc99a36, -0.15);
+    g.traverse((m) => {
+        m.raycast = () => {};
+    });
+    exdTick(9);
+}
+function exdHint() {
+    const p = player.position;
+    if (
+        !exd.g ||
+        pvp.isDown ||
+        lobbySeat.active ||
+        p.x > -9.7 ||
+        Math.abs(p.z - EXD.z) > 1.4 ||
+        Math.abs(p.y - EXD.y) > 1.2 ||
+        !elvUsable()
+    )
+        return null;
+    return { h: '<b>E</b> 扉を調べる', f: exdTry };
+}
+function exdTry() {
+    if (exd.cd > 0) return;
+    exd.cd = 1.4;
+    exdShake();
+    broadcastEvent('hq', null, { hq: 'ex' });
+    lobbyDrinkToast('鎖と鍵で、しっかり閉じられています');
+}
+function exdShake() {
+    if (!exd.g) return;
+    exd.t = 0;
+    hqSnd('chain', { x: HGR.x0, y: EXD.y + 1.2, z: EXD.z });
+}
+function exdTick(delta) {
+    if (!exd.g || (gameMode !== 'lobby' && delta < 5)) return;
+    exd.cd = Math.max(0, exd.cd - delta);
+    if (exd.t < 1.6) {
+        exd.t += delta;
+        const k = Math.exp(-exd.t * 3.4);
+        exd.chain.rotation.x = Math.sin(exd.t * 34) * 0.012 * k;
+        exd.chain.rotation.z = -Math.abs(Math.sin(exd.t * 21)) * 0.03 * k;
+        exd.chain.position.y = EXD.y + Math.sin(exd.t * 47) * 0.01 * k;
+    }
+    exd.acc += delta;
+    if (exd.acc < 2) return;
+    exd.acc = 0;
+    const n = skyOut && skyOut.night ? skyOut.night.value : 0,
+        T = skyOut && skyOut.tint ? skyOut.tint.value : null,
+        a = T
+            ? [T.x === undefined ? T.r : T.x, T.y === undefined ? T.g : T.y, T.z === undefined ? T.b : T.z]
+            : [1, 1, 1];
+    exd.glass.color.setRGB(...a.map((q, i) => Math.min(1.05, q * (1 - n) + [0.2, 0.23, 0.33][i] * n))); // 夜は、街明かりがうっすら
+}
+
 // ---- 1号機の当たり判定 ----
 function elvBlocked(x, z, y) {
     const sb = secBlocked(x, z, y);

@@ -152,6 +152,11 @@ function gunbladeSlashHit(hit) {
     spawnBulletFleshImpact(hit.point);
 }
 
+function gunbladeShotHit() {
+    if (gunbladeState.mode !== 'gun') return;
+    gunbladeState.mode = 'blade';
+    updateAmmoUI();
+} // 弾が人か的に当たった: 剣の構えへ
 function tryGunbladeShot() {
     if (pvp.isDown || duelFreezeMovement) return;
     if (!isGunbladeHeldNow() || equipAnim.state !== 'idle') return;
@@ -166,8 +171,7 @@ function tryGunbladeShot() {
     }
     a.swingT = -1;
     g.magAmmo--;
-    gunbladeState.shotCd = GUNBLADE.shotCooldown;
-    gunbladeState.mode = 'blade';
+    gunbladeState.shotCd = GUNBLADE.shotCooldown; // 外しても銃のまま。当たったら剣に替わる(gunbladeShotHit)
     const eye = player.position.clone().add(new THREE.Vector3(0, EYE_HEIGHT, 0));
     const aimPoint = resolveAimPoint(eye, currentAimForward());
     let origin = gbMuzzle();

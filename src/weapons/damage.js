@@ -60,10 +60,10 @@ const REVOLVER_FALLOFF = {
 };
 
 const WILDCAT_FALLOFF = {
-    start: 3.4,
-    end: 15,
-    minBody: 1.5,
-    minHead: 2,
+    start: 5,
+    end: 20,
+    minBody: 2,
+    minHead: 3,
 };
 
 const UZI_FALLOFF = {

@@ -86,6 +86,10 @@ function hqMyCard() {
 
 // ---- 当たり判定(true=ふさがる / false=通れる / null=このあたりではない) ----
 function hqBlocked(x, z, y) {
+    if (hq.built && y < -6 && ark) {
+        const a = arkBlocked(x, z, y);
+        if (a !== null) return a;
+    }
     if (!hq.built || x < 22.9 || y > 14) return null;
     const r = PLAYER_RADIUS * 0.9,
         inR = (a, b, c, d) => x >= a + r && x <= c - r && z >= b + r && z <= d - r,
@@ -111,6 +115,7 @@ function hqBlocked(x, z, y) {
     return top ? !inR(LF.x1, 14.1, 29, 17.5) : !inR(HQ.x0, 14.1, HQ.x1, HQ.z1) || hit(hq.obs);
 }
 function hqGround(x, z, y) {
+    if (hq.built && y < -6 && ark && arkAt({ x: x, y: y, z: z })) return arkGround(x, z, y);
     if (!hq.built || x < 22.9) return null;
     if (x < 26.0 && Math.abs(z - LF.cz) < 1.35 && Math.abs(y - lft.y) < 1.5) return lft.y;
     if (y < -6) return x > 81 ? dpGround(x, z, y) : HQ.by;
@@ -345,6 +350,7 @@ const HQ_ACT = {
     tap: { d: 1.15, ev: 0.44, a: 0.38, b: 0.74 },
     ins: { d: 1.45, ev: 0.66, a: 0.4, b: 1.0 },
     rem: { d: 1.25, ev: 0.46, a: 0.4, b: 0.82 },
+    pull: { d: 1.7, ev: 0.74, a: 0.44, b: 1.15 },
 };
 function hqBusy() {
     return hq.acts.some((a) => a.mesh === player);

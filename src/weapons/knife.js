@@ -231,7 +231,6 @@ const sickleAttack = {
     dashYaw: 0,
     dashPitch: 0,
     dashHitGround: false,
-    dashHitCooldownLeft: 0,
     dashT: 0,
 };
 
@@ -319,11 +318,7 @@ function bladeTrailStep(mesh, model, on, delta) {
     t.geo.setDrawRange(0, Math.max(0, (n / 2 - 1) * 6));
 }
 function bladeTrailOn(sk) {
-    const d = sickleDsw(sk);
-    return (
-        !!sk &&
-        (d >= 0 ? d > 0.12 && d < 0.76 : sk.dashing || (sk.swinging && sk.progress > 0.24 && sk.progress < 0.76))
-    );
+    return !!sk && sk.swinging && sk.progress > 0.24 && sk.progress < 0.76;
 }
 const GB_EDGE = [new THREE.Vector3(0, 0.07, 0.93), new THREE.Vector3(0, -0.055, 0.42)],
     _gbTr = { userData: { sickleGroup: null, edge: GB_EDGE } };

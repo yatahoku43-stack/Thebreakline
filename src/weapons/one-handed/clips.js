@@ -791,7 +791,12 @@ function updateHd(delta) {
     one(player, equipAnim, true);
     {
         const st = player.userData.hd;
-        if (st && st.clip === 'inspect' && (inspBusy() || pvp.isDown)) hdStop(player);
+        if (
+            st &&
+            (st.clip === 'inspect' || st.clip === 'clapOn' || st.clip === 'clapOff') &&
+            (inspBusy() || pvp.isDown)
+        )
+            hdStop(player);
     }
     for (const id in remotePlayers) {
         const e = remotePlayers[id];

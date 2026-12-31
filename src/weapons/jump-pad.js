@@ -8,8 +8,9 @@ const JUMPPAD = {
     retrigger: 0.6,
     maxPerOwner: 3,
     blinkSec: 5,
-    launchNormal: 18.0,
-    launchAlong: 0,
+    launchNormal: 18.0 / Math.SQRT2,
+    launchAlong: 0, // 上がる高さは速さの2乗なので、前(18)の半分の高さ
+    hp: 100, // 銃で撃つと壊れる
 };
 const jumpPadState = { charges: JUMPPAD.maxCharges, lastFire: -10 };
 const jumpPads = [];
@@ -263,6 +264,7 @@ function spawnJumpPad(ownerId, pos, n, t) {
         life: JUMPPAD.lifetime,
         mesh,
         flash: 0,
+        hp: JUMPPAD.hp,
     };
     jumpPads.push(pad);
     return pad;
@@ -271,6 +273,98 @@ function removeJumpPad(pad) {
     const i = jumpPads.indexOf(pad);
     if (i >= 0) jumpPads.splice(i, 1);
     if (pad.mesh && pad.mesh.parent) pad.mesh.parent.remove(pad.mesh);
+}
+// 銃で壊す: 弾の通り道が板に触れたら、撃った弾の威力(胴)だけ減らす。弾はみんなの画面で飛ぶので、減り方も全員が数える。
+// 0にした本人が「壊れた」を知らせて、ずれを直す(合図は上書きされて抜けることがあるので、少し後にもう1回送る)
+const _jpA = new THREE.Vector3(),
+    _jpB = new THREE.Vector3();
+function jumpPadRay(from, to) {
+    let best = null;
+    if (!jumpPads.length) return best;
+    const L = from.distanceTo(to);
+    if (L < 1e-6) return best;
+    const H = JUMPPAD.size / 2;
+    for (const pad of jumpPads) {
+        if (pad.mode !== gameMode) continue;
+        _jpA.subVectors(from, pad.pos);
+        _jpB.subVectors(to, pad.pos);
+        let t0 = 0,
+            t1 = 1;
+        for (const [ax, lo, hi] of [
+            [pad.x, -H, H],
+            [pad.n, -0.06, 0.16],
+            [pad.t, -H, H],
+        ]) {
+            const a = _jpA.dot(ax),
+                d = _jpB.dot(ax) - a;
+            if (Math.abs(d) < 1e-9) {
+                if (a < lo || a > hi) {
+                    t1 = -1;
+                    break;
+                }
+                continue;
+            }
+            const u = (lo - a) / d,
+                v = (hi - a) / d;
+            t0 = Math.max(t0, Math.min(u, v));
+            t1 = Math.min(t1, Math.max(u, v));
+            if (t0 > t1) break;
+        }
+        if (t0 <= t1 && (!best || t0 * L < best.d)) best = { pad, d: t0 * L, point: from.clone().lerp(to, t0) };
+    }
+    return best;
+}
+function jumpPadHurt(pad, amount, mine, point) {
+    if (!(amount > 0) || jumpPads.indexOf(pad) < 0) return;
+    if (mine && adminState.oneshot) amount *= 100;
+    pad.hp -= amount;
+    pad.flash = Math.max(pad.flash, 0.18);
+    if (mine)
+        spawnDamagePopup(
+            (point || pad.pos).clone(),
+            Math.round(Math.min(amount, 999) * 10) / 10,
+            false,
+            'jumppad:' + pad.pos.x.toFixed(2) + ',' + pad.pos.z.toFixed(2)
+        );
+    if (pad.hp > 0.01) return;
+    jumpPadBreak(pad);
+    if (!mine) return;
+    const P = { jb: 1, px: +pad.pos.x.toFixed(2), py: +pad.pos.y.toFixed(2), pz: +pad.pos.z.toFixed(2) },
+        room = currentRoomId;
+    broadcastEvent('fire', 'jumppad', P);
+    setTimeout(() => {
+        if (currentRoomId === room && !jumpPads.some((q) => q.pos.distanceTo(pad.pos) < 0.05))
+            broadcastEvent('fire', 'jumppad', P);
+    }, 450);
+}
+function jumpPadBreak(pad) {
+    const p = pad.pos,
+        near = player.position.distanceTo(p) < 40;
+    removeJumpPad(pad);
+    if (!near || pad.mode !== gameMode) return;
+    for (let i = 0; i < 18; i++)
+        fxSpawn(
+            'spark',
+            p,
+            pad.n
+                .clone()
+                .multiplyScalar(1.5 + Math.random() * 3.5)
+                .add(
+                    new THREE.Vector3((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 6)
+                ),
+            0.55,
+            0.05 + Math.random() * 0.06,
+            [0x6cf0ff, 0x5b6a80, 0xe8fdff][i % 3],
+            { gravity: -13, drag: 1 }
+        );
+    if (!snxPlay('i_metal', { pos: p, vol: 0.9 })) playBulletImpactSound(p, false);
+}
+// 爆発する弾(RPG・グレネードランチャー・エクソガン)。離れるほど減る
+function jumpPadBlast(pos, radius, dmg, mine) {
+    for (const pad of jumpPads.slice()) {
+        const d = pad.pos.distanceTo(pos);
+        if (pad.mode === gameMode && d < radius) jumpPadHurt(pad, dmg * (1 - (0.6 * d) / radius), mine);
+    }
 }
 function clearAllJumpPads() {
     while (jumpPads.length) removeJumpPad(jumpPads[0]);
@@ -364,6 +458,12 @@ function handleRemoteJumpPadEvent(data) {
     if (data.from === localPlayerId) return;
     if (data.jc) {
         removeJumpPadsOwnedBy(data.from);
+        return;
+    }
+    if (data.jb) {
+        const P = new THREE.Vector3(data.px, data.py, data.pz),
+            q = jumpPads.find((o) => o.pos.distanceTo(P) < 0.1);
+        if (q) jumpPadBreak(q);
         return;
     }
     if (data.ins) {

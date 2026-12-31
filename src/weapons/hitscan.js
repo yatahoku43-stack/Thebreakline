@@ -121,13 +121,29 @@ function updateBullets(delta) {
         snxWhiz(b);
 
         if (b.isLocalOwner) {
-            const hit = findBulletHit(b.prev, b.pos, b.weaponKind);
+            const hit = findBulletHit(b.prev, b.pos, b.weaponKind),
+                jp = b.weaponKind === 'lanceThrow' ? null : jumpPadRay(b.prev, hit ? hit.point : b.pos);
+            if (jp) {
+                b.hitAt = jp.point;
+                spawnBulletImpact(jp.point, 0x6cf0ff);
+                jumpPadHurt(
+                    jp.pad,
+                    computeWeaponDamage(b.weaponKind, 'body', b.traveled - step + jp.d) * (b.pellets || 1),
+                    true,
+                    jp.point
+                );
+                if (b.pelletGroup) resolvePelletHit(b.pelletGroup, null);
+                removeBullet(i);
+                continue;
+            }
             if (hit) {
                 b.hitAt = hit.point;
 
                 if (b.weaponKind === 'crossbow') crossbowRevealAt(hit.point);
 
                 const hitDist = b.traveled - step + hit.distance;
+                if (b.weaponKind === 'gunbladeShot' && (hit.kind === 'player' || hit.kind === 'dummy'))
+                    gunbladeShotHit();
                 if (hit.kind === 'player') {
                     spawnBulletFleshImpact(hit.point);
                     if (b.pelletGroup) {
@@ -167,7 +183,22 @@ function updateBullets(delta) {
                 continue;
             }
         } else {
-            const hit = findBulletHit(b.prev, b.pos, null);
+            const hit = findBulletHit(b.prev, b.pos, null),
+                jp =
+                    b.weaponKind === 'lanceThrow'
+                        ? null
+                        : jumpPadRay(b.prev, hit && hit.kind === 'wall' ? hit.point : b.pos);
+            if (jp) {
+                b.hitAt = jp.point;
+                spawnBulletImpact(jp.point, 0x6cf0ff);
+                jumpPadHurt(
+                    jp.pad,
+                    computeWeaponDamage(b.weaponKind, 'body', b.traveled - step + jp.d) * (b.pellets || 1),
+                    false
+                );
+                removeBullet(i);
+                continue;
+            }
             if (hit && hit.kind === 'wall') {
                 b.hitAt = hit.point;
                 spawnBulletImpact(hit.point, bulletConfigOf(b.weaponKind).color, hit, b.vel);
@@ -194,7 +225,6 @@ function updateBullets(delta) {
         b.tracer.position.copy(b.pos).addScaledVector(dir, -len * 0.5);
 
         b.tracer.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-        if (b.tracer.userData.spin) b.tracer.userData.spin.rotation.x -= delta * 24;
     }
 }
 
