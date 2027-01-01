@@ -55,18 +55,7 @@ const LOBBY_SCREEN_PALETTES = {
         big: '#3fe6ff',
         small: '#cdf6ff',
     },
-    red: {
-        bg: '#12040a',
-        grid: 'rgba(255, 60, 70, 0.15)',
-        border: '#ff3b4a',
-        header: 'rgba(255, 50, 60, 0.3)',
-        accent: '#ff7a84',
-        frame: 'rgba(255, 70, 80, 0.5)',
-        corner: '#ff4d5a',
-        dim: 'rgba(20, 0, 6, 0.6)',
-        big: '#ff5a66',
-        small: '#ffd0d4',
-    },
+    red: null, // 2v1 もオレンジ(下で入れる)
     gray: {
         bg: '#0b0c0f',
         grid: 'rgba(180, 190, 205, 0.13)',
@@ -119,6 +108,7 @@ const LOBBY_SCREEN_PALETTES = {
         small: '#ecdcff',
     },
 };
+LOBBY_SCREEN_PALETTES.red = LOBBY_SCREEN_PALETTES.orange;
 const podScreenCache = new Map();
 function podScreenTexture(...a) {
     const key = JSON.stringify(a);
@@ -404,6 +394,7 @@ function lobbyCreatePodStation(side, zPos, padTex, capacityText, isRanked, varia
                   ? { big: 'BOT', small: 'ボット戦・オフラインOK' }
                   : null;
 
+    const podSide = (opts && opts.side2) || (isFfa ? 'F' : teamSlot || 'A'); // シアン・オレンジのどちら側か
     const maxCapacity = isFfa ? FFA_MAX_PLAYERS : parseInt(capacityText.split('/')[1], 10) || 1;
 
     const padW = (opts && opts.padW) || 4.8,
@@ -464,24 +455,19 @@ function lobbyCreatePodStation(side, zPos, padTex, capacityText, isRanked, varia
     screenMesh.castShadow = true;
     lobbyGroup.add(screenMesh);
 
+    const sideT = POD_VS_TEAM[podSide] || POD_VS_TEAM.A;
     const vsPanel = podVsCreatePanel(
         xOffset,
         zPos,
         side,
-        { variant, slotLabel, isRanked: !!isRanked },
-        is3v2
-            ? 0xff8a2a
-            : is2v1
-              ? 0xff2a3a
-              : isGray
-                ? 0xc4cbd6
-                : is3v3
-                  ? 0xa855f7
-                  : isFfa
-                    ? 0x22e07a
-                    : isBot
-                      ? 0xffc21a
-                      : 0x2a8cff
+        {
+            variant,
+            slotLabel,
+            isRanked: !!isRanked,
+            teamSlot: isRanked && !isFfa ? teamSlot || podSide : null,
+            side2: podSide,
+        },
+        sideT.hex
     );
     lobbyGroup.add(vsPanel.group);
     if (opts && opts.wall) {
@@ -522,19 +508,7 @@ function lobbyCreatePodStation(side, zPos, padTex, capacityText, isRanked, varia
     lobbyGroup.add(kiosk);
 
     if ((is2v1 || is2v2v2 || is3v3 || isFfa || isBot) && !(opts && opts.light)) {
-        const neonMat = new THREE.MeshBasicMaterial({
-            color: is2v1
-                ? 0xff2a3a
-                : isGray
-                  ? 0xc4cbd6
-                  : is3v3
-                    ? 0xa855f7
-                    : isFfa
-                      ? 0x22e07a
-                      : isBot
-                        ? 0xffc21a
-                        : 0x2a8cff,
-        });
+        const neonMat = new THREE.MeshBasicMaterial({ color: sideT.hex });
         for (const [w, d, dx, dz] of [
             [padW + 0.1, 0.08, 0, padD / 2 + 0.03],
             [padW + 0.1, 0.08, 0, -padD / 2 - 0.03],
@@ -550,6 +524,7 @@ function lobbyCreatePodStation(side, zPos, padTex, capacityText, isRanked, varia
         podId: lobbyPods.length,
         side,
         zPos,
+        side2: podSide,
         x: xOffset,
         z: zPos,
         radius: (opts && opts.radius) || 2.2,

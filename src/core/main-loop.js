@@ -437,6 +437,7 @@ function animateFrame() {
     const eyeBase = _camTmp.eye.copy(player.position);
     eyeBase.y += EYE_HEIGHT - cameraSlideDrop - cameraCrouchDrop - cameraStepLag;
 
+    duelHoldTick(delta);
     if (duelResultShow.active) {
         player.visible = false;
         updateDuelResultShow(delta);

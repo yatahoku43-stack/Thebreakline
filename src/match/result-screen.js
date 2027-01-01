@@ -1,38 +1,27 @@
-const DUEL_RESULT_GUNS = [
-    'ar',
-    'burst',
-    'wildcat',
-    'sniper',
-    'shotgun',
-    'glock',
-    'revolver',
-    'flaregun',
-    'uzi',
-    'epistol',
-];
-const DUEL_RESULT = {
-    walkSpeed: 1.45,
-    walkDist: 3.4,
-    camDist1: 2.5,
-    camDist2: 3.5,
-    camHeight: 0.5,
-    lookHeight: 1.2,
-    finalTurn: 0.42,
-    turnTime: 0.45,
-    partnerBack: 1.5,
-    partnerSide: 1.15,
-    camApproach: 1.1,
-    cardsDelay: 0.15,
-    buttonsDelay: 0.9,
+// ===== 勝利の演出(接頭辞 vic*) =====
+//   勝ったチーム全員が、試合で一番使った武器を片手に奥から歩いてくる → MVP が肩をすくめる → カメラが引いて、すぐ寄る
+//   → 武器の種類ごとの決めポーズ → 画面(シアンサイド・戦績・リマッチ)。仲間は近くの壁にもたれるか、銃を構える
+const VIC = {
+    speed: 1.7,
+    shrugAt: 0.3,
+    shrug: 1.45,
+    pull: 0.44,
+    punch: 0.2,
+    ui: 0.55,
+    buttons: 0.75,
+    camH: 0.5,
+    lookH: 1.12,
 };
 const duelResultShow = {
     active: false,
     t: 0,
     actors: [],
-    arriveT: 0,
+    T: null,
     dir: new THREE.Vector3(),
+    anchor: new THREE.Vector3(),
     camFinal: new THREE.Vector3(),
     look: new THREE.Vector3(),
+    hit: false,
     cardsShown: false,
     buttonsShown: false,
 };
@@ -56,15 +45,25 @@ function duelResultNameOf(id) {
 }
 
 function duelResultWeaponOf(id) {
-    if (id === localPlayerId) {
-        const held = currentHotbarSlot >= 0 ? HOTBAR_ITEMS[currentHotbarSlot] : null;
-        if (DUEL_RESULT_GUNS.indexOf(held) >= 0) return held;
-        if (DUEL_RESULT_GUNS.indexOf(currentLoadout.primary) >= 0) return currentLoadout.primary;
-        if (DUEL_RESULT_GUNS.indexOf(currentLoadout.secondary) >= 0) return currentLoadout.secondary;
-        return 'ar';
+    // 一番倒した武器 → 一番長く持っていた武器 → 今の武器
+    const st = duelStatOf(id),
+        e = remotePlayers[id];
+    let best = null,
+        bv = 0;
+    for (const k of new Set(Object.keys(st.w).concat(Object.keys(st.h)))) {
+        const v = (st.w[k] || 0) * 1e5 + (st.h[k] || 0);
+        if (WEAPON_REGISTRY[k] && v > bv) {
+            bv = v;
+            best = k;
+        }
     }
-    const e = remotePlayers[id];
-    return e && DUEL_RESULT_GUNS.indexOf(e.weaponKey) >= 0 ? e.weaponKey : 'ar';
+    return (
+        best ||
+        (id === localPlayerId
+            ? vicKeyOf(currentHotbarSlot >= 0 ? HOTBAR_ITEMS[currentHotbarSlot] : null) || currentLoadout.primary
+            : e && vicKeyOf(e.weaponKey)) ||
+        'ar'
+    );
 }
 function duelResultColorOf(id) {
     if (id === localPlayerId) return player.userData.bodyColorHex;
@@ -72,25 +71,534 @@ function duelResultColorOf(id) {
     return (e && e.mesh && e.mesh.userData.bodyColorHex) || 0xf0f0f0;
 }
 
-function createDuelResultActor(id) {
-    const mesh = createPlayerModel(DEFAULT_PLAYER_MODEL_CONFIG, duelResultColorOf(id));
-    setModelAdminBadge(mesh, playerBadgeOn(id));
-    scene.add(mesh);
-    const weaponKey = duelResultWeaponOf(id);
-    const model = createRemoteWeaponModel(weaponKey);
-    if (model) {
-        const hand = mesh.userData.gunAttachPoints[weaponHandIndex(model)];
-        hand.add(model);
-        mesh.userData.heldGun = model;
-        mesh.userData.isAiming = true;
-        const wcfg = WEAPON_REGISTRY[weaponKey];
-        snapToAimPose(model, wcfg.aimPoseConfig, hand, wcfg.armStretch, mesh);
+// 武器の種類。決めポーズと歩く時の持ち方が変わる
+const VIC_KIND = {
+    ar: 'rifle',
+    burst: 'rifle',
+    wildcat: 'rifle',
+    erifle: 'rifle',
+    nailgun: 'rifle',
+    aimbot: 'rifle',
+    sniper: 'sniper',
+    kar98k: 'sniper',
+    dmr: 'sniper',
+    shotgun: 'shotgun',
+    rpg: 'heavy',
+    launcher: 'heavy',
+    crossbow: 'heavy',
+    hmg: 'heavy',
+    minigun: 'heavy',
+    flamer: 'heavy',
+    orbital: 'heavy',
+    grappler: 'heavy',
+    cooler: 'heavy',
+    glock: 'pistol',
+    revolver: 'pistol',
+    flaregun: 'pistol',
+    uzi: 'pistol',
+    epistol: 'pistol',
+    exogun: 'pistol',
+    redpistol: 'pistol',
+    knife: 'blade',
+    dagger: 'blade',
+    katana: 'blade',
+    gunblade: 'blade',
+    glitchblade: 'blade',
+    trowel: 'blade',
+    boomerang: 'blade',
+    chainsaw: 'blade',
+    sickle: 'pole',
+    candycane: 'pole',
+    lance: 'pole',
+    banhammer: 'pole',
+    ipbanhammer: 'pole',
+    kickhammer: 'pole',
+    shield: 'shield',
+    fist: 'fist',
+    eyelaser: 'fist',
+};
+function vicKind(key) {
+    return VIC_KIND[key] || VIC_KIND[chtBase(key)] || 'item';
+}
+// 姿勢の表。座標は両肩の真ん中から [外側, 上, 前](武器を持つ手の側が外側の+)。左右どちらの手の武器でも同じ表を使う
+//   g=握る手の場所 f=武器の先の向き u=武器の上の向き(f が無ければ、いつもの構えの向き) / o=空いた手の場所 d=指先の向き z=手の幅の向き(空いた手の側が外側の+)
+//   b=[体のひねり, 前傾, 傾き, 首の左右, 首の上下, 首の傾き, 肩の上がり] / l=脚 [武器側の股の前後, 股の開き, ひざ, 反対側の股の前後, 開き, ひざ]
+const VIC_HIP = { o: [0.4, -0.4, 0.02], d: [-0.75, -0.45, 0.45], z: [0.3, 0.5, 0.8], el: 0.9 },
+    VIC_HANG = { o: [0.37, -0.5, 0.06], d: [0, -0.95, 0.3], z: [0, 0.3, 0.95] },
+    VIC_UP = { o: [0.56, 0.56, 0.1], d: [0.12, 0.98, 0.1], z: [0.2, 0, 0.98], el: 0.5 };
+const VIC_POSE = {
+    low: Object.assign(
+        { g: [0.4, -0.49, 0.1], f: [0.05, -0.62, 0.78], u: [0, 0.78, 0.62], b: [0, 0.02, 0, 0, 0, 0, 0] },
+        VIC_HANG
+    ),
+    shoulder: Object.assign(
+        { g: [0.4, -0.2, 0.27], f: [0.16, 0.66, -0.73], u: [0, 0.73, 0.66], b: [0, 0, 0, 0, 0, 0, 0] },
+        VIC_HANG
+    ),
+    bladelow: Object.assign(
+        { g: [0.42, -0.46, 0.08], f: [0.22, -0.52, 0.82], u: [0, 0.8, 0.5], b: [0, 0.02, 0, 0, 0, 0, 0] },
+        VIC_HANG
+    ),
+    shrug: {
+        g: [0.56, -0.19, 0.24],
+        f: [0.7, 0.2, 0.68],
+        u: [-0.45, 0.88, 0],
+        o: [0.56, -0.17, 0.26],
+        d: [0.78, 0.12, 0.6],
+        z: [-0.55, 0.15, 0.8],
+        b: [0, -0.05, 0.05, 0.16, 0.1, 0.24, 0.06],
+        l: [0.02, 0.09, 0.02, -0.03, 0.09, 0.02],
+    },
+    // 決めポーズ(w=その前の溜め)
+    rifle: Object.assign(
+        {
+            g: [0.45, 0.04, 0.22],
+            f: [0.22, 0.97, -0.1],
+            u: [0, 0.1, -1],
+            b: [0.3, -0.04, -0.03, -0.22, -0.1, 0, 0],
+            l: [0.2, 0.2, 0.06, -0.28, 0.2, 0.16],
+        },
+        VIC_HIP
+    ),
+    sniper: {
+        g: [0.39, -0.22, 0.27],
+        f: [0.18, 0.62, -0.76],
+        u: [0, 0.76, 0.62],
+        o: [0.27, 0.5, 0.25],
+        d: [-0.8, 0.5, -0.25],
+        z: [0.3, 0.2, 0.9],
+        el: 0.7,
+        b: [-0.22, -0.05, 0, 0.18, -0.06, -0.1, 0],
+        l: [0.06, 0.1, 0, -0.1, 0.1, 0.05],
+    },
+    shotgun: Object.assign(
+        {
+            g: [0.38, -0.36, 0.14],
+            f: [0.42, 0.62, 0.66],
+            u: [0, 0.75, -0.66],
+            b: [0.25, -0.06, 0.04, -0.18, -0.1, 0, 0],
+            l: [0.16, 0.22, 0.08, -0.3, 0.2, 0.22],
+        },
+        VIC_UP
+    ),
+    heavy: Object.assign(
+        {
+            g: [0.36, -0.04, 0.26],
+            f: [0.22, 0.36, 0.9],
+            u: [0, 0.93, -0.36],
+            b: [0.2, -0.06, 0.03, -0.12, -0.1, 0, 0],
+            l: [0.14, 0.24, 0.1, -0.24, 0.24, 0.2],
+        },
+        VIC_UP
+    ),
+    pistol: Object.assign(
+        {
+            g: [0.46, 0.06, 0.46],
+            f: [0.46, 0.1, 0.88],
+            u: [-0.25, 0.97, 0],
+            b: [0.42, -0.04, 0.03, -0.34, -0.02, 0, 0],
+            l: [0.26, 0.16, 0.1, -0.26, 0.18, 0.14],
+            spin: 2,
+        },
+        VIC_HIP
+    ),
+    blade: {
+        g: [0.6, -0.26, 0.16],
+        f: [0.78, -0.3, 0.55],
+        u: [0.3, 0.9, 0],
+        o: [0.12, -0.08, 0.5],
+        d: [-0.35, 0.85, 0.35],
+        z: [0.9, 0.3, 0],
+        b: [0.38, 0.16, 0.05, -0.32, -0.12, 0, 0],
+        l: [0.62, 0.26, 0.34, -0.72, 0.24, 0.8],
+        wind: { g: [-0.1, 0.12, 0.4], f: [-0.75, 0.55, 0.2], b: [-0.55, 0.06, 0, 0.35, 0, 0, 0] },
+    },
+    pole: Object.assign(
+        {
+            g: [0.48, -0.1, 0.25],
+            f: [0.1, 1, 0.05],
+            u: [0.9, 0, 0.45],
+            b: [0.16, -0.05, 0, -0.12, -0.08, 0, 0],
+            l: [0.1, 0.22, 0.03, -0.14, 0.22, 0.06],
+            wind: { g: [-0.02, -0.02, 0.44], f: [-0.9, 0.2, 0.4], b: [-0.45, 0.06, 0, 0.3, 0, 0, 0] },
+        },
+        VIC_HIP
+    ),
+    shield: Object.assign(
+        { g: [0.36, -0.14, 0.36], b: [0.2, 0.04, 0, -0.16, -0.05, 0, 0], l: [0.3, 0.2, 0.2, -0.4, 0.22, 0.42] },
+        VIC_UP
+    ),
+    item: Object.assign(
+        {
+            g: [0.5, 0.12, 0.42],
+            b: [0.25, -0.05, 0.03, -0.2, -0.06, 0.06, 0],
+            l: [0.12, 0.16, 0.04, -0.2, 0.16, 0.1],
+            toss: 1,
+        },
+        VIC_HIP
+    ),
+    fist: Object.assign(
+        {
+            g: [0.55, 0.6, 0.1],
+            b: [0.15, -0.07, 0.04, -0.1, -0.14, 0, 0],
+            l: [0.12, 0.22, 0.06, -0.2, 0.22, 0.14],
+            raise: 1,
+        },
+        VIC_HIP
+    ),
+    // 仲間
+    lean: {
+        g: [0.36, -0.5, 0.14],
+        f: [0.1, -0.66, 0.75],
+        u: [0, 0.75, 0.66],
+        o: [-0.1, -0.25, 0.25],
+        d: [-0.95, 0.1, 0.1],
+        z: [0, -0.6, 0.8],
+        b: [0, 0.12, 0, 0, 0.05, 0, 0],
+        l: [-0.1, 0.06, 0, -0.72, 0.03, 1.42],
+        tilt: 0.19,
+    },
+    ready: { ready: 1, b: [0, 0.05, 0, 0, 0, 0, 0], l: [0.3, 0.12, 0.1, -0.32, 0.12, 0.24] },
+};
+const _vicM = new THREE.Matrix4(),
+    _vicN = new THREE.Matrix4(),
+    _vicX = new THREE.Vector3(),
+    _vicY = new THREE.Vector3(),
+    _vicZ = new THREE.Vector3(),
+    _vicS = new THREE.Vector3(),
+    _vicQ = new THREE.Quaternion();
+function vicBasis(f, u, out) {
+    // f を前(z)、u を上(y)にした向き
+    const z = _vicZ.copy(f).normalize(),
+        y = _vicY.copy(u);
+    y.addScaledVector(z, -y.dot(z));
+    if (y.lengthSq() < 1e-5) {
+        y.set(0, 1, 0).addScaledVector(z, -z.y);
+        if (y.lengthSq() < 1e-5) y.set(0, 0, 1);
     }
-    return mesh;
+    y.normalize();
+    return out.setFromRotationMatrix(_vicN.makeBasis(_vicX.crossVectors(y, z), y, z));
+}
+// いつもの構えを1度作って、武器が手のどこにどう付いているかを測る。これで、どの武器も同じ表の姿勢で持てる
+function vicCapture(key) {
+    const kind = vicKind(key),
+        model = kind === 'fist' ? null : createRemoteWeaponModel(key),
+        W = WEAPON_REGISTRY[key];
+    if (!model) return { key, kind: 'fist', gun: null, mi: 0 };
+    const m = createPlayerModel(DEFAULT_PLAYER_MODEL_CONFIG, 0xffffff),
+        d = m.userData,
+        mi = weaponHandIndex(model),
+        base = d.aimPitchPivot.position.y,
+        hand = d.gunAttachPoints[mi];
+    scene.add(m);
+    hand.add(model);
+    d.heldGun = model;
+    d.isAiming = true;
+    if (W.aimPoseConfig) snapToAimPose(model, W.aimPoseConfig, hand, W.armStretch, m);
+    for (let f = 0; f < 60; f++)
+        updatePlayerWalkAnimation(m, 0, 1 / 60, {
+            onGround: true,
+            velocityY: 0,
+            justLanded: false,
+            sliding: false,
+            isRunning: false,
+            runHoldTime: 0,
+            crouching: false,
+        });
+    m.updateMatrixWorld(true);
+    const C = {
+        key,
+        kind,
+        gun: model,
+        mi,
+        p: new THREE.Vector3(),
+        q: new THREE.Quaternion(),
+        s: new THREE.Vector3(),
+        H: [],
+        ax: new THREE.Vector3(0, 0, 1),
+        up: new THREE.Vector3(0, 1, 0),
+    };
+    _vicM.copy(hand.matrixWorld).invert().multiply(model.matrixWorld).decompose(C.p, C.q, C.s);
+    for (let i = 0; i < 2; i++) {
+        const h = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
+        _vicM
+            .copy(d.upperBody.matrixWorld)
+            .invert()
+            .multiply(d.gunAttachPoints[i].matrixWorld)
+            .decompose(h.p, h.q, _vicS);
+        h.p.y -= base;
+        C.H.push(h);
+    }
+    // 手から見た武器の頂点: 先の向き・長さ・反対側の長さ
+    const pts = [],
+        inv = new THREE.Matrix4().copy(hand.matrixWorld).invert(),
+        iq = C.q.clone().invert();
+    let far = 0;
+    model.traverse((o) => {
+        if (!o.isMesh || !o.visible || !o.geometry.attributes.position || (o.material && o.material.transparent))
+            return;
+        const a = o.geometry.attributes.position,
+            st = Math.max(1, (a.count / 160) | 0);
+        _vicM.copy(inv).multiply(o.matrixWorld);
+        for (let i = 0; i < a.count; i += st)
+            pts.push(new THREE.Vector3().fromBufferAttribute(a, i).applyMatrix4(_vicM).applyQuaternion(iq));
+    });
+    if (kind === 'blade' || kind === 'pole') {
+        for (const v of pts)
+            if (v.lengthSq() > far) {
+                far = v.lengthSq();
+                C.ax.copy(v).normalize();
+            }
+        let w = 0;
+        for (const v of pts) {
+            const t = v.dot(C.ax);
+            _vicS.copy(v).addScaledVector(C.ax, -t);
+            if (_vicS.lengthSq() > w) {
+                w = _vicS.lengthSq();
+                C.up.copy(_vicS).normalize();
+            }
+        }
+    }
+    C.len = 0.05;
+    C.tail = 0;
+    for (const v of pts) {
+        const t = v.dot(C.ax);
+        if (t > C.len) C.len = t;
+        if (-t > C.tail) C.tail = -t;
+    }
+    C.b = vicBasis(C.ax, C.up, new THREE.Quaternion()).clone();
+    hand.remove(model);
+    d.heldGun = null;
+    scene.remove(m);
+    m.traverse((o) => {
+        if (o.userData.sharedGfx || !o.isMesh) return;
+        if (o.geometry) o.geometry.dispose();
+    });
+    return C;
+}
+// 表の姿勢を、この人の体と武器の数字にする
+function vicPose(a, P) {
+    const C = a.cap,
+        s = C.mi === 0 ? -1 : 1,
+        out = {
+            p: new THREE.Vector3(),
+            q: new THREE.Quaternion(),
+            p2: new THREE.Vector3(),
+            q2: new THREE.Quaternion(),
+            b: P.b.slice(),
+            l: P.l || null,
+            el: P.el || 0,
+            tilt: P.tilt || 0,
+        };
+    const v = (k, q) => new THREE.Vector3(k[0] * q, k[1], k[2]),
+        free = (D, q, p, qq) => {
+            const r = chtHand(
+                { rig: 1, fp: D.o, tp: D.o, d: [D.d[0] * q, D.d[1], D.d[2]], z: [D.z[0] * q, D.z[1], D.z[2]] },
+                false,
+                { p: new THREE.Vector3(), q: new THREE.Quaternion() }
+            );
+            p.copy(r.p);
+            p.x *= q;
+            qq.copy(r.q);
+        };
+    out.b[0] *= s;
+    out.b[2] *= s;
+    out.b[3] *= s;
+    out.b[5] *= s;
+    if (P.ready && C.gun) {
+        out.p.copy(C.H[C.mi].p);
+        out.q.copy(C.H[C.mi].q);
+        out.p2.copy(C.H[1 - C.mi].p);
+        out.q2.copy(C.H[1 - C.mi].q);
+        return out;
+    }
+    const Q = P.ready ? VIC_POSE.low : P;
+    if (!C.gun)
+        free(
+            Q.raise || Q === VIC_POSE.shrug
+                ? { o: Q.g, d: Q.raise ? VIC_UP.d : Q.d, z: Q.raise ? VIC_UP.z : Q.z }
+                : VIC_HANG,
+            s,
+            out.p,
+            out.q
+        );
+    else {
+        out.p.copy(v(Q.g, s));
+        if (Q.f) {
+            const f = v(Q.f, s).normalize();
+            if (f.y < -0.05) {
+                const lim = Math.max(0.04, (a.shY + out.p.y - 0.07) / C.len);
+                if (-f.y > lim) {
+                    const h = Math.hypot(f.x, f.z) || 1,
+                        k = Math.sqrt(Math.max(0, 1 - lim * lim)) / h;
+                    f.set(f.x * k, -lim, f.z * k);
+                }
+            } // 先が床に刺さらない
+            if (f.y > 0.5) out.p.y = Math.max(out.p.y, Math.min(0.15, C.tail * f.y - a.shY + 0.03));
+            vicBasis(f, v(Q.u || [0, 1, 0], s), out.q)
+                .multiply(_vicQ.copy(C.b).invert())
+                .multiply(_vicQ.copy(C.q).invert());
+        } else out.q.copy(C.H[C.mi].q);
+    }
+    free(Q, -s, out.p2, out.q2);
+    return out;
+}
+function vicMix(A, B, k, out) {
+    out.p.lerpVectors(A.p, B.p, k);
+    out.q.copy(A.q).slerp(B.q, k);
+    out.p2.lerpVectors(A.p2, B.p2, k);
+    out.q2.copy(A.q2).slerp(B.q2, k);
+    out.b = A.b.map((x, i) => x + (B.b[i] - x) * k);
+    out.lw = (A.l ? 1 : 0) + ((B.l ? 1 : 0) - (A.l ? 1 : 0)) * k;
+    const a = A.l || B.l,
+        b = B.l || A.l;
+    out.l = a ? a.map((x, i) => x + (b[i] - x) * k) : null;
+    out.el = A.el + (B.el - A.el) * k;
+    out.tilt = A.tilt + (B.tilt - A.tilt) * k;
+    return out;
+}
+function createDuelResultActor(id) {
+    const mesh = createPlayerModel(DEFAULT_PLAYER_MODEL_CONFIG, duelResultColorOf(id)),
+        d = mesh.userData,
+        cap = vicCapture(duelResultWeaponOf(id)),
+        a = { id, mesh, cap, shY: d.aimPitchPivot.position.y, hipY: d.legHips[0].position.y };
+    applySkinToModel(mesh, id === localPlayerId ? localSkinPack() : (remoteMeta[id] || {}).sk | 0);
+    setModelAdminBadge(mesh, playerBadgeOn(id));
+    // 首: 頭と頭のスキンを1つにまとめて、うなずけるようにする
+    const neck = new THREE.Group(),
+        ny = d.skinDims.headY - d.skinDims.headR * 0.9;
+    neck.position.set(0, ny, 0);
+    for (const o of [d.firstPersonHiddenParts[0], d.head, d.skin && d.skin.head])
+        if (o) {
+            neck.add(o);
+            o.position.y -= ny;
+        }
+    d.upperBody.add(neck);
+    a.neck = neck;
+    if (cap.gun) {
+        cap.gun.visible = true;
+        d.gunAttachPoints[cap.mi].add(cap.gun);
+        d.vicGun = cap.gun;
+        cap.gun.scale.copy(cap.s);
+        cap.gun.position.copy(cap.p);
+        cap.gun.quaternion.copy(cap.q);
+    }
+    scene.add(mesh);
+    a.cur = vicPose(a, VIC_POSE.low);
+    a.save = null;
+    a.P = (n) =>
+        (a.pc || (a.pc = {}))[n] ||
+        (a.pc[n] = vicPose(a, typeof VIC_POSE[n].g === 'object' || VIC_POSE[n].ready ? VIC_POSE[n] : VIC_POSE.low));
+    const K = cap.kind;
+    a.carry = a.P(K === 'heavy' || K === 'pole' ? 'shoulder' : K === 'blade' ? 'bladelow' : 'low');
+    const W = VIC_POSE[K].wind;
+    if (W) a.wind = vicPose(a, Object.assign({}, VIC_POSE[K], W));
+    return a;
+}
+// 1人分の姿勢を付ける。walk=歩きの割合 / spin=手の中で回す角度 / toss=投げ上げる高さ
+function vicApply(a, pose, moved, dt, walk, spin, toss) {
+    const d = a.mesh.userData,
+        C = a.cap,
+        i = C.mi,
+        s = i === 0 ? -1 : 1,
+        B = pose.b,
+        lw = pose.lw === undefined ? (pose.l ? 1 : 0) : pose.lw;
+    if (a.save) {
+        const v = a.save;
+        for (let n = 0; n < 2; n++) {
+            d.legHips[n].rotation.set(v[n * 3], 0, v[n * 3 + 1]);
+            d.legKnees[n].rotation.x = v[n * 3 + 2];
+        }
+        d.upperBody.position.y = v[6];
+        d.upperBody.rotation.set(v[7], v[8], v[9]);
+    } // 歩きの計算は、前の歩きの続きからやらせる
+    d.heldGun = null;
+    d.isAiming = false;
+    updatePlayerWalkAnimation(a.mesh, moved, dt, {
+        onGround: true,
+        velocityY: 0,
+        justLanded: false,
+        sliding: false,
+        isRunning: false,
+        runHoldTime: 0,
+        crouching: false,
+    });
+    a.save = [
+        d.legHips[0].rotation.x,
+        d.legHips[0].rotation.z,
+        d.legKnees[0].rotation.x,
+        d.legHips[1].rotation.x,
+        d.legHips[1].rotation.z,
+        d.legKnees[1].rotation.x,
+        d.upperBody.position.y,
+        d.upperBody.rotation.x,
+        d.upperBody.rotation.y,
+        d.upperBody.rotation.z,
+    ];
+    a.br = (a.br || Math.random() * 6) + dt;
+    const br = Math.sin(a.br * 1.9),
+        sw = Math.sin(d.walkPhase || 0) * walk;
+    // 脚。一番低い足が床に付くように、体ごと上げ下げする
+    let drop = 0;
+    if (lw > 0) {
+        const L1 = a.hipY * 0.52,
+            L2 = a.hipY - L1;
+        let low = 1e9;
+        for (let n = 0; n < 2; n++) {
+            const o = n === i ? 0 : 3,
+                sd = n === 0 ? -1 : 1,
+                h = d.legHips[n].rotation,
+                k = d.legKnees[n].rotation;
+            h.x += (pose.l[o] - h.x) * lw;
+            h.z += (sd * pose.l[o + 1] - h.z) * lw;
+            k.x += (pose.l[o + 2] - k.x) * lw;
+            low = Math.min(low, a.hipY - (L1 * Math.cos(h.x) + L2 * Math.cos(h.x + k.x)) * Math.cos(h.z));
+        }
+        drop = -low * lw;
+    }
+    const wy = a.save[6] * (1 - lw);
+    d.upperBody.position.set(0, wy + br * 0.004, 0);
+    d.upperBody.rotation.set(B[1] + a.save[7] * (1 - lw), B[0] + a.save[8] * (1 - lw), B[2] + a.save[9] * (1 - lw));
+    a.neck.rotation.set(B[4] + br * 0.008, B[3] + (a.look || 0), B[5]);
+    d.aimPitchPivot.position.set(0, a.shY + B[6] + br * 0.003, 0);
+    d.aimPitchPivot.quaternion.identity();
+    a.mesh.position.y = a.gy + drop;
+    a.mesh.rotation.set(-pose.tilt, a.yaw, 0, 'YXZ');
+    // 両手。歩く間は、足と逆に振る
+    const H = _chtK.H,
+        M = H[i],
+        O = H[1 - i],
+        f = i === 0 ? 1 : -1;
+    M.p.copy(pose.p);
+    M.q.copy(pose.q);
+    O.p.copy(pose.p2);
+    O.q.copy(pose.q2);
+    M.el = 0;
+    O.el = pose.el;
+    M.p.z += sw * f * 0.07;
+    M.p.y += Math.abs(sw) * 0.012;
+    O.p.z -= sw * f * 0.17;
+    O.p.y += Math.abs(sw) * 0.035;
+    chtArm(d, i, M);
+    chtArm(d, 1 - i, O);
+    O.el = 0;
+    if (C.gun) {
+        C.gun.position.copy(C.p);
+        C.gun.quaternion.copy(C.q);
+        if (spin || toss) {
+            _vicX.crossVectors(C.up, C.ax).normalize().applyQuaternion(C.q);
+            _vicQ.setFromAxisAngle(_vicX, -(spin || 0));
+            C.gun.position.applyQuaternion(_vicQ);
+            C.gun.quaternion.premultiply(_vicQ);
+            if (toss) C.gun.position.add(_vicY.set(0, toss, 0).applyQuaternion(_vicQ.copy(pose.q).invert()));
+        }
+    }
+    a.mesh.updateMatrixWorld(true);
 }
 function disposeDuelResultActor(mesh) {
-    const gun = mesh.userData.heldGun;
+    const gun = mesh.userData.vicGun || mesh.userData.heldGun; // 武器の形は全員で共用なので、捨てない
     if (gun && gun.parent) gun.parent.remove(gun);
+    if (mesh.userData.skin) applySkinToModel(mesh, 0);
     scene.remove(mesh);
     mesh.traverse((o) => {
         if (o.userData.sharedGfx) return;
@@ -113,11 +621,16 @@ function duelResultFreeDist(origin, dir, maxDist) {
     }
     return best;
 }
-
-function duelResultBodyBlocked(x, z) {
-    const y = duelGroundAt(x, z);
-    const r = PLAYER_RADIUS + 0.08;
-    for (const c of activeCollidersNow()) {
+function duelResultLineClear(from, target) {
+    _drV.copy(target).sub(from);
+    const dist = _drV.length();
+    _drRay.set(from, _drV.normalize());
+    _drRay.far = dist;
+    const hits = _drRay.intersectObjects(collidableMeshes, false);
+    return !(hits.length && hits[0].distance < dist - 0.3);
+}
+function vicBlocked(x, z, y, r) {
+    for (const c of activeCollidersNow())
         if (
             x > c.minX - r &&
             x < c.maxX + r &&
@@ -127,90 +640,228 @@ function duelResultBodyBlocked(x, z) {
             y + 1.9 > c.minY
         )
             return true;
-    }
     return false;
 }
-
-function duelResultPathClear(start, end) {
-    const n = Math.max(1, Math.ceil(start.distanceTo(end) / 0.25));
+function vicWalkable(a, b, y0, r) {
+    // a から b まで、ぶつからず、段差も大きくない
+    const n = Math.max(1, Math.ceil(a.distanceTo(b) / 0.3));
     for (let i = 0; i <= n; i++) {
-        const u = i / n;
-        if (duelResultBodyBlocked(start.x + (end.x - start.x) * u, start.z + (end.z - start.z) * u)) return false;
+        const u = i / n,
+            x = a.x + (b.x - a.x) * u,
+            z = a.z + (b.z - a.z) * u,
+            y = duelGroundAt(x, z);
+        if (!(Math.abs(y - y0) < 0.45) || vicBlocked(x, z, y, r || PLAYER_RADIUS + 0.06)) return false;
     }
     return true;
 }
-
-function duelResultCamBlocked(p) {
-    const m = 0.25;
+function vicSegClear(a, b, m) {
+    // 箱だけで見る、速い見通し
     for (const c of activeCollidersNow()) {
-        if (
-            p.x > c.minX - m &&
-            p.x < c.maxX + m &&
-            p.z > c.minZ - m &&
-            p.z < c.maxZ + m &&
-            p.y > c.minY - m &&
-            p.y < c.maxY + m
-        )
-            return true;
-    }
-    return false;
-}
-
-function duelResultLineClear(from, target) {
-    _drV.copy(target).sub(from);
-    const dist = _drV.length();
-    _drRay.set(from, _drV.normalize());
-    _drRay.far = dist;
-    const hits = _drRay.intersectObjects(collidableMeshes, false);
-    return !(hits.length && hits[0].distance < dist - 0.3);
-}
-
-function planDuelResultStage(spawn, towardCenter, camDist, withPartner) {
-    const awayAng = Math.atan2(-towardCenter.x, -towardCenter.z);
-    let best = null;
-    for (const k of [0, 1.5, 3, 4.5, 6, 7.5]) {
-        const ax = spawn.x + towardCenter.x * k,
-            az = spawn.z + towardCenter.z * k;
-        const anchor = new THREE.Vector3(ax, duelGroundAt(ax, az), az);
-        if (duelResultBodyBlocked(ax, az)) continue;
-        for (let i = 0; i < 13; i++) {
-            const off = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 12);
-            const ang = awayAng + off;
-            const d = new THREE.Vector3(Math.sin(ang), 0, Math.cos(ang));
-
-            const camFinal = anchor.clone().addScaledVector(d, camDist);
-            camFinal.y = duelGroundAt(camFinal.x, camFinal.z) + DUEL_RESULT.camHeight;
-            const camStart = camFinal.clone().addScaledVector(d, DUEL_RESULT.camApproach);
-            if (duelResultCamBlocked(camFinal) || duelResultCamBlocked(camStart)) continue;
-            if (
-                duelResultFreeDist(anchor, d, camDist + DUEL_RESULT.camApproach + 0.3) <
-                camDist + DUEL_RESULT.camApproach + 0.2
-            )
-                continue;
-            for (const walk of [DUEL_RESULT.walkDist, 2.6, 1.8]) {
-                const mvpStart = anchor.clone().addScaledVector(d, -walk);
-                if (!duelResultPathClear(mvpStart, anchor)) continue;
-                const score0 = walk * 2 - Math.abs(off) * 0.5 - k * 0.25;
-                if (best && score0 <= best.score) continue;
-                if (!duelResultLineClear(camFinal, anchor.clone().setY(anchor.y + 1.2))) continue;
-                if (!withPartner) {
-                    best = { score: score0, anchor, d, walk, sideSign: 1, camDist };
-                    continue;
-                }
-
-                const side = new THREE.Vector3(d.z, 0, -d.x);
-                for (const sign of [1, -1]) {
-                    const pEnd = anchor
-                        .clone()
-                        .addScaledVector(d, -DUEL_RESULT.partnerBack)
-                        .addScaledVector(side, DUEL_RESULT.partnerSide * sign);
-                    pEnd.y = duelGroundAt(pEnd.x, pEnd.z);
-                    const pStart = pEnd.clone().addScaledVector(d, -walk);
-                    if (!duelResultPathClear(pStart, pEnd)) continue;
-                    if (!duelResultLineClear(camFinal, pEnd.clone().setY(pEnd.y + 1.2))) continue;
-                    best = { score: score0, anchor, d, walk, sideSign: sign, camDist };
+        let t0 = 0,
+            t1 = 1,
+            ok = true;
+        for (const [p, q, lo, hi] of [
+            [a.x, b.x, c.minX - m, c.maxX + m],
+            [a.y, b.y, c.minY - m, c.maxY + m],
+            [a.z, b.z, c.minZ - m, c.maxZ + m],
+        ]) {
+            const d = q - p;
+            if (Math.abs(d) < 1e-6) {
+                if (p < lo || p > hi) {
+                    ok = false;
                     break;
                 }
+                continue;
+            }
+            let u = (lo - p) / d,
+                v = (hi - p) / d;
+            if (u > v) [u, v] = [v, u];
+            if (u > t0) t0 = u;
+            if (v < t1) t1 = v;
+            if (t0 > t1) {
+                ok = false;
+                break;
+            }
+        }
+        if (ok) return false;
+    }
+    return true;
+}
+// 仲間の立つ場所 [横, MVP より後ろ]。広い並び → 狭い並び
+const VIC_SLOTS = [
+    [
+        [1.5, 0.75],
+        [-1.5, 0.85],
+        [2.3, 1.5],
+        [-2.3, 1.6],
+    ],
+    [
+        [1.05, 0.8],
+        [-1.05, 0.9],
+        [1.8, 1.5],
+        [-1.8, 1.6],
+    ],
+    [
+        [0.85, 0.75],
+        [-0.85, 0.85],
+        [0.45, 1.7],
+        [-0.45, 1.8],
+    ],
+];
+function vicTanH() {
+    return Math.tan(((camera.fov || 75) * Math.PI) / 360) * camera.aspect;
+}
+// 舞台を探す: MVP の止まる所・歩いてくる向き・カメラの距離。全員が画面に入り、見通せる所
+function vicPlan(spots, mates, center) {
+    const tan = vicTanH() * 0.8,
+        V = (p, d, sd, k, sx) => new THREE.Vector3(p.x - d.x * k + sd.x * sx, 0, p.z - d.z * k + sd.z * sx);
+    let spare = null;
+    for (let si = 0; si < (mates ? VIC_SLOTS.length : 1); si++) {
+        const cand = [],
+            slots = VIC_SLOTS[si].slice(0, mates);
+        let need = 2.3;
+        for (const [x, k] of slots) need = Math.max(need, (Math.abs(x) + 0.42) / tan - k);
+        for (let pi = 0; pi < spots.length; pi++)
+            for (const k of [0, 2, 4, 6, 8]) {
+                const sp = spots[pi],
+                    tc = new THREE.Vector3(center.x - sp.x, 0, center.z - sp.z);
+                if (tc.lengthSq() < 1e-3) tc.set(0, 0, 1);
+                const len = tc.length();
+                if (k > len + 1) continue;
+                tc.normalize();
+                const A = new THREE.Vector3(sp.x + tc.x * k, 0, sp.z + tc.z * k);
+                A.y = duelGroundAt(A.x, A.z);
+                if (!isFinite(A.y) || vicBlocked(A.x, A.z, A.y, PLAYER_RADIUS + 0.1)) continue;
+                for (let i = 0; i < 16; i++) {
+                    const ang = (i * Math.PI) / 8,
+                        d = new THREE.Vector3(Math.sin(ang), 0, Math.cos(ang)),
+                        sd = new THREE.Vector3(d.z, 0, -d.x);
+                    const cam = A.clone().addScaledVector(d, need);
+                    cam.y = A.y + VIC.camH;
+                    const chest = A.clone();
+                    chest.y += 1.1;
+                    const back = cam.clone().addScaledVector(d, 0.9);
+                    if (!vicSegClear(back, chest, 0.22)) continue;
+                    const ends = slots.map(([x, kk]) => {
+                        const e = V(A, d, sd, kk, x);
+                        e.y = duelGroundAt(e.x, e.z);
+                        return e;
+                    });
+                    if (
+                        ends.some(
+                            (e) =>
+                                !(Math.abs(e.y - A.y) < 0.45) ||
+                                vicBlocked(e.x, e.z, e.y, PLAYER_RADIUS) ||
+                                !vicSegClear(cam, e.clone().setY(e.y + 1.2), 0.02)
+                        )
+                    )
+                        continue;
+                    let walk = 0;
+                    for (const w of [5.6, 4.4, 3.4, 2.4, 1.6])
+                        if (
+                            vicWalkable(V(A, d, sd, w, 0), A, A.y) &&
+                            slots.every(([x, kk], n) => vicWalkable(V(A, d, sd, kk + w, x * 0.6), ends[n], A.y))
+                        ) {
+                            walk = w;
+                            break;
+                        }
+                    if (walk)
+                        cand.push({
+                            A,
+                            d,
+                            sd,
+                            need,
+                            walk,
+                            ends,
+                            cam,
+                            score: walk * 1.5 - pi * 0.3 - k * 0.1 - si * 1.2,
+                        });
+                }
+            }
+        // 上から順に本物の壁で確かめ、もたれる壁が近くにある所を優先する
+        cand.sort((a, b) => b.score - a.score);
+        let best = null,
+            seen = 0;
+        for (const c of cand.slice(0, 60))
+            if (
+                duelResultLineClear(c.cam, c.A.clone().setY(c.A.y + 1.2)) &&
+                duelResultFreeDist(c.A, c.d, c.need + 0.7) > c.need + 0.6 &&
+                c.ends.every((e) => duelResultLineClear(c.cam, e.clone().setY(e.y + 1.2)))
+            ) {
+                c.starts = slots.map(([x, kk]) => V(c.A, c.d, c.sd, kk + c.walk, x * 0.6));
+                c.leans = [];
+                for (let n = 0; n < Math.ceil(mates / 2); n++) {
+                    const L = vicLeanSpot(
+                        c,
+                        c.starts[n],
+                        c.leans.map((q) => q.e)
+                    );
+                    if (L) c.leans.push(L);
+                }
+                c.score += c.leans.length * 2.6;
+                if (!best || c.score > best.score) best = c;
+                if (!mates || ++seen >= 9) break;
+            }
+        if (best && (best.walk >= 2.4 || si === VIC_SLOTS.length - 1 || !mates)) return best;
+        if (best && !spare) spare = best;
+    }
+    return spare;
+}
+// もたれる壁: カメラから見えて、MVP の近くで、正面がだいたいカメラを向く面
+function vicLeanSpot(P, start, taken) {
+    const tan = vicTanH() * 0.78;
+    let best = null;
+    for (const c of activeCollidersNow()) {
+        if (c.maxY < P.A.y + 1.15 || c.minY > P.A.y + 0.35) continue;
+        for (const [nx, nz] of [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+        ]) {
+            if (nx * P.d.x + nz * P.d.z < -0.15) continue;
+            const lo = nx ? c.minZ : c.minX,
+                hi = nx ? c.maxZ : c.maxX;
+            if (hi - lo < 0.5) continue;
+            const face = nx > 0 ? c.maxX : nx < 0 ? c.minX : nz > 0 ? c.maxZ : c.minZ,
+                mid = nx ? P.A.z : P.A.x;
+            for (const o of [-2.8, -2.1, -1.4, -0.7, 0, 0.7, 1.4, 2.1, 2.8]) {
+                const t = Math.max(lo + 0.3, Math.min(hi - 0.3, mid + o)),
+                    g = 0.345,
+                    e = nx ? new THREE.Vector3(face + nx * g, 0, t) : new THREE.Vector3(t, 0, face + nz * g);
+                e.y = duelGroundAt(e.x, e.z);
+                if (!(Math.abs(e.y - P.A.y) < 0.25)) continue;
+                const rx = e.x - P.cam.x,
+                    rz = e.z - P.cam.z,
+                    dep = -(rx * P.d.x + rz * P.d.z),
+                    lat = rx * P.sd.x + rz * P.sd.z,
+                    dA = Math.hypot(e.x - P.A.x, e.z - P.A.z);
+                if (
+                    dep < 1.7 ||
+                    Math.abs(lat) + 0.35 > dep * tan ||
+                    dA < 0.95 ||
+                    dA > 3.8 ||
+                    taken.some((q) => Math.hypot(q.x - e.x, q.z - e.z) < 0.95)
+                )
+                    continue;
+                if (Math.abs(lat / dep) < 0.5 / P.need && dep > P.need) continue; // MVP の真後ろに隠れない
+                if (vicBlocked(e.x, e.z, e.y, 0.2)) continue;
+                const score = dA + Math.abs(dep - P.need) * 0.3;
+                if (best && best.score <= score) continue;
+                const out = e.clone();
+                out.x += nx * 0.35;
+                out.z += nz * 0.35;
+                if (
+                    !vicWalkable(start, out, P.A.y, PLAYER_RADIUS - 0.02) ||
+                    !duelResultLineClear(P.cam, e.clone().setY(e.y + 1.25)) ||
+                    !duelResultLineClear(P.cam, e.clone().setY(e.y + 0.6))
+                )
+                    continue;
+                _drRay.set(_drV.set(e.x, e.y + 0.95, e.z), _vicS.set(-nx, 0, -nz));
+                _drRay.far = 0.6;
+                const hit = _drRay.intersectObjects(collidableMeshes, false)[0];
+                if (!hit || Math.abs(hit.distance - g) > 0.09) continue; // 見た目の壁が本当にそこにあるか
+                best = { score, e, yaw: Math.atan2(nx, nz) };
             }
         }
     }
@@ -253,85 +904,107 @@ function startDuelResultShow(winTeam) {
     endDuelResultShow();
     const winners = sortDuelMvpOrder(duelTeamMembers(winTeam));
     if (winners.length === 0) winners.push(winTeam === duel.myTeam ? localPlayerId : duel.opponentId || localPlayerId);
-    const mvpId = winners[0];
-    const partnerId = isDuelTeamMode(duel.mode) && winners.length > 1 ? winners[1] : null;
-
-    const spawns = buildDuelSpawnMap();
-    const sp =
-        spawns[mvpId] || (duelTeamSpawnsOf(duel.map, duel.mode)[winTeam] || duelTeamSpawnsOf(duel.map, duel.mode).A)[0];
-    const list = duelTeamSpawnsOf(duel.map, duel.mode);
-    const cx = (list.A[0].x + list.B[0].x) / 2,
-        cz = (list.A[0].z + list.B[0].z) / 2;
-    const toCenter = new THREE.Vector3(cx - sp.x, 0, cz - sp.z);
-    if (toCenter.lengthSq() < 1e-4) toCenter.set(0, 0, 1);
-    toCenter.normalize();
-    const camWant = partnerId ? DUEL_RESULT.camDist2 : DUEL_RESULT.camDist1;
-    let plan = planDuelResultStage(sp, toCenter, camWant, !!partnerId);
-    if (!plan) plan = planDuelResultStage(sp, toCenter, 1.9, !!partnerId);
-
-    if (!plan)
-        plan = {
-            anchor: new THREE.Vector3(sp.x, duelGroundAt(sp.x, sp.z), sp.z),
-            d: toCenter.clone().negate(),
-            walk: 1.2,
-            sideSign: 1,
-            camDist: 1.9,
+    const S = duelResultShow,
+        mates = winners.length - 1,
+        spawns = buildDuelSpawnMap(),
+        list = duelTeamSpawnsOf(duel.map, duel.mode),
+        center = { x: (list.A[0].x + list.B[0].x) / 2, z: (list.A[0].z + list.B[0].z) / 2 };
+    const sp = spawns[winners[0]] || (list[winTeam] || list.A)[0],
+        spots = [sp]
+            .concat(list[winTeam] || [], list.A, list.B)
+            .filter((p, i, L) => L.findIndex((q) => Math.hypot(q.x - p.x, q.z - p.z) < 0.5) === i);
+    let P = vicPlan(spots, mates, center);
+    if (!P || P.walk < 3) {
+        const Q = vicPlan(duelRespawnPointsOf(duel.map).concat([center]), mates, center);
+        if (Q && (!P || Q.walk > P.walk + 0.5)) P = Q;
+    } // 狭い時は、ほかの場所も探す
+    if (!P) {
+        const d = new THREE.Vector3(center.x - sp.x, 0, center.z - sp.z);
+        if (d.lengthSq() < 1e-3) d.set(0, 0, 1);
+        d.normalize();
+        const A = new THREE.Vector3(sp.x, duelGroundAt(sp.x, sp.z), sp.z),
+            sd = new THREE.Vector3(d.z, 0, -d.x);
+        P = {
+            A,
+            d,
+            sd,
+            need: 2.6,
+            walk: 1.0,
+            cam: A.clone()
+                .addScaledVector(d, 2.6)
+                .setY(A.y + VIC.camH),
+            ends: VIC_SLOTS[1].slice(0, mates).map(([x, k]) =>
+                A.clone()
+                    .addScaledVector(d, -k * 0.4)
+                    .addScaledVector(sd, x)
+            ),
         };
-    const anchor = plan.anchor;
-    const d = plan.d;
-    const walkDist = plan.walk;
-    const camDist = plan.camDist;
-    const side = new THREE.Vector3(d.z, 0, -d.x).multiplyScalar(plan.sideSign);
-    const makePath = (end) => ({
-        start: end.clone().addScaledVector(d, -walkDist),
-        end: end.clone(),
-    });
-    const actors = [];
-    const mvpMesh = createDuelResultActor(mvpId);
-    actors.push({ id: mvpId, mesh: mvpMesh, partner: false, ...makePath(anchor) });
-    if (partnerId) {
-        const pEnd = anchor
-            .clone()
-            .addScaledVector(d, -DUEL_RESULT.partnerBack)
-            .addScaledVector(side, DUEL_RESULT.partnerSide);
-        actors.push({ id: partnerId, mesh: createDuelResultActor(partnerId), partner: true, ...makePath(pEnd) });
     }
-    const walkYaw = Math.atan2(d.x, d.z);
-    for (const a of actors) {
-        a.mesh.position.set(a.start.x, duelGroundAt(a.start.x, a.start.z), a.start.z);
-        a.prev = a.mesh.position.clone();
-        a.walkYaw = walkYaw;
-
-        a.finalYaw = walkYaw + (a.partner ? 0.5 : -1) * DUEL_RESULT.finalTurn * plan.sideSign;
-        a.mesh.rotation.y = walkYaw + (a.finalYaw - walkYaw) * 0.55;
-
-        for (let f = 0; f < 60; f++) {
-            updatePlayerWalkAnimation(a.mesh, 0, 1 / 60, {
-                onGround: true,
-                velocityY: 0,
-                justLanded: false,
-                sliding: false,
-                isRunning: false,
-                runHoldTime: 0,
-                crouching: false,
-            });
+    const walkYaw = Math.atan2(P.d.x, P.d.z),
+        tA = P.walk / VIC.speed,
+        actors = [];
+    const latOf = (e) => (e.x - P.A.x) * P.sd.x + (e.z - P.A.z) * P.sd.z,
+        leans = P.leans || [],
+        pool = P.ends.slice();
+    for (const q of leans) {
+        const s0 = Math.sign(latOf(q.e)),
+            i = pool.findIndex((e) => Math.sign(latOf(e)) === s0);
+        pool.splice(i < 0 ? 0 : i, 1);
+    } // もたれる人がいる側は空けて、残りの人は反対側に立つ
+    winners.forEach((id, n) => {
+        const a = createDuelResultActor(id);
+        a.partner = n > 0;
+        actors.push(a);
+        a.end = n ? (leans[n - 1] ? P.ends[n - 1] : pool[n - 1 - leans.length]).clone() : P.A.clone();
+        a.start = (
+            n && P.starts
+                ? P.starts[P.ends.findIndex((e) => e.distanceToSquared(a.end) < 1e-6)]
+                : a.end.clone().addScaledVector(P.d, -P.walk)
+        ).clone();
+        a.endYaw = walkYaw;
+        a.stay = a.carry;
+        if (n) {
+            const lean = leans[n - 1];
+            a.stay = a.P('ready');
+            if (lean) {
+                a.end = lean.e;
+                a.endYaw = lean.yaw;
+                a.stay = a.P('lean');
+                a.lean = true;
+            } else {
+                a.endYaw = walkYaw + Math.sign(latOf(a.end)) * 0.55;
+            } // 構える人は、少し外を見張る
         }
-    }
-
-    const lookBase = partnerId ? anchor.clone().lerp(actors[1].end, 0.3) : anchor.clone();
-    duelResultShow.look.set(lookBase.x, duelGroundAt(lookBase.x, lookBase.z) + DUEL_RESULT.lookHeight, lookBase.z);
-    duelResultShow.camFinal.copy(anchor).addScaledVector(d, camDist);
-    duelResultShow.camFinal.y =
-        duelGroundAt(duelResultShow.camFinal.x, duelResultShow.camFinal.z) + DUEL_RESULT.camHeight;
-    duelResultShow.dir.copy(d);
-    duelResultShow.actors = actors;
-    duelResultShow.arriveT = walkDist / DUEL_RESULT.walkSpeed;
-    duelResultShow.t = 0;
-    duelResultShow.cardsShown = false;
-    duelResultShow.buttonsShown = false;
-    duelResultShow.active = true;
-    camera.position.copy(duelResultShow.camFinal).addScaledVector(d, DUEL_RESULT.camApproach);
-    camera.lookAt(duelResultShow.look);
+        const v = a.end.clone().sub(a.start);
+        v.y = 0;
+        a.dist = v.length();
+        a.walkYaw = a.dist > 0.2 ? Math.atan2(v.x, v.z) : walkYaw;
+        a.tA = n ? Math.max(tA * 0.9 + n * 0.12, a.dist / 2.3) : tA;
+        a.gy = duelGroundAt(a.start.x, a.start.z);
+        a.mesh.position.copy(a.start);
+        a.prev = a.start.clone();
+        a.yaw = a.walkYaw;
+    });
+    // カメラは、全員の真ん中を見る
+    let lat = 0;
+    for (const a of actors) lat += latOf(a.end) / actors.length;
+    S.look.copy(P.A).addScaledVector(P.sd, lat * 0.5);
+    S.look.y = P.A.y + VIC.lookH;
+    S.camFinal.copy(P.cam);
+    S.anchor.copy(P.A);
+    S.dir.copy(P.d);
+    S.side = P.sd;
+    S.need = P.need;
+    S.pull = Math.max(0, Math.min(1.5, duelResultFreeDist(P.A, P.d, P.need + 1.9) - P.need - 0.35));
+    const s = tA + VIC.shrugAt,
+        p = s + VIC.shrug,
+        h = p + VIC.pull + VIC.punch;
+    S.T = { arrive: tA, shrug: s, pull: p, hit: h, ui: h + VIC.ui, btn: h + VIC.ui + VIC.buttons };
+    S.actors = actors;
+    S.t = 0;
+    S.hit = S.cardsShown = S.buttonsShown = false;
+    S.active = true;
+    updateDuelResultShow(0);
     document.body.classList.add('duel-result-active');
 
     const winSide = duelSideOfTeam(winTeam);
@@ -365,12 +1038,9 @@ function startDuelResultShow(winTeam) {
     const overlay = document.getElementById('duel-victory-overlay');
     if (overlay) {
         const top = overlay.querySelector('.dr-top');
-        if (top) {
-            top.style.animation = 'none';
-            void top.offsetWidth;
-            top.style.animation = '';
-        }
-        overlay.style.display = 'block';
+        if (top) top.style.animation = 'none';
+        overlay.className = 'wait';
+        overlay.style.display = 'block'; // 決めポーズの後に出す
     }
     updateDuelResultCards();
 }
@@ -397,81 +1067,199 @@ function endDuelResultShow() {
     if (btns) btns.classList.remove('show');
 }
 
-function updateDuelResultShow(delta) {
-    const S = duelResultShow;
-    S.t += delta;
-    const walkU = Math.min(1, S.t / S.arriveT);
-    for (const a of S.actors) {
-        const u = walkU < 0.85 ? walkU : 0.85 + 0.15 * easeOutCubic((walkU - 0.85) / 0.15);
-        const x = a.start.x + (a.end.x - a.start.x) * u;
-        const z = a.start.z + (a.end.z - a.start.z) * u;
-        a.mesh.position.set(x, duelGroundAt(x, z), z);
-        const moved = a.mesh.position.distanceTo(a.prev);
-        a.prev.copy(a.mesh.position);
-
-        const tu = Math.max(0, Math.min(1, (S.t - S.arriveT) / DUEL_RESULT.turnTime));
-        const turnK = 0.55 + 0.45 * easeInOutQuad(tu);
-        a.mesh.rotation.y = a.walkYaw + (a.finalYaw - a.walkYaw) * turnK;
-        updatePlayerWalkAnimation(a.mesh, moved, delta, {
-            onGround: true,
-            velocityY: 0,
-            justLanded: false,
-            sliding: false,
-            isRunning: false,
-            runHoldTime: 0,
-            crouching: false,
-        });
+function vicShrugK(u) {
+    return u < 0.24 ? easeOutCubic(u / 0.24) : u < 0.7 ? 1 : 1 - easeInOutQuad(Math.min(1, (u - 0.7) / 0.3));
+}
+function vicActorStep(a, n, delta) {
+    const S = duelResultShow,
+        T = S.T,
+        t = S.t,
+        d = a.mesh.userData,
+        out = a.cur,
+        mvp = !a.partner;
+    const u = Math.min(1, t / a.tA),
+        w = u < 0.8 ? u * 1.0667 : 0.8533 + 0.1467 * (1 - Math.pow(1 - (u - 0.8) / 0.2, 1.45)),
+        x = a.start.x + (a.end.x - a.start.x) * w,
+        z = a.start.z + (a.end.z - a.start.z) * w;
+    a.gy = duelGroundAt(x, z);
+    a.mesh.position.set(x, a.gy, z);
+    const moved = Math.hypot(x - a.prev.x, z - a.prev.z);
+    a.prev.set(x, a.gy, z);
+    const walk = (a.wk = (a.wk || 0) + ((u < 0.97 ? 1 : 0) - (a.wk || 0)) * smoothK(delta, 9));
+    const turn = easeInOutQuad(Math.max(0, Math.min(1, (t - a.tA * 0.93) / 0.5)));
+    a.yaw = a.walkYaw + shortestAngleDiff(a.walkYaw, a.endYaw) * turn;
+    let spin = 0,
+        toss = 0;
+    if (mvp) {
+        const K = a.cap.kind,
+            D = VIC_POSE[K],
+            final = a.P(K),
+            su = (t - T.shrug) / VIC.shrug;
+        if (t < T.pull) {
+            const k = su > 0 ? vicShrugK(su) : 0;
+            vicMix(a.carry, a.P('shrug'), k, out);
+            if (k > 0.98) out.b[6] += Math.sin(su * 22) * 0.008;
+        } else {
+            // 溜め → 決め。少し行き過ぎて止まる
+            const wt = VIC.pull * 0.75,
+                q = t - T.pull,
+                W = a.wind || null,
+                h = Math.max(0, Math.min(1, (q - wt) / (T.hit - T.pull - wt)));
+            if (q < wt) {
+                const k = easeInOutQuad(q / wt);
+                vicMix(a.carry, W || final, W ? k : k * 0.35, out);
+                if (!W) out.b[1] += 0.1 * Math.sin(k * Math.PI * 0.5);
+            } else {
+                const b =
+                    t < T.hit
+                        ? h * h * (3 - 2 * h) * 1.04
+                        : 1 + 0.04 * Math.exp(-(t - T.hit) * 9) * Math.cos((t - T.hit) * 26);
+                vicMix(W || vicMix(a.carry, final, 0.35, a.tmp || (a.tmp = vicPose(a, VIC_POSE.low))), final, b, out);
+            }
+            const r = Math.min(1, q / (T.hit - T.pull));
+            if (D.spin) spin = (1 - Math.pow(1 - r, 1.6)) * Math.PI * 2 * D.spin;
+            if (D.toss) {
+                toss = Math.sin(r * Math.PI) * 0.55;
+                spin = r * Math.PI * 4;
+            }
+            if (r >= 1) spin = 0;
+        }
+    } else {
+        const k = easeInOutQuad(Math.max(0, Math.min(1, (t - a.tA * 0.94) / 0.55)));
+        vicMix(a.carry, a.stay, k, out);
+        const m = S.actors[0].mesh.position,
+            yw = Math.atan2(camera.position.x - x, camera.position.z - z),
+            ym = Math.atan2(m.x - x, m.z - z),
+            g = t > T.shrug && t < T.pull + 0.1 ? ym : yw; // 肩をすくめる間は MVP を見て、決めポーズではカメラを見る
+        const want = a.lean || t < T.pull ? Math.max(-0.95, Math.min(0.95, shortestAngleDiff(a.yaw, g))) * k : 0;
+        a.look = (a.look || 0) + (want - (a.look || 0)) * smoothK(delta, 7);
     }
+    vicApply(a, out, moved, delta, walk, spin, toss);
+}
+function updateDuelResultShow(delta) {
+    const S = duelResultShow,
+        T = S.T,
+        was = S.t;
+    S.t += delta;
+    const t = S.t;
+    S.actors.forEach((a, n) => vicActorStep(a, n, delta));
 
-    const approach = 1 - easeOutCubic(Math.min(1, S.t / (S.arriveT + 0.6)));
-    const drift = Math.max(0, S.t - S.arriveT);
-    const side = new THREE.Vector3(S.dir.z, 0, -S.dir.x);
-    camera.position
-        .copy(S.camFinal)
-        .addScaledVector(S.dir, DUEL_RESULT.camApproach * approach)
-        .addScaledVector(side, Math.sin(drift * 0.35) * 0.25);
-    camera.lookAt(S.look);
+    // カメラ: 歩いてくるのを待つ → 肩をすくめる MVP へ寄る → 引く → 一気に寄って止まる
+    const mv = S.actors[0].mesh.position,
+        cam = camera.position,
+        lk = _vicS,
+        E = easeInOutQuad,
+        c01 = (x) => Math.max(0, Math.min(1, x));
+    const near = -S.need * 0.3,
+        far = S.pull;
+    let k, lookM;
+    if (t < T.pull) {
+        const q = E(c01((t - T.arrive * 0.75) / (T.pull - T.arrive * 0.75 - 0.25)));
+        k = 0.35 * Math.min(1, far) + (near - 0.35 * Math.min(1, far)) * q;
+        lookM = 0.55 + 0.35 * q;
+    } else if (t < T.pull + VIC.pull) {
+        const q = 1 - Math.pow(1 - (t - T.pull) / VIC.pull, 2.4);
+        k = near + (far - near) * q;
+        lookM = 0.9 * (1 - q);
+    } else {
+        const q = c01((t - T.pull - VIC.pull) / VIC.punch),
+            a = t - T.hit;
+        k = a < 0 ? far * (1 - q * q) - 0.22 * q * q : -0.22 * Math.exp(-a * 5);
+        lookM = 0;
+    }
+    const dr = t < T.pull ? (1 - c01(t / T.pull)) * 0.35 : Math.sin(Math.max(0, t - T.ui) * 0.35) * 0.12;
+    cam.copy(S.camFinal).addScaledVector(S.dir, k).addScaledVector(S.side, dr);
+    cam.y += t < T.pull ? 0.16 * lookM : 0;
+    lk.copy(S.look);
+    lk.x += (mv.x - lk.x) * lookM;
+    lk.z += (mv.z - lk.z) * lookM;
+    lk.y += 0.1 * lookM;
+    if (t > T.hit) {
+        const e = Math.exp(-(t - T.hit) * 8) * 0.035;
+        cam.y += Math.sin(t * 71) * e;
+        cam.addScaledVector(S.side, Math.sin(t * 57) * e);
+    }
+    camera.lookAt(lk);
 
-    if (!S.cardsShown && S.t >= S.arriveT + DUEL_RESULT.cardsDelay) {
+    const ov = document.getElementById('duel-victory-overlay');
+    if (!S.hit && t >= T.hit) {
+        S.hit = true;
+        if (ov) ov.classList.add('hit');
+        const K = S.actors[0].cap.kind,
+            o = { pos: mv.clone(), ref: 8 };
+        snxPlay(K === 'blade' || K === 'pole' ? 'eqBlade' : K === 'fist' ? 'whFist' : 'eqGun', o);
+        snxPlay('boom', { pos: mv.clone(), ref: 8, vol: 0.22 });
+    }
+    if (was < T.pull && t >= T.pull) snxPlay('whBig', { pos: mv.clone(), ref: 8, vol: 0.6 });
+    if (!S.cardsShown && t >= T.ui) {
         S.cardsShown = true;
+        if (ov) {
+            ov.classList.remove('wait');
+            const top = ov.querySelector('.dr-top');
+            if (top) {
+                void top.offsetWidth;
+                top.style.animation = '';
+            }
+        }
         fillDuelResultStats();
         S.actors.forEach((a, i) => {
-            if (a.card) setTimeout(() => a.card && a.card.classList.add('show'), i * 120);
+            if (a.card) setTimeout(() => a.card && a.card.classList.add('show'), 180 + i * 120);
         });
     }
-    if (!S.buttonsShown && S.t >= S.arriveT + DUEL_RESULT.buttonsDelay) {
+    if (!S.buttonsShown && t >= T.btn) {
         S.buttonsShown = true;
         const btns = document.getElementById('duel-result-buttons');
         if (btns) btns.classList.add('show');
     }
     updateDuelResultCards();
 }
+// 押すと、決めポーズの所まで飛ばす
+window.addEventListener('pointerdown', () => {
+    const S = duelResultShow;
+    if (S.active && S.T && S.t > 1.2 && S.t < S.T.pull) S.t = S.T.pull;
+});
 
 function updateDuelResultCards() {
-    const S = duelResultShow;
-    const W = window.innerWidth;
-    const items = [];
+    // 名前と戦績の札を、それぞれの足元へ。重なる時は横に並べ直す
+    const W = window.innerWidth,
+        items = [],
+        n = duelResultShow.actors.length,
+        small = W < 700 || window.innerHeight < 500,
+        full = (small ? 180 : 300) + (n - 1) * (small ? 150 : 244) + (n + 1) * 8,
+        k = Math.min(1, W / full);
     camera.updateMatrixWorld();
-    for (const a of S.actors) {
+    for (const a of duelResultShow.actors) {
         if (!a.card) continue;
         _drV.copy(a.mesh.position).project(camera);
-        const w = a.card.offsetWidth || (a.partner ? 244 : 300);
+        const w = (a.partner ? (small ? 150 : 244) : small ? 180 : 300) * k;
+        a.card.style.width = w + 'px';
+        a.card.style.marginLeft = -w / 2 + 'px';
+        a.card.classList.toggle('tight', k < 0.95);
         items.push({ a, x: (_drV.x * 0.5 + 0.5) * W, w });
     }
-    if (items.length === 2) {
-        const [p, q] = items[0].x <= items[1].x ? items : [items[1], items[0]];
-        const need = (p.w + q.w) / 2 + 10;
-        if (q.x - p.x < need) {
-            const mid = (p.x + q.x) / 2;
-            p.x = mid - need / 2;
-            q.x = mid + need / 2;
+    items.sort((p, q) => p.x - q.x);
+    for (let r = 0; r < 12; r++)
+        for (let i = 0; i + 1 < items.length; i++) {
+            const p = items[i],
+                q = items[i + 1],
+                over = (p.w + q.w) / 2 + 8 * k - (q.x - p.x);
+            if (over > 0) {
+                p.x -= over / 2;
+                q.x += over / 2;
+            }
         }
-    }
+    let lo = 4;
     for (const it of items) {
-        const half = it.w / 2 + 8;
-        const x = Math.max(half, Math.min(W - half, it.x));
-        it.a.card.style.left = x + 'px';
+        it.x = Math.max(lo + it.w / 2, it.x);
+        lo = it.x + it.w / 2 + 6 * k;
     }
+    let hi = W - 4;
+    for (let i = items.length - 1; i >= 0; i--) {
+        const it = items[i];
+        it.x = Math.min(hi - it.w / 2, it.x);
+        hi = it.x - it.w / 2 - 6 * k;
+    }
+    for (const it of items) it.a.card.style.left = it.x + 'px';
 }
 
 document.getElementById('duel-btn-lobby').addEventListener('click', () => {

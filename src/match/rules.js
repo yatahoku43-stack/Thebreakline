@@ -106,7 +106,28 @@ function duelRecentDamagerId() {
     return best;
 }
 function duelStatOf(id) {
-    return duelStats[id] || (duelStats[id] = { k: 0, d: 0, a: 0 });
+    return duelStats[id] || (duelStats[id] = { k: 0, d: 0, a: 0, w: {}, h: {} });
+} // w=武器ごとの倒した数 / h=武器ごとの持っていた秒数
+function vicKeyOf(k) {
+    // 当たりの名前(lanceThrow など)を武器のキーにそろえる
+    if (!k) return null;
+    k = String(k);
+    if (WEAPON_REGISTRY[k]) return k;
+    let b = null;
+    for (const q in WEAPON_REGISTRY) if (k.startsWith(q) && (!b || q.length > b.length)) b = q;
+    return b;
+}
+function duelHoldTick(dt) {
+    // 持っていた時間を数える(倒した数が同じ時に使う)
+    if (!duel.active || duelResultShow.active || duel.phase === 'matchEnd') return;
+    const add = (id, k) => {
+        if (k && duel.teams && duel.teams[id]) {
+            const h = duelStatOf(id).h;
+            h[k] = (h[k] || 0) + dt;
+        }
+    };
+    add(localPlayerId, currentHotbarSlot >= 0 ? HOTBAR_ITEMS[currentHotbarSlot] : null);
+    for (const id in remotePlayers) if (!remotePlayers[id].isDown) add(id, remotePlayers[id].weaponKey);
 }
 function resetDuelStats() {
     for (const id in duelStats) delete duelStats[id];
@@ -117,7 +138,12 @@ function applyDuelKillToStats(data) {
     if (!data || !data.victim) return;
     accCountWeapon(data);
     duelStatOf(data.victim).d++;
-    if (data.killer && data.killer !== data.victim) duelStatOf(data.killer).k++;
+    if (data.killer && data.killer !== data.victim) {
+        const q = duelStatOf(data.killer),
+            wk = vicKeyOf(data.weaponKind);
+        q.k++;
+        if (wk) q.w[wk] = (q.w[wk] || 0) + 1;
+    }
     const assisters = Array.isArray(data.assisters) ? data.assisters : [];
     for (const id of assisters) {
         if (id && id !== data.killer && id !== data.victim) duelStatOf(id).a++;

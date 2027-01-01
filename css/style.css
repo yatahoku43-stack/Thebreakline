@@ -3752,6 +3752,71 @@ body.pad #duel-scoreboard {
     color: #fff;
     font-family: 'Segoe UI', system-ui, sans-serif;
 }
+/* 決めポーズまでは出さない。.dr-hit は決まった瞬間に走る、シアンとオレンジの帯 */
+#duel-victory-overlay.wait > :not(.dr-hit) {
+    visibility: hidden;
+}
+#duel-victory-overlay .dr-hit {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    opacity: 0;
+}
+#duel-victory-overlay .dr-hit::before,
+#duel-victory-overlay .dr-hit::after {
+    content: '';
+    position: absolute;
+    top: -10%;
+    bottom: -10%;
+    width: 34%;
+    transform: skewX(-14deg);
+}
+#duel-victory-overlay .dr-hit::before {
+    left: -40%;
+    background: linear-gradient(90deg, rgba(25, 211, 255, 0), rgba(25, 211, 255, 0.75));
+}
+#duel-victory-overlay .dr-hit::after {
+    right: -40%;
+    background: linear-gradient(270deg, rgba(255, 138, 31, 0), rgba(255, 138, 31, 0.75));
+}
+#duel-victory-overlay.hit .dr-hit {
+    animation: drHit 0.42s ease-out both;
+}
+#duel-victory-overlay.hit .dr-hit::before {
+    animation: drHitL 0.42s ease-out both;
+}
+#duel-victory-overlay.hit .dr-hit::after {
+    animation: drHitR 0.42s ease-out both;
+}
+@keyframes drHit {
+    0% {
+        opacity: 1;
+        background: rgba(255, 255, 255, 0.55);
+    }
+    22% {
+        background: rgba(255, 255, 255, 0);
+    }
+    100% {
+        opacity: 0;
+        background: rgba(255, 255, 255, 0);
+    }
+}
+@keyframes drHitL {
+    from {
+        left: -40%;
+    }
+    to {
+        left: 110%;
+    }
+}
+@keyframes drHitR {
+    from {
+        right: -40%;
+    }
+    to {
+        right: 110%;
+    }
+}
 #duel-victory-overlay .dr-top {
     position: absolute;
     top: 22px;
@@ -3964,6 +4029,19 @@ body.pad #duel-scoreboard {
         font-size: 12px;
         padding: 7px 14px;
     }
+}
+
+#duel-victory-overlay .dr-card.tight .dr-stats {
+    gap: 3px;
+    padding: 4px;
+}
+#duel-victory-overlay .dr-card.tight .dr-stat {
+    min-width: 0;
+    overflow: hidden;
+}
+#duel-victory-overlay .dr-card.tight .dr-lbl {
+    font-size: 5.5px;
+    letter-spacing: 0;
 }
 
 body.duel-result-active #slot-bar,

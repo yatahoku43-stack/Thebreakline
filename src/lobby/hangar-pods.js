@@ -1,5 +1,5 @@
 // ---- ポッド: 1区画に2基ずつ。左=1v1の列+FFA、右=チーム戦の列 ----
-function hgrPadTex(ring) {
+function hgrPadTex(ring, ring2) {
     return lobbyCreateTextureFromCanvas(
         (c, w, h) => {
             c.fillStyle = '#5c617a';
@@ -24,6 +24,12 @@ function hgrPadTex(ring) {
                 c.arc(w / 2, h / 2, 166, 0, 7);
                 c.stroke();
             }
+            if (ring2) {
+                c.strokeStyle = ring2;
+                c.beginPath();
+                c.arc(w / 2, h / 2, 166, -Math.PI / 2, Math.PI / 2);
+                c.stroke();
+            }
         },
         512,
         512
@@ -32,46 +38,43 @@ function hgrPadTex(ring) {
 function lobbyBuildHangarPods() {
     const H = HGR,
         T = {
-            w: hgrPadTex(null),
-            b: hgrPadTex('#2a8cff'),
-            p: hgrPadTex('#a855f7'),
-            r: hgrPadTex('#ff2a3a'),
-            g: hgrPadTex('#22e07a'),
-            y: hgrPadTex('#6b7280'),
-            o: hgrPadTex('#ff8a2a'),
-        };
+            A: hgrPadTex('#19d3ff'),
+            B: hgrPadTex('#ff8a1f'),
+            F: hgrPadTex('#19d3ff', '#ff8a1f'),
+            C: hgrPadTex('#6b7280'),
+        }; // 輪の色 = どちらの側か
     const L = [];
     for (let i = 0; i < 5; i++)
         L.push([
-            [T.w, '0/1', false, undefined, undefined, i],
-            [T.w, '0/1', false, undefined, undefined, i],
+            [T.A, '0/1', false, undefined, undefined, i, 'A'],
+            [T.B, '0/1', false, undefined, undefined, i, 'B'],
         ]);
-    L.push([[T.g, '0/6', true, 'ffa', null]]);
+    L.push([[T.F, '0/6', true, 'ffa', null]]);
     const R = [
         [
-            [T.b, '0/2', true],
-            [T.b, '0/2', true],
+            [T.A, '0/2', true, undefined, undefined, undefined, 'A'],
+            [T.B, '0/2', true, undefined, undefined, undefined, 'B'],
         ],
         [
-            [T.b, '0/2', true],
-            [T.b, '0/2', true],
+            [T.A, '0/2', true, undefined, undefined, undefined, 'A'],
+            [T.B, '0/2', true, undefined, undefined, undefined, 'B'],
         ],
         [
-            [T.p, '0/3', true, '3v3', 'A'],
-            [T.p, '0/3', true, '3v3', 'B'],
+            [T.A, '0/3', true, '3v3', 'A'],
+            [T.B, '0/3', true, '3v3', 'B'],
         ],
         [
-            [T.r, '0/2', true, '2v1', 'A'],
-            [T.r, '0/1', true, '2v1', 'B'],
+            [T.A, '0/2', true, '2v1', 'A'],
+            [T.B, '0/1', true, '2v1', 'B'],
         ],
         [
-            [T.b, '0/2', true, '2v2v2', 'A'],
-            [T.b, '0/2', true, '2v2v2', 'B'],
-            [T.y, '0/2', true, '2v2v2', 'C'],
+            [T.A, '0/2', true, '2v2v2', 'A'],
+            [T.B, '0/2', true, '2v2v2', 'B'],
+            [T.C, '0/2', true, '2v2v2', 'C'],
         ],
         [
-            [T.o, '0/3', true, '3v2', 'A'],
-            [T.o, '0/2', true, '3v2', 'B'],
+            [T.A, '0/3', true, '3v2', 'A'],
+            [T.B, '0/2', true, '3v2', 'B'],
         ],
     ];
     // スポーンから見て左は +x 側(通路は +z へ伸びる)
@@ -84,7 +87,7 @@ function lobbyBuildHangarPods() {
                 n = b.length,
                 sp = n === 3 ? 3.2 : 4.3,
                 d = n === 3 ? 3.0 : 3.7;
-            b.forEach(([tex, cap, ranked, variant, slot, grp], k) => {
+            b.forEach(([tex, cap, ranked, variant, slot, grp, sd], k) => {
                 const z = c + (k - (n - 1) / 2) * sp;
                 lobbyCreatePodStation(1, z, tex, cap, !!ranked, variant, slot, {
                     cx: side * 7.5,
@@ -100,6 +103,7 @@ function lobbyBuildHangarPods() {
                     panelScale: n === 3 ? 0.62 : 0.8,
                     kiosk: [side * 5.75, z + d * 0.42],
                     duelGroup: grp,
+                    side2: sd,
                 });
             });
         });
