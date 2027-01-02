@@ -1,9 +1,6 @@
-// ---- 禁止ワード(チャット) ----
+// 禁止ワード(チャット)
 // 送る時と表示する時の両方で、当たった所だけを同じ文字数の * にする(前の版から届いた発言も隠れる)。
-// 最初から入っている言葉は下の表。管理者が足した言葉(a)・外した言葉(x)・全体のON/OFF(off)だけを、共通の置き場の rooms/_global/ghosts/ng に置く
-// (管理者しか書けず、全員が読める所。ルールの変更は不要)
-// 書き方: そのまま=どこにあっても(ひらがな・カタカナ・全角半角・大文字小文字は区別しない) / !=カタカナの言葉で、前がカタカナでない時だけ(フォーカス・ジャクソン対策)
-//         |=文の頭か「お前・この・マジ」などの後だけ(「楽しいしね」「行くそうだ」対策) / ==英字で、前後が英字でない時だけ(class・grape 対策)
+// 最初から入っている言葉は下の表
 const NG_GROUPS = [
     [
         '暴言',
@@ -141,12 +138,14 @@ function ngFold(s, bare) {
     }
     return { k, f, at };
 }
+
 function ngParse(w) {
     const m = '!|='.includes(w[0]) && w.length > 1 ? w[0] : '',
         t = m ? w.slice(1) : w,
         o = ngFold(t);
     return { w, m, key: o.f, raw: o.k, lat: /^[a-z0-9*]+$/.test(o.f.join('')) };
 }
+
 function ngWords(s) {
     return s
         .split(' ')
@@ -157,6 +156,7 @@ const NG_DEFAULT = NG_GROUPS.map(([g, s]) => [g, [...new Set(ngWords(s))]]);
 function ngLabel(w) {
     return '!|='.includes(w[0]) && w.length > 1 ? w.slice(1) : w;
 }
+
 function ngBuild() {
     const x = new Set(ngw.cfg.x),
         L = [];
@@ -177,6 +177,7 @@ function ngBuild() {
         }
     ngw.rules = by;
     if (!ngw.ok) ngw.ok = NG_OK.map((w) => ngFold(w).f.join(''));
+
     // 武器の名前(エクソガンの「クソが」、「リボルバーか」の「バーか」対策)。名前の途中から始まる当たりは、全部見のがす
     ngw.wpn = [
         ...new Set(
@@ -206,6 +207,7 @@ function ngHit(T, key, i) {
     }
     return gaps === 0 || (n >= 2 && gaps === n - 1) ? p : -1;
 }
+
 function ngMask(text) {
     const s = String(text || '');
     if (!s || ngw.cfg.off) return s;
@@ -213,6 +215,7 @@ function ngMask(text) {
     const r = ngMaskOne(s, 0);
     return /[゛゜]|[^か-とは-ほカ-トハ-ホうウ][\u3099\u309a]/.test(r) ? ngMaskOne(r, 1) : r;
 }
+
 function ngMaskOne(s, bare) {
     const o = ngFold(s, bare),
         F = o.f,
@@ -222,6 +225,7 @@ function ngMaskOne(s, bare) {
         J = F.join(''),
         safe = [];
     let any = false;
+
     // 1文字が2コードになる字(絵文字など)があると J の位置がずれるので、位置の表で直す
     const pos = [],
         wpn = new Uint8Array(n);
@@ -259,7 +263,8 @@ function ngMaskOne(s, bare) {
     }
     return out;
 }
-// ---- 分けて送られた言葉(「お」「ま」…と1つずつ) ----
+
+// 分けて送られた言葉(「お」「ま」…と1つずつ)
 // 続いた発言をつなげて読み、丸ごと当たったら、つなげた分を全部隠す。同じ人の続き(長さは問わない)と、だれのでもよい1文字ずつの続き(交代で打つ時)を見る。
 // 「うん」「こっち」のような普通の会話を消さないように、最後の発言の途中で終わる当たりは4文字からにする
 const ngRun = [];
@@ -269,6 +274,7 @@ function ngPiece(t) {
         .join('');
     return q.replace(/[wｗ笑草ー]+$/iu, '') || q;
 }
+
 // 今届いた発言 m({ f, raw, ts })までで当たる、前の発言の一覧(m は入れない)。無ければ null
 function ngSplit(m) {
     let best = null;
@@ -294,11 +300,13 @@ function ngSplit(m) {
     }
     return best;
 }
+
 // 名前に使えない言葉が入っているか(自動で付く名前 Player-xxxx は見ない)
 function ngNameBad(name) {
     const s = String(name || '');
     return !/^Player-\w{1,4}$/.test(s) && ngMask(s) !== s;
 }
+
 function ngApply(v) {
     const L = (a) =>
         Object.values(a && typeof a === 'object' ? a : {})
@@ -316,6 +324,7 @@ try {
     const c = JSON.parse(localStorage.getItem(NG_CACHE_KEY) || 'null');
     if (c) ngApply(c);
 } catch (e) {}
+
 // 部屋に入った時に読み始める。1分ごとに読み直す(共通の置き場がサーバー1を兼ねる時、そこにいる人は変わったらすぐ)
 function ngWatch() {
     if (fullyOffline || (fbDb && fbDb.isBotLocalDb)) return;
@@ -350,6 +359,7 @@ function ngWatch() {
             if (fsv.cur !== 0 && chatRef && !document.hidden) ngRead();
         }, 60000);
 }
+
 function ngRead() {
     if (Date.now() - ngw.lastRead < 20000) return;
     ngw.lastRead = Date.now();
@@ -357,6 +367,7 @@ function ngRead() {
         .then(ngApply)
         .catch(() => {});
 }
+
 // 管理者: 今の中身を読んでから書き換える(2人が同時に足しても、片方が消えない)
 function ngEdit(fn, done) {
     if (!adminReal()) return;
@@ -397,6 +408,7 @@ function ngEdit(fn, done) {
             if (adminState.open) renderAdminPanel();
         });
 }
+
 function ngAdd(str) {
     const ws = [
             ...new Set(
@@ -438,6 +450,7 @@ function ngAdd(str) {
         '「' + ok.join('」「').slice(0, 60) + '」を禁止にしました' + (bad.length ? '(1文字の言葉は除きました)' : '')
     );
 }
+
 function ngPanelHtml(act, sec) {
     const n = NG_DEFAULT.reduce((q, [, l]) => q + l.length, 0),
         x = new Set(ngw.cfg.x),
@@ -486,6 +499,7 @@ function ngPanelHtml(act, sec) {
             '</div>';
     return h + act('ng-off', '', on ? '禁止ワードを全部止める' : '禁止ワードを使う', 'wide' + (on ? ' red' : ' blue'));
 }
+
 function ngPanelAction(a, id) {
     const inp = document.querySelector('#admin-panel .admin-input[data-send="' + a + '"]');
     if (a === 'ng-open') ngw.open = ngw.open === id ? '' : id;
@@ -538,6 +552,7 @@ function sendChatMessage(quick) {
         chatInputEl.value = '';
         return;
     }
+
     // 送れなかった時は入力欄の文字を残す
     if (!chatRef) {
         appendChatLine('', 'オンラインに繋がっていないため送信できません', 'system');
@@ -695,6 +710,7 @@ function subscribeRoomChat(roomId) {
         goLive();
     }
 }
+
 function unsubscribeRoomChat() {
     if (chatRef) {
         chatRef.off();

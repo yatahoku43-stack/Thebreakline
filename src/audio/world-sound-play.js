@@ -5,12 +5,14 @@ function snxPan(pos) {
         d = Math.hypot(x, z);
     return d < 0.5 ? 0 : Math.max(-1, Math.min(1, (x * e[0] + z * e[2]) / d)) * 0.8 * Math.min(1, d / 3);
 }
+
 function snxPanner(ctx, v) {
     if (!ctx.createStereoPanner) return null;
     const p = ctx.createStereoPanner();
     p.pan.value = v;
     return p;
 }
+
 // 今鳴らしている人(相手の動きを進めている間だけ入る)。gunAudio.destination は、この間は左右に振った出口を返す
 function snxAt(pos, fn, key, att) {
     const was = SNX.at;
@@ -23,10 +25,22 @@ function snxAt(pos, fn, key, att) {
         SNX.dest = null;
     }
 }
+
 function snxAs(entry, fn) {
     return snxAt(entry && entry.mesh ? entry.mesh.position : null, fn, entry && entry.weaponKey);
 }
+
 function snxDest(A) {
+    if (cfgFinK !== 1) {
+        const k = cfgFinK;
+        cfgFinK = 1;
+        const o = snxDest(A),
+            g = A.ctx.createGain();
+        cfgFinK = k;
+        g.gain.value = k;
+        g.connect(o);
+        return g;
+    } // フィニッシャーの音量(設定)
     if (!A.bus) return A.masterGain || A.ctx.destination;
     if (!SNX.at) return A.bus;
     if (SNX.dest) return SNX.dest;
@@ -48,6 +62,7 @@ function snxDest(A) {
     e.connect(A.bus);
     return (SNX.dest = lp);
 }
+
 // o: pos=場所(省略で自分) / vol / rate / wait=遅らせる秒 / ref=この距離までは大きいまま / far=聞こえる限界 / dry=響かせない
 function snxPlay(name, o) {
     o = o || {};
@@ -58,7 +73,7 @@ function snxPlay(name, o) {
     const c = A.ctx;
     if (!A.bus || c.state !== 'running') return true;
     const pos = o.pos || (SNX.at && SNX.at.pos);
-    let v = SNX_DEF[name].v * (o.vol === undefined ? 1 : o.vol),
+    let v = SNX_DEF[name].v * (o.vol === undefined ? 1 : o.vol) * cfgFinK,
         pan = 0,
         lp = 0,
         send = 0;
@@ -115,6 +130,7 @@ function snxPlay(name, o) {
     window.__snxLog && window.__snxLog.push([name, +v.toFixed(3), +pan.toFixed(2), lp | 0]);
     return true;
 }
+
 function snxKey() {
     if (SNX.at && SNX.at.key) return SNX.at.key;
     try {
@@ -123,6 +139,7 @@ function snxKey() {
         return '';
     }
 }
+
 function snxOwner(gd) {
     if (!gd || SNX.at) return null;
     const h = player.userData.heldGun;
@@ -171,6 +188,7 @@ const SNX_CASE = {
     for (const k of ['playGunshot', 'playMechanicalSnap', 'playDryClick', 'playShellBounce', 'playFistWhoosh'])
         old[k] = P[k];
     const GUN = { handgun: 'g_glock', pistol: 'g_glock', glock: 'g_glock' };
+
     // key を書かない時は、今持っている(鳴らしている)武器の音
     P.playGunshot = function (key, pos) {
         const k = key || snxKey(),
@@ -214,6 +232,7 @@ const SNX_CASE = {
             old.playShellBounce.call(this);
     };
 }
+
 function snxFloor() {
     const t = performance.now();
     if (!(t - SNX.flT < 400)) {
@@ -222,6 +241,7 @@ function snxFloor() {
     }
     return SNX.fl;
 }
+
 function snxHitSurface(point, hit) {
     // 弾が当たった素材
     if (gameMode === 'duelArena' && activeDuelMap === 'splash') return point.y < 0.03 ? 'water' : 'vinyl';
@@ -249,6 +269,7 @@ function snxHitSurface(point, hit) {
     if ((ch > 0.38 && map !== 'station') || (ch < 0.08 && l < 0.17)) return 'metal';
     return def === 'grass' && point.y > 0.25 ? 'concrete' : def;
 }
+
 function snxImpact(point, isFlesh, hit) {
     // 作り置きがまだなら false
     if (isFlesh) return snxPlay(!SNX.at && SNX_BLADE[snxKey()] ? 'slice' : 'i_flesh', { pos: point, ref: 6, far: 36 });
@@ -258,6 +279,7 @@ function snxImpact(point, isFlesh, hit) {
         snxPlay('rico', { pos: point, ref: 6, far: 40, wait: 0.02 });
     return ok;
 }
+
 function snxWhiz(b) {
     // 相手の弾が、頭のそばを通り過ぎた
     if (
@@ -294,6 +316,7 @@ function snxHurt(amount, src) {
     SNX.huT = t;
     snxPlay('hurt', { vol: Math.min(1.2, 0.45 + amount / 60), pos: src || undefined, ref: 200, far: 400 });
 }
+
 function snxEquip(item) {
     if (/^(flaregun|dagger|kar98k|fist)$/.test(item) || !item) return;
     snxPlay(
@@ -305,6 +328,7 @@ function snxEquip(item) {
         {}
     );
 }
+
 function snxBounce(p, r) {
     if (!r.collided || !/^(grenade|flash|launcher)$/.test(p.kind)) return;
     const v = p.vel.length(),
@@ -319,14 +343,16 @@ function snxBounce(p, r) {
         far: 30,
     });
 }
+
 function snxWet(pos) {
     return isSplashActive() && pos.y < 0.04;
 }
+
 function snxFloorAt(p) {
     return isSplashActive() ? (p.y < 0.05 ? 'water' : 'vinyl') : footstepMapDefault(p.x, p.z);
 }
 
-// ---------- 毎フレーム: 場所の切り替え・環境音・構え ----------
+// 毎フレーム: 場所の切り替え・環境音・構え
 // ロビーの屋上: 曲もテレビの音も無く、東京の外の音だけ。朝・昼・夕方・夜で変わる(空と同じ時計。虫の声は6〜10月の夜だけ)
 var roofOn = false;
 function roofHere() {
@@ -336,6 +362,7 @@ function roofHere() {
         return false;
     }
 } // 起動の途中は、まだ無い
+
 function roofKey() {
     const d = new Date((skyClock() + 9 * 3600) * 1000),
         h = d.getUTCHours(),
@@ -483,6 +510,7 @@ Object.assign(SNX_PLACE, {
         ],
     ],
 });
+
 function snxPlaceKey() {
     return gameMode === 'lobby'
         ? ark && arkHere()
@@ -496,6 +524,7 @@ function snxPlaceKey() {
             ? activeDuelMap
             : 'classic';
 }
+
 function snxAmbStop() {
     const c = gunAudio.ctx;
     for (const b of SNX.beds) {
@@ -507,6 +536,7 @@ function snxAmbStop() {
     }
     SNX.beds = [];
 }
+
 function snxAmbStart(key) {
     SNX.next = {};
     for (const [n, v] of SNX_PLACE[key][1] || []) {
@@ -537,6 +567,7 @@ function snxAmbStart(key) {
         else snxRenderBed(n).then(go, () => {});
     }
 }
+
 function snxPlaceLoad(key) {
     // この場所で使う響きと環境音だけを作り、ほかの場所の分は捨てる
     const [env, beds, amb] = SNX_PLACE[key],
@@ -557,6 +588,7 @@ function snxPlaceLoad(key) {
                 })
                 .catch(() => {});
 }
+
 function updateSnx() {
     SNX.at = SNX.dest = null;
     const A = gunAudio;
@@ -606,7 +638,7 @@ document.addEventListener('visibilitychange', () => {
         for (const b of SNX.beds) b.g.gain.setTargetAtTime(SNX.hush ? 0 : b.v, gunAudio.ctx.currentTime, 0.2);
 }); // 画面を隠している間は環境音を止める
 
-// ================= 効果音の厚み(snx* の続き) =================
+// 効果音の厚み(snx* の続き)
 Object.assign(SNX_DEF, {
     // 撃った後に広がっていく響き(左右で別の音。場所ごと)
     t_out: {
@@ -646,7 +678,8 @@ Object.assign(SNX_DEF, {
             { f0: 176, f1: 60, d: 0.12, g: 0.3 },
         ],
     }, // 大きな銃の、体に来る低音
-    // ---- 前から合成だけだった銃
+
+    // 前から合成だけだった銃
     g_hmg: snxGun({
         dur: 0.6,
         drv: 2.9,
@@ -698,7 +731,8 @@ Object.assign(SNX_DEF, {
             { wd: 1, n: 'highpass', f0: 3400, f1: 2200, a: 0.012, d: 0.24, g: 0.55, t: 0.03 },
         ],
     }, // 打つ + 空気が抜ける
-    // ---- リロードの部品(弾倉を抜く・入れる・たたく・服と装備がこすれる)
+
+    // リロードの部品(弾倉を抜く・入れる・たたく・服と装備がこすれる)
     r_out: {
         dur: 0.4,
         k: 3,
@@ -752,7 +786,8 @@ Object.assign(SNX_DEF, {
             { f0: 240, f1: 150, w: 'triangle', d: 0.05, g: 0.3, t: 0.03 },
         ],
     }, // 走ると装備が揺れる
-    // ---- 足音に重ねる、床の素材(かかと → つま先)
+
+    // 足音に重ねる、床の素材(かかと → つま先)
     s_concrete: {
         dur: 0.22,
         k: 5,
@@ -832,7 +867,8 @@ Object.assign(SNX_DEF, {
             { gr: 4, s: 0.14, m: [2400, 3700], d: 0.05, g: 0.08, t: 0.03 },
         ],
     },
-    // ---- 前の合成音に重ねる層
+
+    // 前の合成音に重ねる層
     metalHit: {
         dur: 0.8,
         k: 3,
@@ -1142,7 +1178,7 @@ SNX_PLACE.forest[2].push(['a_leaf', 4, 11]);
 SNX_PLACE.rooms[2].push(['a_drip', 6, 18]);
 SNX_PLACE.dock[2].push(['a_lap', 3, 9]);
 
-// ---------- 銃声の重ね方 ----------
+// 銃声の重ね方
 // 本体 + 場所の尾(連射では前の尾を消して付け直すので、撃ち終わりにだけ長く残る)+ 大きな銃の低音。遠い銃は、丸い「far」へ入れ替わっていく
 const SNX_HEAVY = {
     sniper: 1,
@@ -1201,6 +1237,7 @@ function snxShot(n, pos, vol) {
     if (!pos) snxDuck(0.35 + w * 0.5);
     return true;
 }
+
 function snxDuck(k) {
     const t = gunAudio.ctx.currentTime;
     if (t - (SNX.dkT || 0) < 0.05) return;
@@ -1211,6 +1248,7 @@ function snxDuck(k) {
         b.g.gain.setTargetAtTime(SNX.hush ? 0 : b.v, t + 0.12, 0.35);
     }
 } // 自分が撃つ間は、環境音が引っこむ
+
 function snxMuffle(d) {
     // すぐ近くの爆発: 少しの間、耳がこもる
     if (d > 6 || pvp.isDown || !SNX.muf) return;
@@ -1224,7 +1262,7 @@ function snxMuffle(d) {
     f.exponentialRampToValueAtTime(20000, t + 0.55 + 0.6 * k);
 }
 
-// ---------- 足音 ----------
+// 足音
 function snxStep(surface, v, out, heavy, kind) {
     // v は前の計算のまま(距離・設定・しゃがみ)。同じ出口につなぐので、聞こえる距離は変わらない
     const go = (n, vol) => {
@@ -1248,7 +1286,7 @@ function snxStep(surface, v, out, heavy, kind) {
     if (heavy || v > 0.02) go('gear', v * 0.3);
 }
 
-// ---------- 鳴り続ける音(火・ロケット) ----------
+// 鳴り続ける音(火・ロケット)
 const snxLoops = new Map();
 function snxLoop(key, bed, pos, vol, rate) {
     let o = snxLoops.get(key);
@@ -1291,6 +1329,7 @@ function snxLoop(key, bed, pos, vol, rate) {
     if (o.p) o.p.pan.setTargetAtTime(snxPan(pos), t, 0.05);
     if (rate) o.s.playbackRate.setTargetAtTime(rate, t, 0.05);
 }
+
 function updateSnxLoops() {
     SNX.fr = (SNX.fr || 0) + 1;
     const now = performance.now() / 1000;

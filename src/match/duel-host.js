@@ -193,6 +193,7 @@ function setDuelLoadingProgress(pct) {
     const fill = document.getElementById('duel-loading-bar-fill');
     if (fill) fill.style.width = Math.max(0, Math.min(100, pct)) + '%';
 }
+
 function showDuelLoadingOverlay(show) {
     const overlay = document.getElementById('duel-loading-overlay');
     const barWrap = document.getElementById('duel-loading-bar-wrap');

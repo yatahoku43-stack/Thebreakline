@@ -164,6 +164,7 @@ function lobbyBuildFinisherHolo(cx, cz, cy) {
     if (LOBBY_HANGAR) HGR_GLOBE.far = [dbase, dring];
     finHoloRedraw(true);
 }
+
 function finDrawIcon(ctx, id, cx, cy, s, t) {
     ctx.save();
     ctx.translate(cx, cy);
@@ -425,6 +426,7 @@ function finDrawIcon(ctx, id, cx, cy, s, t) {
     }
     ctx.restore();
 }
+
 function finHoloRedraw(force) {
     if (!finHolo.ctx) return;
     const t = finHolo.t;
@@ -529,11 +531,13 @@ function finPreviewClear() {
     }
     finPreview.spawned = false;
 }
+
 function finPreviewRestart() {
     finPreviewClear();
     finPreview.t = 0;
     if (finPreview.stand) finPreview.stand.visible = false;
 }
+
 function updateFinisherHolo(delta) {
     if (gameMode === 'lobby' && !finHolo.built) {
         // 新ロビー: ハブの真ん中の池の上(D座標の原点の少し左)
@@ -674,6 +678,7 @@ function showDuelRoundResult(data) {
     if (duelRoundResultHideTimer) clearTimeout(duelRoundResultHideTimer);
     duelRoundResultHideTimer = setTimeout(hideDuelRoundResult, DUEL_ROUND_END_DELAY_MS + 200);
 }
+
 function hideDuelRoundResult() {
     const el = document.getElementById('duel-round-result');
     if (el) el.style.display = 'none';

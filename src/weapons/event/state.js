@@ -1,4 +1,4 @@
-// ---------- 状態 ----------
+// 状態
 const cht = {
     hold: false,
     acc: 0,
@@ -23,14 +23,17 @@ const cht = {
     shot: 0,
     blinkT: 0,
 };
+
 function chtHeld() {
     const g = player.userData.heldGun;
     return (g && g.userData.isCheat) || null;
 }
+
 function chtGunKind() {
     const k = chtHeld();
     return k && WEAPON_SPREAD[k] ? k : null;
 }
+
 function chtSpeedMult() {
     const k = chtHeld(),
         n = performance.now() < vtS.slowUntil ? VT_NAIL.slowMul : 1;

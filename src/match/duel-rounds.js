@@ -88,6 +88,7 @@ function resetAllUtilityCooldowns() {
     resetLanceLocal();
     refillOrbital();
 }
+
 function refillAllGunAmmo() {
     for (const k in HELD_WEAPON_MODELS) {
         const reg = WEAPON_REGISTRY[k];
@@ -212,13 +213,16 @@ const duelRespawnEdit = { until: 0, x: 0, z: 0 };
 function isDuelSpawnProtected() {
     return duel.active && isDuelRespawnMode() && !pvp.isDown && Date.now() < duelRespawnProt.until;
 }
+
 function isDuelRespawnEditOpen() {
     return duel.active && isDuelRespawnMode() && !pvp.isDown && Date.now() < duelRespawnEdit.until;
 }
+
 function clearDuelRespawnGrace() {
     duelRespawnProt.until = 0;
     closeDuelRespawnEdit();
 }
+
 function closeDuelRespawnEdit() {
     if (!duelRespawnEdit.until) return;
     duelRespawnEdit.until = 0;

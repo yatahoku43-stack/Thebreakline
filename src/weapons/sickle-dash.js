@@ -40,6 +40,7 @@ function playSickleSwingSound(stage, pos) {
     o.start(at);
     o.stop(at + H[2] + 0.02);
 }
+
 function playSickleDashSound(pos) {
     const vol = pos ? Math.max(0, 1 - pos.distanceTo(player.position) / 35) : 1;
     if (vol <= 0.03) return;
@@ -93,6 +94,7 @@ function trySickleSwing() {
 function sickleKeyNow() {
     return heldWeaponKey() === 'candycane' ? 'candycane' : 'sickle';
 }
+
 function isSickleHeldNow() {
     return isHolding('sickle');
 }
@@ -152,6 +154,7 @@ function updateDashLines(delta) {
         x.fill();
     }
 }
+
 function startSickleDash() {
     if (!isSickleHeldNow()) return;
     if (sickleAttack.dashing) return;
@@ -176,6 +179,7 @@ function startSickleDash() {
     broadcastFireEvent(sickleAttack.key, { dashStart: true });
     updateSickleDashUI();
 }
+
 function stopSickleDash() {
     if (!sickleAttack.dashing) return;
     sickleAttack.dashing = false;

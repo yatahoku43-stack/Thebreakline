@@ -50,6 +50,7 @@ function updateFlashBlind(delta) {
         flashBlindEl.style.opacity = '0';
     }
 }
+
 function clearFlashBlind() {
     flashBlind.hold = 0;
     flashBlind.fade = 0;
@@ -72,6 +73,7 @@ function eyeInSmoke() {
     }
     return false;
 }
+
 function setVisionEl(el, op, tf) {
     if (!el) return;
     if (op > 0.003) {
@@ -125,6 +127,7 @@ function makeDmgDirArc() {
     dmgDirLayerEl.appendChild(el);
     return el;
 }
+
 function noteDamageDirection(fromId, srcPos) {
     if (!dmgDirLayerEl) return;
     if (fromId && fromId === localPlayerId) return;
@@ -152,12 +155,14 @@ function noteDamageDirection(fromId, srcPos) {
     e.t = DMG_DIR.holdSec;
     e.pop = DMG_DIR.popSec;
 }
+
 function clearDamageDirections() {
     for (const e of dmgDirEntries.values()) {
         e.el.remove();
     }
     dmgDirEntries.clear();
 }
+
 function updateDamageDirections(delta) {
     if (!dmgDirEntries.size) return;
     if (pvp.isDown) {
@@ -200,6 +205,7 @@ function updateDamageDirections(delta) {
         }
     }
 }
+
 function updateVisionFx(delta) {
     visionFx.t += delta;
 
@@ -233,6 +239,7 @@ function updateVisionFx(delta) {
         renderer.domElement.style.filter = px > 0 ? 'blur(' + px + 'px)' : '';
     }
 }
+
 function clearVisionFx() {
     visionFx.smokeLevel = 0;
     visionFx.smokeAfter = 0;

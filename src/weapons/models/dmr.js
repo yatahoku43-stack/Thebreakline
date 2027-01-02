@@ -1,5 +1,5 @@
-// ===== DMR(セミオートのマークスマンライフル) =====
-//   ダメージ・間隔などの数字はここだけで調整できる(WEAPON_DAMAGE の dmr と BOT_ARMORY の dmr は同じ値を直接書いてあるので、変えたら揃える)
+// DMR(セミオートのマークスマンライフル)
+// ダメージ・間隔などの数字はここだけで調整できる(WEAPON_DAMAGE の dmr と BOT_ARMORY の dmr は同じ値を直接書いてあるので、変えたら揃える)
 const DMR = {
     magSize: 10,
     fireInterval: 0.33,
@@ -10,8 +10,8 @@ const DMR = {
     reloadPart: 2.0,
 };
 const DMR_FALLOFF = { start: 20, end: 70, minBody: 18, minHead: 24 }; // 胴と頭で別の最小値(頭の優位を遠距離でも残す)
-// ---------- DMR のモデル ----------
-// 前の形(細長い銃身・溝の並んだ筒・上のレール・中倍率スコープ・頬当て付きの肩当て・細い弾倉)と、黒と鉄色の雰囲気はそのまま、面取りと段差を付けて作り直した物。座標は AR と同じ(AR_SCALE 前、+Z=銃口、-X=画面の右)
+// DMR のモデル
+// 前の形(細長い銃身・溝の並んだ筒・上のレール・中倍率スコープ・頬当て付きの肩当て・細い弾倉)と、黒と鉄色の雰囲気はそのまま、面取りと段差を付けて作り直した物
 const DMR_GEO = { boreY: 0.16, muzzleZ: 1.97, scopeY: 0.47, rearZ: -0.265, frontZ: 0.685 };
 const DMR_COLORS = {
     poly: 0x1a1e26,
@@ -22,6 +22,7 @@ const DMR_COLORS = {
     rubber: 0x101217,
     pin: 0x8791a6,
 };
+
 function buildDmrModel() {
     const w = buildArBaseModel(),
         ud = w.userData,
@@ -84,7 +85,7 @@ function buildDmrModel() {
             for (const s of [-1, 1])
                 B.add(M.pin, new THREE.CylinderGeometry(r, r, 0.014, 8), [s * (hw + 0.003), y, z], X);
         };
-    // --- 受け: 上の角を落とした鉄の箱。左の面に排莢口、右の面に取っ手の溝
+    // 受け: 上の角を落とした鉄の箱。左の面に排莢口、右の面に取っ手の溝
     B.add(
         M.metal,
         burstPrism(
@@ -132,7 +133,7 @@ function buildDmrModel() {
         ),
         [0.088, 0, 0]
     ); // 取っ手の溝・薬きょうを当てる出っぱり
-    // --- 後ろの帯
+    // 後ろの帯
     B.add(
         M.poly,
         burstPrism(
@@ -149,7 +150,8 @@ function buildDmrModel() {
         )
     );
     pin(0.096, 0.215, -0.508, 0.017);
-    // --- 上のレール: 台と、角を落とした歯
+
+    // 上のレール: 台と、角を落とした歯
     B.add(
         M.rail,
         burstPrism(
@@ -197,7 +199,8 @@ function buildDmrModel() {
             0
         )
     );
-    // --- 前の筒: 八角。横・斜め下・下に長い穴の列
+
+    // 前の筒: 八角。横・斜め下・下に長い穴の列
     const HY = 0.166,
         hr = 0.069,
         fl = hr * Math.cos(Math.PI / 8);
@@ -264,7 +267,8 @@ function buildDmrModel() {
         )
     );
     B.to(ud.upperGroup);
-    // --- 下の受け・弾倉の口・引き金・グリップ
+
+    // 下の受け・弾倉の口・引き金・グリップ
     const L = revBaker();
     L.add(
         M.poly,
@@ -410,7 +414,8 @@ function buildDmrModel() {
                 [s * 0.0725, 0, 0]
             );
     L.to(ud.lowerGroup);
-    // --- 銃身: 根元が少し太く、先に3段の穴の付いたブレーキ。先は中空
+
+    // 銃身: 根元が少し太く、先に3段の穴の付いたブレーキ。先は中空
     const N = revBaker(),
         z1 = G.muzzleZ,
         hd = 0.043 * Math.cos(Math.PI / 8);
@@ -454,7 +459,8 @@ function buildDmrModel() {
     ud.muzzleFlashMesh.position.set(0, Y, z1 + 0.16);
     ud.muzzleLightLocalPos.set(0, Y, z1 + 0.02);
     ud._muzzleLocal = new THREE.Vector3(0, Y, z1 + 0.02);
-    // --- スコープ: 両端の開いた筒。のぞくと、筒の中を通して向こうが見える
+
+    // スコープ: 両端の開いた筒。のぞくと、筒の中を通して向こうが見える
     const S = revBaker(),
         Z = G.rearZ,
         F = G.frontZ,
@@ -541,6 +547,7 @@ function buildDmrModel() {
         cap(true, 0.022);
     }
     S.to(ud.sightsGroup);
+
     // 右の面の、回るつまみ(眺めで回す)
     const kg = new THREE.Group(),
         Q = revBaker();
@@ -555,6 +562,7 @@ function buildDmrModel() {
     kg.position.set(-0.077, SY, 0.135);
     ud.sightsGroup.add(kg);
     ud.scopeKnob = kg;
+
     // のぞいていない時だけ見えるレンズ(のぞく時は消して、向こうを見せる)
     const lens = new THREE.Group(),
         face = (z, r, flip) => {
@@ -583,7 +591,8 @@ function buildDmrModel() {
     face(Z + 0.022, 0.056, true);
     ud.sightsGroup.add(lens);
     ud.scopeLens = lens;
-    // --- 肩当て: 首・本体・頬当て・後ろの足・ゴム
+
+    // 肩当て: 首・本体・頬当て・後ろの足・ゴム
     const K = revBaker();
     K.add(
         M.poly,
@@ -675,7 +684,8 @@ function buildDmrModel() {
     );
     for (let i = 0; i < 4; i++) box(K, M.line, 0.1, 0.007, 0.004, 0, 0.034 + i * 0.044, -1.1705);
     K.to(ud.stockGroup);
-    // --- 引く取っ手(右の面)。中の遊底ごと動く
+
+    // 引く取っ手(右の面)。中の遊底ごと動く
     const H = revBaker();
     box(H, M.edge, 0.12, 0.09, 0.3, 0, 0.25, 0.04);
     H.add(M.edge, new THREE.BoxGeometry(0.08, 0.026, 0.034), [-0.118, 0.25, 0.08]);
@@ -693,7 +703,8 @@ function buildDmrModel() {
         [0, Math.PI / 2, 0]
     );
     H.to(ud.boltGroup);
-    // --- 10発の細い弾倉
+
+    // 10発の細い弾倉
     const A = revBaker(),
         MG = ud.magazineGroup,
         inn = new THREE.Group();
@@ -746,7 +757,8 @@ function buildDmrModel() {
     inn.position.set(0, -0.3, 0.23);
     inn.rotation.x = 0.1;
     MG.add(inn);
-    // --- のぞく時に合わせる2点(見えない)
+
+    // のぞく時に合わせる2点(見えない)
     const dot = (z) => {
         const m = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.004, 0.004), M.line);
         m.position.set(0, SY - 0.002, z);

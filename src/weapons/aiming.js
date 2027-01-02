@@ -45,6 +45,7 @@ let LOOK_SENSITIVITY = (() => {
         return LOOK_SENSITIVITY_DEFAULT;
     }
 })();
+
 function setLookSensitivity(v) {
     LOOK_SENSITIVITY = clampLookSensitivity(v);
     try {
@@ -60,6 +61,7 @@ let PERF_HUD_ENABLED = (() => {
         return false;
     }
 })();
+
 function setPerfHudEnabled(on) {
     PERF_HUD_ENABLED = !!on;
     try {
@@ -135,12 +137,6 @@ function setAimAssistEnabled(on) {
     } catch (e) {}
     if (typeof publishPresenceMeta === 'function') publishPresenceMeta();
 }
-const AIM_ASSIST_CONE_RAD = THREE.MathUtils.degToRad(5.5 * 1.4);
-const AIM_ASSIST_DEADZONE_RAD = THREE.MathUtils.degToRad(1.1);
-const AIM_ASSIST_MAX_DIST = 30;
-const AIM_ASSIST_BASE_PULL_RATE = 0.45;
-const AIM_ASSIST_STRENGTH = 1.3;
-const AIM_ASSIST_PULL_RATE = AIM_ASSIST_BASE_PULL_RATE * AIM_ASSIST_STRENGTH;
 
 function shortestAngleDiff(from, to) {
     return Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -148,12 +144,15 @@ function shortestAngleDiff(from, to) {
 
 const ADMIN_AIMBOT = { cone: THREE.MathUtils.degToRad(25), maxDist: 80, pullRate: 14 };
 function updateAimAssist(delta) {
-    const sup = adminState.aimbot;
-    if (!sup && (!AIM_ASSIST_ENABLED || !isMobileDevice())) return;
-    if (pvp.isDown || (gameMode !== 'arena' && !(sup && gameMode === 'duelArena'))) return;
+    if (!adminState.aimbot) {
+        aasStep(delta);
+        return;
+    }
+    aas.slow = 1;
+    if (pvp.isDown || (gameMode !== 'arena' && gameMode !== 'duelArena')) return;
     if (!equippedGunKind()) return;
-    const coneRad = sup ? ADMIN_AIMBOT.cone : AIM_ASSIST_CONE_RAD;
-    const maxDist = sup ? ADMIN_AIMBOT.maxDist : AIM_ASSIST_MAX_DIST;
+    const coneRad = ADMIN_AIMBOT.cone;
+    const maxDist = ADMIN_AIMBOT.maxDist;
 
     const eye = player.position.clone().add(new THREE.Vector3(0, EYE_HEIGHT, 0));
     const dir = currentAimForward();
@@ -172,7 +171,7 @@ function updateAimAssist(delta) {
         const remoteId = mesh.userData.remoteId;
         const entry = remotePlayers[remoteId];
         if (!entry || entry.isDown || isTeammate(remoteId)) continue;
-        if (sup && mesh.userData.hitPart !== 'head') continue;
+        if (mesh.userData.hitPart !== 'head') continue;
         if (entry.remoteGameMode !== gameMode) continue;
         mesh.getWorldPosition(worldPos);
         const toTarget = worldPos.clone().sub(eye);
@@ -201,19 +200,13 @@ function updateAimAssist(delta) {
         }
     }
 
-    if (!bestCandidate || (!sup && bestAngle < AIM_ASSIST_DEADZONE_RAD)) return;
+    if (!bestCandidate) return;
 
     const toBest = bestCandidate.clone().sub(eye).normalize();
     const targetYaw = Math.atan2(toBest.x, toBest.z);
     const targetPitch = Math.max(-1.3, Math.min(1.3, Math.asin(Math.max(-1, Math.min(1, toBest.y)))));
 
-    const falloffLinear = THREE.MathUtils.clamp(
-        (bestAngle - AIM_ASSIST_DEADZONE_RAD) / (AIM_ASSIST_CONE_RAD - AIM_ASSIST_DEADZONE_RAD),
-        0,
-        1
-    );
-    const falloff = falloffLinear * falloffLinear;
-    const maxStep = sup ? ADMIN_AIMBOT.pullRate * delta : AIM_ASSIST_PULL_RATE * delta * falloff;
+    const maxStep = ADMIN_AIMBOT.pullRate * delta;
     state.yaw += THREE.MathUtils.clamp(shortestAngleDiff(state.yaw, targetYaw), -maxStep, maxStep);
     state.pitch += THREE.MathUtils.clamp(targetPitch - state.pitch, -maxStep, maxStep);
     state.pitch = Math.max(-1.3, Math.min(1.3, state.pitch));
@@ -221,7 +214,7 @@ function updateAimAssist(delta) {
 
 const SNIPER_AIR_MAGNET = {
     airDelay: 1.2,
-    pullRate: AIM_ASSIST_BASE_PULL_RATE * 3,
+    pullRate: 1.35,
     minPull: 0.35,
     cone: THREE.MathUtils.degToRad(5.5),
     maxDist: 160,
@@ -311,6 +304,7 @@ function buildSniperScopeReticle() {
     });
     updateScopeMagText();
 }
+
 function updateSniperScopeUi(delta) {
     const on = !!(scopeOverlayEl && state.adsActive && isSniperHeldNow());
     const ui = sniperScopeUi;
@@ -369,17 +363,23 @@ function spreadAngleToPixels(angle) {
 }
 
 function updateCrosshairVisual(delta, movedDist) {
-    crosshairKick += (0 - crosshairKick) * smoothK(delta, 6);
+    crosshairKick = cfg.chAnim ? crosshairKick * (1 - smoothK(delta, 6)) : 0;
     const moveSpread = state.sliding ? 9 : Math.min(7, movedDist * 260);
 
     const isShotgunEquippedNow = isHolding('shotgun');
 
     // DMRはADS中もクロスヘアを出す(スコープの筒を隠して、画角のズームとクロスヘアで狙うため)
+    const sgCross = isShotgunEquippedNow && !cfg.chOver,
+        ik = inspKey();
     crosshairEl.style.display =
-        isShotgunEquippedNow || (state.adsActive && !isHolding('dmr') && !hipAdsNow()) ? 'none' : '';
+        cfg.chOff ||
+        sgCross ||
+        (state.adsActive && !cfg.chAds && !isHolding('dmr') && !hipAdsNow()) ||
+        (!cfg.chInsp && ik && INSP_OF[ik].on())
+            ? 'none'
+            : '';
 
-    shotgunCrosshairEl.style.display = isShotgunEquippedNow && !state.adsActive ? 'block' : 'none';
-    crosshairEl.style.setProperty('--ch-scale', '1');
+    shotgunCrosshairEl.style.display = sgCross && !cfg.chOff && !state.adsActive ? 'block' : 'none';
 
     const hipSniper = isHolding('sniper') && !state.adsActive;
     const hipTarget = hipSniper ? SNIPER_HIP_CROSSHAIR_GAP : 0;
@@ -394,8 +394,9 @@ function updateCrosshairVisual(delta, movedDist) {
     } else {
         gap = base + moveSpread + crosshairKick + sniperHipGap;
     }
+    gap = cfg.chStatic ? cfg.chGap : Math.max(0, gap + cfg.chGap - CFG_T.chGap[0]);
     crosshairEl.style.setProperty('--ch-gap', gap.toFixed(1) + 'px');
-    if (isShotgunEquippedNow) {
+    if (sgCross) {
         // 粒が散る範囲そのものを四角で出す(枠の内側に収まるよう、線の太さ分だけ外に広げる)
         const halfFov = THREE.MathUtils.degToRad(camera.fov) * 0.5;
         const halfPx = (currentShotgunBoxHalfTan() / Math.tan(halfFov)) * (renderer.domElement.clientHeight * 0.5);

@@ -18,7 +18,8 @@ const GUNBLADE = {
     equipDuration: 0.55,
     moveSpeedMul: 0.95,
 };
-// ---------- ガンブレードのモデル ----------
+
+// ガンブレードのモデル
 // 参考の形: 大きな刃の背に短い銃身を沿わせ、後ろは切り詰めた散弾銃の肩当てを握る。実寸(m)、+Z=銃口、原点は握りの付け根
 // 動く部品: 上のふた(gate。前が軸で跳ね上がる)・撃鉄・引き金・弾(shell)
 const GB_GEO = {
@@ -29,6 +30,7 @@ const GB_GEO = {
     chamber: [0, 0.106, 0.092],
     tip: 0.945,
 };
+
 function gbMaterials() {
     const env = revolverStudioEnvMap(),
         M = (color, r, m, k) => {
@@ -53,6 +55,7 @@ function gbMaterials() {
         brass: M(0xd9a63a, 0.32, 0.8, 1.0),
     };
 }
+
 function buildGbShell(M) {
     // 弾。真ん中が原点、+Zが前
     const g = new THREE.Group(),
@@ -81,6 +84,7 @@ function buildGbShell(M) {
     b.to(g);
     return g;
 }
+
 function buildGunbladeModel() {
     const wrapper = new THREE.Group(),
         body = new THREE.Group(),
@@ -89,7 +93,8 @@ function buildGunbladeModel() {
         B = revBaker(),
         X = [0, 0, Math.PI / 2];
     wrapper.add(body);
-    // --- 刃: 平らな面と、刃先へ薄くなる斜めの面。背は銃身と平行でまっすぐ
+
+    // 刃: 平らな面と、刃先へ薄くなる斜めの面。背は銃身と平行でまっすぐ
     const T = 0.0072,
         S = G.spineY,
         inner = [
@@ -138,7 +143,8 @@ function buildGunbladeModel() {
         g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((v.length / 3) * 2), 2));
         B.add(M.bevel, g);
     }
-    // --- 銃身: 背の上に乗る。前の半分は太い筒。先は中空
+
+    // 銃身: 背の上に乗る。前の半分は太い筒。先は中空
     const Y = G.boreY,
         z1 = G.muzzleZ;
     B.add(
@@ -233,7 +239,7 @@ function buildGunbladeModel() {
             ),
             [s * 0.012, 0, 0]
         ); // 前の照準
-    // --- 受け: 角を落とした箱。上に弾の入る溝
+    // 受け: 角を落とした箱。上に弾の入る溝
     B.add(
         M.body,
         revSlab(
@@ -318,7 +324,7 @@ function buildGunbladeModel() {
             ]
         )
     ); // 用心金
-    // --- 握り: 切り詰めた肩当て。前に指のくぼみ、後ろは段の付いた背中、底は板
+    // 握り: 切り詰めた肩当て。前に指のくぼみ、後ろは段の付いた背中、底は板
     B.add(
         M.body,
         revSlab(
@@ -385,7 +391,8 @@ function buildGunbladeModel() {
             )
         ); // 滑り止めの溝
     B.to(body);
-    // --- 動く部品
+
+    // 動く部品
     const gate = new THREE.Group(),
         Q = revBaker();
     gate.position.set(...G.gate);
@@ -464,7 +471,8 @@ function buildGunbladeModel() {
     const shell = buildGbShell(M);
     shell.position.set(...G.chamber);
     body.add(shell);
-    // --- 発射の火
+
+    // 発射の火
     const flashMat = new THREE.MeshBasicMaterial({
             color: 0xffb54a,
             transparent: true,
@@ -514,6 +522,7 @@ function buildGunbladeModel() {
     };
     return wrapper;
 }
+
 function roundRefillGunblade(gunData) {
     const g = gunData.gun;
     g.magAmmo = GUNBLADE.magSize;
@@ -566,7 +575,8 @@ WEAPON_REGISTRY.launcher = {
     drawPoseConfig: GL_DRAW_POSE_CONFIG,
     aimPoseConfig: GL_AIM_POSE_CONFIG,
 };
-// ---------- アサルトライフルのモデル ----------
+
+// アサルトライフルのモデル
 // 明るいオレンジの角ばった受けに、黒い紺の銃身・弾倉。前後とも輪の照準で、のぞくと2つの輪が重なる。土台は buildArBaseModel(バースト・DMR と共用)
 const ARN_GEO = { boreY: 0.17, muzzleZ: 1.5, sightY: 0.505, rearZ: -0.27, frontZ: 0.8 };
 const ARN_COLORS = { tan: 0xf2a262, low: 0xe98b49, dark: 0x1e2632, line: 0x0d1118, rivet: 0x9293bd };
@@ -623,7 +633,8 @@ function buildARModel() {
         [z1, y1],
         [z0, y1],
     ];
-    // --- 受け: 下の広い箱と、上の細い段
+
+    // 受け: 下の広い箱と、上の細い段
     B.add(
         M.tan,
         burstPrism(
@@ -655,7 +666,8 @@ function buildARModel() {
         [0.39, 0.22],
     ]);
     slot(0.126, R(0.1, 0.33, 0.12, 0.235));
-    // --- 前の下に付いた黒いくさび
+
+    // 前の下に付いた黒いくさび
     B.add(
         M.dark,
         burstPrism(
@@ -694,7 +706,8 @@ function buildARModel() {
             0
         )
     );
-    // --- 後ろの黒い帯
+
+    // 後ろの黒い帯
     B.add(
         M.dark,
         burstPrism(
@@ -711,7 +724,8 @@ function buildARModel() {
             0.01
         )
     );
-    // --- 下の受け(弾倉の口まで)。前の角に折り目
+
+    // 下の受け(弾倉の口まで)。前の角に折り目
     B.add(
         M.low,
         revSlab(
@@ -734,7 +748,7 @@ function buildARModel() {
     rivet(0.107, 0.0, -0.29, 0.022);
     for (const s of [-1, 1])
         B.add(M.dark, new THREE.CylinderGeometry(0.04, 0.04, 0.026, 6), [s * 0.107, -0.03, 0.03], [0, 0, Math.PI / 2]);
-    // --- グリップ・引き金
+    // グリップ・引き金
     B.add(
         M.low,
         revSlab(
@@ -791,7 +805,8 @@ function buildARModel() {
             0
         )
     );
-    // --- 肩当て: 角を落とした首・板・反った黒い底
+
+    // 肩当て: 角を落とした首・板・反った黒い底
     B.add(
         M.tan,
         burstPrism(
@@ -839,7 +854,8 @@ function buildARModel() {
             0.012
         )
     );
-    // --- 前の台: 太い八角と、上の丸い管
+
+    // 前の台: 太い八角と、上の丸い管
     const oct = (z0, z1, r0, r1, m) =>
         B.add(
             m || M.dark,
@@ -863,7 +879,8 @@ function buildARModel() {
         ]),
         [-0.062, 0.3, 0]
     );
-    // --- 照準の輪: 前は柱の上、後ろは低い台の上。横に回すつまみ
+
+    // 照準の輪: 前は柱の上、後ろは低い台の上。横に回すつまみ
     const ring = (z, r, t, d) => {
         const s = new THREE.Shape(),
             h = new THREE.Path(),
@@ -935,7 +952,8 @@ function buildARModel() {
     );
     B.add(M.line, new THREE.BoxGeometry(0.01, 0.024, 0.3), [-0.0865, 0.322, 0.11]); // 引く取っ手の溝
     B.to(ud.upperGroup);
-    // --- 銃身: 途中で太くなる八角。先は中空
+
+    // 銃身: 途中で太くなる八角。先は中空
     const N = revBaker(),
         z1 = G.muzzleZ;
     N.add(
@@ -962,18 +980,21 @@ function buildARModel() {
     ud.muzzleFlashMesh.position.set(0, Y, z1 + 0.16);
     ud.muzzleLightLocalPos.set(0, Y, z1 + 0.02);
     ud._muzzleLocal = new THREE.Vector3(0, Y, z1 + 0.04);
-    // --- 引く取っ手(右側)
+
+    // 引く取っ手(右側)
     const H = revBaker();
     H.add(M.rivet, new THREE.BoxGeometry(0.08, 0.028, 0.04), [-0.12, 0.322, 0.225]);
     H.add(M.dark, new THREE.BoxGeometry(0.044, 0.05, 0.066), [-0.172, 0.322, 0.225]);
     H.to(ud.boltGroup);
-    // --- 弾倉
+
+    // 弾倉
     const mag = buildBurstMagazine({ body: M.dark, dark: M.dark, line: M.line }),
         rounds = burstMagRounds(ud.brassMat, ud.tipMat);
     mag.add(rounds);
     mag.position.set(0, -0.06, 0.18);
     ud.magazineGroup.add(mag);
-    // --- のぞく時に合わせる2点(見えない)
+
+    // のぞく時に合わせる2点(見えない)
     const dot = (z) => {
         const m = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.004, 0.004), M.line);
         m.position.set(0, SY - 0.002, z);

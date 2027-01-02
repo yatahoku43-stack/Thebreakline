@@ -214,6 +214,7 @@ function pchipTangents(keys, field) {
     }
     return m;
 }
+
 function sampleKeysPchip(keys, fields, p) {
     const n = keys.length;
     if (p <= keys[0].p) {
@@ -270,7 +271,7 @@ const SICKLE_FP_RIG = { y: 0.22, z: 0.02 };
 const SICKLE_FP_TWIST = 0.4;
 
 // 構え(0)から、柄を前へ突き出した姿勢(1)までの両腕の関節。持つ手・添える手が柄から離れないように計算で求めた値
-//   [肩pitch, 肩yaw, 肘pitch, 肘yaw, 手首pitch, 手首yaw](持つ手) + 同じ並び(添える手)
+// [肩pitch, 肩yaw, 肘pitch, 肘yaw, 手首pitch, 手首yaw](持つ手) + 同じ並び(添える手)
 const SICKLE_REACH = [
     [-0.906, 0.295, 1.226, 1.754, -0.015, 0.153, -0.975, -0.501, 1.076, -1.584, 0.998, 0.029],
     [-0.427, 0.38, 1.714, 1.991, -0.548, -0.103, -0.994, -0.334, 0.927, -1.766, 1.093, -0.009],
@@ -282,7 +283,7 @@ const SICKLE_REACH = [
 const SICKLE_BLADE_L = -2.374,
     SICKLE_BLADE_R = 1.326;
 // yaw=腕ごとの向き(正が左) reach=柄を突き出す量 spin=刃の向き y,z=腕ごとの上下と前後 roll=傾き
-//   時刻は当たり判定(MELEE_SWEEP_CONFIG.sickle の arcs)と同じ。1:右から左 2:左から右 3:右から左へ大きく
+// 時刻は当たり判定(MELEE_SWEEP_CONFIG.sickle の arcs)と同じ。1:右から左 2:左から右 3:右から左へ大きく
 const SICKLE_REAP_KEYS = (() => {
     const K = (L, a) => a.map((q) => ({ p: q[0], yaw: q[1], reach: q[2], spin: L, y: q[3], z: q[4], roll: q[5] }));
     const one = [
@@ -317,6 +318,7 @@ function sickleReapOf(mesh) {
     const d = mesh.userData;
     return d._reap || (d._reap = { cur: [0, 0, 0, 0, 0, 0], from: null, p: 1 });
 }
+
 function stepSickleReap(mesh, sk, delta, anim, running) {
     const st = sickleReapOf(mesh),
         c = st.cur;
@@ -347,6 +349,7 @@ function stepSickleReap(mesh, sk, delta, anim, running) {
     if (g) g.rotation.x = spin;
     return c[1] > 0 ? c : null;
 }
+
 function sampleSickleReach(r) {
     const T = SICKLE_REACH,
         f = Math.max(0, Math.min(1, r)) * (T.length - 1),
@@ -428,6 +431,7 @@ const KATANA_BODY_TWIST_KEYFRAMES = [
 KATANA_BODY_TWIST_KEYFRAMES.forEach((k) => {
     k._flatEnds = true;
 });
+
 function sampleKatanaBodyTwist(stage, p) {
     const K = KATANA_BODY_TWIST_KEYFRAMES[Math.max(0, Math.min(KATANA_BODY_TWIST_KEYFRAMES.length - 1, stage))];
     return sampleKeysPchip(K, ['twist', 'lean', 'roll', 'drop'], p);
@@ -635,9 +639,9 @@ function fistInspectHandPoseFor(phase, progress, mirror) {
     }
 }
 
-// ================= 走りの動き(接頭辞 rg*) =================
-// 全部の武器で共通。走り出した瞬間から構えが変わり、体が沈んで銃が一度手元へ引かれる。走っている間は、足の運びに合わせて武器の種類ごとの揺れ方をする。止まる時は、勢いで少し前へ流れてから構えへ戻る
-//   x=左右 y=上下(1歩に1回) z=前後(腕の振り) p=上向き w=左向き r=傾き、lag=足に対する遅れ(重い物ほど大きい)
+// 走りの動き
+// 全部の武器で共通。走り出した瞬間から構えが変わり、体が沈んで銃が一度手元へ引かれる。走っている間は、足の運びに合わせて武器の種類ごとの揺れ方をする
+// x=左右 y=上下(1歩に1回) z=前後(腕の振り) p=上向き w=左向き r=傾き、lag=足に対する遅れ(重い物ほど大きい)
 const RG_STYLE = {
     one: {
         x: 0.01,
@@ -744,6 +748,7 @@ const RG_OF = {
     fist: 'dual',
     eyelaser: 'dual',
 };
+
 // 前からの走りの持ち方(胸に抱える・銃口を上へ)に、武器ごとの違いを足す [左右, 上下, 前後, 上向き, 左向き, 傾き]
 const RG_OFS = {
     ar: [0, 0.01, 0.01, -0.06, 0, 0.05],
@@ -758,9 +763,11 @@ const RG_OFS = {
     glock: [-0.02, -0.045, 0.05, -0.34, 0, -0.1],
     uzi: [-0.01, -0.075, 0.06, -0.42, 0, -0.12],
 };
+
 function rgStyle(key) {
     return RG_STYLE[RG_OF[key] || 'one'];
 }
+
 // 走りの割合を進める(0→1)。戻り値は、始まりと終わりをなめらかにした値
 function rgStep(st, key, running, ls, dt) {
     const S = rgStyle(key),
@@ -775,9 +782,11 @@ function rgStep(st, key, running, ls, dt) {
     if (!running && st.run < 0.001) st.run = 0; // 撃つ・滑る時はすばやく、止まるだけならゆっくり戻す
     return st.run * st.run * (3 - 2 * st.run);
 }
+
 function rgKick(st, V) {
     for (let i = 0; i < 6; i++) st.sp[6 + i] += V[i];
 }
+
 function rgAdd(P, key, w, g, fp) {
     // 足の運びに合わせた揺れを足す。sin(w) が正の時は右足が後ろ = 右腕が前
     if (g < 0.001) return;
@@ -792,6 +801,7 @@ function rgAdd(P, key, w, g, fp) {
     P[4] += s * S.w * g;
     P[5] += s * S.r * g;
 }
+
 function rgFree(H, w, walk, rk) {
     // 空いた左手: 右足と一緒に前へ。走る時は、ひじを曲げて大きく振る
     const s = -Math.sin(w - 0.1),
@@ -801,6 +811,7 @@ function rgFree(H, w, walk, rk) {
     H.p.x -= (0.02 + Math.max(0, s) * 0.05) * g;
     if (rk > 0.001) H.q.premultiply(_rgQ.setFromAxisAngle(_AXIS_X, -(0.95 + s * 0.3 * walk) * rk));
 }
+
 // 足の運びの数え方は、ジャンプや停止で急に0へ戻る。そのまま使うと手が1コマで十数cm飛ぶので、ずれを覚えておいて少しずつ減らす
 function rgPhase(o, w, dt) {
     if (o.rgW !== undefined && Math.abs(w - o.rgW) > 0.9) {
@@ -897,6 +908,7 @@ const RUN_CARRY_KIND = {
     gunblade: 'primary',
     dagger: 'dagger',
 };
+
 // プライマリの移り変わりで、右手がグリップを掴み終わるまでの割合(進み具合0〜1のうち)
 const RUN_CARRY_GRIP_FIRST = 0.75;
 // リロードが終わってから走りの持ち方へ移り始めるまでの秒数

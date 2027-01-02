@@ -7,12 +7,15 @@ if (LOBBY_HANGAR) {
     NLT.spawnX = 0;
     NLT.spawnZ = 11;
 }
+
 function nlX(x) {
     return -x + NLT.tx;
 }
+
 function nlZ(z) {
     return -z + NLT.tz;
 }
+
 function nlYaw(yaw) {
     return yaw + Math.PI;
 }
@@ -25,10 +28,9 @@ const LOBBY_2V2V2_Z = -61.5;
 const LOBBY_2V2V2_C_Z = -68.5;
 const LOBBY_3V3_Z = -75.5;
 
-// ---- キャンバスを持ちっぱなしにしないテクスチャ ----
+// キャンバスを持ちっぱなしにしないテクスチャ
 // 普通の CanvasTexture は、GPUへ送った後も元のキャンバスが同じ大きさで残り、二重にメモリを使う。
 // これは送り終わったら中身を手放し、three.js が絵を取りに来た時(作り直し・GPUの復帰)だけ、その場で描き直す。
-// draw(ctx, 幅, 高さ) は何度呼んでも同じ絵になること。opts.lazy=最初に映る時まで描かない / opts.solid=全面を塗る絵(描けたかを確かめる)
 const leanTextures = new Set();
 function leanCanvasTexture(canvas, draw, opts) {
     const W = canvas.width,

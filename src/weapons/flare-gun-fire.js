@@ -145,6 +145,7 @@ function getFlareGlowTexture() {
     _flareGlowTex = new THREE.CanvasTexture(c);
     return _flareGlowTex;
 }
+
 function getFlarePoolTexture() {
     if (_flarePoolTex) return _flarePoolTex;
     const size = 128,
@@ -162,6 +163,7 @@ function getFlarePoolTexture() {
     _flarePoolTex = new THREE.CanvasTexture(c);
     return _flarePoolTex;
 }
+
 function makeFlareGlowSprite(color, size) {
     const sp = new THREE.Sprite(
         new THREE.SpriteMaterial({
@@ -187,6 +189,7 @@ function spawnFlareFlash(pos, color, size, durationMs) {
     scene.add(sp);
     flareFlashes.push({ sprite: sp, life: durationMs / 1000, maxLife: durationMs / 1000, size });
 }
+
 function updateFlareFlashes(delta) {
     for (let i = flareFlashes.length - 1; i >= 0; i--) {
         const f = flareFlashes[i];
@@ -202,6 +205,7 @@ function updateFlareFlashes(delta) {
         f.sprite.scale.setScalar(f.size * (1.25 - 0.25 * t));
     }
 }
+
 function spawnFlareZone(pos, ownerId, isLocalOwner, friendly) {
     const color = friendly ? 0x6cff4a : 0xff7a1a;
 
@@ -499,7 +503,7 @@ const FLARE_SPIN_AXIS_Z = new THREE.Vector3(0, 0, 1);
 const _flareSpinQuatA = new THREE.Quaternion();
 const _flareSpinQuatB = new THREE.Quaternion();
 
-// ===== フレアガン(動きは HD.flaregun の台本) =====
+// フレアガン(動きは HD.flaregun の台本)
 const flareReloadAnim = { active: false };
 function flareShellShow(u, kind) {
     // 筒の中の弾: live / spent / 無し
@@ -512,6 +516,7 @@ function flareShellShow(u, kind) {
     u.loadedShell.visible = !!kind;
     if (kind) u.loadedShell.children[2].material = kind === 'spent' ? u.spentShellMaterial : u.shellRedMaterial;
 }
+
 function flareEject(u) {
     const s = u.loadedShell;
     if (!s || !s.visible) return;
@@ -542,6 +547,7 @@ function flareEject(u) {
             { grow: 2.6, fade: 0.35 }
         );
 }
+
 function triggerFlareReload() {
     const u = heldFlareGunModel.userData,
         g = u.gun;
@@ -554,6 +560,7 @@ function triggerFlareReload() {
     flareReloadAnim.active = g.reloading = true;
     broadcastReloadEvent('flaregun', false);
 }
+
 function abortFlareReload() {
     const u = heldFlareGunModel.userData;
     flareReloadAnim.active = u.gun.reloading = u.gun.firing = false;
@@ -562,6 +569,7 @@ function abortFlareReload() {
     applyFlareTransforms(u);
     reloadGunTilt = 0;
 }
+
 function updateFlareReloadAnimation() {
     if (!flareReloadAnim.active) return;
     const st = hdState(player);
@@ -570,6 +578,7 @@ function updateFlareReloadAnimation() {
         updateAmmoUI();
     }
 }
+
 function flareFireMotion(mesh, u) {
     hdStop(mesh);
     const st = hdState(mesh),

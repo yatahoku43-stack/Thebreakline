@@ -1,7 +1,6 @@
-// ---- 描かなくていい物を飛ばす(絵は変わらない) ----
+// 描かなくていい物を飛ばす(絵は変わらない)
 // 広間と通路から見る時、休憩所と武器庫は、入口の枠越しに見える分だけ描く。人は、視界の外なら体ごと飛ばす。
 // 部屋の中から外を見る時は、窓があるので部屋単位では飛ばさない(飛ばすと窓の外の街が消える)
-// 画面・監視カメラ・ポッドの背中の画面のどれを描く時も同じように働くよう、描く直前に隠して、描いた直後に戻す
 const HGR_ROOMS = [
     { box: [-27, -0.5, -1.6, -11.74, 6, 21.6], port: [-11.6, -0.1, 3.3, -11.6, 2.7, 5.7] },
     { box: [15.38, -0.5, -4.6, 30.6, 5.3, 14.6], port: [15.2, -0.1, 1.3, 15.2, 4.3, 7.9] },
@@ -21,6 +20,7 @@ function hgrRoomOfBox(b) {
     }
     return -1;
 }
+
 function hgrRoomOf(o) {
     if (!LOBBY_HANGAR) return '';
     const i = hgrRoomOfBox(_hcB.setFromObject(o));
@@ -55,6 +55,7 @@ function hgrCullBox(o) {
     });
     return b;
 }
+
 function hgrCullScan() {
     // ロビー直下の部品を部屋に振り分ける。灯りを含む物は、消すと明るさが変わるので触らない
     const L = [];
@@ -79,6 +80,7 @@ function hgrCullScan() {
     }
     hgrCull.list = L;
 }
+
 // 目と入口の枠4辺でできる四角すいの面を planes の at 番目から4枚書く。枠に近すぎる時は false(飛ばさない)
 function hgrPortPlanes(p, eye, at) {
     if (Math.abs(eye.x - p[0]) < 0.7) return false;
@@ -102,6 +104,7 @@ function hgrPortPlanes(p, eye, at) {
     }
     return true;
 }
+
 function hgrInPlanes(b, at) {
     for (let i = at; i < at + 4; i++) {
         const pl = hgrCull.planes[i],
@@ -172,6 +175,7 @@ function hgrRuns(m) {
         ),
     }); // arm: 丸ごと武器庫の中にある区間
 }
+
 function hgrRunsPick(q, arm) {
     // arm: 武器庫が 0=見えない 1=枠越し 2=全部
     const pl = _hcF.planes,
@@ -205,6 +209,7 @@ function hgrRunsPick(q, arm) {
         }
         V[r] = ok;
     }
+
     // 区間の切れ目が多すぎる時は、短いすき間から順に埋める(描く回数を増やさない)
     for (let gap = 1; ; gap *= 2) {
         c = 0;
@@ -233,6 +238,7 @@ function hgrRunsPick(q, arm) {
     }
     G.length = w;
 }
+
 function hgrRunsAll() {
     for (const q of hgrCull.runs) {
         const G = q.m.geometry.groups;
@@ -240,18 +246,21 @@ function hgrRunsAll() {
         G[0] = { start: 0, count: q.n, materialIndex: 0 };
     }
 }
+
 function hgrCullRestore() {
     hgrRunsAll();
     const a = hgrCull.off;
     for (let i = 0; i < a.length; i++) a[i].visible = true;
     a.length = 0;
 }
+
 function hgrCullHide(o) {
     if (o.visible) {
         o.visible = false;
         hgrCull.off.push(o);
     }
 }
+
 function hgrPortSeen(p) {
     _hcB.min.set(p[0] - 0.05, p[1], p[2] - 0.05);
     _hcB.max.set(p[3] + 0.05, p[4], p[5] + 0.05);

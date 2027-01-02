@@ -12,12 +12,15 @@ const IRON_SIGHT_CONFIG = {
     epistol: { fov: 52, speed: 14, hip: true },
     rpg: { fov: 48, speed: 11, hip: true },
 };
+
 function ironSightConfigOf(kind) {
     return IRON_SIGHT_CONFIG[kind] || null;
 }
+
 function hipAdsNow() {
     return isHolding('epistol') || isHolding('rpg');
 }
+
 function sightK() {
     return adsBlend > 0 && hipAdsNow() ? 0 : adsBlend;
 } // 銃を目の前へ持ってくる割合(寄るだけの銃では0のまま)
@@ -40,6 +43,7 @@ function canStartAds() {
     if (adsReloadLock()) return false;
     return true;
 }
+
 function adsReloadLock() {
     return runCarryIsReloading(player);
 }
@@ -64,7 +68,7 @@ function setAdsActive(active) {
     if (player.userData.heldGun) {
         player.userData.heldGun.visible = !scoped;
     }
-    if (crosshairEl) crosshairEl.style.display = next && !hipAdsNow() ? 'none' : '';
+    if (crosshairEl && next && !hipAdsNow() && !cfg.chAds) crosshairEl.style.display = 'none';
 
     if (shotgunCrosshairEl && next) shotgunCrosshairEl.style.display = 'none';
     if (!next) resetAdsRig();
@@ -77,6 +81,7 @@ function sightTipLocal(gunModel, sightMesh) {
     const topY = sightMesh.geometry && sightMesh.geometry.boundingBox ? sightMesh.geometry.boundingBox.max.y : 0;
     return gunModel.worldToLocal(sightMesh.localToWorld(new THREE.Vector3(0, topY, 0)));
 }
+
 function getAdsSightLine(gunModel) {
     if (!gunModel) return null;
     if (adsSightLineCache.has(gunModel)) return adsSightLineCache.get(gunModel);

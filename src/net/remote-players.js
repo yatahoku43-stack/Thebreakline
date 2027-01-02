@@ -86,6 +86,7 @@ function updateRemotePlayerTarget(id, data) {
     if (entry.snapFrom) entry.snapFrom.copy(entry.mesh.position);
     entry.snapFromYaw = entry.mesh.rotation.y;
     entry.snapT = 0;
+
     // 補間バッファ: 届いた位置を時刻つきで貯めて、少し過去(netDelay)の位置を表示する。
     // 届く間隔のゆらぎ(ジッタ)をこの遅れで吸収するので、パケットが1個遅れてもカクつかず、先読みの行き過ぎで戻されることも減る
     {
@@ -108,6 +109,7 @@ function updateRemotePlayerTarget(id, data) {
         buf.push({ t: nowMs, x: sx, y: sy, z: sz, yaw: data.yaw || 0 });
         if (buf.length > 24) buf.shift();
     }
+
     // 予測用(xzのみ)
     if (p2pSession && gameMode === 'duelArena') {
         if (!entry.netVel) entry.netVel = new THREE.Vector3();
@@ -391,6 +393,7 @@ const REMOTE_WEAPON_STATE_FACTORIES = {
     briefcase: () => ({ briefcaseAction: makeMedkitActionState() }),
     grappler: () => ({ grapple: makeRemoteGrappleState() }),
 };
+
 function createRemoteWeaponStates() {
     const out = {};
     for (const k in REMOTE_WEAPON_STATE_FACTORIES) Object.assign(out, REMOTE_WEAPON_STATE_FACTORIES[k]());
@@ -502,6 +505,7 @@ function registerLiveDuel(roomId, mode) {
         console.warn('liveDuels登録に失敗', err);
     }
 }
+
 function unregisterLiveDuel() {
     const r = liveDuelRegistration;
     if (!r) return;

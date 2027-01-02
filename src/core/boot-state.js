@@ -7,6 +7,7 @@ let blPhotoCache = null,
 function blPhotoCacheOn() {
     return BL_BUILD_ID.indexOf('__') !== 0;
 }
+
 function blPhotoCacheLoad() {
     if (blPhotoCache) return blPhotoCache;
     blPhotoCache = { id: BL_BUILD_ID, v: {} };
@@ -20,10 +21,12 @@ function blPhotoCacheLoad() {
     } catch (e) {}
     return blPhotoCache;
 }
+
 function blPhotoCacheGet(k) {
     const u = blPhotoCacheLoad().v[k];
     return typeof u === 'string' && u.indexOf('data:image/') === 0 ? u : null;
 }
+
 function blPhotoCachePut(k, url) {
     if (!url || !blPhotoCacheOn()) return;
     blPhotoCacheLoad().v[k] = url;
@@ -51,6 +54,7 @@ function blStaticUrl(dir, name, ext) {
         ext
     );
 }
+
 function blStaticLoad(url) {
     return new Promise((resolve) => {
         const im = new Image();
@@ -66,6 +70,7 @@ function blStaticLoad(url) {
         im.src = url;
     });
 }
+
 function blStaticPreload(weaponKeys, mapKeys) {
     const jobs = [];
     for (const k of weaponKeys) {
@@ -135,6 +140,7 @@ const BODY = {
     headK: 0.8,
     shoeK: 0.9,
 };
+
 // 当たり判定は、黒い輪郭まで含めた大きさで見る(見えている所に当てれば当たる)
 function bodyHitRaycast(geo) {
     const p = new THREE.Mesh(geo, new THREE.MeshBasicMaterial()),
@@ -149,6 +155,7 @@ function bodyHitRaycast(geo) {
         }
     };
 }
+
 function createPlayerModel(playerConfig, colorHex) {
     const group = new THREE.Group();
     const bodyColor = colorHex || 0xf0f0f0;

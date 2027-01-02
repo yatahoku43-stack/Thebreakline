@@ -1,4 +1,4 @@
-// ===== クイックマッチ(ロビー下のプレイボタン → プレイ画面 → モードを押すとマッチング) =====
+// クイックマッチ(ロビー下のプレイボタン → プレイ画面 → モードを押すとマッチング)
 // 待っているモードは在室情報(presence)の qm / qt に載せる。同じモードで待ってる人が揃ったら
 // 待ち始めが早い順に人数分を選び、その中でIDが一番小さい人がホストになって今までの招待(duelInvites)で全員を呼ぶ
 const QM_MODES = [
@@ -65,6 +65,7 @@ var qmLobbyIds = null; // 今いるルームの在室ID(いなくなった人の
 function qmCountLabel(m) {
     return m.id === 'ffa' ? m.min + '〜' + m.max + '人' : m.need + '人';
 }
+
 function qmModeName(id) {
     const m = QM_MODE_BY_ID[id];
     return m ? m.name : id;
@@ -121,6 +122,7 @@ function isPlayMenuOpen() {
     const el = document.getElementById('play-menu');
     return !!(el && el.classList.contains('show'));
 }
+
 function openPlayMenu() {
     if (duel.active || gameMode !== 'lobby') return;
     if (typeof hideBotPodPanel === 'function') hideBotPodPanel();
@@ -132,6 +134,7 @@ function openPlayMenu() {
     for (const k in keys) keys[k] = false;
     qmRefreshUi(true);
 }
+
 function closePlayMenu() {
     const el = document.getElementById('play-menu');
     if (el) el.classList.remove('show');
@@ -199,6 +202,7 @@ function qmStart(id) {
     publishPresenceMeta();
     qmRefreshUi(true);
 }
+
 function qmCancel() {
     mmLeave();
     if (!qm.mode) return;
@@ -221,6 +225,7 @@ function qmGo() {
     qm.shownTxt = null;
     return true;
 }
+
 function qmQueuedList() {
     qm.legacy = false;
     if (mm.on && mm.mode === qm.mode) {
@@ -259,6 +264,7 @@ function qmQueuedList() {
     list.sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     return list;
 }
+
 // 自分が入る組(待ち順に人数ずつ区切った組)に今何人いるか
 function qmGroupCount(list, need) {
     const idx = Math.max(
@@ -268,6 +274,7 @@ function qmGroupCount(list, need) {
     const start = Math.floor(idx / need) * need;
     return Math.min(need, list.length - start);
 }
+
 function qmComputeRoster(list) {
     const def = QM_MODE_BY_ID[qm.mode];
     if (!def) return null;
@@ -297,6 +304,7 @@ function qmComputeRoster(list) {
     const participants = take.map((e) => e.id).sort();
     return { teams, participants, key: participants.join('|'), full: !isFfa || take.length >= def.max, order: take };
 }
+
 function qmLaunch(roster) {
     if (mm.on && !qm.legacy) {
         mmLaunch(roster);
@@ -412,7 +420,7 @@ function qmRefreshUi(force, sec, count, need, status) {
     }
 }
 
-// ----- 虫眼鏡の絵(白い虫眼鏡のレンズの中で地球が回る)。全員で1枚の絵を使い回す -----
+// 虫眼鏡の絵(白い虫眼鏡のレンズの中で地球が回る)。全員で1枚の絵を使い回す
 const QM_LANDS = [
     [
         [-160, 65],
@@ -508,6 +516,7 @@ function qmEnsureIcon() {
     qmIconTexture.minFilter = THREE.LinearFilter;
     qmIconTexture.generateMipmaps = false;
 }
+
 function qmDrawIcon(rot) {
     qmEnsureIcon();
     const c = qmIconCtx,
@@ -517,6 +526,7 @@ function qmDrawIcon(rot) {
         G = 28;
     c.clearRect(0, 0, 128, 128);
     c.lineCap = 'round';
+
     // 持ち手(右下)。白い床でも見えるように薄い影の縁取り
     const hx0 = cx + Math.cos(Math.PI / 4) * (R + 4),
         hy0 = cy + Math.sin(Math.PI / 4) * (R + 4);
@@ -532,6 +542,7 @@ function qmDrawIcon(rot) {
     c.moveTo(hx0, hy0);
     c.lineTo(114, 114);
     c.stroke();
+
     // レンズの枠
     c.strokeStyle = 'rgba(0,0,0,0.45)';
     c.lineWidth = 15;
@@ -547,6 +558,7 @@ function qmDrawIcon(rot) {
     c.beginPath();
     c.arc(cx, cy, R, 0, Math.PI * 2);
     c.stroke();
+
     // 地球
     c.save();
     c.beginPath();
@@ -588,6 +600,7 @@ function qmDrawIcon(rot) {
         c.closePath();
         c.fill();
     }
+
     // 丸く見せる陰
     const g = c.createRadialGradient(cx - G * 0.35, cy - G * 0.35, G * 0.2, cx, cy, G);
     g.addColorStop(0, 'rgba(255,255,255,0.10)');
@@ -603,6 +616,7 @@ function qmDrawIcon(rot) {
     c.stroke();
     qmIconTexture.needsUpdate = true;
 }
+
 function qmMakeIconSprite() {
     qmEnsureIcon();
     const mat = new THREE.SpriteMaterial({ map: qmIconTexture, transparent: true, depthWrite: false });
@@ -613,8 +627,10 @@ function qmMakeIconSprite() {
     sp.visible = false;
     return sp;
 }
+
 function qmPlaceIcon(sp, noTag) {
     const ph = sp.userData.qmPhase;
+
     // 他の人は名前タグの上、自分(名前タグが出ない)は頭のすぐ上
     const base =
         DEFAULT_PLAYER_MODEL_CONFIG.bodyHeight + (noTag ? QM_ICON_SELF_HEIGHT : NAMETAG_HEIGHT_OFFSET + QM_ICON_HEIGHT);
@@ -625,6 +641,7 @@ let qmLocalIcon = null;
 function qmUpdateIcons(delta) {
     let any = false;
     const inLobby = gameMode === 'lobby' && !duel.active;
+
     // 自分(三人称の時だけ見える)
     if (!qmLocalIcon) {
         qmLocalIcon = qmMakeIconSprite();
@@ -635,6 +652,7 @@ function qmUpdateIcons(delta) {
         qmPlaceIcon(qmLocalIcon, true);
         any = true;
     }
+
     // 他の人
     for (const id in remotePlayers) {
         const entry = remotePlayers[id];
@@ -710,6 +728,7 @@ function qmSetLobbyBarVisible(show) {
         p.insertBefore(b, p.id === 'qm-bar' ? document.getElementById('qm-bar-cancel') : null);
         return b;
     });
+
     // スマホはタッチでカードを押す(clickだけだと遅れる時がある)
     for (const id in qm.cards) {
         qm.cards[id].addEventListener(

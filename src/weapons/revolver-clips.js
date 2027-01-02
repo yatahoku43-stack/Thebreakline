@@ -110,6 +110,7 @@ const REV_CLIPS = {
             [1.9, 'grip'],
         ],
     },
+
     // 撃ち切った後: 銃を跳ね上げた勢いで薬莢を振り落とし、手首の返しで閉める(片手は先に弾を取りに行っている)
     empty: {
         lock: REVOLVER_CONFIG.reloadEmpty,
@@ -182,6 +183,7 @@ const REV_CLIPS = {
             [1.28, 'grip'],
         ],
     },
+
     // 眺める: 左の面 → 指で2回まわす → 開いてシリンダーを弾く → 手首で閉めて、右の面 → 構え直す
     inspect: {
         lock: 0,
@@ -257,6 +259,7 @@ const REV_CLIPS = {
         ],
     },
 };
+
 function revTrack(K, t, i0) {
     // 1つの値の並び
     if (t <= K[0][0]) return K[0][1];
@@ -297,10 +300,12 @@ function revState(mesh) {
         })
     );
 }
+
 function revDropProp(st) {
     if (st.prop && st.prop.parent) st.prop.parent.remove(st.prop);
     st.prop = null;
 }
+
 function revPlay(st, clip) {
     revDropProp(st);
     st.clip = clip;
@@ -309,6 +314,7 @@ function revPlay(st, clip) {
     st.ticks = 0;
     st.mix = 0;
 }
+
 // 台本を途中で止める。銃の今の位置はばねに預けるので、飛ばずに構えへ戻る
 function revStop(mesh) {
     const st = mesh.userData.rev;
@@ -336,6 +342,7 @@ function applyRevolverTransforms(gunData) {
         c.userData.bulletHead.visible = g.chambers[i] === 'LIVE';
     });
 }
+
 function revSettleParts(g) {
     g.craneOpen = g.ejectPush = g.latchPush = g.spin = 0;
     g.hammerCock = 0;
@@ -349,7 +356,7 @@ function refreshRevolverAmmoState(gunData) {
     g.chamber = 'EMPTY';
 }
 
-// ---------- 撃つ ----------
+// 撃つ
 function revFireMotion(mesh, gunData, isFan, isDry) {
     // シリンダーが1つ回り、撃鉄が落ちて、銃が跳ねる
     const st = revState(mesh),
@@ -368,6 +375,7 @@ function revFireMotion(mesh, gunData, isFan, isDry) {
         a = isFan ? 0.72 : 1;
     chtKick(st, [0.1 * s * a, 0.55 * a, -2.1 * a, 8.2 * a, 0.5 * s * a, 1.5 * s * a]);
 }
+
 function tryFireRevolver(isFan) {
     const gunData = heldRevolverModel.userData;
     const g = gunData.gun;
@@ -410,6 +418,7 @@ function revolverHasLiveRounds() {
     if (!isRevolverHeldNow()) return false;
     return heldRevolverModel.userData.gun.chambers.indexOf('LIVE') >= 0;
 }
+
 function startRevolverFanning() {
     stopRevolverFanning();
     if (!isRevolverHeldNow()) return;
@@ -444,6 +453,7 @@ function startRevolverFanning() {
         Math.round(REVOLVER_CONFIG.fanCooldown * 1000)
     );
 }
+
 function stopRevolverFanning() {
     if (revolverFanTimer) {
         clearInterval(revolverFanTimer);
@@ -452,6 +462,6 @@ function stopRevolverFanning() {
     if (typeof heldRevolverModel !== 'undefined' && heldRevolverModel) heldRevolverModel.userData.gun.fanning = false;
 }
 
-// ---------- リロードと眺め ----------
+// リロードと眺め
 const revolverReloadAnim = { active: false }; // リロード中(撃てない間)
 const revolverInspectAnim = { active: false };

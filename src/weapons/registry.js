@@ -150,6 +150,7 @@ const WEAPON_REGISTRY = {
 function weaponKeyOfModel(model) {
     return (model && model.userData && model.userData.weaponKey) || null;
 }
+
 function heldWeaponKey(mesh) {
     return weaponKeyOfModel((mesh || player).userData.heldGun);
 }
@@ -157,6 +158,7 @@ function heldWeaponKey(mesh) {
 function sickleKind(k) {
     return k === 'candycane' ? 'sickle' : k;
 } // キャンディケインは、動きも性能も鎌と同じ
+
 function isHolding(key) {
     const k = weaponKeyOfModel(player.userData.heldGun);
     return k === key || (k === 'candycane' && key === 'sickle');
@@ -167,10 +169,12 @@ function weaponAimPoseConfig(key, seenFromOutside) {
     if (!w) return AIM_POSE_CONFIG;
     return (!seenFromOutside && w.aimPoseConfigFp) || w.aimPoseConfig;
 }
+
 function weaponDrawPoseConfig(key) {
     const w = key ? WEAPON_REGISTRY[key] : null;
     return w ? w.drawPoseConfig : PISTOL_DRAW_POSE_CONFIG;
 }
+
 function weaponArmStretch(key) {
     const w = key ? WEAPON_REGISTRY[key] : null;
     return w ? w.armStretch : 1.0;
@@ -339,6 +343,7 @@ function buildEnergyPistolModel() {
     };
     return applyPlasticFinish(wrapper);
 }
+
 function applyEpistolTransforms(gd) {
     const g = gd.gun;
     gd.spinGroup.rotation.x = -g.spin;

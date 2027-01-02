@@ -80,6 +80,7 @@ function chtLockUi() {
         s.toFixed(0) +
         'px';
 }
+
 function chtStatusUi() {
     const n = performance.now(),
         g = chtGodOn(),
@@ -99,6 +100,7 @@ function chtStatusUi() {
         (g ? 'god ' : '') + (w ? 'wall' : '') + (isLiteCheat(g ? cht.godKey : cht.wallKey) ? ' lite' : '');
     _chtStatEl.innerHTML = t ? '<b>' + t + '</b>' : '';
 }
+
 function chtEspTargets() {
     // ウォールハックで見える相手。射撃場では的も出す
     if (!chtWallOn() || !dummyTargets.length || gameMode !== 'arena') return remotePlayers;
@@ -112,6 +114,7 @@ function chtEspTargets() {
         };
     return o;
 }
+
 function chtBanPopup(pos, txt) {
     const e = document.createElement('div');
     e.className = 'cht-ban-pop';
@@ -126,6 +129,7 @@ function chtBanPopup(pos, txt) {
     setTimeout(() => e.remove(), 1300);
     chtSound('ban');
 }
+
 // 赤いハンマー3つの処分。k は BAN_LABEL と同じ種類、rank は重さ
 const HAM = {
     banhammer: {
@@ -156,6 +160,7 @@ const HAM = {
         you: 'ゲームからキックされました。再読み込みするとすぐ戻れます',
     },
 };
+
 // 赤いハンマーで倒された。本物の管理者のハンマーなら、すぐ後にBAN・キックの知らせが届いて、試合中でもそのまま切断の画面になる(banHit)。
 // 知らせが来ない時(ミニ管理者のハンマー・自分が管理者・通信の失敗)は、試合中なら試合だけを抜けてロビーへ戻る
 function chtBanned(fromId, w) {

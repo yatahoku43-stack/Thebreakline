@@ -9,6 +9,7 @@ const LANCE_GEO = {
     offGrip: 0.56,
     center: 0.71,
 };
+
 function buildLanceModel() {
     const G = LANCE_GEO;
     const wood = new THREE.MeshStandardMaterial({

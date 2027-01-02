@@ -1,6 +1,6 @@
-// ===== 対戦相手の募集のトースト(接頭辞 pdi*) =====
-//   だれかが 1v1・2v1・2v2 のポッドで待っていると、右上からカードが滑り込む。「バトル」(PCは F)で空いているポッドへ移る
-//   在室の情報は増やさず、もうある「だれがどのポッドに乗っているか」(remoteOccupantIds)だけで決める
+// 対戦相手の募集のトースト
+// だれかが 1v1・2v1・2v2 のポッドで待っていると、右上からカードが滑り込む。「バトル」(PCは F)で空いているポッドへ移る
+// 在室の情報は増やさず、もうある「だれがどのポッドに乗っているか」(remoteOccupantIds)だけで決める
 const PDI = { dwell: 900, again: 4500, max: 2 };
 const pdi = { box: null, cards: {}, seen: {}, hide: {}, at: 0 };
 function pdiGroups() {
@@ -48,6 +48,7 @@ function pdiGroups() {
     }
     return out;
 }
+
 function pdiOk() {
     return (
         gameMode === 'lobby' &&
@@ -59,6 +60,7 @@ function pdiOk() {
         !(sec.built && facOn('lk'))
     );
 }
+
 function pdiGo(k) {
     if (!pdiOk()) return false;
     const g = pdiGroups().find((q) => pdi.cards[q.k] && !pdi.cards[q.k].out && (!k || q.k === k));
@@ -82,6 +84,7 @@ function pdiGo(k) {
     pdiDrop(g.k);
     return true;
 }
+
 function pdiDrop(k) {
     const c = pdi.cards[k];
     if (!c || c.out) return;
@@ -92,6 +95,7 @@ function pdiDrop(k) {
         if (pdi.cards[k] === c) delete pdi.cards[k];
     }, 420);
 }
+
 function pdiFill(c, g) {
     // カードの中身。人が増えたら描き直す
     const sig = g.ids.join() + '|' + g.ids.map((id) => remoteMeta[id].sk | 0).join();
@@ -129,6 +133,7 @@ function pdiFill(c, g) {
         g.ids.map((id) => nwsFace(id).name).join('・') + 'さんが対戦相手を募集中';
     c.el.querySelector('.pdi-m').textContent = g.mode;
 }
+
 function pdiShow(g) {
     if (!pdi.box) {
         pdi.box = document.createElement('div');
@@ -151,6 +156,7 @@ function pdiShow(g) {
     void el.offsetWidth;
     el.classList.add('on');
 }
+
 function updatePdi() {
     const now = performance.now();
     if (now - pdi.at < 200) return;

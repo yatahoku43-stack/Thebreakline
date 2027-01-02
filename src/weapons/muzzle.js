@@ -129,6 +129,7 @@ function getMuzzleFlashTexture() {
     _muzzleFlashTex = new THREE.CanvasTexture(c);
     return _muzzleFlashTex;
 }
+
 function getMuzzleCoreTexture() {
     if (_muzzleCoreTex) return _muzzleCoreTex;
     const size = 64,
@@ -208,6 +209,7 @@ function currentMuzzleAhead(host) {
     _mzA.y = 0;
     return _mzA.normalize();
 } // 自分から銃口への水平の向き
+
 function spawnMuzzleFlashSprite(gunData) {
     const host = gunData.muzzleLightHost;
     if (!host) return;
@@ -297,6 +299,7 @@ function startBarrelSmoke(gunData) {
         }
     barrelSmokeEmitters.push({ gunData, t: 0, acc: 0 });
 }
+
 function updateBarrelSmoke(delta) {
     const wp = new THREE.Vector3();
     for (let i = barrelSmokeEmitters.length - 1; i >= 0; i--) {
@@ -330,8 +333,9 @@ function updateBarrelSmoke(delta) {
         }
     }
 }
+
 function triggerMuzzleFlashFX(gunData) {
-    if (!MUZZLE_FLASH_ENABLED) return;
+    if (!MUZZLE_FLASH_ENABLED || cfg.noMuzzle) return;
     if (!MUZZLE_FLASH_LEGACY) {
         spawnMuzzleFlashSprite(gunData);
         return;

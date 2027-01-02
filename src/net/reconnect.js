@@ -1,6 +1,6 @@
-// ===== 打ち切られた読み取りをつなぎ直す(接頭辞 heal*) =====
-//   Firebase の on は、合い言葉が一瞬切れただけでもサーバーに打ち切られて、二度と届かない(人が急に全員消えて戻らなかった)。
-//   部屋の読み取りは全部 healOn でつなぎ、断られたら合い言葉を新しくして、読めるのを確かめてから、まとめてつなぎ直す
+// 打ち切られた読み取りをつなぎ直す
+// Firebase の on は、合い言葉が一瞬切れただけでもサーバーに打ち切られて、二度と届かない(人が急に全員消えて戻らなかった)。
+// 部屋の読み取りは全部 healOn でつなぎ、断られたら合い言葉を新しくして、読めるのを確かめてから、まとめてつなぎ直す
 const heal = { gen: 0, sync: 0, list: [], t: 0, n: 0, busy: false, alone: 0, okT: 0, hid: 0 };
 // live: まだ要るか(部屋を出た後につなぎ直さない)。once: つなぎ直した時に同じ物がもう一度届いても、1回しか渡さない
 function healOn(ref, type, cb, live, once) {
@@ -27,15 +27,18 @@ function healOn(ref, type, cb, live, once) {
     on();
     return f;
 }
+
 function healCut(run, live) {
     heal.list.push({ run, live });
     clearTimeout(heal.okT);
     heal.okT = 0;
     healPlan();
 }
+
 function healPlan() {
     if (!heal.t && !heal.busy) heal.t = setTimeout(healRun, Math.min(30000, 300 * Math.pow(2, heal.n)));
 }
+
 function healRun() {
     heal.t = 0;
     heal.list = heal.list.filter((x) => x.live());
@@ -89,6 +92,7 @@ function healRun() {
             }
         );
 }
+
 // ログインそのものが消えていた時: ロビーなら、ログインからやり直す
 function healLogin() {
     if (gameMode !== 'lobby' || duel.active || fsv.moving || fullyOffline || ban.on) return false;
@@ -109,6 +113,7 @@ function healLogin() {
     connectToRoom(MAIN_LOBBY_ID);
     return true;
 }
+
 function healDown() {
     return (
         heal.list.length > 0 ||
@@ -116,10 +121,12 @@ function healDown() {
         !!(presenceKeep && presenceKeep.connected === false && fbDb && !fbDb.isP2pDb && !fbDb.isBotLocalDb)
     );
 }
+
 function healKeepAll() {
     const now = Date.now();
     for (const id in remotePlayers) remotePlayers[id].lastTsReceivedAt = now;
 } // こちらの通信が切れていた分は、相手が黙っていた時間に数えない
+
 // スマホで裏から戻った時: つながっているように見えて、実は切れていることがある。サーバーに聞いて、返事が無ければつなぎ直す
 document.addEventListener('visibilitychange', () => {
     if (document.hidden) {

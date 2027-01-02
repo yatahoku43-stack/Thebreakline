@@ -9,6 +9,7 @@ function ensureDuelRespawnOverlay() {
     document.body.appendChild(el);
     return el;
 }
+
 function showDuelRespawnScreen(fromId, weaponKind) {
     const el = ensureDuelRespawnOverlay();
     el.querySelector('.down-title').textContent = kvText(fromId, weaponKind);
@@ -34,6 +35,7 @@ function showDuelRespawnScreen(fromId, weaponKind) {
     };
     tick();
 }
+
 function hideDuelRespawnScreen() {
     duelRespawn.token++;
     const el = document.getElementById('duel-respawn-overlay');
@@ -58,6 +60,7 @@ function pickDuelRespawnPoint() {
     const top = scored.slice(0, Math.min(3, scored.length));
     return top.length ? top[Math.floor(Math.random() * top.length)].p : duel.mySpawn || { x: 0, z: 0 };
 }
+
 function respawnDuelLocal() {
     hideDuelRespawnScreen();
     if (!duel.active || duel.phase === 'matchEnd') return;
@@ -244,6 +247,7 @@ function watchDuelDeathReportsAsHost(duelRoomId, takeover) {
     let roundResolved = false;
     let tradePending = false;
     let lastRoundStartAt = 0;
+
     // 引き継ぎ時は処理済みの分をやり直さない
     if (takeover && p2pSession && p2pSession.roomId === duelRoomId) {
         const mm = p2pSession.mirror,
@@ -344,6 +348,7 @@ function duelHpOf(id) {
     const m = remoteMeta[id];
     return m && typeof m.hp === 'number' ? m.hp : hpMaxOf(id);
 }
+
 function duelTeamHp(team) {
     let sum = 0;
     for (const id of duelTeamMembers(team)) {
@@ -351,6 +356,7 @@ function duelTeamHp(team) {
     }
     return sum;
 }
+
 function duelTimeLimitApplies() {
     return (
         duel.active &&
@@ -361,9 +367,11 @@ function duelTimeLimitApplies() {
         !duel.roundDecided
     );
 }
+
 function duelTimeLeftMs() {
     return duel.battleStartMs > 0 ? DUEL_TIME_LIMIT_MS - (Date.now() - duel.battleStartMs) : DUEL_TIME_LIMIT_MS;
 }
+
 function updateDuelTimeLimit() {
     const el = document.getElementById('duel-timer');
     if (!el) return;
@@ -526,6 +534,7 @@ function finShooterGuess(x, z, byMe, exceptId) {
     }
     return best;
 }
+
 function spawnCorpse(x, y, z, yaw, colorHex, finisherCode, byMe, fromPos) {
     if (
         finisherCode &&
@@ -546,7 +555,6 @@ function spawnCorpse(x, y, z, yaw, colorHex, finisherCode, byMe, fromPos) {
     corpses.push({ mesh: holder, expireAt: Date.now() + CORPSE_LIFETIME_MS, mode: gameMode });
 }
 
-// ロビーの試合中継テレビに映る人の死体。試合の場所の座標なので、ロビーでは隠し、テレビを描く間だけ見せる(renderLobbyTv)
 function spawnTvCorpse(entry, colorHex) {
     const n = corpses.length,
         m = entry.mesh;
@@ -556,6 +564,7 @@ function spawnTvCorpse(entry, colorHex) {
         corpses[i].mesh.visible = false;
     }
 }
+
 function clearTvCorpses() {
     for (let i = corpses.length - 1; i >= 0; i--)
         if (corpses[i].tv) {

@@ -1,4 +1,4 @@
-// ----- 読み込みのやり直し(接頭辞 rl*) -----
+// 読み込みのやり直し
 const rlWait = (ms) => new Promise((r) => setTimeout(r, ms));
 // ファイルを読む。通信が切れた・サーバーが混んでいる時は、少し待って3回まで試す
 function rlFile(url) {
@@ -18,6 +18,7 @@ function rlFile(url) {
             });
     return go(0);
 }
+
 // ログインの合い言葉を作り直す(1分に1回まで。本当に許可が無い時に、何度も作らない)
 const rlFreshing = {};
 function rlFresh(user) {
@@ -33,6 +34,7 @@ function rlFresh(user) {
         ),
     }).p;
 }
+
 // 合い言葉つきの通信。401 は合い言葉を新しくして1回だけ、読むだけの時は通信の失敗も2回まで(時間切れは1回)やり直す
 function rlAuth(user, run, read) {
     const go = (n, fresh) =>
@@ -51,6 +53,7 @@ function rlAuth(user, run, read) {
             });
     return user ? go(0, false) : Promise.reject(new Error('no user'));
 }
+
 function rlUser(i) {
     try {
         return fsvApp(i).auth().currentUser;
@@ -58,6 +61,7 @@ function rlUser(i) {
         return null;
     }
 }
+
 // 打ち切られた読み取りをつなぎ直すまでの時間(2秒 → 4 → 8 … 30秒まで)
 function rlNext(o) {
     o.fails = (o.fails || 0) + 1;
@@ -102,6 +106,7 @@ function headshotSfxLoad() {
         headshotSfx.state = 3;
     }
 }
+
 function playHeadshotSound() {
     if (headshotSfx.state === 0) {
         headshotSfxLoad();

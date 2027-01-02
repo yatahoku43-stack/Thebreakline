@@ -8,6 +8,7 @@ const PLASTIC_FINISH = {
 function plasticRoughness(r) {
     return Math.min(PLASTIC_FINISH.roughnessMax, Math.max(PLASTIC_FINISH.roughnessMin, r));
 }
+
 function applyPlasticFinish(root) {
     root.traverse((o) => {
         if (!o.isMesh || !o.material) return;

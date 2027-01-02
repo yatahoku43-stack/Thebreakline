@@ -1,4 +1,4 @@
-// ===== 足音 =====
+// 足音
 // 歩行アニメの接地(歩行位相がπの倍数を跨ぐ瞬間)で鳴らす。自分も他プレイヤーも同じ歩行アニメを使うので、
 // オンラインでは受信した位置から作られた歩きがそのまま足音になる(通信量は増えない)。
 const FOOTSTEP = {
@@ -68,6 +68,7 @@ function footstepMapDefault(x, z) {
 // 足元の素材を調べる。足元から真下へレイを飛ばし、当たったメッシュの材質で決める(当たらなければマップの標準素材)
 function footstepSurfaceAt(pos) {
     const def = footstepMapDefault(pos.x, pos.z);
+
     // ロビーの地面は大きな床が1枚ずつ別の材質なので、段差の上に乗っていない限り場所ごとの標準素材で決める
     if (gameMode === 'lobby' && pos.y < 0.15) return def;
     if (snxWet(pos)) return 'water';
@@ -149,6 +150,7 @@ function playFootstepSound(surface, vol, pos, opts) {
         out.connect(sp);
         tail = sp;
     }
+
     // 遠いほど高音が落ちる
     const farLp = ctx.createBiquadFilter();
     farLp.type = 'lowpass';
@@ -216,6 +218,7 @@ function playFootstepSound(surface, vol, pos, opts) {
     hn.stop(now + 0.05);
 
     snxStep(surface, v, out, heavy);
+
     // 金属は少し響く
     if (sf.ring) {
         const ro = ctx.createOscillator();
@@ -241,6 +244,7 @@ const SLIDE_SCRAPE = {
     grass: { f: 3800, q: 0.45, hi: 7500, g: 0.7 },
     glass: { f: 3200, q: 1.4, hi: 6500, g: 0.7 },
 };
+
 function slideThumpOnly(ctx, now, v, out) {
     const bo = ctx.createOscillator();
     bo.type = 'sine';
@@ -254,6 +258,7 @@ function slideThumpOnly(ctx, now, v, out) {
     bo.start(now);
     bo.stop(now + 0.08);
 }
+
 function playSlideScrape(surface, vol, pos, first, thumpOnly) {
     const sc = SLIDE_SCRAPE[surface] || SLIDE_SCRAPE.concrete;
     let ctx;

@@ -30,6 +30,7 @@ const lanceState = {
     pull: null,
     bounceCd: 0,
 };
+
 function isLanceHeldNow() {
     return isHolding('lance');
 }
@@ -38,9 +39,11 @@ function lanceWindingDown() {
     const a = lanceState.anim;
     return !lanceState.spinning && (!!a.stop || a.spinW > 0.03);
 }
+
 function lanceSpeedMult() {
     return isLanceHeldNow() && (lanceState.spinning || lanceWindingDown()) ? LANCE.spinMoveMult : 1.0;
 }
+
 function lanceAnimOf(mesh) {
     if (mesh === player) return lanceState.anim;
     const entry = findRemoteEntryByMesh(mesh);
@@ -48,6 +51,7 @@ function lanceAnimOf(mesh) {
     if (!entry.lanceAnim) entry.lanceAnim = { thrustT: -1, spinW: 0, spinAng: 0, thrown: false };
     return entry.lanceAnim;
 }
+
 function playLanceThrustSound(pos, i) {
     gunAudio.init();
     const ctx = gunAudio.ctx,
@@ -69,6 +73,7 @@ function playLanceThrustSound(pos, i) {
     g.connect(gunAudio.destination);
     src.start(now);
 }
+
 function playLanceThrowSound(pos) {
     gunAudio.init();
     const ctx = gunAudio.ctx,
@@ -90,6 +95,7 @@ function playLanceThrowSound(pos) {
     g.connect(gunAudio.destination);
     src.start(now);
 }
+
 function playLanceStickSound(pos) {
     gunAudio.init();
     const ctx = gunAudio.ctx,
@@ -127,6 +133,7 @@ function playLanceStickSound(pos) {
     t.stop(now + 0.52);
     lfo.stop(now + 0.52);
 }
+
 function playLancePullSound(pos) {
     gunAudio.init();
     const ctx = gunAudio.ctx,
@@ -148,6 +155,7 @@ function playLancePullSound(pos) {
     src.start(now + 0.12);
     gunAudio.playMechanicalSnap(false);
 }
+
 function playLanceBounceSound(pos) {
     gunAudio.init();
     const ctx = gunAudio.ctx,
@@ -164,6 +172,7 @@ function playLanceBounceSound(pos) {
     o.start(now);
     o.stop(now + 0.31);
 }
+
 function playLanceDeflectSound(pos) {
     gunAudio.init();
     const ctx = gunAudio.ctx,
@@ -279,6 +288,7 @@ function makeStuckLance(tip, dir, ownerId) {
     const butt = tip.clone().addScaledVector(dir, -(LANCE_GEO.tip - LANCE_GEO.butt));
     return { mesh: m, tip: tip.clone(), dir: dir.clone(), face, butt, owner: ownerId, mode: gameMode, wobble: 0.45 };
 }
+
 function removeStuckLance(s) {
     if (!s) return;
     scene.remove(s.mesh);
@@ -316,6 +326,7 @@ function lanceLandLocal(point, vel, onFloor) {
         dz: +dir.z.toFixed(3),
     });
 }
+
 function lanceReturnToHand() {
     lanceState.hasLance = true;
     lanceState.anim.thrown = false;
@@ -364,6 +375,7 @@ function pressLanceAds() {
     lanceState.adsDown = true;
     lanceState.adsT = 0;
 }
+
 function releaseLanceAds() {
     if (!lanceState.adsDown) return;
     lanceState.adsDown = false;
@@ -496,6 +508,7 @@ function updateLance(delta) {
         }
     }
 }
+
 function allStuckLances() {
     const out = [];
     if (lanceMyStuck) out.push(lanceMyStuck);
@@ -521,6 +534,7 @@ const LANCE_GUARDS = [
 function lanceSpinningNow() {
     return lanceState.spinning && lanceState.anim.spinW > 0.6 && isLanceHeldNow() && !pvp.isDown;
 }
+
 // 受ける側の最後の見張り: 回している間は、前からの弾と爆発を通さない(線で当たる銃や、通信の遅れで抜けた分)
 function lanceGuards(kind, src, fromId) {
     if (
@@ -554,6 +568,7 @@ function lanceCross(pos, vel, delta, c, R) {
     const p = _lcP.clone();
     return pos.distanceTo(p) > 1.5 && isBlockedByWall(pos, p) ? null : p;
 }
+
 function updateLanceDeflection(delta) {
     const centers = [];
     if (lanceSpinningNow()) {
@@ -658,6 +673,7 @@ function handleRemoteLanceStick(entry, data) {
         }
     }
 }
+
 function updateRemoteLancePulls(delta) {
     for (let i = lanceRemotePulls.length - 1; i >= 0; i--) {
         const r = lanceRemotePulls[i];
@@ -677,6 +693,7 @@ function updateRemoteLancePulls(delta) {
         }
     }
 }
+
 function removeRemoteLanceOf(id) {
     if (lanceRemoteStuck[id]) {
         removeStuckLance(lanceRemoteStuck[id]);

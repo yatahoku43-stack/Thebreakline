@@ -63,6 +63,7 @@ function forestDistToSegment(px, pz, ax, az, bx, bz) {
     const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / (vx * vx + vz * vz)));
     return Math.hypot(px - (ax + vx * t), pz - (az + vz * t));
 }
+
 function forestSmooth(e0, e1, v) {
     const t = Math.max(0, Math.min(1, (v - e0) / (e1 - e0)));
     return t * t * (3 - 2 * t);

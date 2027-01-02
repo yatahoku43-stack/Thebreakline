@@ -106,6 +106,7 @@ function subscribeAdminCommands(roomId) {
         () => adminGhostsRef === ghR
     );
 }
+
 function unsubscribeAdminCommands() {
     if (adminCmdRef) {
         adminCmdRef.off();
@@ -117,6 +118,7 @@ function unsubscribeAdminCommands() {
     }
     for (const id in remoteAdminGhosts) removeRemoteAdminGhost(id);
 }
+
 function removeRemoteAdminGhost(id) {
     const e = remoteAdminGhosts[id];
     if (!e) return;
@@ -221,6 +223,7 @@ function updateAdminGhostPublish(delta) {
     adminGhost.lastPub = key;
     adminGhost.ref.update(d);
 }
+
 function setAdminGhostVisible(on) {
     if (!adminGhost.active || !adminGhost.ref) return;
     adminGhost.visible = !!on;
@@ -392,6 +395,7 @@ function sendAdminCommandToAll(cmd) {
     }
     return n;
 }
+
 function adminTeleportTo(id) {
     const e = remotePlayers[id];
     if (!e || !e.mesh) return;
@@ -408,6 +412,7 @@ function adminTeleportTo(id) {
     );
     state.velocityY = 0;
 }
+
 function adminBring(id, angle) {
     const a = typeof angle === 'number' ? state.yaw + angle : state.yaw;
     const r = typeof angle === 'number' ? 2.2 : 1.5;
@@ -419,6 +424,7 @@ function adminBring(id, angle) {
         g: gameMode,
     });
 }
+
 function adminBringAll() {
     const ids = Object.keys(remotePlayers).filter((id) => remotePlayers[id].remoteGameMode === gameMode);
     ids.forEach((id, i) => adminBring(id, (i / Math.max(1, ids.length)) * Math.PI * 2));

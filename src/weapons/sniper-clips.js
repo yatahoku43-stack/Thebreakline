@@ -1,5 +1,5 @@
-// ===== スナイパー =====
-// ---------- スナイパー(作り直し): 動きの台本と進行。姿勢の計算(両手のIK)は poseKar98k を共用する。相手側も同じ台本を進める(awmRemoteEvent) ----------
+// スナイパー
+// スナイパー(作り直し): 動きの台本と進行。姿勢の計算(両手のIK)は poseKar98k を共用する。相手側も同じ台本を進める(awmRemoteEvent)
 // 性能は本体のまま: ボルト1.08秒・弾を残した装填2.92秒・空からの装填4.00秒・胴50/頭150・4発+薬室1発
 const AWM = { boltDelay: 0.14, boltDur: RIFLE_BOLT_CYCLE_DURATION, magDur: 2.92, emptyDur: 4.0, inspectDur: 5.7 };
 Object.assign(K98_SND, {
@@ -90,6 +90,7 @@ const AWM_CLIPS = {
             [1.04, 'grip'],
         ],
     },
+
     // 最後の1発の後: 引いた所で止まる
     boltOpen: {
         dur: 0.8,
@@ -122,6 +123,7 @@ const AWM_CLIPS = {
             [0.47, 'stopBack'],
         ],
     },
+
     // 撃ち残しがある時: マガジンを抜いてしまう→新しいのを見せて差す→底を手のひらで叩く
     mag: {
         dur: AWM.magDur,
@@ -170,6 +172,7 @@ const AWM_CLIPS = {
             [2.78, 'grip'],
         ],
     },
+
     // 空の時: 抜いて横へ放る→弾を確かめて差す→叩く→開いたままのボルトを押して閉める
     empty: {
         dur: AWM.emptyDur,
@@ -248,6 +251,7 @@ const AWM_CLIPS = {
             [3.78, 'grip'],
         ],
     },
+
     // 眺める: 右の面を大きく見せる(右手は離す)→その向きのままボルトを引いて薬室を見る→閉める→マガジンを抜いて弾を見る→戻す
     inspect: {
         dur: AWM.inspectDur,
@@ -328,6 +332,7 @@ const AWM_CLIPS = {
             [5.54, 'grip'],
         ],
     },
+
     // 弾が無い時の眺め: 開きっぱなしのボルトを見せる→傾けて空の薬室をのぞく→マガジンを抜いて、振っても何も無い→戻して叩く(ボルトは開いたまま終わる)
     inspectE: {
         dur: 5.6,
@@ -399,7 +404,7 @@ const AWM_CLIPS = {
     },
 };
 const AWM_HOLD = {
-    //        左右    上下    前後   上向き 左向き  傾き
+    // 左右    上下    前後   上向き 左向き  傾き
     fp: [0.135, -0.18, 0.455, 0.025, -0.15, -0.26], // 画面の左寄りに置いて、ボルトのある右側を見せる
     fpRun: [0.13, -0.25, 0.48, 0.26, -0.82, -0.14],
     fpDown: [-0.17, -0.43, 0.3, -0.62, 0.3, -0.5],
@@ -430,6 +435,7 @@ function awmReloading() {
     const c = k98State(player, 'awm').clip;
     return c === 'mag' || c === 'empty';
 }
+
 // 途中で止める(武器を替えた・倒れた)。弾の数は変えない: 薬室が空なら、次に構えた時にボルト操作をやり直す
 function awmReset(mesh, gd) {
     const st = k98State(mesh, 'awm'),
@@ -447,6 +453,7 @@ function awmReset(mesh, gd) {
     g.lift = g.pull = g.open ? 1 : 0;
     awmApplyParts(gd);
 }
+
 function tryFireRifle() {
     if (pvp.isDown || duelFreezeMovement || equipAnim.state !== 'idle') return;
     const gd = heldRifleModel.userData,
@@ -491,6 +498,7 @@ INSP_OF.sniper = {
         }
     },
 }; // 虫眼鏡ボタン
+
 function reloadRifle() {
     if (!isHolding('sniper') || pvp.isDown || duelFreezeMovement || equipAnim.state !== 'idle') return;
     const g = heldRifleModel.userData.gun,
@@ -507,6 +515,7 @@ function reloadRifle() {
     k98Play(st, g.open ? 'empty' : 'mag');
     broadcastReloadEvent('sniper', g.chambered);
 }
+
 function awmEvent(name, st, mesh, gd, local) {
     const g = gd.gun,
         snd = (n, v) => {
@@ -618,6 +627,7 @@ function awmEvent(name, st, mesh, gd, local) {
             break;
     }
 }
+
 function awmEjectCase(gd, local) {
     const R = () => Math.random() - 0.5;
     k98Fling(
@@ -634,6 +644,7 @@ function awmEjectCase(gd, local) {
             } catch (e) {}
         }, 520);
 }
+
 function awmTossMag(st, mesh) {
     // 空のマガジンは、手の勢いのまま左下へ放る
     const m = st.prop;
@@ -657,6 +668,7 @@ function awmTossMag(st, mesh) {
         bounces: 0,
     });
 }
+
 function awmAdvance(st, mesh, gd, dt, local) {
     const g = gd.gun;
     if (st.boltIn >= 0) {
@@ -679,6 +691,7 @@ function awmAdvance(st, mesh, gd, dt, local) {
         k98DropProp(st);
     }
 }
+
 function updateSniperAutoBolt(delta) {
     // 毎フレーム
     const gd = heldRifleModel.userData,
@@ -692,6 +705,7 @@ function updateSniperAutoBolt(delta) {
     g.trig = (g.trig || 0) * (1 - smoothK(delta, 14));
     if (k98Looking(st) && (state.adsActive || state.sliding)) awmReset(player, gd);
     if (state.adsActive && awmReloading()) setAdsActive(false);
+
     // 途中で持ち替えて薬室が空のままなら、構え直した所でボルトを操作する
     if (
         !st.clip &&
@@ -710,7 +724,7 @@ function updateSniperAutoBolt(delta) {
     }
 }
 
-// ---------- 通信: 相手のスナイパー ----------
+// 通信: 相手のスナイパー
 function awmRemoteEvent(entry, gd, data) {
     const m = entry.mesh,
         g = gd.gun,
@@ -763,6 +777,7 @@ function whenWeaponPhotosDone(cb) {
     if (weaponPhotosDone) cb();
     else weaponPhotoWaiters.push(cb);
 }
+
 function startWeaponPhotoIcons() {
     if (weaponPhotoStarted) return;
     weaponPhotoStarted = true;
@@ -815,6 +830,7 @@ function startWeaponPhotoIcons() {
             }
         });
     };
+
     // 撮影済みの画像を先に全部読む(読めたものは撮らない)
     blStaticPreload(keys, DUEL_MAPS).then(
         () => requestAnimationFrame(step),
@@ -1052,10 +1068,13 @@ document.querySelectorAll('#slot-bar .slot').forEach((el) => {
             e.preventDefault();
             e.stopPropagation();
             suppressNextClick = true;
+            if (handler === tryQuickMelee) cfgQuickDown(true);
             handler();
         },
         { passive: false }
     );
+    if (handler === tryQuickMelee)
+        for (const t of ['touchend', 'touchcancel']) el.addEventListener(t, () => cfgQuickDown(false));
 });
 
 const PLAYER_RADIUS = 0.34;
@@ -1091,6 +1110,7 @@ function currentPlayBounds() {
             return [-SKY_ARENA.halfX, SKY_ARENA.halfX, -SKY_ARENA.halfZ, SKY_ARENA.halfZ];
     }
 }
+
 function clampPlayerToPlayBounds() {
     if (adminState.noclip && adminState.fly) return;
     const b = currentPlayBounds();

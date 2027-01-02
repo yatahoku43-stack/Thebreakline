@@ -101,6 +101,7 @@ function podPhotoSetup() {
     }
     return podPhotoRig;
 }
+
 function podPhotoRender(colorHex, isAdmin) {
     const rig = podPhotoSetup();
     if (!rig) return null;
@@ -136,6 +137,7 @@ function podPhotoRender(colorHex, isAdmin) {
         return null;
     }
 }
+
 function podPhotoGet(colorHex, isAdmin) {
     const key = (colorHex >>> 0) + '|' + (isAdmin ? 1 : 0);
     if (podPhotoCache[key]) return podPhotoCache[key];
@@ -194,6 +196,7 @@ function podVsTexture(draw) {
     } catch (e) {}
     return tex;
 }
+
 function podVsLogoTexture(p) {
     const sideKey = podVsSideOf(p),
         key = [p.variant || '', p.isRanked ? 1 : 0, p.teamSlot || '', sideKey].join('|');
@@ -205,6 +208,7 @@ function podVsLogoTexture(p) {
     }
     return t;
 }
+
 // パネルに絵を映す。paint=null ならロゴ(共用)
 function podVsShow(vp, pod, paint) {
     let t;
@@ -295,6 +299,7 @@ function drawBreaklineLogo(ctx, cx, cy, w) {
     ctx.fill(_blLogoPath);
     ctx.restore();
 }
+
 function podVsSlant(ctx, x, y, w, h, sk) {
     ctx.beginPath();
     ctx.moveTo(x + sk, y);
@@ -303,6 +308,7 @@ function podVsSlant(ctx, x, y, w, h, sk) {
     ctx.lineTo(x, y + h);
     ctx.closePath();
 }
+
 // このポッドは、どちらの色の側か(1v1 は隣り合う2つの若い方がシアン)
 function podVsSideOf(p) {
     if (p.variant === 'ffa' || p.isFfa) return 'F';
@@ -312,6 +318,7 @@ function podVsSideOf(p) {
     const q = podCasualMate(p);
     return q && q.podId < p.podId ? 'B' : 'A';
 }
+
 function podVsDrawBackdrop(ctx) {
     // 左からシアン、右からオレンジの光が差す黒い盤
     const W = POD_VS_W,
@@ -349,6 +356,7 @@ function podVsDrawBackdrop(ctx) {
     }
     ctx.globalAlpha = 1;
 }
+
 function podVsEdge(ctx) {
     // ふち: 上下の線と、四すみのかぎ
     const W = POD_VS_W,
@@ -369,6 +377,7 @@ function podVsEdge(ctx) {
         for (const y of [0, H - 74]) ctx.fillRect(s > 0 ? x : x - 12, y, 12, 74);
     }
 }
+
 function podVsDrawLogo(ctx, p) {
     const W = POD_VS_W,
         H = POD_VS_H,
@@ -382,6 +391,7 @@ function podVsDrawLogo(ctx, p) {
     ctx.fill();
     ctx.restore();
     drawBreaklineLogo(ctx, W / 2, H * 0.37, 700);
+
     // 下の札: 左に形式、右にどちらの側か
     ctx.textBaseline = 'middle';
     const y = 372,
@@ -505,6 +515,7 @@ function podVsDrawSlot(ctx, e, team, cx, top, slotW, blockH) {
     podVsFit(ctx, e.name, plateW - 34, 36, 15, 'bold');
     ctx.fillText(podVsClip(ctx, e.name, plateW - 34), cx + 4, plateY + plateH / 2 + 1);
 }
+
 function podVsDrawCard(ctx, st, countdown) {
     const W = POD_VS_W,
         H = POD_VS_H,
@@ -669,6 +680,7 @@ function podVsDrawCard(ctx, st, countdown) {
         ctx.font = 'italic 900 54px ' + POD_VS_FONT;
         ctx.fillText(countdown, W / 2 + 76, 40);
     }
+
     // 下の帯: 形式・ロゴ・様子
     ctx.fillStyle = '#05080d';
     ctx.fillRect(0, F, W, barH);
@@ -712,6 +724,7 @@ function podCasualMate(pod) {
     if (!NEW_LOBBY || !pod || pod.duelGroup === null || pod.duelGroup === undefined) return null;
     return lobbyPods.find((q) => q !== pod && q.duelGroup === pod.duelGroup) || null;
 }
+
 function podVsCasualPairs() {
     if (NEW_LOBBY) {
         const m = {};
@@ -737,6 +750,7 @@ function podVsCasualPairs() {
     }
     return map;
 }
+
 function podVsEntry(id) {
     if (id === localPlayerId) {
         return {
@@ -757,6 +771,7 @@ function podVsEntry(id) {
         me: false,
     };
 }
+
 function podVsTeamLabel(p) {
     return p.is3v2
         ? p.teamSlot === 'A'
@@ -822,6 +837,7 @@ function podVsBuildState(pod, pairs) {
             })),
     };
 }
+
 function podVsSig(st, countdown) {
     if (!st) return 'logo';
     let s = (countdown || '') + '#';
@@ -851,6 +867,7 @@ function podVsRefresh(pod, pairs) {
         }
     }
 }
+
 function updateAllPodVsPanels() {
     const pairs = podVsCasualPairs();
     for (const pod of lobbyPods) podVsRefresh(pod, pairs);
@@ -858,7 +875,7 @@ function updateAllPodVsPanels() {
 
 const lobbyColliders = [];
 
-// ロビー: 標準は「格納庫」。?newlobby=0 で開いた時だけ前のロビー。window.BL_NEW_LOBBY = true のビルドだけパターン1(変換データを埋め込んだテスト版)
+// ロビー: 標準は「格納庫」。?newlobby=0 で開いた時だけ前のロビー
 const NEW_LOBBY = (() => {
     try {
         return new URLSearchParams(location.search).get('newlobby') !== '0';

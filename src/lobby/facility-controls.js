@@ -27,9 +27,11 @@ const fac = { cfT: 99, cf: null, sp: null, snd: null, el: null, txt: '', cdDone:
 function facOn(k) {
     return gameMode === 'lobby' && !!sec.ctl[k];
 }
+
 function facGravity() {
     return facOn('lg') ? FAC_GRAV : 1;
 }
+
 function facTint(t) {
     // 照明の色
     const L = FAC_LIGHT[sec.ctl.lc] || FAC_LIGHT[0];
@@ -37,12 +39,15 @@ function facTint(t) {
     const h = (k) => 0.68 + 0.32 * Math.sin(t * 0.8 + k * 2.094);
     return [h(0), h(1), h(2)];
 }
+
 function facIn(p) {
     return p.x > FAC_BOX[0] && p.x < FAC_BOX[1] && p.z > FAC_BOX[2] && p.z < FAC_BOX[3] && p.y > -6 && p.y < 12;
 }
+
 function facFloor(p) {
     return p.z > 24 ? HGR.podY : 0;
 }
+
 function facInst(geo, n) {
     const m = new THREE.InstancedMesh(
         geo,
@@ -85,6 +90,7 @@ function facScatter(m, t, N, R, H, fall, put) {
     }
     m.instanceMatrix.needsUpdate = true;
 }
+
 function facRainSound(v) {
     // 水の音: ざらざらの音を1本だけ鳴らし続け、大きさだけ変える
     try {
@@ -119,6 +125,7 @@ function facRainSound(v) {
         fac.snd.g.gain.setTargetAtTime(v, c.currentTime, 0.25);
     } catch (e) {}
 }
+
 function facUpdate(dt) {
     const p = player.position,
         here = gameMode === 'lobby' && facIn(p);
@@ -165,6 +172,7 @@ function facUpdate(dt) {
     }
     facClock();
 }
+
 // カウントダウン: ロビーの全員の画面の上に出す。0になったらチャイムと紙吹雪
 function facClock() {
     const end = gameMode === 'lobby' ? sec.ctl.cd : 0,
@@ -190,6 +198,7 @@ function facClock() {
     fac.el.textContent = s;
     fac.el.className = s ? 'on' + (left <= 10 ? ' last' : '') : '';
 }
+
 function facPodStop(pod) {
     // ポッドの受付停止。乗っても始まらない
     if (!facOn('lk')) {
@@ -200,6 +209,7 @@ function facPodStop(pod) {
     fac.pod = !!pod;
     return null;
 }
+
 function facApply(v, first) {
     v = v || {};
     const o = sec.ctl,
@@ -216,6 +226,7 @@ function facApply(v, first) {
         } catch (e) {}
     secRefreshPanel();
 }
+
 // 次の状態を作る。x はカウントダウンの分
 function facNext(k, x) {
     const n = Object.assign({}, sec.ctl);
@@ -226,6 +237,7 @@ function facNext(k, x) {
     else n[k] = n[k] ? 0 : 1;
     return n;
 }
+
 function facSay(k, n) {
     lobbyDrinkToast(
         k === 'rs'
@@ -291,9 +303,11 @@ function secCtl(k, x) {
         secFail(e);
     }
 }
+
 function secApplyCtl(v, first) {
     facApply(v, first);
 }
+
 function secSync(delta) {
     // ロビーにいる間だけ放送と設備の状態を受け取る
     const db = secDb(),
@@ -347,7 +361,8 @@ function secSync(delta) {
         bad
     );
 }
-// ---- 放送の画面(管理者だけ) ----
+
+// 放送の画面(管理者だけ)
 function secBuildUi() {
     const st = document.createElement('style');
     st.textContent =
@@ -476,6 +491,7 @@ function secBuildUi() {
         }
     });
 }
+
 function secClock(t) {
     t = Math.max(0, Math.floor(t));
     const h = Math.floor(t / 3600),
@@ -483,6 +499,7 @@ function secClock(t) {
         z = (n) => String(n).padStart(2, '0');
     return (h ? h + ':' + z(m) : m) + ':' + z(t % 60);
 }
+
 function secNowBar() {
     // 流れている間だけ、画面の上に経過と停止ボタンを出す
     const P = sec.pa,
@@ -496,11 +513,13 @@ function secNowBar() {
     n.classList.toggle('on', !!P);
     n.firstChild.textContent = k;
 }
+
 function secRefreshPanel() {
     if (!sec.el) return;
     for (const k of FAC_SW) sec.el.querySelector('[data-a=' + k + ']').classList.toggle('on', !!sec.ctl[k]);
     sec.el.querySelector('[data-a=lc]').textContent = '照明: ' + FAC_LIGHT[sec.ctl.lc | 0][0];
 }
+
 function secOpenPa() {
     if (!localIsAdmin || (!hqSlotOn() && !arkPaOk())) {
         secSfx('deny');
@@ -513,6 +532,7 @@ function secOpenPa() {
     sec.el.classList.add('on');
     blExitLock();
 }
+
 function secClosePa() {
     sec.paOpen = false;
     if (sec.el) {
@@ -520,7 +540,8 @@ function secClosePa() {
         if (document.activeElement && sec.el.contains(document.activeElement)) document.activeElement.blur();
     }
 }
-// ---- カメラ ----
+
+// カメラ
 function secCamStep(d) {
     if (sec.camCd > 0) return;
     sec.camCd = 0.28;
@@ -529,13 +550,16 @@ function secCamStep(d) {
     sec.camSent = 0;
     secSfx('cam');
 }
+
 function secSeatInput() {
     if (Math.abs(state.moveRight) > 0.4) secCamStep(state.moveRight > 0 ? 1 : -1);
     state.moveRight = 0;
 } // 座っている間は左右でカメラを切り替える
+
 function secRender(i, target) {
     arkCamDeep(() => secRender1(i, target));
 }
+
 function secRender1(i, target) {
     const c = SEC_CAMS[i],
         v = [
@@ -557,6 +581,7 @@ function secRender1(i, target) {
         q[0].visible = old[k];
     });
 }
+
 function secRenderCams(delta) {
     // 部屋に人がいる時だけ。小さい画面は1台ずつ順番に
     const deep = arkCamSeen();
@@ -596,7 +621,8 @@ function secRenderCams(delta) {
         sec.ov.t.needsUpdate = true;
     }
 }
-// ---- 毎フレーム ----
+
+// 毎フレーム
 const _secC = new THREE.Color();
 function updateSec(delta) {
     if (!sec.built) return;
@@ -624,6 +650,7 @@ function updateSec(delta) {
     } // 1階と2階の天井
     const here = !cab && secHere(p);
     sec.group.visible = here || (cab && Math.abs(elv.y - SEC.y) < 3);
+
     // 扉: 管理者は中からなら近づくだけで開く。通っている間は閉めない
     if (hqPass() && here && Math.abs(p.z - SEC.dz) < 1.2 && p.x > 25.6 && p.x < 27.6) {
         if (sec.hold <= 0 && sec.open < 0.1) secSfx('gate');
@@ -642,6 +669,7 @@ function updateSec(delta) {
     if (!sec.ledT) sec.led = 0;
     sec.ledMat.color.setHex(sec.led > 0 ? 0x30ff6a : sec.led < 0 && Math.sin(sec.t * 30) > 0 ? 0x3a0505 : 0xff2a2a);
     secUpdateLive(delta, p, here);
+
     // だれかが大きい画面で見ているカメラは、赤いランプが点滅
     const mine = secAtCams(p);
     sec.camSent -= delta;
@@ -693,6 +721,7 @@ function updateSec(delta) {
         });
         sec.stat.t.needsUpdate = true;
     }
+
     // 消灯・警報: 建物の明るさをまとめて変える
     const al = sec.ctl.al ? 0.5 + 0.5 * Math.sin(sec.t * 5) : 0,
         b = sec.ctl.dk ? 0.34 : 1,
@@ -732,6 +761,7 @@ function updateSec(delta) {
             } catch (e) {}
         }
     }
+
     // 花火: 6発を順番に、15秒
     sec.fwT += delta;
     const F = sec.fw,
@@ -787,6 +817,7 @@ function updateSec(delta) {
         F.geometry.attributes.color.needsUpdate = true;
     }
 }
+
 function secBoom(i) {
     try {
         gunAudio.init();
@@ -805,7 +836,8 @@ function secBoom(i) {
         o.stop(t + 0.65);
     } catch (e) {}
 }
-// ---- 地球儀のホログラム = フィニッシャーパネル ----
+
+// 地球儀のホログラム = フィニッシャーパネル
 // 離れている時は小さな地球儀。近づくと、浮き上がりながら球がほどけて世界地図になり、その地図がフィニッシャーパネルに変わる。離れると逆に戻る
 const HGR_GLOBE = {
     x: 2.6,

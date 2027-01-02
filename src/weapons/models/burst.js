@@ -6,7 +6,7 @@ const BURST = {
     equipDuration: 0.9,
 };
 const BURST_FALLOFF = { start: 6, end: 25, minDamage: 7 };
-// ---------- バーストライフルのモデル ----------
+// バーストライフルのモデル
 // 黒に近い紺の角ばった作り。太い八角の銃身、上へ伸びた三角穴の照門、持ち手の付いた受け、弓なりの弾倉。座標は AR と同じ(AR_SCALE 前、+Z=銃口)
 const BURST_GEO = { boreY: 0.17, muzzleZ: 1.42, rearSightZ: -0.3, frontSightZ: 0.84 };
 const BURST_COLORS = {
@@ -17,9 +17,11 @@ const BURST_COLORS = {
     rivet: 0x6a6c98,
     hole: 0x030406,
 };
+
 function isArFamilyKey(k) {
     return k === 'ar' || k === 'burst' || k === 'dmr';
 }
+
 function burstMaterials() {
     const C = BURST_COLORS,
         M = (color, r) => new THREE.MeshStandardMaterial({ color, roughness: r, metalness: 0.06 });
@@ -32,6 +34,7 @@ function burstMaterials() {
         hole: new THREE.MeshBasicMaterial({ color: C.hole }),
     };
 }
+
 // 前から見た形 [x, y](右半分だけ書く。左は写す)を、z0〜z1 の柱にする
 function burstPrism(half, z0, z1, bv) {
     const p = half.concat(
@@ -55,6 +58,7 @@ function burstPrism(half, z0, z1, bv) {
     g.translate(0, 0, z0 + b);
     return g;
 }
+
 // 弾倉。前へ反った弓なりで、横に3本の溝。原点は差し込み口
 const BURST_MAG = [
     [0.11, 0.045, 0],
@@ -98,6 +102,7 @@ function buildBurstMagazine(M) {
     B.to(g);
     return g;
 }
+
 function burstMagRounds(brass, tip) {
     // 弾倉の口に見えている弾
     const g = new THREE.Group(),
@@ -141,6 +146,7 @@ function burstMagRounds(brass, tip) {
     B.to(g);
     return g;
 }
+
 function buildBurstRifleModel() {
     const w = buildArBaseModel(),
         ud = w.userData,
@@ -187,7 +193,8 @@ function buildBurstRifleModel() {
             B.add(M.panel, revSlab(f(0).slice().reverse(), 0.024, 0), [s * hw, 0, 0]);
         }
     };
-    // --- 前の板: 上は八角、くびれて、下も角ばった塊
+
+    // 前の板: 上は八角、くびれて、下も角ばった塊
     B.add(
         M.dark,
         burstPrism(
@@ -206,7 +213,8 @@ function buildBurstRifleModel() {
             0.01
         )
     );
-    // --- 筒の覆い: 上の太い八角と、下の細い段
+
+    // 筒の覆い: 上の太い八角と、下の細い段
     B.add(
         M.body,
         burstPrism(
@@ -237,7 +245,8 @@ function buildBurstRifleModel() {
         )
     );
     chevron(0.136, 0.41, 0.715, 0.175, 0.282, 0.035);
-    // --- 真ん中の帯
+
+    // 真ん中の帯
     B.add(
         M.dark,
         burstPrism(
@@ -254,7 +263,8 @@ function buildBurstRifleModel() {
             0.006
         )
     );
-    // --- 受け
+
+    // 受け
     B.add(
         M.body,
         burstPrism(
@@ -289,7 +299,7 @@ function buildBurstRifleModel() {
         )
     );
     B.add(M.line, new THREE.BoxGeometry(0.012, 0.02, 0.27), [-0.137, 0.33, 0.105]); // 引く取っ手の溝
-    // --- 弾倉の受け口(横から見ると角を落とした板)
+    // 弾倉の受け口(横から見ると角を落とした板)
     B.add(
         M.body,
         revSlab(
@@ -307,7 +317,8 @@ function buildBurstRifleModel() {
     );
     rivet(0.125, -0.01, 0.27, 0.024);
     rivet(0.125, -0.12, -0.03, 0.024);
-    // --- 前の照準: 後ろへ倒れた台に、三角の穴。上は溝
+
+    // 前の照準: 後ろへ倒れた台に、三角の穴。上は溝
     B.add(
         M.body,
         revSlab(
@@ -345,7 +356,8 @@ function buildBurstRifleModel() {
     rivet(0.085, 0.375, 0.85);
     rivet(0.085, 0.375, 0.64);
     rivet(0.085, 0.575, 0.79);
-    // --- 持ち手の付いた後ろの照準
+
+    // 持ち手の付いた後ろの照準
     B.add(
         M.body,
         revSlab(
@@ -374,7 +386,8 @@ function buildBurstRifleModel() {
     rivet(0.075, 0.365, -0.005, 0.015);
     rivet(0.075, 0.365, -0.345, 0.015);
     rivet(0.075, 0.5, -0.345, 0.015);
-    // --- 肩当て: 首と、大きい角ばった板
+
+    // 肩当て: 首と、大きい角ばった板
     B.add(
         M.body,
         burstPrism(
@@ -407,7 +420,8 @@ function buildBurstRifleModel() {
             0.012
         )
     );
-    // --- グリップと引き金
+
+    // グリップと引き金
     B.add(
         M.dark,
         revSlab(
@@ -452,7 +466,8 @@ function buildBurstRifleModel() {
         )
     );
     B.to(ud.upperGroup);
-    // --- 銃身: 太い八角の筒。先は黒い穴
+
+    // 銃身: 太い八角の筒。先は黒い穴
     const N = revBaker();
     N.add(
         M.dark,
@@ -473,18 +488,21 @@ function buildBurstRifleModel() {
     N.to(ud.barrelGroup);
     ud.muzzleFlashMesh.position.set(0, Y, G.muzzleZ + 0.16);
     ud.muzzleLightLocalPos.set(0, Y, G.muzzleZ + 0.02);
-    // --- 引く取っ手(右側。撃つたびに前後する)
+
+    // 引く取っ手(右側。撃つたびに前後する)
     const H = revBaker();
     H.add(M.rivet, new THREE.BoxGeometry(0.085, 0.03, 0.04), [-0.17, 0.33, 0.215]);
     H.add(M.dark, new THREE.BoxGeometry(0.04, 0.048, 0.062), [-0.215, 0.33, 0.215]);
     H.to(ud.boltGroup);
-    // --- 弾倉
+
+    // 弾倉
     const mag = buildBurstMagazine(M),
         rounds = burstMagRounds(ud.brassMat, ud.tipMat);
     mag.add(rounds);
     mag.position.set(0, -0.05, 0.165);
     ud.magazineGroup.add(mag);
-    // --- のぞく時に合わせる2点
+
+    // のぞく時に合わせる2点
     const dot = (y, z, h, vis) => {
         const m = new THREE.Mesh(new THREE.BoxGeometry(0.014, h, 0.014), M.rivet);
         m.position.set(0, y, z);
@@ -501,6 +519,7 @@ function buildBurstRifleModel() {
     ud.burstRounds = rounds;
     return applyPlasticFinish(w);
 }
+
 function buildBurstSpareMagazineModel() {
     const g = new THREE.Group();
     g.scale.setScalar(0.27);

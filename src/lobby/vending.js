@@ -1,4 +1,4 @@
-// ---- コクコラーの自販機 ----
+// コクコラーの自販機
 const COKU_MENU = [
     { id: 'k1', name: 'コクコラー', kind: 'can', body: 0xd01624, band: 0xf8f4ee, sips: 3, cc: 1 },
     { id: 'k2', name: 'コクコラー ゼロ', kind: 'can', body: 0x17181c, band: 0xd01624, sips: 3, cc: 1 },
@@ -31,6 +31,7 @@ LOBBY_VEND_MENU.push(...COKU_MENU); // 必ず最後に足す(相手へは番号�
 function cokuNear(p) {
     return hq.built && hqRoomAt(p) && Math.hypot(p.x - 30.6, p.z - 15.4) < 1.1;
 }
+
 function cokuSkin(ov) {
     // 同じ画面を、近くの機械の品ぞろえに変える
     const c = cokuNear(player.position);

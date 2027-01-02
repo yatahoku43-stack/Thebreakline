@@ -16,6 +16,7 @@ var AK = {
     z3: 116,
     sec: 15,
     sink: 4.24,
+    lv: [-28, -50, -64],
 };
 var ark = {
     g: [],
@@ -53,9 +54,11 @@ HQ_SPOT.push(
 function arkAt(p) {
     return p.y < -46 || (p.y < -6 && p.z > 31.3 && Math.abs(p.x - AK.x) < 3);
 }
+
 function arkHere() {
     return gameMode === 'lobby' && !!ark && player.position.y < -46 && ark.built > 0;
 }
+
 function arkIn(p) {
     return (
         p.z > AK.c0 - 0.05 &&
@@ -64,6 +67,7 @@ function arkIn(p) {
         Math.abs(p.y - ark.lift.y) < 1.2
     );
 }
+
 function arkDown() {
     return ark.rack.d > 3.7;
 }
@@ -85,6 +89,7 @@ const AK_WALK = [
 function arkFy(q, z) {
     return q[5] === undefined ? q[4] || 0 : q[4] + (q[5] - q[4]) * Math.max(0, Math.min(1, (z - q[1]) / (q[3] - q[1])));
 }
+
 function arkWalk(x, z, r, y) {
     const lx = x - AK.x,
         h = y - AK.y1;
@@ -98,6 +103,7 @@ function arkWalk(x, z, r, y) {
                 if (d >= -0.5 && d < 3.2) ok = true;
                 else if (d < -0.5 && d > -1.7) return true;
             }
+        if (!ok && trnWalk(a, b, h)) ok = true;
         if (!ok && h > -1 && h < 3 && b > 91 && b < 94.8 && Math.abs(a) < 2.5 * ark.gate.o * ark.gate.o - 0.1)
             ok = true;
         if (!ok) return true;
@@ -106,6 +112,7 @@ function arkWalk(x, z, r, y) {
         if (lx > o[0] - r && lx < o[2] + r && z > o[1] - r && z < o[3] + r && h > o[4] && h < o[5]) return true;
     return false;
 }
+
 function arkBlocked(x, z, y) {
     const r = PLAYER_RADIUS * 0.9,
         dx = Math.abs(x - AK.x),
@@ -113,67 +120,114 @@ function arkBlocked(x, z, y) {
         up = y > -46;
     if (up && (z < HQ.bz1 - r || dx > 3)) return null;
     if (z > AK.c0 + r - 0.001 && z < AK.c1 - r + 0.001 && Math.abs(y - L.y) < 1.2) return dx > AK.cw - r;
-    const door = !L.moving && L.open > 0.75 && dx <= AK.dh - r;
+    const door = !L.moving && L.open > 0.75 && dx <= AK.dh - r,
+        k = y > -54.5 ? 1 : 2;
     if (up)
         return z < HQ.bz1 + 0.6
             ? !arkDown() || dx > AK.hw - r
             : z < AK.p1 - r
               ? dx > AK.hw - r
               : !(L.at === 0 && door && z < AK.c0 + r + 0.001);
-    if (z < AK.c1 + 0.2 + r) return !(L.at === 1 && door && z > AK.c1 - r - 0.001);
+    if (z < AK.c1 + 0.2 + r && (k === 1 || (z > 36.9 && dx < 1.72)))
+        return !(L.at === k && door && z > AK.c1 - r - 0.001);
     return arkWalk(x, z, r, y);
 }
+
 function arkGround(x, z, y) {
-    return z > AK.p1 && z < AK.c1 + 0.2 && Math.abs(y - ark.lift.y) < 1.5
+    return z > AK.p1 && z < AK.c1 + 0.2 && Math.abs(x - AK.x) < 1.6 && Math.abs(y - ark.lift.y) < 1.5
         ? ark.lift.y
         : y > -46
           ? AK.y0
           : arkFloorY(x - AK.x, z, y - AK.y1) + AK.y1;
 }
+
 function arkFloorY(x, z, h) {
-    if (z < 93) return 0;
+    const t = trnFloorY(x, z, h);
+    if (t !== null) return t;
+    if (z > 36 && z < 93) return 0;
     let b = -99;
     for (const q of AK_WALK)
         if (x >= q[0] - 0.05 && x <= q[2] + 0.05 && z >= q[1] - 0.05 && z <= q[3] + 0.05) {
             const f = arkFy(q, z);
             if (f <= h + 0.55 && f > b) b = f;
         }
-    return b < -90 ? (h < -2 ? -4.2 : h > 3.5 ? 4.4 : 0) : b;
+    return b < -90
+        ? z > 128.5
+            ? Math.abs(x) < 34
+                ? cmrH(z)
+                : h > -6.5
+                  ? -4.2
+                  : h > -10.5
+                    ? -8.4
+                    : CR.f
+            : h < -2
+              ? -4.2
+              : h > 3.5
+                ? 4.4
+                : 0
+        : b;
 }
+
 function arkCeil(p) {
     if (arkIn(p)) return ark.lift.y + 0.5;
     if (p.y > -46) return AK.y0 + 0.85;
+    if (p.y > -54.5 || p.z < 40.2) {
+        const t = trnCeil(p);
+        if (t !== null) return t;
+    }
     const h = p.y - AK.y1,
         x = p.x - AK.x,
         Y = AK.y1;
+    if (p.z > 128.5) return Y + cmrCeil(h, x, p.z);
     if (p.z < AK.z1) return Y + 2.8;
     if (p.z < 93) return Y + 5;
     if (h < -1.2 && (p.z < 104.5 || Math.abs(x) < 7.2)) return Y - 2.05;
     if (x > 19.5) return Y + (h > 2.6 ? 5.9 : 1.9);
     return Y + 8.5;
 }
+
 function arkLit(p) {
     if (p.y > -46) return 0.55;
+    if (trn.on) return 0.62;
+    if (trnZone(p) !== 'H') return 0.34;
     const h = p.y - AK.y1,
         x = p.x - AK.x;
+    if (p.z > 128.5)
+        return Math.abs(x) < 34
+            ? 0.3 * (1 + cmr.lq * 1.6)
+            : h > -6.5
+              ? 0.42
+              : h > -11
+                ? x > 0
+                    ? 0.5
+                    : 0.34
+                : x > 0
+                  ? 0.22
+                  : 0.36;
     return h < -1.5 ? 0.34 : x > 19.5 ? 0.3 : p.z > 62 && p.z < 93 ? 0.24 : 0.42;
 }
 
 function arkOk(spot, cd) {
     if (spot === 16) return adminReal() && hq.lt.on === 1 && !ark.rack.want && ark.rack.d === 0;
-    return cd === 1;
+    return cd === 1 || (spot === 18 && cd === 3);
 }
+
 function arkRemoteOk(id, spot, ad) {
-    return spot === 16 ? lbaFrom(id) : ad;
+    return spot === 16 ? lbaFrom(id) : ad || spot === 18;
 }
+
 function arkFire(spot, go) {
     if (spot === 16) {
         ark.rack.want = 1;
         ark.rack.idle = 0;
         return;
     }
+    if (spot === 18) {
+        trn.gate.hold = 5;
+        return;
+    }
     const L = ark.lift,
-        f = spot === 13 ? 0 : spot === 14 ? 1 : go === 1 ? 1 : 0;
+        f = spot === 13 ? 0 : spot === 14 ? 2 : spot === 17 ? 1 : go === 1 || go === 2 ? go : 0;
     if (L.moving) {
         if (f !== L.to) L.next = f;
     } else if (f === L.at) {
@@ -184,6 +238,7 @@ function arkFire(spot, go) {
         L.want = 0;
     }
 }
+
 function arkHint(p) {
     const K = 'キーカード',
         L = ark.lift,
@@ -206,17 +261,24 @@ function arkHint(p) {
             return { h: '<b>E</b> 軌道爆撃砲に手をかける', f: () => hqDo('pull', 16) };
         return null;
     }
-    if (!ad) return null;
+    if (!ad) return trnHint(p);
     if (arkIn(p)) {
         if (L.moving) return null;
         const f = L.at ? 0 : 1;
+        if (elv.aim && elv.aim.op === 'akem') return null;
         return {
-            h: '<b>E</b> ' + K + 'をかざす<small>(' + (f ? '下へ' : '上へ') + ')</small>',
+            h: '<b>E</b> ' + K + 'をかざす<small>(' + (f ? '駅へ' : '上へ') + ')</small>',
             f: () => hqDo('tap', 15, f),
         };
     }
-    for (const i of [13, 14])
-        if ((i === 13) === p.y > -46 && near(i, 1.9) && !(!L.moving && L.at === i - 13 && L.open > 0.3))
+    const th = trnHint(p);
+    if (th) return th;
+    for (const [i, k] of [
+        [13, 0],
+        [17, 1],
+        [14, 2],
+    ])
+        if (Math.abs(p.y - AK.lv[k]) < 2 && near(i, 1.9) && !(!L.moving && L.at === k && L.open > 0.3))
             return { h: '<b>E</b> ' + K + 'をかざす<small>(エレベーター)</small>', f: () => hqDo('tap', i) };
     if (arkPaOk()) return { h: '<b>E</b> 施設の操作盤', f: secOpenPa };
     if (
@@ -229,6 +291,7 @@ function arkHint(p) {
         return { h: '<b>E</b> 管理者パネル', f: () => setAdminPanelOpen(true) };
     return null;
 }
+
 function arkPaOk() {
     const p = player.position,
         h = p.y - AK.y1;
@@ -241,11 +304,12 @@ function arkPaOk() {
         if (Math.abs(h - q[2]) < 1.6 && Math.hypot(p.x - AK.x - q[0], p.z - q[1]) < q[3]) return true;
     return false;
 }
+
 function arkHi(rack, f) {
     const L = ark.lift;
-    if (!L.moving && !arkIn(player.position) && (f === 0 || f === 1)) {
+    if (!L.moving && !arkIn(player.position) && (f === 0 || f === 1 || f === 2)) {
         L.at = L.to = f;
-        L.y = f ? AK.y1 : AK.y0;
+        L.y = AK.lv[f];
         L.open = L.want = 0;
         L.next = null;
     }
@@ -254,6 +318,14 @@ function arkHi(rack, f) {
         ark.rack.idle = 0;
         if (Math.abs(player.position.x - AK.x) > 9) ark.rack.d = AK.sink;
     }
+}
+
+function crwClapOk() {
+    return lbaMe() && arkHere() && crw.a.length > 0;
+}
+
+function crwAt(fn) {
+    return !!crw.g && crw.g.visible && crw.a.some((a) => a.on && fn({ x: AK.x + a.x, y: AK.y1 + a.h, z: a.z }));
 }
 
 function arkClapOk() {
@@ -378,7 +450,7 @@ Object.assign(HD.fist.clips, {
         if (n === '@clap2' && mesh === player && arkClapOk()) {
             hqLightSet(st.clip === 'clapOn');
             broadcastEvent('hq', null, { hq: 'lt,' + hq.lt.on });
-        }
+        } else if (n === '@clap2' && mesh === player && crwClapOk()) crwClap();
         return true;
     };
     const F = INSP_OF.fist,
@@ -387,11 +459,12 @@ Object.assign(HD.fist.clips, {
         look = () => hdOf(player) === 'fist' && /^clap/.test(hdState(player).clip || '');
     F.on = () => on() || look();
     F.start = () => {
-        if (!arkClapOk()) return start();
+        const cw = crwClapOk();
+        if (!arkClapOk() && !cw) return start();
         const st = hdState(player);
         if (st.clip || hdBusy('fist')) return;
-        const c = hq.lt.on ? 'clapOff' : 'clapOn';
+        const c = cw || hq.lt.on ? 'clapOff' : 'clapOn';
         hdPlay(player, c);
-        broadcastFireEvent('fist', { ins: hq.lt.on ? 3 : 2 });
+        broadcastFireEvent('fist', { ins: cw || hq.lt.on ? 3 : 2 });
     };
 }

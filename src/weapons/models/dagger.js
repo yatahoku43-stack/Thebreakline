@@ -131,6 +131,7 @@ function addDaggerMeshes(parent) {
     }
     return parent;
 }
+
 function buildDaggerModel() {
     const wrapper = new THREE.Group();
     const spinGroup = new THREE.Group();
@@ -177,6 +178,7 @@ function buildDaggerTracer() {
     });
     return root;
 }
+
 function roundRefillDagger(gunData) {
     const g = gunData.gun;
     g.magAmmo = DAGGER.magSize;

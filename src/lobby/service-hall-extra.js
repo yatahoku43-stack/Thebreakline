@@ -29,6 +29,7 @@ function arkStair(x0, x1, za, ya, zb, yb) {
         }
     }
 }
+
 function arkLed(a, y, z, w, h, c, r) {
     ark.leds.push([
         [
@@ -41,6 +42,7 @@ function arkLed(a, y, z, w, h, c, r) {
         r,
     ]);
 }
+
 function arkRack(x, z, yaw, n) {
     arkPut(x, z, yaw, () => {
         for (let i = 0; i < n; i++) {
@@ -90,6 +92,7 @@ function arkRack(x, z, yaw, n) {
     });
     arkObsAt(x, z, yaw, 0, -0.03, n * 0.64, 0.88);
 }
+
 function arkLow(x, z, yaw, w, k) {
     arkPut(x, z, yaw, () => {
         const h = w / 2;
@@ -135,6 +138,7 @@ function arkLow(x, z, yaw, w, k) {
     });
     arkObsAt(x, z, yaw, -w / 2 - 0.04, 0, w / 2 + 0.04, 0.85);
 }
+
 function arkFiles(x, z, yaw, w) {
     arkPut(x, z, yaw, () => {
         hgrBox(0, 0, 0.6, w, 2.85, 0.64, 0x2b2a27, { seg: 0.9 });
@@ -171,6 +175,7 @@ function arkFiles(x, z, yaw, w) {
     });
     arkObsAt(x, z, yaw, -0.03, 0, w + 0.03, 0.64);
 }
+
 function arkLedMesh(list) {
     const pos = [],
         col = [],
@@ -204,6 +209,7 @@ function arkLedMesh(list) {
     m.raycast = () => {};
     return m;
 }
+
 function arkBtn(g, txt, col, p, n, op, fn, on, s) {
     const m = hqAdd(
         g,
@@ -369,12 +375,14 @@ function arkMapTick() {
         ark.mapL[i].position.set((q[0] - K.cx) * K.s, Math.max(0, q[1]) * K.s + 0.09, (q[2] - K.cz) * K.s)
     );
 }
+
 function arkSet(k, v) {
     if (k === 'red') ark.red = v;
     else if (k === 'hold') ark.gate.keep = v;
     else return;
     arkSnd('unlock', { x: AK.x + 9, y: AK.y1 - 3, z: 99 }, 60);
 }
+
 function arkPull(k) {
     if (!localIsAdmin) {
         secSfx('deny');
@@ -396,9 +404,11 @@ function arkPull(k) {
     broadcastEvent('hq', null, { hq: 'ak,' + k + ',' + v });
     lobbyDrinkToast((k === 'red' ? '非常灯 ' : '門の開放 ') + (v ? 'オン' : 'オフ'));
 }
+
 function arkLv() {
     return player.position.y - AK.y1;
 }
+
 function arkLooks(x, y, z, far) {
     const c = camera.getWorldPosition(_tvP),
         d = camera.getWorldDirection(_elvD),
@@ -408,24 +418,36 @@ function arkLooks(x, y, z, far) {
         L = Math.hypot(a, b, e);
     return L < far && (a * d.x + b * d.y + e * d.z) / (L || 1) > 0.35;
 }
+
 function arkCamSeen() {
-    if (!ark || !arkHere() || player.position.z < 93) return 0;
+    if (!ark || !arkHere() || player.position.y > -54.5 || player.position.z < 93) return 0;
     const h = arkLv();
     return h > 3 && arkLooks(-18.6, 6.4, 99.2, 24) ? 2 : h > -1 && arkLooks(-9.4, 4, 94, 30) ? 1 : 0;
 }
+
 function arkTvSeen() {
-    if (!ark || !arkHere() || player.position.z < 93) return false;
-    const h = arkLv();
+    if (!ark || !arkHere() || player.position.y > -57 || player.position.z < 93) return false;
+    const h = arkLv(),
+        X = player.position.x - AK.x,
+        Z = player.position.z;
+    if (Z > 118 && Math.abs(X) < 34.5) {
+        if (arkLooks(0, -1.5, 199, 90)) return true;
+    }
+    if (Z > 133)
+        return X < -34 ? (h > -6 ? arkLooks(-43, -1.9, 154, 22) : h > -10 && arkLooks(-54, -6.4, 162.9, 24)) : false;
     return h < -1.5
         ? player.position.x < AK.x + 1 && player.position.z < 107 && arkLooks(-9, -2.2, 94, 22)
         : arkLooks(9.4, 4, 94, 30);
 }
+
 function arkCamDeep(fn) {
     if (!hq.inDeep) return fn();
     const D = hq.dim,
         h = hemi.intensity,
         s = sun.intensity,
-        off = [ark.sky, ark.car, ark.pass, hq.deep].concat(ark.g, ark.gate.leaf).filter((o) => o && o.visible);
+        off = [ark.sky, ark.car, ark.pass, hq.deep]
+            .concat(ark.g, ark.gate.leaf, trnGroups())
+            .filter((o) => o && o.visible);
     off.forEach((o) => {
         o.visible = false;
     });
@@ -445,6 +467,7 @@ function arkCamDeep(fn) {
         });
     }
 }
+
 function arkLogTick(dt) {
     if ((ark.logT = (ark.logT || 0) - dt) > 0 || !localIsAdmin) return;
     ark.logT = 2;
@@ -494,6 +517,7 @@ function armLoad() {
             arm.wait = null;
         });
 }
+
 function armStop(sec) {
     const s = arm.src,
         g = arm.g,
@@ -507,6 +531,7 @@ function armStop(sec) {
         s.stop(c.currentTime + sec * 1.6);
     } catch (e) {}
 }
+
 function armPlay(k) {
     const b = arm.buf[k],
         c = lobbyAudioListener.context;
@@ -525,16 +550,18 @@ function armPlay(k) {
     arm.kind = k;
     return true;
 }
+
 function armVol(k) {
-    return paBgmHush || facBgmOff ? 0 : ARM[k][2] * getBgmVolumeGain();
+    return paBgmHush || facBgmOff || cmr.mute ? 0 : ARM[k][2] * getBgmVolumeGain() * trn.duck;
 }
+
 function armTick(dt) {
     if (!ark || !arm) return;
     const p = player.position,
         L = ark.lift,
         lob = gameMode === 'lobby',
         in2 = lob && arkIn(p),
-        on = lob && (in2 && (L.moving || L.next !== null) ? (L.next !== null ? L.next : L.to) === 1 : p.y < -46);
+        on = lob && (in2 && (L.moving || L.next !== null) ? (L.next !== null ? L.next : L.to) >= 1 : p.y < -46);
     if (lob && (arkAt(p) || (p.y < -6 && ark.rack.want))) {
         arm.idle = 0;
         if (getBgmVolumeGain() > 0) armLoad();
@@ -544,11 +571,12 @@ function armTick(dt) {
         arm.open = false;
         return;
     }
-    if ((ark.gate.o > 0 && p.z > 66) || p.z > 93.4) arm.open = true;
+    if (p.y < -57 && p.z > 36 && ((ark.gate.o > 0 && p.z > 66) || p.z > 93.4)) arm.open = true;
     const k = arm.open ? 'ark_open' : 'ark_wait';
     if (arm.kind !== k) armPlay(k);
     if (arm.g) arm.g.gain.setTargetAtTime(armVol(arm.kind), lobbyAudioListener.context.currentTime, 0.08);
 }
+
 function arkLive(dt) {
     if (ark.ledMat) ark.ledMat.uniforms.t.value = ark.t % 1000;
     arkMapTick();
@@ -567,11 +595,12 @@ function arkLive(dt) {
                 u = q < 1 ? q : 2 - q;
             m.position.y = AK.y1 - 11 + 27 * (u * u * (3 - 2 * u));
         });
-    const al = ark.red || sec.ctl.al,
+    const al = ark.red || sec.ctl.al || cmr.al === 2,
         w = al ? 0.5 + 0.5 * Math.sin(ark.t * 4.2) : 0;
     ark.rk = (ark.rk || 0) + ((al ? 1 : 0) - (ark.rk || 0)) * Math.min(1, dt * 4);
     const r = ark.rk;
     arkMat().color.setRGB(1 - r * 0.25 * (1 - w), 1 - r * (0.78 - 0.1 * w), 1 - r * (0.84 - 0.08 * w));
+    cmrTint();
     if (ark.air) {
         const on = lobbyTv.live;
         ark.air.color.setHex(on ? 0xffffff : 0x3a3a3a);
@@ -601,7 +630,7 @@ AK_WALK.push(
 ARK_ROOM.push(
     {
         lv: 4.4,
-        see: (z) => z > 84,
+        see: (z) => z > 84 && z < 137,
         lamps: () => {
             const L = [arkL(0, 2.6, 103.2, 0.8, 8, 'y'), arkL(0, 1.6, 99, 0.6, 14, 'y')];
             for (const s of [-1, 1])
@@ -712,7 +741,7 @@ ARK_ROOM.push(
     },
     {
         lv: -4.2,
-        see: (z) => z > 93,
+        see: (z) => z > 93 && z < 128,
         lamps: () => {
             const L = [];
             for (const z of [107, 111, 115.5, 119.5])
@@ -844,7 +873,7 @@ ARK_ROOM.push(
     },
     {
         lv: -4.2,
-        see: (z, x, y) => z > 93 && y < AK.y1 - 1.2,
+        see: (z, x, y) => z > 93 && z < 128 && y < AK.y1 - 1.2,
         lamps: () => [
             arkL(-9, 2.0, 95.4, 0.95, 9, 'c'),
             arkL(-13.5, 3.3, 100.5, 0.75, 7, 'y'),
@@ -955,7 +984,7 @@ ARK_ROOM.push(
     },
     {
         lv: -4.2,
-        see: (z, x, y) => z > 93 && y < AK.y1 - 1.2,
+        see: (z, x, y) => z > 93 && z < 128 && y < AK.y1 - 1.2,
         lamps: () => [
             arkL(9, 1.9, 98.8, 2.0, 11, 'y'),
             arkL(3.5, 3.2, 102, 0.6, 6, 'y'),
@@ -1108,6 +1137,7 @@ ARK_ROOM.push(
                 m.userData.y = Y + 1.4 + i * 0.55;
                 return m;
             });
+            cmrBreaker(g, 0, [AK.x + 16.97, Y + 1.5, 103.1], [-1, 0, 0]);
             [
                 ['地下1階 照明', '照明', '#2f7bd0', 'b1', () => hq.lt.on],
                 ['この階の非常灯', '非常灯', '#b3261e', 'red', () => ark.red],
@@ -1121,7 +1151,7 @@ ARK_ROOM.push(
     },
     {
         lv: 4.4,
-        see: (z, x, y) => z > 93 && x > AK.x + 8 && y > AK.y1 + 2,
+        see: (z, x, y) => z > 93 && z < 128 && x > AK.x + 8 && y > AK.y1 + 2,
         lamps: () => {
             const L = [
                 arkL(23, 2.7, 98.8, 0.95, 7, 'y'),
@@ -1255,10 +1285,12 @@ function arkLedAt(x, y, z, c, r) {
         r,
     ]);
 }
+
 function arkCap2(g, fn) {
     const m = arkCap(fn, [arkL(-16, 2, 99.2, 1, 6, 'y')], [0.2, 0.18, 0.15]);
     g.add(m);
 }
+
 function arkTable() {
     const X = AK.x,
         Y = AK.y1,
@@ -1287,6 +1319,7 @@ function arkTable() {
     ark.halo.push([X, Y + 1.5, Z, 5.2, [0.05, 0.16, 0.2]]);
     ark.obs.push([-2.3, Z - 0.95, 2.3, Z + 0.95], [-0.95, Z - 2.3, 0.95, Z + 2.3], [-1.65, Z - 1.65, 1.65, Z + 1.65]);
 }
+
 function arkTableLab(g) {
     arkMapBuild(g);
     const Z = AK_MAP.z;
@@ -1340,6 +1373,7 @@ function arkTableLab(g) {
     hqLabel(g, '広間の監視', 1.5, 0.24, '#6e3412', '#ffe9c4', AK.x - 9.4, AK.y1 + 2.43, 94.22, 0);
     hqLabel(g, '試合の中継', 1.5, 0.24, '#6e3412', '#ffe9c4', AK.x + 9.4, AK.y1 + 2.43, 94.22, 0);
 }
+
 function arkFixRemotes() {
     if (!ark || !ark.lift.moving || gameMode !== 'lobby') return;
     for (const id in remotePlayers) {

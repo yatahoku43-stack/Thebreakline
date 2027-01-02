@@ -1,4 +1,4 @@
-// ---------- 作り置き ----------
+// 作り置き
 function snxNoise(ctx) {
     const L = Math.floor(ctx.sampleRate * 2),
         b = ctx.createBuffer(1, L, ctx.sampleRate),
@@ -6,6 +6,7 @@ function snxNoise(ctx) {
     for (let i = 0; i < L; i++) d[i] = Math.random() * 2 - 1;
     return b;
 }
+
 function snxPart(ctx, out, p, nz, at, kf, kg, side) {
     if (p.wd && !side && ctx.destination.channelCount > 1) {
         const m = ctx.createChannelMerger(2);
@@ -65,6 +66,7 @@ function snxPart(ctx, out, p, nz, at, kf, kg, side) {
     }
     s.stop(end + 0.005);
 }
+
 function snxOffline(sec, fill, ch, half) {
     // half: こもった音は、半分の細かさ(24kHz)で作ってメモリを減らす
     const C = window.OfflineAudioContext || window.webkitOfflineAudioContext,
@@ -84,6 +86,7 @@ function snxOffline(sec, fill, ch, half) {
         if (r && r.then) r.then(ok, ng);
     });
 }
+
 function snxRender(name) {
     const D = SNX_DEF[name];
     return snxOffline(
@@ -161,6 +164,7 @@ function snxRender(name) {
         (SNX.buf[name] = SNX.buf[name] || []).push(b);
     });
 }
+
 function snxRenderBed(name) {
     // 12秒。つなぎ目が分からないように、終わりを始まりへ重ねる
     const L = 12,
@@ -231,6 +235,7 @@ function snxRenderBed(name) {
         SNX.buf['bed_' + name] = [o];
     });
 }
+
 function snxBuildAll() {
     // 1つずつ順番に(まとめて作ると、始まりが重くなる)
     if (SNX.on) return;
@@ -264,7 +269,7 @@ function snxBuildAll() {
     next(); // 2列
 }
 
-// ---------- 道 ----------
+// 道
 function snxIR(ctx, E) {
     const sr = ctx.sampleRate,
         n = Math.ceil(E.sec * sr),
@@ -294,6 +299,7 @@ function snxIR(ctx, E) {
     }
     return b;
 }
+
 function snxInit(A) {
     const c = A.ctx,
         bus = (A.bus = c.createGain()),

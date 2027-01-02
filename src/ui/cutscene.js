@@ -1,4 +1,4 @@
-// ----- カットシーン -----
+// カットシーン
 const CS_ON = false; // 今は出さない。true にすると、下の条件でまた出る
 const CS_SEEN_KEY = 'breakline_cs_seen_v1'; // 最後に見た時の、一番新しい記事のid
 const CS_WINDOWS = [['2026-12-22T20:00:00+09:00', '2026-12-22T20:02:00+09:00']]; // この間に開いた人か入った人には、見たことがあっても出す
@@ -36,6 +36,7 @@ function csDecide(cb) {
     pnLoad(judge);
     setTimeout(judge, 1200); // 記事が読めない時は待たない
 }
+
 function csStart(a, done) {
     cs.done = done;
     cs.cam = new THREE.PerspectiveCamera(55, 1, 0.1, 1000);
@@ -57,6 +58,7 @@ function csStart(a, done) {
     cs.t0 = performance.now();
     cs.on = true;
 }
+
 function csKey(e) {
     e.stopImmediatePropagation();
     if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') {
@@ -64,6 +66,7 @@ function csKey(e) {
         csEnd();
     }
 }
+
 function csEnd() {
     if (!cs.on) return;
     cs.on = false;
@@ -80,6 +83,7 @@ function csEnd() {
     cs.done = null;
     if (f) f();
 }
+
 // 今のコマを描くカメラ。カットシーン中でなければ null
 function csCamera() {
     if (!cs.on) return null;

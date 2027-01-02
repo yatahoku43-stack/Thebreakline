@@ -1,8 +1,6 @@
-// ===== 管理者とのDM =====
-//   アカウントを持っている人と、本物の管理者だけのやりとり(ミニ管理者は読めない)。共通の置き場に、名前(アカウント)ごとに1つ
-//     dm/<名前>/<番号> = { f: 'u'本人 / 'a'管理者, n: 名前, t: 本文, ts }
-//     dmIdx/<名前> = { n, ts, by, t: 最後の文の頭, ru: 本人が読んだ時刻, ra: 管理者が読んだ時刻 }
-//   つなぎっぱなしにせず REST で見に行く(同時接続の枠を使わない)。ふだんは dmIdx だけを見て、変わった時だけ本文を読む
+// 管理者とのDM
+// アカウントを持っている人と、本物の管理者だけのやりとり(ミニ管理者は読めない)。共通の置き場に、名前(アカウント)ごとに1つ
+// つなぎっぱなしにせず REST で見に行く(同時接続の枠を使わない)。ふだんは dmIdx だけを見て、変わった時だけ本文を読む
 const DM_MAX = 300,
     DM_SHOW = 50,
     DM_GAP_MS = 5200; // ルール側は5秒
@@ -39,26 +37,32 @@ const DM_SV = { '.sv': 'timestamp' };
 function dmHubReq(method, path, body, query) {
     return fsvAuth(0).then(() => rlAuth(rlUser(0), (t) => accFetch(method, path, body, t, query), method === 'GET'));
 }
+
 function dmUnread() {
     return !!(dm.idx && dm.idx.by === 'a' && dm.idx.ts > (dm.idx.ru || 0));
 }
+
 function dmaUnread(x) {
     return x.by === 'u' && x.ts > (x.ra || 0);
 }
+
 function dmaCount() {
     let n = 0;
     for (const k in dmA.list) if (dmaUnread(dmA.list[k])) n++;
     return n;
 }
+
 function dmViewOpen() {
     return accOpenNow && acc.view === 'dm' && !!acc.aid;
 }
+
 function dmDots() {
     const a = document.getElementById('acc-btn'),
         b = document.getElementById('admin-panel-btn');
     if (a) a.classList.toggle('dm-new', dmUnread());
     if (b) b.classList.toggle('dm-new', (adminReal() && dmaCount() > 0) || stfUnread() > 0);
 }
+
 function dmLogHtml(msgs, me) {
     if (!msgs) return '<p class="dm-none">読み込み中…</p>';
     const l = Object.values(msgs)
@@ -81,6 +85,7 @@ function dmLogHtml(msgs, me) {
             .join('') || '<p class="dm-none">まだやりとりはありません</p>'
     );
 }
+
 // 入力中でも、やりとりの欄だけを描き直す
 function dmPaint() {
     for (const [id, D, me] of [
@@ -101,6 +106,7 @@ function dmPaint() {
         if (el) el.textContent = D.msg;
     }
 }
+
 function dmWrite(req, aid, from, name, accName, text, extra) {
     const id =
             Math.round(fsvNow()).toString(36).padStart(9, '0') + Math.random().toString(36).slice(2, 8).padEnd(6, '0'),
@@ -121,14 +127,17 @@ function dmWrite(req, aid, from, name, accName, text, extra) {
         )
     );
 }
+
 function dmDenied(e) {
     return e && (e.status === 401 || e.status === 403);
 }
+
 function dmThread(req, aid) {
     return req('GET', accPath('dm', aid), undefined, 'orderBy=%22%24key%22&limitToLast=' + DM_SHOW).then(
         (v) => v || {}
     );
 }
+
 function dmClean(s) {
     return String(s || '')
         .replace(/[\u0000-\u0009\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '')
@@ -136,11 +145,12 @@ function dmClean(s) {
         .slice(0, DM_MAX);
 }
 
-// ----- 本人の側 -----
+// 本人の側
 function dmReset() {
     Object.assign(dm, { idx: null, msgs: null, gotTs: 0, draft: '', msg: '', at: 0, wait: 0, toastTs: 0 });
     dmDots();
 }
+
 function dmPoll() {
     const aid = acc.aid;
     if (dm.busy || !aid) return;
@@ -180,6 +190,7 @@ function dmPoll() {
             dmDots();
         });
 }
+
 function dmSend(text) {
     text = dmClean(text);
     if (!text || dm.sending || !acc.aid) return;
@@ -215,11 +226,12 @@ function dmSend(text) {
         });
 }
 
-// ----- 管理者の側 -----
+// 管理者の側
 function dmaPoll() {
     if (dmA.busy) return;
     dmA.busy = true;
     dmA.at = Date.now();
+
     // 1回目は新しい50人、そのあとは前より新しい分だけを読む
     dmHubReq('GET', 'dmIdx', undefined, 'orderBy=%22ts%22&' + (dmA.max ? 'startAt=' + dmA.max : 'limitToLast=50'))
         .then((v) => {
@@ -269,11 +281,13 @@ function dmaPoll() {
             if (adminState.open && !isAdminPanelTyping() && !adminPanelPressing) renderAdminPanel();
         });
 }
+
 function dmaOpen(aid, name) {
     Object.assign(dmA, { sel: aid, selN: name, msgs: null, gotTs: 0, draft: '', msg: '', del: false });
     renderAdminPanel();
     dmaPoll();
 }
+
 function dmaPanelHtml(act, sec) {
     const E = adminEsc,
         n = dmaCount();
@@ -325,6 +339,7 @@ function dmaPanelHtml(act, sec) {
             .join('') || '<div class="ap-empty">DMはまだ届いていません</div>')
     );
 }
+
 function dmaAction(a, id) {
     if (!adminReal()) return;
     if (a === 'dmx-open') {
@@ -437,12 +452,14 @@ setInterval(() => {
         dmDots();
     }
 }, 1000);
-// ===== BANの記録(だれが・だれを・なぜ) =====  共通の置き場の modLog。書くのは止めた本人の端末、読めるのは本物の管理者だけ
+
+// BANの記録(だれが・だれを・なぜ)。共通の置き場の modLog。書くのは止めた本人の端末、読めるのは本物の管理者だけ
 const MOD_ROLE = { a: '管理者', i: 'ミニ管理者', o: 'モデレーター' };
 const modLg = { list: null, msg: '', by: '', who: {}, busy: 0 };
 function recId() {
     return Math.round(fsvNow()).toString(36).padStart(9, '0') + Math.random().toString(36).slice(2, 8).padEnd(6, '0');
 }
+
 function modLogPut(n, k, r, t) {
     const wk = localMod ? 'o' : localMini ? 'i' : 'a',
         w = String((acc.aid && acc.name) || localPlayerName || '').slice(0, 16) || '管理者';
@@ -461,6 +478,7 @@ function modLogPut(n, k, r, t) {
         });
     go(2);
 }
+
 function modLogLoad() {
     if (!adminReal() || modLg.busy) return;
     modLg.busy = 1;
@@ -482,6 +500,7 @@ function modLogLoad() {
             if (adminState.open && !isAdminPanelTyping()) renderAdminPanel();
         });
 }
+
 function modLogHtml(act, sec) {
     if (!modLg.list) {
         modLg.list = [];
@@ -539,18 +558,21 @@ function modLogHtml(act, sec) {
             .join('') || '<div class="ap-empty">まだ記録はありません</div>')
     );
 }
+
 function modLogAction(a, id) {
     if (a === 'blog-by') {
         modLg.by = modLg.by === id ? '' : id;
         renderAdminPanel();
     } else if (a === 'blog-load') modLogLoad();
 }
+
 // いま止めている人の担当。BANに付く m(止めた人の端末)はルールが確かめているので、記録を書かない細工をされても、ここには出る
 function modWhoOf(x) {
     if (!adminReal()) return '';
     const w = modLg.who[x.i + '|' + x.m];
     return w ? ' / 担当: ' + w : '';
 }
+
 function modWhoLoad() {
     if (!adminReal() || !banUi.list) return;
     const W = modLg.who,

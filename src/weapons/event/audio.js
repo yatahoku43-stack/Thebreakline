@@ -1,4 +1,4 @@
-// ---------- 音 ----------
+// 音
 // 部品: { t:始まり, d:長さ, n:雑音か, f0→f1:高さ, q, g:大きさ, w:波形 }
 function chtSynth(parts, vol) {
     if (!(vol > 0.02)) return;
@@ -118,6 +118,7 @@ const CHT_SND = {
         { w: 'triangle', f0: 784, f1: 784, d: 0.8, g: 0.3, t: 0.14 },
     ],
 };
+
 function chtSound(name, mesh, vol) {
     // mesh: 鳴らしている人(自分なら省略)
     const v =
@@ -128,7 +129,7 @@ function chtSound(name, mesh, vol) {
     } catch (e) {}
 }
 
-// ---------- モデル ----------
+// モデル
 const _chtMat = {};
 function chtMats(key) {
     // 'red' / 'lime' / 'none'(ライム版 のバンハンマー: 無色)

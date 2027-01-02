@@ -176,6 +176,7 @@ MEDKIT_EVENTS.bcSwap = (st, gd, mesh) => {
         updateAmmoUI();
     }
 };
+
 function stepBriefcaseSwap(gd, delta) {
     if (!gd || !gd.swapping) return;
     let busy = false;
@@ -257,6 +258,7 @@ function stepBriefcaseCarry(mesh, delta) {
 
     c.position.lerp(BC_CARRY_POS, smoothK(delta, 16));
 }
+
 function dropBriefcaseCarry(mesh) {
     const c = mesh && mesh.userData && mesh.userData.bcCarried;
     if (!c) return;
@@ -310,6 +312,7 @@ function briefcaseNextSlot() {
     if (!briefcaseState.used[1]) return 1;
     return -1;
 }
+
 function tryBriefcaseFire(fromQuick) {
     if (!isBriefcaseHeldNow() || briefcaseAction.active || (quickAction.active && !fromQuick)) return false;
     if (equipAnim.state !== 'idle' || pvp.isDown || duelFreezeMovement) return false;
@@ -338,18 +341,21 @@ function canBriefcaseAds() {
         !duelFreezeMovement
     );
 }
+
 function pressBriefcaseAds() {
     if (!canBriefcaseAds()) return;
     briefcaseAdsPress.active = true;
     briefcaseAdsPress.t = 0;
     briefcaseAdsPress.done = false;
 }
+
 function releaseBriefcaseAds() {
     const p = briefcaseAdsPress;
     if (!p.active) return;
     p.active = false;
     if (!p.done) startBriefcaseAdsAction('dump');
 }
+
 function startBriefcaseAdsAction(mode) {
     if (!canBriefcaseAds()) return false;
     const bs = briefcaseState;
@@ -410,6 +416,7 @@ function briefcaseUseItem(slot) {
     updateSlotBarUI();
     updateAmmoUI();
 }
+
 function fireBriefcaseItemAction(kind) {
     if (kind === 'satchel') {
         const id = satchelIdSeq;
@@ -440,6 +447,7 @@ function detonateBriefcaseSatchel(id) {
     renderSlotBarIcons();
     return true;
 }
+
 function updateBriefcase(delta) {
     const bs = briefcaseState;
     if (bs.cooldownLeft > 0) {
@@ -501,6 +509,7 @@ function updateBriefcase(delta) {
     }
     stepBriefcaseCarry(player, delta);
 }
+
 function resetBriefcaseLocal() {
     if (briefcaseAction.active) finishMedkitAction(briefcaseAction, player);
     briefcaseState.satchel = null;
@@ -543,6 +552,7 @@ function startRemoteBriefcase(entry, gunData, data) {
     st.bcSlot = slot;
     st.bcMode = 'use';
 }
+
 function updateRemoteBriefcaseActions(delta) {
     for (const id in remotePlayers) {
         const entry = remotePlayers[id];

@@ -46,6 +46,7 @@ function bot2FoeDist(z) {
     const bot = botMatch.bots.find((b) => b.id === z.ownerId);
     return bot ? Math.hypot(bot.foe.pos.x - z.pos.x, bot.foe.pos.z - z.pos.z) : 99;
 }
+
 function botZoneTick(z, kind, dmg) {
     const bot = botMatch.bots.find((b) => b.id === z.ownerId);
     if (!bot || bot.foe.down) return;
@@ -195,6 +196,7 @@ function botThinkAndAct(bot, dt) {
     else botTryAttack(bot, aimPt);
     botLearn(bot, dt);
 }
+
 function botPerceive(bot, dt, fighting) {
     const E = bot.E;
     const eye = botEye(bot, _bv1);
@@ -438,6 +440,7 @@ function botAim(bot, dt, target) {
     );
     bot.pitch = Math.max(-1.2, Math.min(1.2, bot.pitch + bot.wp * dt + Math.sin(bot.jitT * 9.1 + 0.4) * j * dt * 6));
 }
+
 function botViewDir(bot, out) {
     const cp = Math.cos(bot.pitch);
     return out.set(Math.sin(bot.yaw) * cp, Math.sin(bot.pitch), Math.cos(bot.yaw) * cp);

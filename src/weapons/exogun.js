@@ -24,6 +24,7 @@ const exoState = { rel: { t: -1 } };
 function isExoHeldNow() {
     return isHolding('exogun');
 }
+
 function buildExogunModel() {
     const wrapper = new THREE.Group();
     const tiltGroup = new THREE.Group(),
@@ -227,6 +228,7 @@ function playExoShotSound(pos) {
     o2.start(now);
     o2.stop(now + 0.18);
 }
+
 function playExoBurstSound(pos) {
     gunAudio.init();
     const ctx = gunAudio.ctx,
@@ -259,6 +261,7 @@ function playExoBurstSound(pos) {
     o.start(now);
     o.stop(now + 0.22);
 }
+
 function playExoSlingSound(pos) {
     gunAudio.init();
     const ctx = gunAudio.ctx,
@@ -288,6 +291,7 @@ function exoMuzzleWorld(model, out) {
     ud.bodyGroup.updateMatrixWorld(true);
     return ud.bodyGroup.localToWorld((out || new THREE.Vector3()).copy(ud.muzzleLocal));
 }
+
 function computeExoLaunch() {
     camera.updateMatrixWorld(true);
     const eye = camera.getWorldPosition(new THREE.Vector3());
@@ -311,6 +315,7 @@ function computeExoLaunch() {
         pos = eye.clone().addScaledVector(fwd, Math.max(0.05, wallHits[0].distance - 0.2));
     return { pos, vel: dir.multiplyScalar(EXO.speed) };
 }
+
 function tryFireExo(due) {
     // due: 押しっぱなしの時の、撃つはずだった時刻(秒)
     if (!isExoHeldNow() || equipAnim.state !== 'idle' || pvp.isDown || duelFreezeMovement || grappledStunned())
@@ -367,6 +372,7 @@ function exoMuzzleFx(model) {
             { drag: 3 }
         );
 }
+
 function triggerExoReload() {
     if (!isExoHeldNow() || exoState.rel.t >= 0 || equipAnim.state !== 'idle' || pvp.isDown || grappledStunned()) return;
     const g = heldExoModel.userData.gun;
@@ -385,6 +391,7 @@ function triggerExoReload() {
     broadcastReloadEvent('exogun', false);
     updateAmmoUI();
 }
+
 function finishExoReload() {
     const g = heldExoModel.userData.gun;
     const take = Math.min(g.maxAmmo - g.magAmmo, g.reserve);
@@ -536,6 +543,7 @@ function burstExoOrb(pos, ownerId, isLocalOwner, direct, origin) {
         noSelf: true,
     });
 }
+
 function updateExo(delta) {
     const g = heldExoModel.userData.gun;
     if (!isExoHeldNow() || pvp.isDown) {

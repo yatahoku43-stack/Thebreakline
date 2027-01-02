@@ -1,8 +1,6 @@
-// ===== ロビーの位置のデータ(短い形) =====
-//   無料枠のダウンロードのほとんどは「ロビーの全員の位置」なので、送る回数はそのままで1回分を小さくする。
-//   ・置き場所は l/<ID>(置き場所の名前も毎回届くため。前の rooms/main-lobby/players/<ID> より35文字短い)
-//   ・中身は1つの文字列: x3 y3 z3(1cm) 向き2 武器1 番号1 s の下18ビット3。変わった物があれば s の上2 と a を後ろに足す(ふつうは16文字)
-//   前の版の人は前の場所に書くので、読む方は両方見る。ルールがまだ古いサーバー(l が読めない)では、前の場所と前の形に戻る
+// ロビーの位置のデータ(短い形)
+// 無料枠のダウンロードのほとんどは「ロビーの全員の位置」なので、送る回数はそのままで1回分を小さくする。
+// ・中身は1つの文字列: x3 y3 z3(1cm) 向き2 武器1 番号1 s の下18ビット3。変わった物があれば s の上2 と a を後ろに足す(ふつうは16文字)
 const NET64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_',
     NET64_I = {};
 for (let i = 0; i < 64; i++) NET64_I[NET64[i]] = i;
@@ -14,14 +12,17 @@ function net64(v, n) {
     }
     return r;
 }
+
 function net64d(t, i, n) {
     let v = 0;
     for (; n > 0; n--) v = (v << 6) | (NET64_I[t[i++]] | 0);
     return v;
 }
+
 function netPos64(v) {
     return net64(Math.max(0, Math.min(262143, Math.round(v * 100) + 131072)), 3);
 }
+
 function netPack(p) {
     const T = Math.PI * 2,
         yaw = Math.round(((((p.yaw % T) + T) % T) / T) * 4096) & 4095,
@@ -41,6 +42,7 @@ function netPack(p) {
         (p.b ? net64(p.b, 5) : '')
     );
 }
+
 function netUnpack(t) {
     if (typeof t !== 'string') return t || {};
     const c = (i) => (net64d(t, i, 3) - 131072) / 100;
@@ -69,14 +71,17 @@ const POS_SHORT = 'l',
 function posShort(roomId) {
     return roomId === MAIN_LOBBY_ID && !!fbDb && !fbDb.isBotLocalDb && !fbDb.isP2pDb && !posOld[fsv.cur];
 }
+
 function posPath(roomId) {
     return posShort(roomId) ? POS_SHORT : 'rooms/' + roomId + '/players';
 }
+
 function posOff(roomId) {
     fbDb.ref('rooms/' + roomId + '/players').off();
     if (posShort(roomId)) fbDb.ref(POS_SHORT).off();
     posWatch = null;
 }
+
 function posRemove(roomId, id) {
     fbDb.ref('rooms/' + roomId + '/players/' + id)
         .remove()
@@ -86,6 +91,7 @@ function posRemove(roomId, id) {
             .remove()
             .catch(() => {});
 }
+
 // 画面を裏に回して10秒たったら、見えないので位置を受け取るのを止める。戻ったらすぐ受け取り直す
 var posWatch = null,
     posHideT = null;
@@ -114,10 +120,12 @@ function activateFullSync(roomId) {
 
     const posRefs = [fbDb.ref('rooms/' + roomId + '/players')];
     if (posShort(roomId)) posRefs.push(fbDb.ref(POS_SHORT));
+
     // 入った時にもう居た人は、すぐには出さない。生きている人は4秒ごとに必ず位置(n)を送ってくるので、
     // 1回でも更新が来てから出す。持ち主が消えたのにサーバーに残ったままの位置(スマホをバックグラウンドに
     // 置きっぱなしなど)は更新が来ないので、出ない(今までは毎回出てきて、動かないまま数十秒後に消えていた)
     const pendingPlayers = {};
+
     // (ボット戦・P2Pの擬似DBは対象外。本物のFirebaseの時だけ)
     let playersInitialLoaded = !!(fbDb.isBotLocalDb || fbDb.isP2pDb);
     const onPosAdded = (snap) => {
@@ -149,6 +157,7 @@ function activateFullSync(roomId) {
         }
         updateRemotePlayerTarget(snap.key, v);
     };
+
     // 管理者の画面では、入ってから12秒たっても一度も更新が来ない人(持ち主が消えて残っただけの位置)を
     // サーバーからも消す。生きている人が間違って消されても、次の送信で自分で書き直す
     setTimeout(() => {
@@ -175,6 +184,7 @@ function activateFullSync(roomId) {
         delete pendingPlayers[snap.key];
         despawnRemotePlayer(snap.key);
     };
+
     // 断られた時: 合い言葉が切れただけのことが多いので、つなぎ直す。ほかは読めるのに短い形だけ断られる時は、
     // ルールがまだ古いサーバーなので、短い形をやめて前の場所へ書き直す
     let posCut = false;
@@ -213,6 +223,7 @@ function activateFullSync(roomId) {
             ref.on('child_removed', onPosRemoved, onPosDenied);
         }
     };
+
     // 受け取り直す。その間にいなくなった人だけを消す(いる人は画面に残したまま)
     const posAgain = () => {
         healKeepAll();
@@ -224,6 +235,7 @@ function activateFullSync(roomId) {
         });
         posOn();
     };
+
     // 入った時にいた人を全部受け取ったか。gone には、サーバーにもういない人を渡す
     const posInitial = (gone) =>
         Promise.all(
@@ -448,6 +460,7 @@ function encodeFinisherBits(code) {
     code = code | 0;
     return ((code & 3) << NET_FINISHER_SHIFT) | (((code >> 2) & 3) << NET_FINISHER_HI_SHIFT);
 }
+
 function decodeFinisherBits(s) {
     return ((s >> NET_FINISHER_SHIFT) & 3) | (((s >> NET_FINISHER_HI_SHIFT) & 3) << 2);
 }
@@ -460,6 +473,7 @@ function encodeMoveAxis(v) {
     const clamped = Math.max(-1, Math.min(1, v || 0));
     return (Math.round(clamped * 7) + 7) & 0x0f;
 }
+
 function decodeMoveAxis(q) {
     return ((q & 0x0f) - 7) / 7;
 }
@@ -488,11 +502,13 @@ const WEAPON_NET_CODES = (() => {
     }
     return list;
 })();
+
 function encodeWeaponKey(key) {
     if (!key) return 0;
     const i = WEAPON_NET_CODES.indexOf(key);
     return i < 0 ? 0 : i + 1;
 }
+
 function decodeWeaponKey(code) {
     const i = (code | 0) - 1;
     return i >= 0 && i < WEAPON_NET_CODES.length ? WEAPON_NET_CODES[i] : null;
@@ -526,6 +542,7 @@ function crowdStride(mesh, many) {
     if (d2 > 9 && dx * _crowdF.x + dz * _crowdF.z < -0.15 * Math.sqrt(d2)) return 6; // 後ろ
     return d2 > 45 * 45 ? 5 : d2 > 24 * 24 ? 3 : d2 > 13 * 13 ? 2 : 1;
 }
+
 function sendLocalStateIfDue(delta) {
     if (!onlineEnabled || !fullSyncActive || !myRoomRef) return;
     lastNetSendTime += delta;
@@ -606,7 +623,7 @@ function publishPresenceMeta() {
         u: fbAuthUid || null,
         nm: String(shownName() || '').slice(0, PLAYER_NAME_MAX_LENGTH),
         g: gameMode,
-        aa: AIM_ASSIST_ENABLED ? 1 : 0,
+        aa: aasPow() ? 1 : 0,
         lo: intel.lo,
         am: intel.am,
         hp: intel.hp,
@@ -618,6 +635,8 @@ function publishPresenceMeta() {
         os: adminBy.srv === 'a' && adminState.oneshot ? 1 : 0,
         fn: localFinisherCode() | (killSndNo() << 4),
         sk: localSkinPack(),
+        ws: wskSend().length > 3 ? wskSend() : null,
+        ch: chmSend().length > 2 ? chmSend() : null,
         qm: typeof qm !== 'undefined' && qm.mode ? qm.mode : null,
         qt: typeof qm !== 'undefined' && qm.mode ? qm.since : null,
         pt: ffaPod.at || null,
@@ -672,6 +691,17 @@ function applyPresenceMeta(presenceVal) {
             if (k && sfxAsked && KILL_SNDS[k]) sfxLoad(KILL_SNDS[k].sfx);
         } // 下の4ビット=フィニッシャー / 上=キルサウンド
         meta.sk = (v.sk | 0) & 0x1ffff;
+        meta.ch = chmHear(v.ch);
+        {
+            const a = wskHear(v.ws);
+            if (!meta.ws || meta.ws.join('.') !== a.join('.')) {
+                meta.ws = a;
+                for (const q of a) {
+                    const it = boxItem(q);
+                    if (it && (it.k === 's' || it.k === 'w')) wskLoad(q);
+                }
+            }
+        } // 武器のスキン
         meta.os = v.os === 1;
 
         const entry = remotePlayers[id];

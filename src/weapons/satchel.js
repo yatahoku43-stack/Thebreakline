@@ -455,6 +455,7 @@ function clusterSatchelPositions(positions) {
     for (let i = 0; i < n; i++) (groups[find(i)] = groups[find(i)] || []).push(positions[i]);
     return Object.values(groups);
 }
+
 function explodeSatchelGroup(positions, ownerId, isLocalOwner) {
     for (const cluster of clusterSatchelPositions(positions)) {
         const center = new THREE.Vector3();
@@ -651,6 +652,7 @@ function isInDuelRespawnSafeZone(pos) {
         if (Math.hypot(pos.x - p.x, pos.z - p.z) < SATCHEL_SPAWN_SAFE_RADIUS) return true;
     return false;
 }
+
 function applySatchelAreaDamage(pos, ownerId) {
     if (isInDuelRespawnSafeZone(pos)) return;
     const center = pos.clone().add(new THREE.Vector3(0, 0.25, 0));

@@ -1,4 +1,4 @@
-// ===== 2階 警備フロア(廊下・警備ロボの格納庫・爆発物処理室・没収品の保管庫・コントロールセンター。監視モニターは管理者だけが入れるコントロールセンターにある)と館内放送 =====
+// 2階 警備フロア(廊下・警備ロボの格納庫・爆発物処理室・没収品の保管庫・コントロールセンター。監視モニターは管理者だけが入れるコントロールセンターにある)と館内放送
 // 床の高さ5.2・天井9.4。放送と設備の状態は、サーバーのルールで管理者しか書けない rooms/_global/ghosts/{pa,ctl} を通す(ルールの変更は不要)
 const SEC = { y: 5.2, top: 9.4, wx: 26, dz: 10, path: 'rooms/_global/ghosts', maxSec: 30, rate: 12000 };
 // [名前, 位置, 見る先, 描く時に出す階(1=2階, 2=屋上)]
@@ -81,7 +81,8 @@ const sec = {
     beacon: null,
     tint: '',
 };
-// ---- ホーン型スピーカー: 四角く広がるラッパ+中の芯+後ろの丸い胴+コの字の金具 ----
+
+// ホーン型スピーカー: 四角く広がるラッパ+中の芯+後ろの丸い胴+コの字の金具
 function hgrHorn(x, y, z, dx, dy, dz) {
     const d = new THREE.Vector3(dx, dy, dz).normalize(),
         s = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize(),
@@ -155,7 +156,8 @@ function hgrHorn(x, y, z, dx, dy, dz) {
     hgrBeam(P(-0.12, 0, -0.2), P(-0.34, 0, -0.12), 0.05, 0.05, 0x9a9c96);
     hgrBeam(P(-0.2, 0.05, 0.02), P(-0.4, 0.08, 0.16), 0.02, 0.02, 0x5c5f66);
 }
-// ---- 部屋の形 ----
+
+// 部屋の形
 function hgrBuildSec() {
     const Y = SEC.y,
         T = SEC.top,
@@ -472,6 +474,7 @@ function hgrBuildSec() {
         depthWrite: false,
         side: THREE.DoubleSide,
     });
+
     // コントロールセンターの窓は曇りガラス(中の光と人影がぼんやり分かるくらい)
     const fc = document.createElement('canvas');
     fc.width = 256;
@@ -506,6 +509,7 @@ function hgrBuildSec() {
     ])
         add(new THREE.PlaneGeometry(l, 1.95), glass, x, Y + 1.92, 2.47);
     add(new THREE.PlaneGeometry(6.2, 2.4), glass, 26.4, Y + 2.15, -3.95);
+
     // 文字の札
     const label = (txt, w, h, bg, fg, x, y, z, ry, sz) => {
         const c = document.createElement('canvas');
@@ -539,6 +543,7 @@ function hgrBuildSec() {
     secBuildLive(g, add, basic);
     label('CONTROL CENTER  関係者以外立入禁止', 2.3, 0.3, '#2a0f16', '#ffd9d9', 25.915, Y + 2.95, 10, -Math.PI / 2, 27);
     label('没収品 保管庫', 1.7, 0.3, '#2a2410', '#ffe28a', 22.1, Y + 3.32, 11.64, Math.PI);
+
     // 管理者の扉(上下でなく横へ2枚)とカードの読み取り機
     const leaf = (s) => {
         const q = hgrCapture(
@@ -593,6 +598,7 @@ function hgrBuildSec() {
         elv.btns.push({ mesh: m, op: op, f: -1, inCab: false, lit: 0, fn: fn, on: on });
         return m;
     };
+
     // 操作卓のボタン(管理者だけ効く)
     const cy = Y + 0.95,
         cz = -2.29;
@@ -628,6 +634,7 @@ function hgrBuildSec() {
         () => secCtl('st'),
         () => sec.ctl.st
     );
+
     // 手前の列: 館内の演出と設備
     [
         ['照明', '#2f7bd0', 'lc'],
@@ -649,6 +656,7 @@ function hgrBuildSec() {
             k === 'lc' ? () => sec.ctl.lc : FAC_NAME[k] ? () => sec.ctl[k] : undefined
         )
     );
+
     // 監視モニター: 真ん中に大きいの1枚、両側に4枚ずつ
     const small = isMobileDevice(),
         rt = (w, h) =>
@@ -711,6 +719,7 @@ function hgrBuildSec() {
         add(new THREE.BoxGeometry(1.3, 0.72, 0.05), bez, x, Y + 1.5, -2.66).rotation.x = -0.12;
         add(new THREE.PlaneGeometry(1.22, 0.61), basic({ map: sec.stat.t }), x, Y + 1.5, -2.62).rotation.x = -0.12;
     }
+
     // 丸型カメラ: 白い台座+黒い半球。ランプは1台ずつ色を変える
     const n = SEC_CAMS.length,
         inst = (geo, mat) => {
@@ -747,6 +756,7 @@ function hgrBuildSec() {
         led.setColorAt(i, new THREE.Color(0x2a0c0c));
     });
     sec.domeLed = led;
+
     // 警報の赤い回転灯(ふだんは消えている)
     const bc = new THREE.InstancedMesh(
         new THREE.SphereGeometry(0.13, 10, 8),
@@ -760,6 +770,7 @@ function hgrBuildSec() {
     bc.raycast = () => {};
     lobbyGroup.add(bc);
     sec.beacon = bc;
+
     // 花火(窓の外と屋上から見える)。空が明るいので、加算ではなく濃い色をそのまま塗る
     const fN = 6 * 80,
         fg = new THREE.BufferGeometry();
@@ -783,6 +794,7 @@ function hgrBuildSec() {
     lobbyGroup.add(sec.fw);
     sec.built = true;
 }
+
 function secStool(x, z, fx, fz) {
     // 事務椅子。fx/fz: 前の向き
     const Y = SEC.y,
@@ -807,7 +819,8 @@ function secStool(x, z, fx, fz) {
     );
     hgrHf(x - 0.3, z - 0.3, x + 0.3, z + 0.3, Y + 1);
 }
-// ---- 警備ロボ: [x, z, 向き(+1=東 / -1=西)]。体は動かず、近くの1台だけ目が光って頭がこっちを向く ----
+
+// 警備ロボ: [x, z, 向き(+1=東 / -1=西)]。体は動かず、近くの1台だけ目が光って頭がこっちを向く
 function secBot(x, z, d) {
     const Y = SEC.y,
         bx = (a, y0, c, b, y1, e, k, o) =>

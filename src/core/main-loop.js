@@ -1,8 +1,15 @@
 const clock = new THREE.Clock();
 
 let animateErrorCount = 0;
+let fpsCapAt = 0;
 function animate() {
     requestAnimationFrame(animate);
+    if (cfg.fps !== '0') {
+        const now = performance.now(),
+            gap = 1000 / +cfg.fps;
+        if (now - fpsCapAt < gap - 2) return;
+        fpsCapAt = now - fpsCapAt > gap * 3 ? now : fpsCapAt + gap;
+    } // フレームレートの上限
     try {
         animateFrame();
     } catch (err) {
@@ -22,6 +29,7 @@ const _camTmp = {
     c: new THREE.Vector3(),
     d: new THREE.Vector3(),
 };
+
 function animateFrame() {
     const delta = Math.min(0.05, clock.getDelta());
 
@@ -143,10 +151,11 @@ function animateFrame() {
     } else {
         let moveX = forwardX * state.moveForward + rightX * state.moveRight;
         let moveZ = forwardZ * state.moveForward + rightZ * state.moveRight;
-        const moveLen = Math.hypot(moveX, moveZ);
+        let moveLen = Math.hypot(moveX, moveZ);
         if (moveLen > 0.001) {
             moveX /= moveLen;
             moveZ /= moveLen;
+            moveLen = cfgWalk(moveLen);
             {
                 const w = drunkSway();
                 if (w) {
@@ -217,6 +226,7 @@ function animateFrame() {
     updateSlideCrouchBtnIcon();
 
     updateAimAssist(delta);
+
     // スナイパーで空中にいると照準が頭に強く吸い付く(感度が上がったように感じる)処理は、なくした
     updateSniperScopeUi(delta);
 
@@ -232,12 +242,8 @@ function animateFrame() {
     const targetFov = kv.fov
         ? kv.fov
         : !state.adsActive
-          ? DEFAULT_CAMERA_FOV
-          : ironCfgNow
-            ? ironCfgNow.fov
-            : isHolding('crossbow')
-              ? CROSSBOW.adsFov
-              : scopeFovNow();
+          ? cfgFov(0)
+          : cfgFov(ironCfgNow ? ironCfgNow.fov : isHolding('crossbow') ? CROSSBOW.adsFov : scopeFovNow(), !ironCfgNow);
     if (Math.abs(camera.fov - targetFov) > 0.01) {
         camera.fov += (targetFov - camera.fov) * smoothK(delta, SCOPE_FOV_LERP_SPEED);
         camera.updateProjectionMatrix();
@@ -337,6 +343,7 @@ function animateFrame() {
 
     player.userData.aimPitchPivot.rotation.x = 0;
     rideStep();
+    emoStep(delta, movedDist);
 
     player.userData.gunAimPitch = 0; // のぞく姿勢も水平で作る。視点の上下は applyFpViewRig が腕ごと回す
     if (state.thirdPerson) {
@@ -594,6 +601,7 @@ function animateFrame() {
     dpFixRemotes();
     galFixRemotes();
     arkFixRemotes();
+    trnFixRemotes();
     updateActProps(delta);
     updateDockSun();
     updateStationTrain(delta);
@@ -632,17 +640,22 @@ function animateFrame() {
     updateFinisherHolo(delta);
     updateHolo(delta);
     updateTvm(delta);
+    cfgTick(delta);
     updateXmas(delta);
     updateNy(delta);
     if (sec.built) facUpdate(delta);
     updateXmasGift(delta);
     updateSkinShop(delta);
+    if (bx.R.length) bxTick(delta);
+    wskTick(delta);
+    chmTick(delta);
     updateWv(delta);
 
     if (lobbyShadowBakePending && gameMode === 'lobby') bakeLobbyShadows();
     updateRangeLayers();
     updateRbin(delta);
     updateShadowMapCadence();
+    if (gms.on && gmsFrame(delta)) return; // ショップの間も、ロビーを描かない
     if (vw.on && vwFrame(delta)) return; // 陳列の画面の間は、ロビーを描かない
     const cc = csCamera();
     if (cc) {

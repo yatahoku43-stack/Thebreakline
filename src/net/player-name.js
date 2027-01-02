@@ -7,6 +7,7 @@ function loadSavedPlayerName() {
     } catch (e) {}
     return '';
 }
+
 function savePlayerName(name) {
     try {
         localStorage.setItem(PLAYER_NAME_STORAGE_KEY, name);
@@ -17,6 +18,7 @@ let localPlayerName = (() => {
     const saved = loadSavedPlayerName();
 
     if (saved) return saved;
+
     // 聞かずに自動で決める(設定で変えられる)。次も同じ名前になるように覚えておく
     const auto = 'Player-' + localPlayerId.slice(0, 4);
     savePlayerName(auto);
@@ -24,7 +26,7 @@ let localPlayerName = (() => {
 })();
 
 // 名前は同じものを2人が使えない(ロビーでも試合中でも)。names/<名前> = { u: UID, n: 名前, ts }
-//   名前を使っている間だけ置いて、切断したら onDisconnect で消える。大文字小文字・全角半角・空白の違いは同じ名前として扱う
+// 名前を使っている間だけ置いて、切断したら onDisconnect で消える。大文字小文字・全角半角・空白の違いは同じ名前として扱う
 const NAME_CLAIM_PATH = 'names';
 const NAME_HEARTBEAT_MS = 40000;
 const ONLINE_ACTIVE_MS = 90000,
@@ -33,7 +35,7 @@ const NAME_STALE_MS = 180000; // 持ち主の心拍(40秒ごとに ts を更新)
 let nameServerOffset = 0; // サーバー時刻との差(ts の古さを測るのに使う)
 let nameClaimedKey = null;
 // online/<UID>/<つながりID> = つながっている間だけある印(切断するとサーバーが消す)。つなぎ直すたびに置き直す
-//   名前の持ち主の印が無ければ、その人はもういないので、名前が残っていても取ってよい(ルール側も同じ判定)
+// 名前の持ち主の印が無ければ、その人はもういないので、名前が残っていても取ってよい(ルール側も同じ判定)
 const ONLINE_PATH = 'online';
 let onlineMarkOn = false,
     onlineMarkRefs = null;
@@ -49,6 +51,7 @@ function stopOnlineMark() {
         if (o.act) o.act.remove().catch(() => {});
     } catch (e) {}
 }
+
 function startOnlineMark() {
     if (
         onlineMarkOn ||
@@ -105,6 +108,7 @@ function startOnlineMark() {
         onlineMarkOn = false;
     }
 }
+
 // 印の心拍。つながっている印はいつも更新し、遊んでいる印は「画面が見えていて5分以内に触った」時だけ置く。裏に回したらすぐ外す(人数から消える)
 let lastInputAt = Date.now();
 for (const n of ['pointerdown', 'pointermove', 'mousemove', 'touchstart', 'keydown', 'wheel'])
@@ -133,6 +137,7 @@ function onlineBeat() {
         o.act.remove().catch(() => {});
     }
 }
+
 function nameKeyOf(name) {
     let k = String(name || '')
         .normalize('NFKC')
@@ -149,6 +154,7 @@ function nameKeyOf(name) {
         .replace(/\)/g, '%29')
         .replace(/~/g, '%7E');
 }
+
 // 'ok'(自分のものにできた) / 'taken'(ほかの人が使っている) / 'unknown'(確認できない: オフライン・サーバーの許可が無い。この時は止めない)
 function nameClaim(name) {
     const key = nameKeyOf(name);
@@ -170,8 +176,9 @@ function nameClaim(name) {
         });
     return nameClaimRaw(name, key);
 }
+
 // 自分の名前の登録を見張る。同じ名前で開き直すと、前の接続が切れた時の「切れたら消す」が今の登録まで消してしまい、
-//   次の心拍(最大40秒)までチャットがルールに断られていた。消えたらすぐ取り直す
+// 次の心拍(最大40秒)までチャットがルールに断られていた。消えたらすぐ取り直す
 let nameWatch = null;
 function nameUnwatch() {
     const w = nameWatch;
@@ -183,6 +190,7 @@ function nameUnwatch() {
         clearTimeout(w.t);
     }
 }
+
 function nameWatchStart(key, ref) {
     if (nameWatch && nameWatch.key === key && nameWatch.uid === fbAuthUid && nameWatch.srv === fsv.cur) return;
     nameUnwatch();
@@ -203,6 +211,7 @@ function nameWatchStart(key, ref) {
     };
     ref.on('value', w.cb, () => {});
 }
+
 function nameClaimRaw(name, key, again) {
     let ref;
     try {
@@ -212,9 +221,10 @@ function nameClaimRaw(name, key, again) {
     }
     const uid = fbAuthUid;
     startOnlineMark();
+
     // ほかの人が使っている(その人がまだつながっている)か。持ち主がもういなければ空いている扱い
-    //   ・心拍(ts)が3分止まっていれば、つながりの印が残っていても空き(画面ロックや回線落ちで、サーバーが切断に気づくまで印が残る)
-    //   ・印を読めなかった時は「使われている」にしない(ここで止めると、本当は誰もいないのに弾き続ける)。取れるかはルールが決める
+    // ・心拍(ts)が3分止まっていれば、つながりの印が残っていても空き(画面ロックや回線落ちで、サーバーが切断に気づくまで印が残る)
+    // ・印を読めなかった時は「使われている」にしない(ここで止めると、本当は誰もいないのに弾き続ける)。取れるかはルールが決める
     const other = (v) => {
         if (!(v && v.u && v.u !== uid)) return Promise.resolve(false);
         if (acc.aid === key && acc.linked && fsv.cur === 0) return Promise.resolve(false); // 登録した本人は、別の端末で使っていても取り返せる(ルール側も同じ)
@@ -272,6 +282,7 @@ function nameClaimRaw(name, key, again) {
         )
         .catch(() => 'unknown');
 }
+
 function nameRelease(key) {
     if (nameWatch && nameWatch.key === key) nameUnwatch();
     if (!key || !fbAuthUid || typeof firebase === 'undefined' || typeof firebase.database !== 'function') return;
@@ -286,10 +297,11 @@ function nameRelease(key) {
             .catch(() => {});
     } catch (e) {}
 }
+
 // ログイン直後: いま使っている名前を取る。取られていたら、空いている名前になるまで入れ直してもらう(最初の名前決めも同じ)
 function nameClaimInitial() {
     if (fullyOffline) return Promise.resolve();
-    if (fsv.quiet) return alsClaim(); // 試合のために別のサーバーへ来ただけなので、かぶっていても入れ直させない
+    if (fsv.quiet) return alsClaim();
     const fallback = 'Player-' + localPlayerId.slice(0, 4);
     const tryName = (name, n) =>
         (name !== fallback && !acc.aid && ngNameBad(name) ? Promise.resolve('ng') : nameClaim(name)).then((r) => {
@@ -358,9 +370,9 @@ setInterval(() => {
     const el = document.getElementById('settings-server-value');
     if (el && el.offsetParent && document.visibilityState !== 'hidden') syncServerSettingUi();
 }, 10000); // 設定を開いている間は数え直す
-// ---------- 表示名(接頭辞 als*) ----------
-//   画面に出す名前の扱い。記録に使う名前とは分けておく
-//   チャットのルールは names/<名前> を今使っている本人かを見るので、出す名前の方を取っておく
+
+// 画面に出す名前の扱い。記録に使う名前とは分けておく
+// チャットのルールは names/<名前> を今使っている本人かを見るので、出す名前の方を取っておく
 const ALS_KEY = 'breakline_admin_alias_v1',
     ALS_WAIT_MS = 25000;
 var als = { n: '', ok: false, last: null, ui: null, t: 0 }; // ok = 使えるかどうかが決まった
@@ -369,12 +381,15 @@ try {
         .trim()
         .slice(0, 16);
 } catch (e) {}
+
 function alsOn() {
     return !!als.n && (adminReal() || !als.ok);
 }
+
 function shownName() {
     return alsOn() ? als.n : localPlayerName;
 }
+
 // 名前を取る。前に取っていた名前は放す
 function alsClaim() {
     const n = shownName(),
@@ -383,7 +398,6 @@ function alsClaim() {
     return nameClaim(n).then((r) => {
         if (r === 'ok' && old && old !== key && nameClaimedKey === key) nameRelease(old);
         if (r === 'taken' && alsOn() && n === als.n) {
-            // 使えなくなった(覚えている分は消さない)
             als.n = '';
             appendChatLine('', '表示名「' + n + '」は使われているため、元の名前に戻しました', 'system');
             alsSync();
@@ -392,6 +406,7 @@ function alsClaim() {
         return r;
     });
 }
+
 // 出す名前が変わっていたら、在室情報と名前の登録を直す
 function alsSync() {
     const n = shownName();
@@ -404,6 +419,7 @@ function alsSync() {
     publishPresenceMeta();
     alsClaim().catch(() => {});
 }
+
 function alsStart() {
     if (!als.t)
         als.t = setTimeout(() => {
@@ -411,6 +427,7 @@ function alsStart() {
             alsSync();
         }, ALS_WAIT_MS);
 }
+
 function alsSave(n) {
     als.n = n;
     try {
@@ -418,6 +435,7 @@ function alsSave(n) {
         else localStorage.removeItem(ALS_KEY);
     } catch (e) {}
 }
+
 function alsSet(v) {
     const n = accCleanName(v);
     if (!adminReal()) return Promise.resolve('no');
@@ -447,6 +465,7 @@ function alsSet(v) {
         return 'ok';
     });
 }
+
 // 設定の「ユーザーネーム」の下に出す欄
 function alsUi() {
     const row = document.getElementById('settings-username-row');
@@ -520,6 +539,7 @@ setInterval(() => {
     onlineBeat();
     nameKeep();
 }, NAME_HEARTBEAT_MS);
+
 // 名前を取り直す。結果は nameClaim と同じ
 function nameKeep() {
     if (!localPlayerName) return Promise.resolve('unknown');

@@ -41,15 +41,18 @@ function finisherCodeOf(id) {
     const f = FINISHERS.find((x) => x.id === id);
     return f ? f.code : 0;
 }
+
 function localFinisherCode() {
     return finisherCodeOf(finisherChoice);
 }
+
 function finisherCodeForKiller(killerId) {
     if (!killerId) return 0;
     if (killerId === localPlayerId) return localFinisherCode();
     const m = remoteMeta[killerId];
     return m ? (m.fn | 0) & 15 : 0;
 }
+
 function setFinisherChoice(id) {
     if (!FINISHERS.some((f) => f.id === id)) return;
     finisherChoice = id;
@@ -63,9 +66,8 @@ function setFinisherChoice(id) {
 }
 
 let _finHoleParts = null;
-// ===== キルサウンド =====  敵を倒した時に鳴る音。同じ試合・同じ射撃場にいる人にも、倒れた場所から響いて聞こえる(標準の音だけは、今まで通り本人だけ)
-//   選ぶのはフィニッシャーパネルの上の段。ほかの人へは、在室情報の fn の bit4〜7 で番号を送る(下の4ビットはフィニッシャー)
-//   足す時は、next/sfx/kill_<名前>.mp3 を置いて、SFX_VOL とここに1行ずつ。並びは番号なので、必ず最後に足す
+// キルサウンド。敵を倒した時に鳴る音。同じ試合・同じ射撃場にいる人にも、倒れた場所から響いて聞こえる(標準の音だけは、今まで通り本人だけ)
+// 選ぶのはフィニッシャーパネルの上の段。ほかの人へは、在室情報の fn の bit4〜7 で番号を送る(下の4ビットはフィニッシャー)
 const KILL_SND_KEY = 'breakline_killsnd_v1';
 const KILL_SNDS = [
     { id: 'std', sfx: 'elimination', name: '標準' },
@@ -80,12 +82,15 @@ try {
     const v = localStorage.getItem(KILL_SND_KEY);
     if (KILL_SNDS.some((x) => x.id === v)) killSnd.id = v;
 } catch (e) {}
+
 function killSndOf(id) {
     return KILL_SNDS.find((x) => x.id === id) || KILL_SNDS[0];
 }
+
 function killSndNo() {
     return KILL_SNDS.indexOf(killSndOf(killSnd.id));
 }
+
 function killSndLoad(all) {
     // 自分の分と、周りの人が選んでいる分だけを読む
     if (!sfxAsked) return;
@@ -96,6 +101,7 @@ function killSndLoad(all) {
     }
     for (const x of KILL_SNDS) if (all || need[x.id]) sfxLoad(x.sfx);
 }
+
 // who: 鳴らした人(続けて倒した時は、その人の前の音を止めて頭から) / pos: 鳴る場所(無ければ自分の音として真ん中から)
 function killSndRing(id, who, pos) {
     const x = killSndOf(id),
@@ -103,7 +109,9 @@ function killSndRing(id, who, pos) {
         w = who || localPlayerId;
     if (killSnd.on[w]) killSnd.on[w].stop();
     killSnd.on[w] = null;
-    if (x.id === 'std' || !b) return pos ? null : (killSnd.on[w] = playSfx('elimination'));
+    if (x.id === 'std' || !b)
+        return pos ? null : (killSnd.on[w] = playSfx('elimination', { vol: cfg.volKill / 100 || 1e-4 }));
+    if (pos && cfg.muteKill) return null;
     try {
         const A = gunAudio;
         A.init();
@@ -134,7 +142,7 @@ function killSndRing(id, who, pos) {
             g = c.createGain(),
             q = c.createGain();
         s.buffer = b;
-        g.gain.value = SFX_VOL[x.sfx] * Math.max(0.35, 1 / (1 + d / 40));
+        g.gain.value = (cfg.volKill / 100) * SFX_VOL[x.sfx] * Math.max(0.35, 1 / (1 + d / 40));
         q.gain.value = Math.min(1.5, 0.8 + d / 60);
         s.connect(g);
         let t = g;
@@ -191,6 +199,7 @@ function killSndPlay(range) {
                 });
         }, 90);
 }
+
 function killSndRemote(d) {
     // 射撃場で、ほかの人が倒した
     const e = remotePlayers[d.from],
@@ -199,6 +208,7 @@ function killSndRemote(d) {
     sfxLoad(x.sfx);
     killSndRing(x.id, d.from, new THREE.Vector3(+d.x || 0, +d.y || 0, +d.z || 0));
 }
+
 function killSndDuel(d) {
     // 試合で、ほかの人が倒した。自分が倒された時も聞こえる
     const m = remoteMeta[d.killer],
@@ -207,6 +217,7 @@ function killSndDuel(d) {
     const v = d.victim === localPlayerId ? player : remotePlayers[d.victim] && remotePlayers[d.victim].mesh;
     killSndRing(x.id, d.killer, (v ? v.position : camera.position).clone());
 }
+
 function setKillSnd(id, listen) {
     if (!KILL_SNDS.some((x) => x.id === id)) return;
     killSnd.id = id;
@@ -273,6 +284,7 @@ function getFinisherHoleParts() {
     _finHoleParts = { tex, mat, geo };
     return _finHoleParts;
 }
+
 function markSharedGfx(obj) {
     obj.traverse((o) => {
         o.userData.sharedGfx = true;
@@ -512,6 +524,7 @@ function finTint(mats, color, k, emissive, ek) {
         }
     }
 }
+
 function finSetOpacity(mats, op) {
     for (const o of mats) {
         o.m.transparent = true;
@@ -540,6 +553,7 @@ function finSfxNoise(key, dur, f0, f1, gain, delay, pos, type) {
     g.connect(gunAudio.destination);
     src.start(now);
 }
+
 function finSfxTone(f0, f1, dur, gain, delay, pos, type) {
     gunAudio.init();
     const ctx = gunAudio.ctx,

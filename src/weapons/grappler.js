@@ -78,6 +78,7 @@ function buildGrapplerClaw() {
     }
     return claw;
 }
+
 function buildGrapplerModel() {
     const bodyMat = new THREE.MeshStandardMaterial({
         color: 0x1b1c21,
@@ -246,6 +247,7 @@ function playGrappleFireSound() {
     src.start(now);
     gunAudio.playMechanicalSnap(false);
 }
+
 function playGrappleHitSound(pos) {
     gunAudio.init();
     const ctx = gunAudio.ctx,
@@ -316,16 +318,20 @@ const grapple = {
     cooldownLeft: 0,
     cooldownTotal: GRAPPLER.cooldown,
 };
+
 function grappleSelfMoving() {
     return grapple.phase === 'pull';
 }
+
 function grapplerSpeedMult() {
     return isGrapplerHeldNow() ? GRAPPLER.moveSpeedMult : 1.0;
 }
+
 function setGrappleCooldown(sec) {
     grapple.cooldownLeft = sec;
     grapple.cooldownTotal = sec;
 }
+
 function tryGrapple() {
     if (!isGrapplerHeldNow() || grapple.phase !== 'idle' || grapple.cooldownLeft > 0) return false;
     if (equipAnim.state !== 'idle' || pvp.isDown || duelFreezeMovement || grappledStun.active) return false;
@@ -382,11 +388,13 @@ function grappleArrivalJump() {
     state.onGround = false;
     gunAudio.playFistWhoosh();
 }
+
 function startGrappleRetract() {
     grapple.phase = 'retract';
     grapple.reelId = null;
     grapple.reelDummy = null;
 }
+
 function finishGrapple() {
     grapple.phase = 'idle';
     if (grapple.vis) showGrappleVisual(grapple.vis, false);
@@ -614,9 +622,11 @@ function startGrappledByEnemy(data) {
     triggerCameraShake(0.45);
     flashHitOverlay();
 }
+
 function grappledStunned() {
     return grappledStun.active || isFrozenSelf();
 }
+
 function updateGrappledStun(delta) {
     if (!grappledStun.active) return;
     if (pvp.isDown) {
@@ -649,6 +659,7 @@ function updateGrappledStun(delta) {
     grappledStun.stunLeft -= delta;
     if (grappledStun.stunLeft <= 0) grappledStun.active = false;
 }
+
 function resetGrappleState() {
     cancelGrapple();
     grapple.cooldownLeft = 0;
@@ -659,6 +670,7 @@ function resetGrappleState() {
 function makeRemoteGrappleState() {
     return { phase: 'idle', vis: null, target: new THREE.Vector3(), kind: 0, hold: 0, pid: '' };
 }
+
 function startRemoteGrapple(entry, gunData, data) {
     const st = entry.grapple || (entry.grapple = makeRemoteGrappleState());
     if (!st.vis) st.vis = makeGrappleVisual();
@@ -681,6 +693,7 @@ function startRemoteGrapple(entry, gunData, data) {
             Math.min(200, (muzzle.distanceTo(st.target) / GRAPPLER.hookSpeed) * 1000)
         );
 }
+
 function endRemoteGrapple(entry) {
     const st = entry.grapple;
     if (!st || st.phase === 'idle') return;
@@ -689,6 +702,7 @@ function endRemoteGrapple(entry) {
     const model = entry.weaponModel;
     if (model && model.userData && model.userData.clawGroup) model.userData.clawGroup.visible = true;
 }
+
 function updateRemoteGrapples(delta) {
     for (const id in remotePlayers) {
         const entry = remotePlayers[id];

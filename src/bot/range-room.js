@@ -19,6 +19,7 @@ var rangeBotRoom = {
     })(),
     panelEl: null,
 };
+
 function rangeBotRoomNavOpts() {
     const R = RANGE_BOT_ROOM;
     return {
@@ -26,6 +27,7 @@ function rangeBotRoomNavOpts() {
         cols: colliders.filter((c) => c.maxX > R.x0 - 1 && c.minX < R.x1 + 1 && c.maxZ > R.z0 - 1 && c.minZ < R.z1 + 1),
     };
 }
+
 function startRangeBotRoom() {
     if (botMatch.rangeRoom || duel.active || botMatch.bots.length || currentRoomId || pvp.isDown) return;
     const key = rangeBotRoom.effort;
@@ -55,6 +57,7 @@ function startRangeBotRoom() {
     bot.freeRespawnAt = 0;
     botSendState(bot, true);
 }
+
 function stopRangeBotRoom() {
     if (!botMatch.rangeRoom) return;
     if (currentRoomId && isBotRoomId(currentRoomId)) {
@@ -64,6 +67,7 @@ function stopRangeBotRoom() {
     } else stopBotMatch();
     botMatch.rangeRoom = false;
 }
+
 function setRangeBotRoomEffort(key) {
     if (!BOT_EFFORT[key]) return;
     rangeBotRoom.effort = key;
@@ -79,6 +83,7 @@ function setRangeBotRoomEffort(key) {
     }
     renderRangeBotRoomPanel();
 }
+
 function renderRangeBotRoomPanel() {
     const el = rangeBotRoom.panelEl;
     if (el)
@@ -86,6 +91,7 @@ function renderRangeBotRoomPanel() {
             b.classList.toggle('active', b.dataset.eff === rangeBotRoom.effort)
         );
 }
+
 function rangeBotRoomPanel(show) {
     let el = rangeBotRoom.panelEl;
     if (!el) {

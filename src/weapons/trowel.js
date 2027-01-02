@@ -74,6 +74,7 @@ function getTrowelParts() {
     _twParts = P;
     return P;
 }
+
 function buildTrowelModel() {
     const P = getTrowelParts();
     const wrapper = new THREE.Group();
@@ -138,12 +139,15 @@ const trowelState = {
     wallCd: 0,
     sweep: null,
 };
+
 function createTrowelAnim() {
     return { active: false, t: 0, kind: 'swing', stage: 0 };
 }
+
 function trowelAnimDur(a) {
     return a.kind === 'build' ? TROWEL.buildSec : TROWEL.swingSec;
 }
+
 function trowelAnimP(a) {
     return a.active ? Math.min(1, a.t / trowelAnimDur(a)) : 0;
 }
@@ -165,6 +169,7 @@ function tryTrowelSwing() {
     broadcastFireEvent('trowel', { stage: a.stage });
     return true;
 }
+
 function resolveTrowelSweepHit(hit) {
     crosshairKick = 8;
     {
@@ -175,6 +180,7 @@ function resolveTrowelSweepHit(hit) {
     if (hit.kind === 'player') applyTrowelDamageToRemotePlayer(hit.remoteId, hit.part, hit.distance);
     else applyDamageToDummy(hit.dummy, hit.part, 'trowel', hit.distance);
 }
+
 function applyTrowelDamageToRemotePlayer(remoteId, part, distance) {
     const entry = remotePlayers[remoteId];
     if (!entry || entry.isDown) return;
@@ -346,6 +352,7 @@ function getBrickGlintMaterial() {
     });
     return _brickMat;
 }
+
 function brickWallBox(cx, y0, cz, axis) {
     const W = TROWEL.wall,
         g = getBrickWallGeo(),
@@ -365,6 +372,7 @@ function brickWallBox(cx, y0, cz, axis) {
         };
     return { minX: cx - hd, maxX: cx + hd, minY: y0, maxY: y0 + ud.height, minZ: cz + mid - hw, maxZ: cz + mid + hw };
 }
+
 function brickWallOverlapsPlayer(box) {
     const p = player.position,
         r = PLAYER_RADIUS + 0.05;
@@ -377,6 +385,7 @@ function brickWallOverlapsPlayer(box) {
         p.y + PLAYER_HEIGHT > box.minY
     );
 }
+
 function playBrickBuildSound(pos) {
     try {
         gunAudio.init();
@@ -414,6 +423,7 @@ function playBrickBuildSound(pos) {
         o2.stop(now + 0.52);
     } catch (e) {}
 }
+
 function spawnBrickWall(ownerId, cx, y0, cz, axis) {
     const W = TROWEL.wall;
 
@@ -460,6 +470,7 @@ function spawnBrickWall(ownerId, cx, y0, cz, axis) {
     }
     return wall;
 }
+
 function removeBrickWall(w) {
     const i = brickWalls.indexOf(w);
     if (i >= 0) brickWalls.splice(i, 1);
@@ -483,13 +494,16 @@ function removeBrickWall(w) {
             { gravity: -14, drag: 1 }
         );
 }
+
 function clearAllBrickWalls() {
     while (brickWalls.length) removeBrickWall(brickWalls[0]);
 }
+
 function removeBrickWallsOwnedBy(ownerId) {
     for (let i = brickWalls.length - 1; i >= 0; i--)
         if (brickWalls[i].ownerId === ownerId) removeBrickWall(brickWalls[i]);
 }
+
 function resetTrowelLocal() {
     trowelState.wallCd = 0;
     trowelState.cd = 0;
@@ -558,6 +572,7 @@ function computeBrickWallPlacement() {
     const gy = Math.max(dh.length ? dh[0].point.y : -Infinity, floorBaseAt(p.x, p.z));
     return { cx: p.x, y0: gy - 0.12, cz: p.z, axis: Math.abs(fwd.x) > Math.abs(fwd.z) ? 'x' : 'z' };
 }
+
 function tryTrowelBuild() {
     if (!isTrowelHeldNow() || equipAnim.state !== 'idle' || pvp.isDown || duelFreezeMovement || grappledStunned())
         return false;
@@ -609,6 +624,7 @@ function handleRemoteBrickEvent(data) {
         a.stage = 0;
     }
 }
+
 function updateBrickWalls(delta) {
     const W = TROWEL.wall;
     for (let i = brickWalls.length - 1; i >= 0; i--) {
@@ -631,6 +647,7 @@ function updateBrickWalls(delta) {
         w.mesh.position.y = w.y0 - H * (1 - up);
     }
 }
+
 function updateTrowel(delta) {
     if (trowelState.cd > 0) trowelState.cd = Math.max(0, trowelState.cd - delta);
     if (!trowelState.anim.active && trowelState.nextStage && (trowelState.idle += delta) > 0.9)
@@ -658,6 +675,7 @@ function updateTrowel(delta) {
     }
     updateBrickWalls(delta);
 }
+
 function trowelSpeedMult() {
     return isTrowelHeldNow() ? TROWEL.speedMult : 1.0;
 }

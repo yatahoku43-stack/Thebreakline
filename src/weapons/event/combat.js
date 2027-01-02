@@ -1,9 +1,11 @@
 function chtWallOn() {
     return performance.now() < cht.wallUntil && !pvp.isDown;
 }
+
 function chtGodOn() {
     return performance.now() < cht.godUntil && !pvp.isDown;
 }
+
 function chtCanAct() {
     return (
         !pvp.isDown &&
@@ -15,6 +17,7 @@ function chtCanAct() {
         chtMine(chtHeld())
     );
 }
+
 function chtState(mesh) {
     // 見た目の状態(自分も相手も同じ形)
     const d = mesh.userData;
@@ -44,6 +47,7 @@ function chtState(mesh) {
         })
     );
 }
+
 function chtResetRound() {
     // ラウンドの始め・復活した時
     cht.hold = false;
@@ -66,6 +70,7 @@ function chtResetRound() {
         if (g) g.magAmmo = g.maxAmmo;
     }
 }
+
 function chtCooldown(item) {
     // スロットの輪
     const c = CHT[item],
@@ -79,13 +84,14 @@ function chtCooldown(item) {
     return null;
 }
 
-// ---------- 当たり ----------
+// 当たり
 function chtSend(id, part, kind, amount) {
     if (!onlineEnabled || !fbDb || !currentRoomId || !(amount > 0)) return;
     fbDb.ref('rooms/' + currentRoomId + '/hits/' + noteMyHitOn(id))
         .push()
         .set({ from: localPlayerId, part, weaponKind: kind, amount: Math.round(amount * 10) / 10, ts: Date.now() });
 }
+
 function chtHitPlayer(id, part, kind, amount, batch) {
     const e = remotePlayers[id];
     if (!e || e.isDown || e.remoteGameMode !== gameMode || isTeammate(id)) return false;
@@ -105,6 +111,7 @@ function chtHitPlayer(id, part, kind, amount, batch) {
     p.head = p.head && head;
     return true;
 }
+
 function chtFlush() {
     for (const k in cht.pend) {
         const p = cht.pend[k];
@@ -112,9 +119,11 @@ function chtFlush() {
         chtSend(p.id, p.head ? 'head' : 'body', p.kind, Math.min(p.n, CHT[p.kind].cap));
     }
 }
+
 function chtEye() {
     return player.position.clone().add(new THREE.Vector3(0, EYE_HEIGHT, 0));
 }
+
 // 近くの敵(的も)を { id | dummy, pos, dist, dot } で返す。dir から cos までの角度で、壁越しは除く
 function chtTargets(range, cos, dir, flat) {
     const eye = chtEye(),
@@ -155,6 +164,7 @@ function chtTargets(range, cos, dir, flat) {
     }
     return out;
 }
+
 function chtHitTarget(t, kind, amount, batch) {
     if (t.id) chtHitPlayer(t.id, 'body', kind, amount, batch);
     else {
@@ -163,7 +173,7 @@ function chtHitTarget(t, kind, amount, batch) {
     }
 }
 
-// ---------- 撃つ・使う ----------
+// 撃つ・使う
 function chtTryFire() {
     // 押した瞬間。撃てたら true
     const k = chtHeld();
@@ -228,6 +238,7 @@ function chtTryFire() {
     } // 無敵そのものは、ワープ石の無敵と同じ仕組み(通信も同じ)
     return true;
 }
+
 function chtAds() {
     // 右クリック・構えるボタン
     const k = chtHeld();
@@ -236,6 +247,7 @@ function chtAds() {
     else if (k === 'holoproj') holoOpen();
     return true;
 }
+
 function chtReload() {
     const k = chtHeld(),
         g = k && player.userData.heldGun.userData.gun;
@@ -257,6 +269,7 @@ function chtReload() {
     chtSound('magOut');
     broadcastReloadEvent(k, false);
 }
+
 // グリッチブレードの瞬間移動: 向いている方へ、壁に当たるまで進む
 function chtBlink() {
     const k = chtHeld(),
@@ -287,6 +300,7 @@ function chtBlink() {
         b: [a.x, a.y, a.z, player.position.x, player.position.y, player.position.z].map((v) => +v.toFixed(2)),
     });
 }
+
 function chtBlinkFx(a, b, k) {
     const d = b.clone().sub(a),
         n = 26;
@@ -306,6 +320,7 @@ function chtBlinkFx(a, b, k) {
         );
     }
 }
+
 function chtMeleeHit(k, st) {
     const c = CHT[k],
         dir = currentAimForward(),
@@ -344,6 +359,7 @@ function chtMeleeHit(k, st) {
         chtKick(st, [0, 0, 0.5, 0, 0, 0.6]);
     }
 }
+
 function chtSlamFx(at, big, k) {
     chtRing(at, big ? 5.2 : 3.4, chtC(k, 0xff1c38, 0xa8f51a));
     for (let i = 0; i < (big ? 34 : 18); i++) {
@@ -368,6 +384,7 @@ function chtSlamFx(at, big, k) {
         });
     }
 }
+
 // レーザーの当たり: 体か頭か壁までを調べる
 const CHT_AIM_FAR = 140;
 function chtLaserTrace(k) {
@@ -379,6 +396,7 @@ function chtLaserTrace(k) {
     if (q.distanceTo(eye) > CHT_AIM_FAR) q.sub(eye).setLength(CHT_AIM_FAR).add(eye);
     return { p: q, t: null };
 }
+
 function chtTick(k, c, st) {
     // 押している間の1回分
     const kb = chtBase(k);
@@ -474,6 +492,7 @@ function chtTick(k, c, st) {
         updateAmmoUI();
     }
 }
+
 function updateCheat(delta) {
     const k = chtHeld(),
         kb = k && chtBase(k),
@@ -485,6 +504,7 @@ function updateCheat(delta) {
     if (cht.blinkT > 0) cht.blinkT -= delta;
     updateChtTracers(delta);
     updateVt(dt);
+
     // 燃え残り: 離れても少しの間、燃え続ける
     for (const q in cht.burn) {
         const b = cht.burn[q];
@@ -587,6 +607,7 @@ function updateCheat(delta) {
         if (cht.over && cht.heat <= 0) cht.over = false;
     }
     if (was !== cht.over) updateAmmoUI();
+
     // エイムボット: 前にいる敵へ、勝手に狙いを付ける
     let lock = null;
     if (kb === 'aimbot' && act) {

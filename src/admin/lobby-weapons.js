@@ -1,5 +1,5 @@
-// ---------- ロビーの武器(本物の管理者だけ。接頭辞 lba*) ----------
-//   持てるのも、相手が受け付けるのも、本物の管理者(ad で mi でない)からの物だけ。ふつうの人とミニ管理者の武器は、ロビーでは今まで通り出ない
+// ロビーの武器(本物の管理者だけ)
+// 持てるのも、相手が受け付けるのも、本物の管理者(ad で mi でない)からの物だけ。ふつうの人とミニ管理者の武器は、ロビーでは今まで通り出ない
 const LBA_BAN_MS = 3 * 60000,
     LBA_HEAL_WAIT = 6,
     LBA_HEAL = 25;
@@ -7,17 +7,21 @@ var lba = { ui: null, hurt: 0, hp: 150, sent: {} };
 function lbaMe() {
     return gameMode === 'lobby' && !duel.active && adminReal();
 }
+
 function lbaNo() {
     return gameMode === 'lobby' && !lbaMe();
 }
+
 function lbaFrom(id) {
     if (id === localPlayerId) return adminReal();
     const m = remoteMeta[id];
     return !!(m && m.ad && !m.mi);
 }
+
 function lbaArmed() {
     return gameMode === 'lobby' && currentHotbarSlot >= 0;
 }
+
 function lbaCanDraw() {
     // 座っている時・たばこを吸っている時は、先に片づける
     if (!lbaMe()) return false;
@@ -26,6 +30,7 @@ function lbaCanDraw() {
     if (cigSt.phase !== 'none') cigEnd('火を消しました', 'out');
     return true;
 }
+
 function lbaUi() {
     // スロットを出す・しまう
     const on = lbaMe();
@@ -47,9 +52,11 @@ function lbaUi() {
     updateSlotBarUI();
     updateAmmoUI();
 }
+
 function lbaTick(delta) {
     lbaUi();
     if (gameMode !== 'lobby') return;
+
     // ロビーには回復する場所が無いので、撃たれてしばらくたったら自然に戻す
     if (pvp.isDown || pvp.hp >= pvp.maxHp) {
         lba.hurt = 0;
@@ -64,6 +71,7 @@ function lbaTick(delta) {
     }
     lba.hp = pvp.hp;
 }
+
 function lbaSpawn() {
     player.position.set(
         NEW_LOBBY ? NLT.spawnX : 0,
@@ -71,6 +79,7 @@ function lbaSpawn() {
         NEW_LOBBY ? NLT.spawnZ : 12
     );
 }
+
 // 投げ物の床と壁。床の高さの表を見る(壁・棚など、今の高さより高い所は壁として跳ね返す)
 function lbaFloor(x, z, y) {
     if (!NEW_LOBBY || !lobbyHF.ready) return 0;
@@ -81,6 +90,7 @@ function lbaFloor(x, z, y) {
     const v = lobbyHFRaw(x, z, lobbyHFLayer(x, y === undefined ? player.position.y : y));
     return v < 250 ? lobbyHFH(v) : NLT.floorY;
 }
+
 function lbaWall(x, z, y) {
     if (!NEW_LOBBY || !lobbyHF.ready) return false;
     const h = hqBlocked(x, z, y);
@@ -90,7 +100,8 @@ function lbaWall(x, z, y) {
     const v = lobbyHFRaw(x, z, lobbyHFLayer(x, y));
     return v >= 250 || lobbyHFH(v) > y + 0.25;
 }
-// 本物の管理者の赤いハンマーが当たった(ロビー・試合・射撃場のどこでも)。バンハンマー=端末とアカウントを3分間BAN、IP BANハンマー=IP・端末・アカウントを無期限BAN、キックハンマー=60秒キック。
+
+// 本物の管理者の赤いハンマーが当たった(ロビー・試合・射撃場のどこでも)
 // アカウントは、登録名で遊んでいる本人の時だけ。解除は管理者パネルの「BAN」から
 function lbaBan(id, w) {
     const h = HAM[w],
@@ -174,7 +185,7 @@ function lbaBan(id, w) {
         );
 }
 
-// ---------- 使える所・使えない所(ロードアウトの入れ替え) ----------
+// 使える所・使えない所(ロードアウトの入れ替え)
 function chtSync(force) {
     // 使えるチート武器が変わったら、普通の武器と入れ替える
     let ok = 0;

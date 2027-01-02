@@ -1,4 +1,4 @@
-// ---- いなくなった人・持ち替えた武器の形をGPUから下ろす ----
+// いなくなった人・持ち替えた武器の形をGPUから下ろす
 // scene から外すだけだとGPUに残り続ける(1人抜けるごとに約70個)。今も使っている形は残す。
 // 材質は下ろさない(シェーダーまで捨てられて、次の人が来た時に作り直しで固まる)
 const gfxRetired = { list: [], at: 0 };
@@ -6,6 +6,7 @@ function gfxRetire(...roots) {
     for (const o of roots) if (o && o.traverse) gfxRetired.list.push(o);
     if (gfxRetired.list.length && !gfxRetired.at) gfxRetired.at = performance.now() + 1000;
 }
+
 function gfxRetireFlush() {
     if (!gfxRetired.at || performance.now() < gfxRetired.at) return; // 一度に大勢が抜けても、使っている形を調べるのは1回で済むように少し待つ
     gfxRetired.at = 0;
@@ -54,7 +55,14 @@ function updateCorpses() {
             continue;
         }
         c.mesh.visible = c.mode === gameMode && !c.tv;
-        if (c.step && c.mode === gameMode && c.step(c, (now - c.born) / 1000)) {
+        cfgFinK = c.sndK === undefined ? 1 : c.sndK;
+        let end = false;
+        try {
+            end = !!(c.step && c.mode === gameMode && c.step(c, (now - c.born) / 1000));
+        } finally {
+            cfgFinK = 1;
+        }
+        if (end) {
             disposeCorpse(c);
             corpses.splice(i, 1);
         }

@@ -17,7 +17,7 @@ function isRevolverHeldNow() {
     return isHolding('revolver');
 }
 
-// ---------- リボルバーの動き ----------
+// リボルバーの動き
 // 銃を先に置いて、両手をIKで銃の部品に付ける(チート武器の poseCheat と同じ道具を使う)。動きは時刻つきの台本 REV_CLIPS
 const REV_SND = {
     latch: [
@@ -73,6 +73,7 @@ const REV_SND = {
     cloth: [{ n: 'lowpass', f0: 900, f1: 420, d: 0.18, a: 0.06, g: 0.3 }],
     grip: [{ n: 'bandpass', f0: 700, f1: 420, q: 1.2, d: 0.06, g: 0.42 }],
 };
+
 function revSound(name, mesh, vol) {
     let v = vol === undefined ? 1 : vol;
     if (mesh && mesh !== player) {

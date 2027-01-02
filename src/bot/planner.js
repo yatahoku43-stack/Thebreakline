@@ -360,6 +360,7 @@ function botDecide(bot) {
     if (BOT_GOAP.enabled) botDecideGoap(bot);
     else botDecideLegacy(bot);
 }
+
 function botDecideLegacy(bot) {
     const E = bot.E,
         f = bot.foe;
@@ -617,6 +618,7 @@ function botSmokeEscape(bot) {
     botSetMode(bot, 'cover');
     return true;
 }
+
 function botSetMode(bot, m) {
     if (bot.mode !== m) {
         bot.mode = m;

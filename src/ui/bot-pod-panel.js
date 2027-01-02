@@ -30,6 +30,7 @@ let botPodServer = (() => {
         return false;
     }
 })();
+
 function ensureBotPodPanel() {
     if (botPodState.el) return botPodState.el;
     const el = document.createElement('div');
@@ -140,6 +141,7 @@ function ensureBotPodPanel() {
     botPodState.el = el;
     return el;
 }
+
 function renderBotPodPanel() {
     const el = ensureBotPodPanel();
     el.querySelectorAll('.bp-eff[data-eff]').forEach((b) =>
@@ -207,6 +209,7 @@ function renderBotPodPanel() {
         });
     }
 }
+
 function tapBind(target, fn) {
     target.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -222,12 +225,14 @@ function tapBind(target, fn) {
         { passive: false }
     );
 }
+
 function updateBotPodPanelState() {
     if (botPodState.shown) renderBotPodPanel();
 }
 setInterval(() => {
     if (botPodState.shown && srv.on) renderBotPodPanel();
 }, 1000);
+
 function showBotPodPanel() {
     if (duel.active || (botMatch.bots.length && !srv.on)) return;
     const el = ensureBotPodPanel();
@@ -243,6 +248,7 @@ window.addEventListener('keydown', (e) => {
     if (botPodState.shown) hideBotPodPanel();
     else showBotPodPanel();
 });
+
 function hideBotPodPanel() {
     if (!botPodState.el) return;
     botPodState.shown = false;

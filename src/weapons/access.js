@@ -3,6 +3,7 @@ const XG_KEY = 'breakline_gift_candycane_v1'; // ツリーのプレゼントを�
 function xgHas() {
     return accLs(XG_KEY) === '1';
 }
+
 function weaponVisibleToMe(w) {
     return (
         (!ADMIN_ONLY_WEAPONS[w] || localIsAdmin) && (w !== 'candycane' || xgHas()) && (!isCheatWeapon(w) || chtMine(w))
@@ -25,12 +26,9 @@ const WEAPON_RARITY = {
     candycane: 'xmas',
 };
 
-// ===== チート武器(cht*)とチートランブル =====
-//   2組ある。同じ形・同じ動きで、色と強さだけが違う:
-//     赤(レアリティ 'cheat')      … 管理者だけ。開催していなくても使える。ミニ管理者は赤のバンハンマーだけ
-//     ライム(レアリティ 'lime')   … みんな用の弱めた版(名前は赤と同じ。キーは 'lt_' + 赤のキー)。チートランブルの試合中と、開催中の射撃場・ロビーで使える。管理者はいつでも
-//   ランク戦で使えるのは本物の管理者だけ。点数はふつうに動く。使ってよいかは chtMine(自分)と chtMayUse(相手から当たりが届いた時)の2か所で決める
-//   開催は管理者パネルで切り替える(共通の置き場の CHT_PATH)。武器の本体・動き・当たりは、下の方の「チート武器」にまとめてある
+// チート武器とチートランブル
+// 2組ある。同じ形・同じ動きで、色と強さだけが違う:
+// 赤(レアリティ 'cheat')      … 管理者だけ。開催していなくても使える。ミニ管理者は赤のバンハンマーだけ
 const CHT_NAMES = {
     eyelaser: 'レーザーアイ',
     minigun: 'ミニガン',
@@ -68,7 +66,8 @@ for (const k of CHT_FULL) {
     WEAPON_RARITY['lt_' + k] = 'lime';
     WEAPON_DISPLAY_NAME['lt_' + k] = CHT_NAMES[k];
 }
-// --- 武器投票の候補。投票の間だけ、射撃場とボット戦で使える(本物の管理者はいつでも)。対人の試合では使えない
+
+// 武器投票の候補。投票の間だけ、射撃場とボット戦で使える(本物の管理者はいつでも)。対人の試合では使えない
 const VT_NAMES = { kar98k: 'Kar98k', nailgun: 'ネイルガン', boomerang: 'ブーメラン' };
 const VT_WEAPONS = { primary: ['kar98k'], secondary: ['nailgun'], melee: [], utility: ['boomerang'] };
 const VT_LIST = Object.keys(VT_NAMES),
@@ -82,6 +81,7 @@ var wv = { on: false, res: '', r: '', mine: '', c: null, ref: null, t: 0, last: 
 function isVoteWeapon(w) {
     return WEAPON_RARITY[w] === 'vote';
 }
+
 function vtRule(ad, mini) {
     return (wv.on || (!!ad && !mini)) && (!duel.active || botMatch.active);
 }
@@ -91,19 +91,24 @@ const CHT_PICK_KEY = 'breakline_cheat_pick_v1';
 function isLiteCheat(w) {
     return WEAPON_RARITY[w] === 'lime';
 }
+
 function isCheatWeapon(w) {
     const r = WEAPON_RARITY[w];
     return r === 'cheat' || r === 'lime' || r === 'vote';
 } // 使える所が決まっている武器(普通の装備とは別に覚える)
+
 function chtBase(w) {
     return isLiteCheat(w) ? w.slice(3) : CHT_HAM.includes(w) ? 'banhammer' : w;
 } // 形と動きの名前
+
 function isCheatMode(mode) {
     return mode === 'ch1v1' || mode === 'ch2v2';
 }
+
 function chtOpen() {
     return duel.active ? isCheatMode(duel.mode) : !!(chtEv && chtEv.on);
 } // みんなが ライム版 を使える所か
+
 function chtRule(w, ad, mini) {
     // ad:管理者か(ミニも含む) mini:ミニ管理者か
     if (!isCheatWeapon(w)) return true; // 同じ仕組みで動く、普通の武器(ヘビーマシンガン)
@@ -112,17 +117,19 @@ function chtRule(w, ad, mini) {
     if (isLiteCheat(w)) return chtOpen() || (ad && !mini);
     return !!ad && (!mini || w === 'banhammer');
 }
+
 function chtMine(w) {
     return chtRule(w, localIsAdmin, localMini);
 }
+
 function chtMayUse(id, w) {
     if (id === localPlayerId) return chtMine(w);
     const m = remoteMeta[id];
     return chtRule(w, !!(m && m.ad), !!(m && m.mi));
 } // ad は、サーバーのルールが本物かどうかを確かめている
 
-// ===== 武器を眺める(画面右上の虫眼鏡ボタン。PCは T キー) =====
-// 眺める動きがある武器の一覧。on=眺めている途中か、stop=やめる。start がある武器は自分で始める。無い武器は、毎フレームの更新が inspTake() を見て始める
+// 武器を眺める(画面右上の虫眼鏡ボタン。PCは T キー)
+// 眺める動きがある武器の一覧。on=眺めている途中か、stop=やめる。start がある武器は自分で始める。無い武器は、毎フレームの更新が inspTake を見て始める
 const KEY_INSPECT = 't';
 const INSP_OF = {
     warhorn: { on: () => warhornInspectAnim.active, stop: () => cancelWarHornInspect() },
@@ -138,6 +145,7 @@ function inspKey() {
     const k = currentHotbarSlot >= 0 ? HOTBAR_ITEMS[currentHotbarSlot] : null;
     return k && INSP_OF[k] && player.userData.heldGun ? k : null;
 }
+
 function inspBusy() {
     return (
         lbaNo() ||
@@ -151,6 +159,7 @@ function inspBusy() {
         !state.onGround
     );
 }
+
 function inspPress() {
     // もう一度押すと、やめる
     const k = inspKey();
@@ -165,11 +174,13 @@ function inspPress() {
     if (o.start) o.start();
     else insp.until = performance.now() + 250;
 }
+
 function inspTake() {
     if (performance.now() > insp.until) return false;
     insp.until = 0;
     return true;
 }
+
 function updateInspBtn() {
     const k = inspKey(),
         s = !k || pvp.isDown ? '' : INSP_OF[k].on() ? 'on' : inspBusy() ? 'dim' : 'ok';

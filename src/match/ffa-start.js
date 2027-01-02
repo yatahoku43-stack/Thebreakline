@@ -1,4 +1,4 @@
-// ===== FFA の始め方 =====
+// FFA の始め方
 // 人数が2〜6人なので、先頭の人(ポッドは最初に乗った人、マッチングは最初に待ち始めた人)が押した時に始める。
 // 先頭の人が離席していても止まらないように、2人そろってから FFA_PASS_MS ごとに、次の順番の人も押せるようになる。満員なら自動で始まる
 const FFA_COUNT_MS = 3000,
@@ -11,12 +11,14 @@ function ffaSeat(id) {
     const m = remoteMeta[id];
     return { t: (m && m.pt) || Infinity, go: (m && m.pg) || 0 };
 }
+
 function ffaOrder(ids) {
     // 乗った順。時刻がまだ届いていない人は最後
     const at = {};
     for (const id of ids) at[id] = ffaSeat(id).t;
     return ids.slice().sort((a, b) => (at[a] === at[b] ? (a < b ? -1 : 1) : at[a] - at[b]));
 }
+
 function computeFfaRoster(myPod) {
     const order = ffaOrder((myPod.remoteOccupantIds || []).concat(localPlayerId)).slice(0, FFA_MAX_PLAYERS);
     const teams = {};
@@ -34,6 +36,7 @@ function computeFfaRoster(myPod) {
         partners: null,
     };
 }
+
 function ffaPodSeat() {
     // 乗った・降りたを在室情報に載せる
     const on = !duel.active && gameMode === 'lobby' && !!(currentLobbyPod && currentLobbyPod.isFfa);
@@ -46,6 +49,7 @@ function ffaPodSeat() {
     publishPresenceMeta();
     if (!on) ffaPodUi(null);
 }
+
 function ffaPodGo() {
     if (!ffaPod.can || !ffaPod.at) return false;
     ffaPod.go = Date.now() + nameServerOffset;
@@ -53,6 +57,7 @@ function ffaPodGo() {
     publishPresenceMeta();
     return true;
 }
+
 function updateFfaMatchCountdown() {
     const pod = currentLobbyPod,
         r = computeFfaRoster(pod),
@@ -70,6 +75,7 @@ function updateFfaMatchCountdown() {
         return;
     }
     if (!ffaPod.since) ffaPod.since = now;
+
     // 始める人: 押した人のうち、いちばん先に乗った人。だれも押していなくて満員なら、先頭の人
     let who = null,
         key = '',
@@ -124,6 +130,7 @@ function updateFfaMatchCountdown() {
         startDuelMatchAsHost2v2(r, 'ffa');
     } else if (elapsed > wait + 5000) ffaPod.bad[key] = 1; // 押した人の画面が止まっているなど。待つのをやめて、また押せるようにする
 }
+
 function ffaPodUi(txt) {
     // 画面の下の案内と開始ボタン。txt が null なら消す
     const sig = txt === null ? '' : txt + (ffaPod.can ? '+' : '') + (isMobileDevice() ? 'm' : '');
@@ -145,9 +152,11 @@ function ffaPodUi(txt) {
         b.textContent = ffaGoText();
     }
 }
+
 function ffaGoText() {
     return '試合を始める' + (isMobileDevice() ? '' : ' [F]');
 }
+
 function ffaGoBind(b, fn) {
     b.addEventListener(
         'touchstart',

@@ -1,6 +1,4 @@
-// ===== キックとBAN =====
-//   bans/<uid> = 解ける時刻(ルールもこれを見て、書き込みを断る)。banInfo/<uid> = 種類と理由
-//   accBan/<アカウント>・banIp/<IPのハッシュ> は共通の置き場だけに置く。IPそのものは、どこにも書かない(ハッシュだけ)
+// キックとBAN
 const BAN_FOREVER = 4102444800000,
     BAN_REASON_MAX = 60,
     BAN_CHECK_MS = 60000;
@@ -18,10 +16,12 @@ function banLeft(ms) {
             ? h + '時間' + (m % 60 ? (m % 60) + '分' : '')
             : m + '分';
 }
+
 // 切るだけのキック(キックハンマー)か
 function kickCut(info) {
     return !!info && info.k === 'kick' && info.ts > 0 && info.t - info.ts < 15000;
 }
+
 function banText() {
     if (kickCut(ban.info)) return 'キックされました<br>再読み込みするか Reconnect を押すと、すぐに戻れます';
     const i = ban.info || {},
@@ -39,6 +39,7 @@ function banText() {
                   : 'キックされました(残り ' + banLeft(left) + ')';
     return adminEsc(what) + '<br>' + adminEsc(why);
 }
+
 function banShow() {
     let el = document.getElementById('ban-screen');
     if (!el) {
@@ -68,8 +69,10 @@ function banShow() {
     el.querySelector('.bs-m').innerHTML = banText() + '<br>(Error Code: 277)';
     el.classList.add('show');
 }
+
 function banHit(until, info) {
     if (!(until > fsvNow()) && !kickCut(info)) return;
+
     // ハンマーに当たった画面を少し見せてから
     const hb = document.getElementById('cht-ban'),
         wait = hb && !ban.on ? 1500 - (performance.now() - (hb._t || 0)) : 0;
@@ -112,9 +115,11 @@ function banHit(until, info) {
     for (const k in keys) keys[k] = false;
     state.moveForward = state.moveRight = 0;
 }
+
 function adminKickSelf() {
     banHit(fsvNow() + ADMIN_KICK_SEC * 1000, { k: 'kick' });
 } // 前の版の管理者から来たキック
+
 function banLeave() {
     try {
         window.close();
@@ -125,6 +130,7 @@ function banLeave() {
         } catch (e) {}
     }, 60);
 }
+
 // 今もBANされているか。{ until, info } か null。読めなかった時は失敗にする(通してしまわない)
 function banCheck() {
     const now = fsvNow(),
@@ -145,9 +151,11 @@ function banCheck() {
         (r) => r.filter(Boolean).sort((a, b) => b.until - a.until)[0] || null
     );
 }
+
 function banInfoOf(i) {
     return fsvRest(i, 'banInfo/' + fsv.st[i].uid).catch(() => null);
 }
+
 function banReconnect() {
     if (ban.busy) return;
     ban.busy = true;
@@ -198,6 +206,7 @@ function banReconnect() {
         }
     );
 }
+
 // 自分のIPを、STUNの返事から知る(ほかの会社のページには聞かない)。取れない回線もある
 var ipProbe = function () {
     return new Promise((res) => {
@@ -231,6 +240,7 @@ var ipProbe = function () {
         }
     });
 };
+
 // IPv6は、端末ごとに後ろ半分が変わるので、前半分(家や回線の分)だけを見る
 function ipNorm(ip) {
     ip = String(ip).toLowerCase().split('%')[0];
@@ -244,6 +254,7 @@ function ipNorm(ip) {
         .map((x) => (parseInt(x, 16) || 0).toString(16))
         .join(':');
 }
+
 function banMyIps() {
     if (ban.ips && ban.ips.length) return Promise.resolve(ban.ips);
     if (ban.ipsP) return ban.ipsP;
@@ -267,6 +278,7 @@ function banMyIps() {
             return h;
         }));
 }
+
 function banIpCheck() {
     // 管理者は、同じ回線の人がIP BANされても締め出されない
     if (localIsAdmin) return Promise.resolve(null);
@@ -323,6 +335,7 @@ function banTick() {
 setInterval(() => {
     if (!document.hidden) banTick();
 }, BAN_CHECK_MS);
+
 function accBanGet(aid) {
     return accReq('GET', accPath('accBan', aid)).then(
         (v) => (v && v.t > fsvNow() ? { until: v.t, info: { k: v.k, r: v.r, acc: 1 } } : null),
@@ -330,7 +343,7 @@ function accBanGet(aid) {
     );
 }
 
-// ----- 管理者がBANする側 -----
+// 管理者がBANする側
 const banUi = { t: null, why: '', min: 60, msg: '', list: null, busy: false };
 const BAN_WHY = ['暴言・嫌がらせ', '荒らし行為', 'チート・不正行為', '不適切な名前'],
     BAN_MIN = [
@@ -364,6 +377,7 @@ function banRest(i, method, path, body) {
         )
     );
 }
+
 // 名前から探す: 今その名前を使っている人(両方のサーバー)と、登録されたアカウント
 function banFind(name) {
     const key = nameKeyOf(name);
@@ -383,6 +397,7 @@ function banFind(name) {
         return on.length || a ? { n: (a && a.n) || on[0].n || name, on, acc: a ? key : null, id: null } : null;
     });
 }
+
 function banPick(id) {
     const m = remoteMeta[id] || {},
         n = (remotePlayers[id] && remotePlayers[id].name) || m.name || id;
@@ -395,6 +410,7 @@ function banPick(id) {
     banUi.msg = '';
     renderAdminPanel();
     const t = banUi.t;
+
     // 登録名で遊んでいる本人の時だけ、アカウントも一緒にBANする(名前をまねただけの人で、別の人のアカウントを止めない)
     banFind(m.raw || n).then((f) => {
         if (banUi.t !== t || !f || !f.on.some((o) => o.i === fsv.cur && o.u === m.u)) return;
@@ -402,6 +418,7 @@ function banPick(id) {
         if (!isAdminPanelTyping()) renderAdminPanel();
     });
 }
+
 function banDo(k) {
     const t = banUi.t;
     if (
@@ -502,6 +519,7 @@ function banDo(k) {
             banLoad();
         });
 }
+
 function banLoad() {
     return Promise.all(
         FB_SERVERS.map((s, i) =>
@@ -524,11 +542,13 @@ function banLoad() {
         if (adminState.open && !isAdminPanelTyping()) renderAdminPanel();
     });
 }
+
 function banLift(n) {
     const x = banUi.list && banUi.list[+n];
     if (!x || banUi.busy) return;
     banUi.busy = true;
     const jobs = [];
+
     // 同じ人・同じアカウント・同じIPの分を、まとめて解く
     const same = banUi.list.filter((y) => y === x || (x.a && y.a === x.a));
     for (const y of same) {
@@ -558,6 +578,7 @@ function banLift(n) {
             banLoad();
         });
 }
+
 function banPanelHtml(act, sec) {
     if (!banUi.list) {
         banUi.list = [];
@@ -645,6 +666,7 @@ function banPanelHtml(act, sec) {
                 .join('');
     return h;
 }
+
 function banPanelAction(a, id) {
     const w = document.getElementById('ban-why');
     if (w) banUi.why = w.value;
@@ -678,21 +700,27 @@ function banPanelAction(a, id) {
     }
     renderAdminPanel();
 }
+
 function isAdminKicked() {
     return ban.on || Date.now() < adminFx.kickedUntil;
 }
+
 function isAdminDisarmed() {
     return Date.now() < adminFx.disarmUntil;
 }
+
 function adminMoveSpeedMul() {
     return (adminState.speed ? ADMIN_SPEED_MUL : 1) * (Date.now() < adminFx.slowUntil ? ADMIN_SLOW_MUL : 1);
 }
+
 function adminInvertMul() {
     return Date.now() < adminFx.invertUntil ? -1 : 1;
 }
+
 function adminGravityMul() {
     return adminState.lowgrav ? ADMIN_LOWGRAV_MUL : facGravity();
 }
+
 function adminJumpMul() {
     return adminState.jump ? ADMIN_JUMP_MUL : 1;
 }

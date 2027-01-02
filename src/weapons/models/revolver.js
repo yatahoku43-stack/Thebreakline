@@ -47,7 +47,7 @@ function revolverStudioEnvMap() {
     return tex;
 }
 
-// ---------- リボルバーのモデル ----------
+// リボルバーのモデル
 // 面をはっきり見せる角ばった作り。明るい青みの銀に、黒いグリップ。シリンダーは左へ振り出す
 // 座標の単位は REVOLVER_SCALE 前。原点はシリンダーの軸の真ん中、+Z=銃口、+Y=上、+X=射手から見て左
 const REV_GEO = {
@@ -61,6 +61,7 @@ const REV_GEO = {
     trigger: [0, -0.53, -0.1],
     finger: [0, -0.66, -0.02], // 引き金と、指で回す時の中心
 };
+
 function revBaker() {
     // 面ごとに法線を持たせて、材質ごとに1つのメッシュへまとめる
     const by = new Map(),
@@ -89,6 +90,7 @@ function revBaker() {
         },
     };
 }
+
 // 角ばった回転体。[z, 半径] の並び
 function revLathe(pts, seg) {
     const n = seg || 8,
@@ -100,6 +102,7 @@ function revLathe(pts, seg) {
     g.rotateZ(Math.PI / n);
     return g;
 }
+
 // 横から見た形 [z, y] を、幅 w の板にする(角は bv だけ落とす)
 function revSlab(pts, w, bv, hole) {
     const V = (p) => new THREE.Vector2(p[0], p[1]),
@@ -118,6 +121,7 @@ function revSlab(pts, w, bv, hole) {
     g.rotateY(-Math.PI / 2);
     return g;
 }
+
 function revMaterials() {
     const env = revolverStudioEnvMap();
     const M = (color, metalness, roughness, k) => {
@@ -134,6 +138,7 @@ function revMaterials() {
         copper: M(0xb8693a, 0.7, 0.36, 0.9),
     };
 }
+
 // 弾。底が原点、弾頭が+Z。head(弾頭)は撃つと消える
 function buildRevolverCartridge(brassMat, copperMat) {
     const g = new THREE.Group(),
@@ -166,6 +171,7 @@ function buildRevolverCartridge(brassMat, copperMat) {
     g.userData.bulletHead = head;
     return g;
 }
+
 // 6発をまとめて入れる道具。原点は弾の底の面、つまみは-Z
 function buildRevolverLoader(M) {
     const g = new THREE.Group(),
@@ -212,6 +218,7 @@ function buildRevolverLoader(M) {
     g.userData = { knob, rounds };
     return g;
 }
+
 function buildRevolverModel() {
     const M = revMaterials(),
         G = REV_GEO,
@@ -225,7 +232,8 @@ function buildRevolverModel() {
     revolverGroup.add(bodyGroup);
     bodyGroup.add(frameGroup);
     bodyGroup.position.set(0, -G.grip[1], -G.grip[2]);
-    // --- 銃身: 八角。先は一段太く、黒い穴
+
+    // 銃身: 八角。先は一段太く、黒い穴
     B.add(
         M.silver,
         revLathe([
@@ -261,7 +269,8 @@ function buildRevolverModel() {
         g.rotateZ(Math.PI / 8);
         B.add(M.dark, g, [0, Y, 2.1]);
     }
-    // --- 銃身の下: 箱型の覆いと、先の細い筒
+
+    // 銃身の下: 箱型の覆いと、先の細い筒
     B.add(
         M.silver,
         revSlab(
@@ -286,7 +295,8 @@ function buildRevolverModel() {
         ]),
         [0, -0.12, 0]
     );
-    // --- フレーム(シリンダーの窓は左右へ抜けている)
+
+    // フレーム(シリンダーの窓は左右へ抜けている)
     B.add(
         M.silver,
         revSlab(
@@ -319,7 +329,8 @@ function buildRevolverModel() {
         B.add(M.pin, new THREE.CylinderGeometry(0.052, 0.052, 0.04, 8), [s * 0.206, -1.42, -0.66], [0, 0, Math.PI / 2]);
     }
     B.add(M.pin, new THREE.CylinderGeometry(0.058, 0.058, 0.04, 8), [-0.258, 0.02, -0.58], [0, 0, Math.PI / 2]);
-    // --- 引き金を囲む輪
+
+    // 引き金を囲む輪
     B.add(
         M.silver,
         revSlab(
@@ -339,7 +350,8 @@ function buildRevolverModel() {
             0.012
         )
     );
-    // --- 照準
+
+    // 照準
     B.add(
         M.black,
         revSlab(
@@ -354,7 +366,8 @@ function buildRevolverModel() {
         )
     );
     B.add(M.black, new THREE.BoxGeometry(0.2, 0.075, 0.11), [0, 0.46, -0.47]);
-    // --- グリップ: 角を大きく落とした黒い塊。真ん中で折れて、下が少し広い
+
+    // グリップ: 角を大きく落とした黒い塊。真ん中で折れて、下が少し広い
     B.add(
         M.black,
         revSlab(
@@ -373,7 +386,8 @@ function buildRevolverModel() {
         )
     );
     B.to(frameGroup);
-    // --- 撃鉄・引き金・ラッチ
+
+    // 撃鉄・引き金・ラッチ
     const hammerGroup = new THREE.Group();
     hammerGroup.position.set(0, 0.02, -0.64);
     {
@@ -428,7 +442,8 @@ function buildRevolverModel() {
     latchMesh.position.set(0.262, 0.02, -0.58);
     latchMesh.userData.baseZ = -0.58;
     frameGroup.add(latchMesh);
-    // --- シリンダー: 腕(crane)の軸で左へ倒れる
+
+    // シリンダー: 腕(crane)の軸で左へ倒れる
     const cranePivotGroup = new THREE.Group(),
         cylinderSpinGroup = new THREE.Group(),
         ejectorGroup = new THREE.Group(),

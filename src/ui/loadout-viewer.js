@@ -1,4 +1,4 @@
-// ===== 陳列の画面(ロビーのロードアウト) =====
+// 陳列の画面(ロビーのロードアウト)
 const vw = {
     on: false,
     sel: false,
@@ -30,6 +30,7 @@ const VW_ICON = {
     exit: '<path d="M14 14 50 50M50 14 14 50" stroke="#ff4a3d" stroke-width="13" stroke-linecap="round"/>',
     swap: '<path d="M10 22h36l-9-10M54 42H18l9 10" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>',
     skin: '<path d="M22 10 8 20l7 11 5-3v26h24V28l5 3 7-11-14-10c-3 6-17 6-20 0z" fill="currentColor"/>',
+    paint: '<path d="M48 6c6 0 10 5 8 10L38 40l-10-9L44 9c1-2 2-3 4-3zM25 34l10 9c1 9-7 15-17 15-5 0-10-2-13-5 6 0 8-3 9-8 1-6 5-11 11-11z" fill="currentColor"/>',
     fin: '<path d="M32 5l6 17 18-6-10 16 13 13-18-1-3 16-9-14-15 9 5-17L4 29l17-4-3-17z" fill="currentColor"/>',
     primary: '<path d="M3 30h9l3-5h26v3h20v4H41l-3 6h-8l-3 12h-8l3-12h-6L6 48H2z" fill="currentColor"/>',
     secondary: '<path d="M8 20h46v11H33l-3 6h-6l-4 17H8l5-22z" fill="currentColor"/>',
@@ -80,6 +81,7 @@ function vwDotTex(star) {
     T.minFilter = THREE.LinearFilter;
     return T;
 }
+
 function vwSlab(w, h, d, r, mat, y) {
     // 角を丸めた箱
     const s = new THREE.Shape(),
@@ -103,11 +105,13 @@ function vwSlab(w, h, d, r, mat, y) {
     m.position.y = y - h + bv;
     return m;
 }
+
 function vwBuild() {
     if (vw.rig) return vw.rig;
     const sc = new THREE.Scene(),
         cam = new THREE.PerspectiveCamera(VW_FOV, 1, 0.1, 60);
     sc.background = new THREE.Color(0x0b0a12);
+
     // 灯りの数は武器の写真と同じ(環境光1+平行光2)。同じ材質の組み直しが起きず、開いた時に固まらない
     sc.add(new THREE.AmbientLight(0xfff0e0, 0.8));
     const k = new THREE.DirectionalLight(0xffe2b8, 1.0);
@@ -147,6 +151,7 @@ function vwBuild() {
         bq = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bm);
     bq.frustumCulled = false;
     bs.add(bq);
+
     // 台と贈り物
     const tb = new THREE.Group();
     sc.add(tb);
@@ -208,6 +213,7 @@ function vwBuild() {
         box(0.8, 0.8, 0.8, grn, 2.25, -0.35, -0.7, 0.4);
         box(0.55, 0.45, 0.55, red, 2.35, 0.27, -0.75, 0.1);
     }
+
     // ぼけた電球と、またたく星
     const dot = vwDotTex(false),
         star = vwDotTex(true),
@@ -251,6 +257,7 @@ function vwBuild() {
     sc.add(piv);
     return (vw.rig = { sc, cam, rt, back, bs, bm, tb, sp, piv, spin, base });
 }
+
 // 今のロビーを1枚だけ撮って、ぼかして後ろに置く
 function vwShootBack() {
     const g = vw.rig,
@@ -320,8 +327,10 @@ function vwModel(key) {
         z = _vwB.getSize(new THREE.Vector3());
     tilt.position.sub(c);
     out.userData.size = z;
+    out.userData.m = m;
     return (vw.models[key] = out);
 }
+
 function vwShow(cat) {
     const key = currentLoadout[cat],
         ch = key !== vw.key;
@@ -335,7 +344,9 @@ function vwShow(cat) {
     } catch (e) {
         console.warn('[陳列] 模型を作れませんでした', key, e);
     }
+    if (ch) wsk.try = chm.try = '';
     if (m) b.add(m);
+    wskShowNow();
     if (ch) {
         if (vw.on && vw.cat === vw.lastCat) vwSnd('pick');
         vw.sw = 0;
@@ -346,6 +357,7 @@ function vwShow(cat) {
     vw.lastCat = cat;
     vwList();
 }
+
 function vwList() {
     const el = vw.el,
         cat = LOADOUT_CATEGORIES.find((c) => c.id === vw.cat),
@@ -364,6 +376,11 @@ function vwList() {
             '</button>'
     ).join('');
     el.querySelector('.vw-cat').textContent = cat.name;
+    L.classList.toggle('sk', wsk.ui);
+    if (wsk.ui) {
+        wskList(L);
+        return;
+    }
     L.innerHTML = loadoutDisplayOrder(cat.weapons)
         .filter(weaponVisibleToMe)
         .map(
@@ -387,6 +404,7 @@ function vwList() {
         L.scrollTop = on ? on.offsetTop - L.clientHeight * 0.3 : 0;
     }
 }
+
 function vwCareer() {
     acc.photo = null;
     const st = acc.aid && acc.st,
@@ -397,6 +415,7 @@ function vwCareer() {
         ? '勝率 ' + (g ? Math.round((st.w / g) * 100) + '%' : '--') + '  K/D ' + (st.k / Math.max(1, st.d)).toFixed(2)
         : 'ゲスト';
 }
+
 function vwUi() {
     if (vw.el) return;
     const el = (vw.el = document.createElement('div'));
@@ -411,6 +430,7 @@ function vwUi() {
         'で拡大</div><div class="vw-dock">' +
         b('exit', '退出する') +
         b('swap', '装備を変更') +
+        b('paint', '武器の見た目') +
         b('skin', 'スキン') +
         b('fin', 'フィニッシャー') +
         '</div><div class="vw-wipe"></div>';
@@ -425,7 +445,11 @@ function vwUi() {
         } else if (d.vk) selectLoadoutWeapon(vw.cat, d.vk);
         else if (d.vb === 'exit') closeLoadoutScreen();
         else if (d.vb === 'swap') vwGoSelect();
-        else if (d.vb === 'skin') openSkinPanel();
+        else if (d.sk) wskClick(d.sk);
+        else if (d.vb === 'paint') {
+            vwSnd('tick');
+            wskPanel(!wsk.ui);
+        } else if (d.vb === 'skin') openSkinPanel();
         else if (d.vb === 'fin') openFinisherPanel();
         else if (d.vb === 'card') accOpen('card');
     });
@@ -482,14 +506,17 @@ function vwUi() {
         vw.home = 1;
     });
 }
+
 function vwZoom(z) {
     vw.zoomTo = Math.min(2.6, Math.max(0.6, z));
 }
+
 function vwTurn(ax, ay) {
     const q = vw.rig.spin.quaternion;
     vw.home = 0;
     q.premultiply(_vwQ.setFromAxisAngle(_vwY, ax)).premultiply(_vwQ.setFromAxisAngle(_vwX, ay)).normalize();
 }
+
 // 操作の音(その場で合成): pick=金具がはまる音 / tick=切り替え / go・back=風を切る音
 function vwSnd(kind) {
     try {
@@ -544,6 +571,7 @@ function vwSnd(kind) {
         }
     } catch (e) {}
 }
+
 function vwKey(e) {
     // 上下で武器、左右で種類
     const d = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -2, ArrowRight: 2 }[e.code];
@@ -561,6 +589,7 @@ function vwKey(e) {
     }
     return true;
 }
+
 function vwWarm() {
     if (!LOBBY_HANGAR) return;
     const pt = renderer.getRenderTarget();
@@ -579,6 +608,7 @@ function vwWarm() {
     }
     renderer.setRenderTarget(pt);
 }
+
 function vwOpen() {
     try {
         vwBuild();
@@ -601,6 +631,7 @@ function vwOpen() {
     vw.on = loadoutScreenOpen = true;
     for (const k in keys) keys[k] = false;
     state.moveForward = state.moveRight = 0;
+
     // ロビーの操作ボタンなど、下にある物だけ隠す(対戦の誘いなど、上に出る物は残す)
     for (const o of document.body.children) {
         if (o === vw.el || o === loadoutOverlayEl || o.tagName === 'CANVAS' || o.tagName === 'SCRIPT') continue;
@@ -617,17 +648,22 @@ function vwOpen() {
     blExitLock();
     return true;
 }
+
 function vwClose() {
     if (!vw.on) return;
     vw.on = vw.sel = false;
     clearTimeout(vw.backT);
     vw.el.className = '';
+    wsk.ui = false;
+    wsk.try = '';
+    wsk.show = null;
     for (const o of vw.hid) o.classList.remove('vw-h');
     vw.hid.length = 0;
     loadoutOverlayEl.classList.remove('vw-in', 'vw-out');
     if (skinShop.open) closeSkinPanel();
     if (finUi.open) closeFinisherPanel();
 }
+
 function vwGoSelect() {
     if (vw.sel) return;
     clearTimeout(vw.backT);
@@ -642,6 +678,7 @@ function vwGoSelect() {
     loadoutOverlayEl.classList.remove('vw-out', 'vw-picked');
     loadoutOverlayEl.classList.add('active', 'vw-in');
 }
+
 function vwBack() {
     vw.sel = false;
     vwSnd('back');
@@ -652,6 +689,7 @@ function vwBack() {
     clearTimeout(vw.backT);
     vw.backT = setTimeout(() => loadoutOverlayEl.classList.remove('active', 'vw-out'), 340);
 }
+
 function vwFrame(dt) {
     if (gameMode !== 'lobby' || duel.active) {
         closeLoadoutScreen();
@@ -663,6 +701,7 @@ function vwFrame(dt) {
         tall = H > W,
         c = g.cam,
         u = VW_H / H;
+    cfgVwBg();
     vw.t += dt;
     vw.o = Math.min(1, vw.o + dt / 0.75);
     vw.sw = Math.min(1, vw.sw + dt / 0.5);
@@ -711,6 +750,7 @@ function vwFrame(dt) {
     const ts = Math.min(1.1, ((x1 - x0) * u) / 5);
     g.tb.scale.setScalar(tall ? Math.max(0.5, ts) : 1);
     g.tb.position.set(vw.cx + 0.1, vw.cy - (tall ? 0.62 : 0.98), -1.35);
+
     // カメラ: 開く時は引きから寄る。選択画面へ行く時は、途中でぐっと寄って傾き、流れる
     const mid = Math.sin(vw.q * Math.PI);
     c.aspect = W / H;
@@ -750,6 +790,7 @@ function enterShootingRange() {
     setActiveArenaMap('range');
     setGameMode('arena');
 }
+
 function returnFromArenaToLobby() {
     if (botMatch.rangeRoom) stopRangeBotRoom();
     if (activeArenaMap === 'range') {

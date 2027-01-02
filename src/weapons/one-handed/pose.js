@@ -8,6 +8,7 @@ function hdHand(D, name, u, fp, out) {
     k.G.copy(_hdk.G);
     return out;
 }
+
 function hdHandTrack(D, K, t, u, fp, idle, last, out) {
     // '=' は直前の手の場所、'@' はその時の構えの場所
     const at = (n, o) => {
@@ -34,6 +35,7 @@ function hdHandTrack(D, K, t, u, fp, idle, last, out) {
     out.p.y -= arc * 0.3;
     return out;
 }
+
 function hdRight(D, C, st, u, fp, rk, dt, out) {
     // two の武器の右手
     const idle = rk > 0.3 && D.runR ? D.runR : 'grip',
@@ -66,6 +68,7 @@ function hdRight(D, C, st, u, fp, rk, dt, out) {
     st.nowR.p.copy(out.p);
     st.nowR.q.copy(out.q);
 }
+
 function hdRoll(D, roll, p, q) {
     // 指を中心に回す
     const k = _chtK,
@@ -76,6 +79,7 @@ function hdRoll(D, roll, p, q) {
     p.add(n);
     q.multiply(k.q2);
 }
+
 function hdPlaceLeft(data, o, pos, quat) {
     // 左手の武器(chtPlaceInHand と同じ計算)
     const k = _chtK,
@@ -89,6 +93,7 @@ function hdPlaceLeft(data, o, pos, quat) {
         .multiply(k.A.compose(pos, quat, k.one))
         .decompose(o.position, o.quaternion, k.b);
 }
+
 function poseHd(mesh, delta) {
     const data = mesh.userData,
         gun = data.heldGun,
@@ -132,6 +137,7 @@ function poseHd(mesh, delta) {
     k.A.decompose(k.a, k.q1, k.b);
     data.aimPitchPivot.quaternion.copy(k.q1);
     data.aimPitchPivot.position.copy(k.c.set(S[0], S[1], S[2]).applyMatrix4(k.A));
+
     // 今の構え = 銃と剣の間 + 走り
     const H = _hdk.H,
         P = k.P,
@@ -161,6 +167,7 @@ function poseHd(mesh, delta) {
     const away = eq && eq.state === 'holster' ? 1 - eq.blend : 0;
     for (let i = 0; i < 6; i++) P[i] += D.down[i] * away;
     if (!fp) for (let i = 0; i < 3; i++) P[i] += D.tp[i];
+
     // 指で回す時は、体や顔に当たらないように少し外へ出す
     let roll = 0;
     if (C && C.roll) {
@@ -196,6 +203,7 @@ function poseHd(mesh, delta) {
         Q[5] = -Q[5];
         _hdk.d0.set(P);
     }
+
     // 息・歩き・視点の遅れ・ばね
     st.breath += dt;
     const w = rgPhase(st, data.walkPhase || 0, dt),
@@ -250,6 +258,7 @@ function poseHd(mesh, delta) {
     k.q.setFromEuler(k.e);
     k.G.compose(k.p.set(P[0], P[1], P[2]), k.q, k.one);
     k.S.set(S[0], S[1], S[2]);
+
     // 両手
     const RH = k.H[0],
         LH = k.H[1],

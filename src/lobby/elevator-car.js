@@ -82,6 +82,7 @@ function elvBuildMoving() {
             lobbyGroup.add(d);
         }
     lobbyGroup.add(elv.cab);
+
     // 階数表示(乗り口2つとかごの中で共用)
     const cv = document.createElement('canvas');
     cv.width = 128;
@@ -101,6 +102,7 @@ function elvBuildMoving() {
         m.position.set(E.fx - 0.086, 2.49, E.cz);
         m.rotation.y = -Math.PI / 2;
     }
+
     // ボタン: [記号, 動作, 階, かごの中か, 高さ, z]
     const bg = new THREE.CircleGeometry(0.062, 20),
         icon = (k) => {
@@ -160,6 +162,7 @@ function elvBuildMoving() {
     elvPose();
     elvFace();
 }
+
 function elvPose() {
     elv.cab.position.y = elv.y;
     const o = elv.open * elv.open * (3 - 2 * elv.open) * ELV.dh * 0.97;
@@ -169,6 +172,7 @@ function elvPose() {
         for (const f of [0, 1, 2]) elv.dl[f][i].position.z = ELV.cz + s * (f === elv.floor && !elv.moving ? o : 0);
     }
 }
+
 function elvFace() {
     const up = elv.to > elv.from,
         n =
@@ -201,6 +205,7 @@ function elvFace() {
     }
     elv.faceTex.needsUpdate = true;
 }
+
 // 当たり判定はこの中の hqBlocked / hqGround が持つ(床の表は使わない)。描くのは近くにいる時だけで、B1にいる間は上のロビーを丸ごと描かない
 // 部屋への知らせは 'hq' イベント1種類。中身は hq に「動き,場所,通ったか,カード,行き先」の文字で入れる
 const LF = {

@@ -43,6 +43,7 @@ function spawnBulletImpact(point, color, hit, vel) {
     playBulletImpactSound(point, false, hit);
     impBurst(point, color, hit, vel);
 }
+
 function spawnBulletFleshImpact(point) {
     playBulletImpactSound(point, true);
     for (let i = 0; i < 4; i++) {
@@ -60,12 +61,13 @@ function spawnBulletFleshImpact(point) {
 
 // 速すぎて曳光弾が映らない弾は、消える時に、通った線を少しの間だけ残す(cfg.streak = 残す秒数)
 var bulletStreaks = [];
-function bulletStreak(b, cfg) {
+function bulletStreak(b, c) {
+    if (!cfg.tracer) return;
     const end = b.hitAt || b.pos,
         L = b.org.distanceTo(end),
         skip = Math.min(2.5, L * 0.35);
     if (L < 1) return; // 銃口のすぐ前は空ける(一人称で画面をふさがないように)
-    const m = createBulletTracer(cfg),
+    const m = createBulletTracer(c),
         d = _streakV
             .copy(end)
             .sub(b.org)
@@ -74,7 +76,7 @@ function bulletStreak(b, cfg) {
     m.position.copy(b.org).addScaledVector(d, (L + skip) / 2);
     m.quaternion.setFromUnitVectors(_streakUp, d);
     scene.add(m);
-    bulletStreaks.push({ m, t: 0, d: cfg.streak, o: m.material.opacity, w: cfg.tracerRadius });
+    bulletStreaks.push({ m, t: 0, d: c.streak, o: m.material.opacity, w: c.tracerRadius });
 }
 const _streakV = new THREE.Vector3(),
     _streakUp = new THREE.Vector3(0, 1, 0);
@@ -93,6 +95,7 @@ function updateBulletStreaks(delta) {
         s.m.scale.x = s.m.scale.z = s.w * (0.35 + 0.65 * k);
     }
 }
+
 function removeBullet(i) {
     const b = bullets[i],
         cfg = bulletConfigOf(b.weaponKind);
@@ -221,7 +224,7 @@ function updateBullets(delta) {
         if (b.len === undefined) b.len = b.tracer.scale.y;
         const len = full || Math.min(b.len, b.traveled);
         if (!full) b.tracer.scale.y = Math.max(0.01, len); // 尾は、銃口より後ろへ伸ばさない
-        b.tracer.visible = true;
+        b.tracer.visible = cfg.tracer || !!full;
         b.tracer.position.copy(b.pos).addScaledVector(dir, -len * 0.5);
 
         b.tracer.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
@@ -272,6 +275,7 @@ function dirToYawPitch(dir) {
         pitch: +Math.asin(Math.max(-1, Math.min(1, dir.y))).toFixed(3),
     };
 }
+
 function yawPitchToDir(yaw, pitch) {
     const cp = Math.cos(pitch);
     return new THREE.Vector3(Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp);
@@ -300,7 +304,7 @@ const SHOTGUN_SPREAD_ANGLE = 0.22;
 
 const SHOTGUN_ADS_SPREAD_MULT = 0.55;
 // 自分のショットガンの粒は、画面の四角いレティクルの中に必ず収まる(SHOTGUN_SPREAD_ANGLE はボット用に残している)
-//   止まっている時の四角の半分の幅(tanの値。0.045 ≒ 2.6度)。歩く・跳ぶ・撃ち続けるとその分だけ四角が広がり、粒もその中に広がる
+// 止まっている時の四角の半分の幅(tanの値。0.045 ≒ 2.6度)。歩く・跳ぶ・撃ち続けるとその分だけ四角が広がり、粒もその中に広がる
 const SHOTGUN_RETICLE_HALF_TAN = 0.045;
 function currentShotgunBoxHalfTan() {
     const t =
@@ -360,6 +364,7 @@ function applyPelletDamageImmediate(entry, pelletCount) {
 
 function fireShotgunPellets(gunData) {
     crosshairKick = 20;
+
     // 撃つ直前に画面に出ていた四角の大きさで散らす(撃った後の広がりは次の弾から)
     const half = currentShotgunBoxHalfTan();
     addWeaponBloom('shotgun');
@@ -378,6 +383,7 @@ function fireShotgunPellets(gunData) {
 
     const pelletGroupId = ++shotgunPelletGroupSeq;
     const center = aimPoint.sub(origin).normalize();
+
     // 四角の中に散らす。偏らないよう 3x2 のマスに1粒ずつ置いて、マスの中でずらす(縦横はランダムに入れ替え)
     const worldUp = Math.abs(center.y) > 0.99 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
     const right = new THREE.Vector3().crossVectors(center, worldUp).normalize();

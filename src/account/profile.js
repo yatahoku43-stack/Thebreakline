@@ -1,4 +1,4 @@
-// ----- 保存 -----
+// 保存
 function accDirty() {
     const now = accCollect(),
         d = {};
@@ -10,6 +10,7 @@ function accDirty() {
         }
     return n ? { d, now } : null;
 }
+
 function accSaveNow() {
     if (!acc.ready) return Promise.resolve();
     const x = accDirty(),
@@ -31,6 +32,7 @@ function accSaveNow() {
         throw e;
     });
 }
+
 function updateAccount(delta) {
     if (!acc.ready) return;
     acc.playT += delta;
@@ -49,7 +51,7 @@ function updateAccount(delta) {
     }
 }
 
-// ----- 戦績(参考記録)。対人のデュエル全部。ボット戦・射撃場・観戦は入れない -----
+// 戦績(参考記録)。対人のデュエル全部。ボット戦・射撃場・観戦は入れない
 function accIsPvp() {
     return (
         duel.active && !!duel.roomId && !isBotRoomId(duel.roomId) && !botMatch.active && !duel.spectator && !srv.viewer
@@ -58,6 +60,7 @@ function accIsPvp() {
 var accLastMatch = '';
 function accRecordMatch(won, left) {
     if (!accIsPvp()) return;
+    gemReport(won, left);
     const id = duel.roomId + '|' + (duel.matchId || '');
     if (accLastMatch === id || !accMatchT0) return; // 同じ試合を2回数えない・始まる前に終わったものは数えない
     accLastMatch = id;
@@ -137,6 +140,7 @@ function accCountMatch(r) {
     send(0);
     accSyncUi();
 }
+
 // 使った武器ごとのキル数
 function accCountWeapon(data) {
     if (!acc.ready || !accIsPvp() || data.killer !== localPlayerId || data.victim === localPlayerId || !data.weaponKind)
@@ -145,6 +149,7 @@ function accCountWeapon(data) {
         k = String(data.weaponKind).replace(/[^\w]/g, '_').slice(0, 24);
     wk[k] = (wk[k] || 0) + 1;
 }
+
 // 試合の途中でページを閉じても負けになるように、始まったら印を置いておく
 function accMatchStarted() {
     if (!accIsPvp()) return;
@@ -161,6 +166,7 @@ function accMatchStarted() {
             })
         );
 }
+
 function accFlushLive() {
     let o = null;
     try {
@@ -182,6 +188,7 @@ function accFlushLive() {
             sec: 0,
         });
 }
+
 // 途中で抜けた(相手がまだいて、試合が始まっていた)なら負け
 function accOnExitDuel() {
     if (!accIsPvp() || duel.phase === 'matchEnd') return;
@@ -189,6 +196,7 @@ function accOnExitDuel() {
     if (accMatchT0 && duel.phase !== 'none') accRecordMatch(false, true);
     rankOnLeave();
 }
+
 function accFetchRank() {
     if (!acc.aid) return Promise.resolve();
     return accReq('GET', accPath('rank', acc.aid)).then(
@@ -201,7 +209,7 @@ function accFetchRank() {
     );
 }
 
-// ----- IDカードの画面 -----
+// IDカードの画面
 const ACC_MODE_NAMES = {
     '1v1': '1v1',
     '2v2': '2v2',
@@ -222,12 +230,14 @@ function accFmtDate(t) {
         d.getFullYear() + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + String(d.getDate()).padStart(2, '0')
     );
 }
+
 function accFmtDur(s) {
     s = s | 0;
     const h = Math.floor(s / 3600),
         m = Math.floor((s % 3600) / 60);
     return h ? h + '時間' + m + '分' : m + '分';
 }
+
 function accPhoto() {
     // 今のスキンで写真を撮る
     if (acc.photo) return acc.photo;
@@ -243,6 +253,7 @@ function accPhoto() {
     }
     return acc.photo;
 }
+
 function accEnsureUi() {
     if (acc.el) return acc.el;
     const ov = document.createElement('div');
@@ -290,18 +301,21 @@ function accOpen(view) {
             if (accOpenNow) accRender();
         });
 }
+
 function accCloseForce() {
     if (accOpenNow) {
         accOpenNow = false;
         acc.el.classList.remove('show');
     }
 }
+
 function accClose() {
     if (!accOpenNow || accMigNeed()) return; // 名前を決め直すか、ログアウトするまで閉じない
     accOpenNow = false;
     acc.el.classList.remove('show');
     if (!loadoutScreenOpen && !isMobileDevice() && startOverlay.style.display === 'none') blRequestLock();
 }
+
 function accSyncUi() {
     const l = document.querySelector('#acc-btn .acc-btn-label');
     if (l) l.textContent = acc.aid ? acc.name : 'アカウント';
@@ -319,6 +333,7 @@ function accSyncUi() {
     }
     if (accOpenNow) accRender();
 }
+
 function accRender() {
     if (!acc.el) return;
     const card = acc.el.querySelector('#acc-card'),
@@ -644,9 +659,11 @@ function accRender() {
         }
     }
 }
+
 function DUEL_MAP_LABELS_SAFE() {
     return DUEL_MAP_LABEL;
 }
+
 function accDo(a, el) {
     if (acc.formBusy) return;
     if (a.startsWith('v:') && el) {
@@ -695,11 +712,13 @@ function accDo(a, el) {
     const f = acc.el.querySelector('.acc-form:not(.admin) input');
     if (f && !isMobileDevice()) f.focus();
 }
+
 function accSay(t) {
     acc.msg = t;
     const m = acc.el && acc.el.querySelector('.acc-msg');
     if (m) m.textContent = t;
 }
+
 function accRun(p, okMsg, next) {
     acc.formBusy = true;
     accSay('通信中…');
@@ -720,6 +739,7 @@ function accRun(p, okMsg, next) {
         }
     );
 }
+
 function accSubmit(f) {
     if (acc.formBusy) return;
     const v = {};
@@ -755,6 +775,7 @@ function accSubmit(f) {
     else if (k === 'pass') accRun(accChangePass(v.o, v.p), 'パスワードを変えました', 'card');
     else if (k === 'issue') accIssueCode(v.n);
 }
+
 function accIssueCode(name) {
     const aid = nameKeyOf(accCleanName(name));
     if (!aid || !adminReal()) return;

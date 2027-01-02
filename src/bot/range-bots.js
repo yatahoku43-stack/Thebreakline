@@ -99,6 +99,7 @@ const _rbV = new THREE.Vector3(),
 function rangeBotAlive(bot) {
     return bot.group.userData.respawnTimer <= 0;
 }
+
 function updateRangeBots(delta) {
     if (!isRangeActive()) return;
     if (!rangeBots.length) {
@@ -157,6 +158,7 @@ function updateRangeBots(delta) {
         if (alive) updatePlayerWalkAnimation(bot.rig, 0, delta, _rbAir);
     }
 }
+
 function rangeBotUpdateAr(bot, delta, canShoot, dist) {
     const C = RANGE_BOT.ar;
     if (bot.pauseT > 0) bot.pauseT -= delta;
@@ -176,6 +178,7 @@ function rangeBotUpdateAr(bot, delta, canShoot, dist) {
     if (bot.burstLeft <= 0) bot.pauseT = C.pause;
     rangeBotFireAr(bot, dist);
 }
+
 function rangeBotFireAr(bot, dist) {
     const C = RANGE_BOT.ar,
         gd = bot.model.userData;
@@ -225,6 +228,7 @@ function rangeBotResolveShot(sh) {
         return;
     }
 }
+
 function rangeBotUpdateGrenade(bot, delta, inRange, dist) {
     const C = RANGE_BOT.gren;
     const ta = bot.entry.throwAnim;
@@ -256,6 +260,7 @@ function rangeBotUpdateGrenade(bot, delta, inRange, dist) {
     ta.progress = 0;
     ta.phase = 'throw';
 }
+
 function rangeBotThrowGrenade(bot) {
     const hand = bot.model.getWorldPosition(new THREE.Vector3());
 

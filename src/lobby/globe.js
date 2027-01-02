@@ -219,6 +219,7 @@ function hgrBuildGlobe(g) {
     hgrGlobeShape(0, 0.6);
     hgrGlobeHat(g);
 }
+
 // 球(u=0)→平らな地図(u=1): 曲がり具合をゆるめながら半径を広げる。どの途中でも面はつながったまま
 function hgrGlobeShape(u, R) {
     const G = HGR_GLOBE,
@@ -237,6 +238,7 @@ function hgrGlobeShape(u, R) {
         }
     a.needsUpdate = true;
 }
+
 // 毎フレーム: 近さで開き具合 k(0=地球儀 1=パネル)を進め、部品の見え方を決める。finHolo の更新の最後に呼ぶ
 function hgrGlobeUpdate(delta, dist) {
     const G = HGR_GLOBE,
@@ -337,6 +339,7 @@ const HGR_RACK = {
         ['grappler', 0.8],
     ],
 };
+
 function lobbyBuildHangarArmoury() {
     const H = HGR,
         put = [];

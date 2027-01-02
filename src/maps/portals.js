@@ -49,6 +49,7 @@ function portalHomeIconTexture(colorHex) {
     g.fillRect(55, 70, 18, 26);
     return new THREE.CanvasTexture(c);
 }
+
 function buildPortalMark(parent, x, gy, z, colorHex, tag) {
     const noRay = (o) => {
         o.raycast = () => {};
@@ -226,12 +227,15 @@ let adminBadgeHide = false;
 try {
     adminBadgeHide = localStorage.getItem(ADMIN_BADGE_HIDE_KEY) === '1';
 } catch (e) {}
+
 function localBadgeOn() {
     return localIsAdmin ? !adminBadgeHide : typeof localMod !== 'undefined' && localMod ? 2 : false;
 } // 2 = モデレーターの盾
+
 function metaBadge(m) {
     return !m ? false : m.ad ? !m.hb : m.mo ? 2 : false;
 }
+
 function playerBadgeOn(id) {
     return id === localPlayerId
         ? localBadgeOn()
@@ -239,6 +243,7 @@ function playerBadgeOn(id) {
           ? !(remoteMeta[id] && remoteMeta[id].hb)
           : metaBadge(remoteMeta[id]);
 }
+
 function setAdminBadgeHide(hide) {
     adminBadgeHide = !!hide;
     try {

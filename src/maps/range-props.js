@@ -28,6 +28,7 @@ function rangePadLaunch(pad) {
     pad.launch = { vy, vx: dist > 0.01 ? (dx / dist) * v0 : 0, vz: dist > 0.01 ? (dz / dist) * v0 : 0 };
     return pad.launch;
 }
+
 function playJumpPadSound() {
     try {
         gunAudio.init();
@@ -103,6 +104,7 @@ function updateRangeLayers() {
         if (d.visible !== v) d.visible = v;
     }
 }
+
 function updateRangeJumpPads(delta) {
     if (!RANGE_JUMP_PADS.glowMat || !isRangeActive()) return;
     rangePadT += delta;
@@ -131,6 +133,7 @@ function updateRangeJumpPads(delta) {
         break;
     }
 }
+
 function updateRangeMovingDummies(delta) {
     if (!rangeMovingDummies.length || !isRangeActive()) return;
     rangeMoveT += delta;

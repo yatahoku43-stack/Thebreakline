@@ -33,6 +33,7 @@ const SICKLE_CONFIG = {
     dashStepMax: 0.12,
     dashCooldown: 5.0,
 }; // ダッシュは動くだけ(ダメージなし・振らない)
+
 function buildSickleModel() {
     const wrapper = new THREE.Group();
     const G = SICKLE_GEO;
@@ -136,9 +137,9 @@ function buildSickleModel() {
     return wrapper;
 }
 
-// ===== 限定武器「キャンディケイン」と、ツリーのプレゼント(接頭辞 xg*) =====
+// 限定武器「キャンディケイン」と、ツリーのプレゼント
 // 性能と動きは鎌とまったく同じ(isHolding('sickle') は、この杖を持っている時も true)。合図と当たりだけ、自分の名前(candycane)で送る
-//   もらった印は XG_KEY に残り、アカウントにも同期する。もらった人は、配布の日が過ぎてもずっと使える
+// もらった印は XG_KEY に残り、アカウントにも同期する。もらった人は、配布の日が過ぎてもずっと使える
 const XG = {
     day: '2026-12-25',
     r: 5.4,
@@ -148,10 +149,12 @@ const XG = {
         [0, HGR.podY, 90.9, 3.1, Math.PI],
     ],
 }; // day: 日本時間。trees: [x, 床, z, ツリーの中心から箱まで, 箱がある向き]
+
 function xgToday() {
     const d = window.__xgDay || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
     return d === XG.day;
 }
+
 function xgGive() {
     if (xgHas()) return;
     accLsSet(XG_KEY, '1');
@@ -161,6 +164,7 @@ const xg = { boxes: null, chk: 0, day: false, conf: null };
 function xgMat(c, o) {
     return new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.42, metalness: 0 }, o || {}));
 }
+
 function xgMesh(g, geo, m, x, y, z) {
     const q = new THREE.Mesh(geo, m);
     q.position.set(x || 0, y || 0, z || 0);
@@ -169,6 +173,7 @@ function xgMesh(g, geo, m, x, y, z) {
     g.add(q);
     return q;
 }
+
 function xgPaper(c0, c1) {
     // 包み紙: 斜めのしまと小さい星
     const cv = document.createElement('canvas');
@@ -199,6 +204,7 @@ function xgPaper(c0, c1) {
     const t = new THREE.CanvasTexture(cv);
     return t;
 }
+
 // 光は「黒地+足し算の合成」(透明つきの絵は、iOS Safari で色のノイズが出る)
 function xgGlowTex(beam) {
     const cv = document.createElement('canvas');
@@ -225,6 +231,7 @@ function xgGlowTex(beam) {
     c.putImageData(im, 0, 0);
     return new THREE.CanvasTexture(cv);
 }
+
 function xgAdd(g, tex, w, h, x, y, z) {
     const m = new THREE.Mesh(
         new THREE.PlaneGeometry(w, h),
@@ -246,6 +253,7 @@ function xgAdd(g, tex, w, h, x, y, z) {
     g.add(m);
     return m;
 }
+
 function xgBow(g, y, m, k) {
     for (const s of [-1, 1]) {
         const l = xgMesh(g, new THREE.TorusGeometry(0.105 * k, 0.034 * k, 8, 18), m, s * 0.105 * k, y + 0.07 * k, 0);
@@ -256,6 +264,7 @@ function xgBow(g, y, m, k) {
     }
     xgMesh(g, new THREE.SphereGeometry(0.045 * k, 10, 8), m, 0, y + 0.055 * k, 0).scale.set(1.1, 0.9, 1.1);
 }
+
 function xgBuildBox(T, red) {
     const root = new THREE.Group(),
         box = new THREE.Group(),
@@ -316,10 +325,12 @@ function xgBuildBox(T, red) {
         beat: 0,
     };
 }
+
 function xgPlace(b) {
     b.root.position.set(b.T[0] + Math.sin(b.ang) * b.T[3], b.T[1], b.T[2] + Math.cos(b.ang) * b.T[3]);
     b.root.rotation.y = b.ang;
 }
+
 function xgOpened(b) {
     b.st = 'open';
     b.t = 99;
@@ -329,6 +340,7 @@ function xgOpened(b) {
     b.box.rotation.set(0, 0, 0);
     b.box.position.set(0, 0, 0);
 } // もう開けた箱: ふたを横に立てかける
+
 // 音: 鈴とふたの「ポンッ」は合成
 function xgNote(f, at, v, d, type) {
     const c = gunAudio.ctx,
@@ -344,6 +356,7 @@ function xgNote(f, at, v, d, type) {
     o.start(at);
     o.stop(at + d + 0.02);
 }
+
 function xgSound(k, u) {
     try {
         gunAudio.init();
@@ -387,6 +400,7 @@ function xgSound(k, u) {
         if (k === 'get') [1568, 2093, 3136].forEach((f, i) => xgNote(f, t + i * 0.055, 0.1, 0.7));
     } catch (e) {}
 }
+
 // 紙ふぶき
 function xgConfInit() {
     const N = 120,
@@ -405,6 +419,7 @@ function xgConfInit() {
     lobbyGroup.add(m);
     xg.conf = { m, N, P: null, t: 9 };
 }
+
 function xgConfFire(p) {
     const R = Math.random;
     xg.conf.t = 0;
@@ -453,6 +468,7 @@ function xgConfStep(dt) {
     });
     C.m.instanceMatrix.needsUpdate = true;
 }
+
 function xgToast() {
     const el = document.createElement('div');
     el.id = 'xg-toast';
@@ -464,6 +480,7 @@ function xgToast() {
     setTimeout(() => el.classList.add('out'), 5200);
     setTimeout(() => el.remove(), 5800);
 }
+
 function updateXmasGift(dt) {
     if (gameMode !== 'lobby' || !LOBBY_HANGAR || !nlXmas.built) return;
     xg.chk -= dt;
@@ -677,6 +694,7 @@ function updateXmasGift(dt) {
         }
     }
 }
+
 // 杖のキャンディ。鎌と同じ所を握り、同じ所に「刃」が来る(曲がった先が鎌の刃の向き)
 let _candyTex = null;
 function buildCandyCaneModel() {
@@ -769,6 +787,7 @@ function buildCandyCaneModel() {
     add(new THREE.SphereGeometry(0.0225, 12, 8), candy, G.butt, 0, 0);
     const cap = add(new THREE.CylinderGeometry(0.027, 0.03, 0.034, 14), gold, G.butt - 0.006, 0, 0);
     cap.rotation.z = Math.PI / 2;
+
     // 首元: 金の輪、ひいらぎの葉、赤い実、鈴
     const nx = -0.66;
     for (const d of [-0.035, 0.035]) {

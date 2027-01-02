@@ -1,4 +1,4 @@
-// ---------- 光と炎 ----------
+// 光と炎
 const _chtGlowTex = {};
 function chtGlowTex(key) {
     // 黒地に描いた丸い光(加算で使う)
@@ -17,6 +17,7 @@ function chtGlowTex(key) {
     x.fillRect(0, 0, 64, 64);
     return (_chtGlowTex[key] = new THREE.CanvasTexture(c));
 }
+
 function chtBeamMake(key) {
     // 目2つ分のビームと、先の光
     const g = new THREE.Group(),
@@ -109,6 +110,7 @@ function chtBeamDraw(st, mesh, dt) {
             { gravity: -9, drag: 1 }
         );
 }
+
 function chtFlameDraw(st, gun, mesh, dt) {
     if (chtBase(st.key) !== 'flamer' || st.fire <= 0 || !st.dir) return;
     const at = computeMuzzleWorldPos(gun.userData),
@@ -162,6 +164,7 @@ function chtFlameDraw(st, gun, mesh, dt) {
             );
     }
 }
+
 function chtFlameEye(mesh) {
     return mesh.position.clone().add(_chtA.set(0, EYE_HEIGHT * 0.82, 0));
 }
@@ -226,6 +229,7 @@ function chtRing(at, size, color) {
     r.m.position.copy(at);
     r.m.visible = true;
 }
+
 function updateChtTracers(dt) {
     for (const r of chtRings)
         if (r.life > 0) {
@@ -243,7 +247,7 @@ function updateChtTracers(dt) {
         }
 }
 
-// ---------- 相手から届いた動き ----------
+// 相手から届いた動き
 function chtRemoteEvent(entry, gunData, data) {
     if (!gunData.isCheat) return;
     const k = gunData.isCheat,
@@ -318,6 +322,7 @@ function chtRemoteEvent(entry, gunData, data) {
         chtSound(kb === 'wallhack' ? 'wall' : 'god', m, 0.7);
     }
 }
+
 function chtStClear(st, k) {
     st.key = k;
     st.clip = null;
@@ -328,6 +333,7 @@ function chtStClear(st, k) {
     if (st.beam) st.beam.g.visible = false;
     st.sp.fill(0);
 }
+
 function chtDispose(mesh) {
     const st = mesh && mesh.userData.cht;
     if (st && st.beam) {

@@ -1,6 +1,5 @@
-// ---- P2P (duel only) ----
+// P2P (duel only)
 // ロビーと招待はFirebaseのまま。部屋の中だけホスト中心のDataChannelで回す
-// signalingは rtc/<room>/ 、つながらない時はFirebase経由
 const P2P_ROOM_PREFIX = 'duel_';
 const P2P_ROOM_KEYS = {
     players: 1,
@@ -339,9 +338,9 @@ class P2pSession {
     }
 
     // connect
-    //   道は2本: 直接(DataChannel)と、Firebase経由の中継。両方を同じ peer の中に持って、
-    //   直接が2.6秒だまったらすぐ中継へ、戻ったら直接へ切り替える。確実に届けたいもの(rn 付き)は番号を振って、
-    //   相手が受け取った番号(hb の a)まで手元に残し、切り替えた時に送り直す。受け側は番号順にそろえて1回だけ処理する
+    // 道は2本: 直接(DataChannel)と、Firebase経由の中継。両方を同じ peer の中に持って、
+    // 直接が2.6秒だまったらすぐ中継へ、戻ったら直接へ切り替える。確実に届けたいもの(rn 付き)は番号を振って、
+    // 相手が受け取った番号(hb の a)まで手元に残し、切り替えた時に送り直す。受け側は番号順にそろえて1回だけ処理する
     newPeer(id) {
         const peer = {
             id,
@@ -421,6 +420,7 @@ class P2pSession {
             };
         }
     }
+
     // 道が変わったら、届いたか分からないものを新しい道で送り直す
     pathCheck(peer) {
         if (this.closed || this.peers[peer.id] !== peer) return;
@@ -443,6 +443,7 @@ class P2pSession {
             this.rawSend(peer, it.m);
         }
     }
+
     // 候補(ICE)は、見つかった順に中継の道で送る。全部そろうのを待たないので、つながるまでが早い
     makePc(peer) {
         let pc = null;
@@ -501,6 +502,7 @@ class P2pSession {
     drainIce(peer) {
         for (const c of peer.iceIn.splice(0)) peer.pc.addIceCandidate(c).catch(() => {});
     }
+
     // 書き込みが断られたら(在室情報がまだ届いていない時など)少し待ってやり直す
     putSignal(to, body, peer, pc, n) {
         if (this.closed || this.peers[to] !== peer || peer.pc !== pc) return;
@@ -1374,12 +1376,14 @@ function p2pStart(roomId) {
     }, 0);
     return p2pRouteDb;
 }
+
 function p2pStop() {
     if (!p2pSession) return;
     const s = p2pSession;
     p2pSession = null;
     s.stop();
 }
+
 function p2pLinked() {
     return !!(p2pSession && !p2pSession.closed && p2pSession.isLinked());
 }
@@ -1426,6 +1430,7 @@ function p2pGameTakeover(oldHostId) {
     }
     s.mirrorRoundToFb();
 }
+
 function p2pGameDemote(newHostId) {
     duel.isHost = false;
     duel.hostId = newHostId;

@@ -1,4 +1,4 @@
-// ===== スキン(見た目だけ。性能は一切変わらない。他の人にも見える) =====
+// スキン(見た目だけ。性能は一切変わらない。他の人にも見える)
 const SKIN_STORAGE_KEY = 'breakline_skin_v1';
 const SKIN_SLOT_IDS = ['head', 'torso', 'shoes'];
 function skBox(g, w, h, d, mat, x, y, z, rx, ry, rz) {
@@ -10,6 +10,7 @@ function skBox(g, w, h, d, mat, x, y, z, rx, ry, rz) {
     g.add(m);
     return m;
 }
+
 function skCyl(g, rt, rb, h, seg, mat, x, y, z, rx, ry, rz) {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg || 10), mat);
     m.position.set(x || 0, y || 0, z || 0);
@@ -19,6 +20,7 @@ function skCyl(g, rt, rb, h, seg, mat, x, y, z, rx, ry, rz) {
     g.add(m);
     return m;
 }
+
 function skCone(g, r, h, mat, x, y, z, rx, ry, rz) {
     const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 8), mat);
     m.position.set(x || 0, y || 0, z || 0);
@@ -28,6 +30,7 @@ function skCone(g, r, h, mat, x, y, z, rx, ry, rz) {
     g.add(m);
     return m;
 }
+
 function skSph(g, r, mat, x, y, z, sx, sy, sz) {
     const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), mat);
     m.position.set(x || 0, y || 0, z || 0);
@@ -37,6 +40,7 @@ function skSph(g, r, mat, x, y, z, sx, sy, sz) {
     g.add(m);
     return m;
 }
+
 function skTorus(g, r, t, mat, x, y, z, rx, ry, rz, arc) {
     const m = new THREE.Mesh(new THREE.TorusGeometry(r, t, 8, 24, arc || Math.PI * 2), mat);
     m.position.set(x || 0, y || 0, z || 0);
@@ -45,6 +49,7 @@ function skTorus(g, r, t, mat, x, y, z, rx, ry, rz, arc) {
     g.add(m);
     return m;
 }
+
 function skCanvasTex(w, h, draw, nearest) {
     const c = document.createElement('canvas');
     c.width = w;
@@ -58,6 +63,7 @@ function skCanvasTex(w, h, draw, nearest) {
     }
     return t;
 }
+
 function skFeathers(g, mat, side, x, y, z, n, len) {
     for (let i = 0; i < n; i++) {
         const l = len - i * len * 0.14,
@@ -615,6 +621,7 @@ const SKINS = {
         },
     ],
 };
+
 // カジュアル系(後ろに足す。番号がずれないように)
 SKINS.head.push(
     {
@@ -907,6 +914,7 @@ function skDome(g, r, k, mat, y, o) {
     g.add(m);
     return m;
 }
+
 function skShell(g, r, y0, y1, a, mat, h) {
     const m = new THREE.Mesh(
         new THREE.SphereGeometry(r, 24, 12, Math.PI * 1.5 - a, a * 2, y0 * Math.PI, (y1 - y0) * Math.PI),
@@ -1567,6 +1575,7 @@ function skFace(g, w, h, draw, y, z, back, px) {
     (g.userData.mats = g.userData.mats || []).push(m.material);
     return m;
 }
+
 function skSleeves(g, D, m, cuff, len) {
     for (const s of [-1, 1]) {
         const l = len || 0.2;
@@ -1574,9 +1583,11 @@ function skSleeves(g, D, m, cuff, len) {
         if (cuff) skBox(g, 0.164, 0.035, 0.176, cuff, s * D.sx, D.th * 0.35 + 0.0825 - l + 0.01, 0);
     }
 }
+
 function skBody(g, D, m, a, b, c) {
     return skBox(g, D.tw * (a || 1.1), D.th * (b || 1.06), D.td * (c || 1.2), m, 0, 0, 0);
 }
+
 function skButtons(g, D, m, n, x, z, r) {
     for (let i = 0; i < n; i++)
         skSph(g, r || 0.014, m, x || 0, D.th * 0.32 - (i * D.th * 0.68) / (n - 1), z, 1, 1, 0.5);

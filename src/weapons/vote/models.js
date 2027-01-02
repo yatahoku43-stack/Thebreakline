@@ -1,8 +1,6 @@
-// ============================================================
-// 武器投票の候補(接頭辞 vt*)。ヘビーマシンガン・ネイルガン・ブーメラン
-//   土台はチート武器と同じ(武器を先に置いて両手をIKで付ける)。それに、台本で動く手と部品(vtHands / vtParts)を足してある
-//   Kar98k は自前の仕組み(k98*)。使ってよい所は vtRule、投票そのものは wv*
-// ============================================================
+// 武器投票の候補。ヘビーマシンガン・ネイルガン・ブーメラン
+// 土台はチート武器と同じ(武器を先に置いて両手をIKで付ける)。それに、台本で動く手と部品(vtHands / vtParts)を足してある
+// Kar98k は自前の仕組み。使ってよい所は vtRule、投票そのものは wv*
 const VT_FLOOR = new THREE.Vector3();
 let _vtMat = null;
 function vtMats() {
@@ -34,6 +32,7 @@ function vtMats() {
         cyan: new THREE.MeshBasicMaterial({ color: 0x46e8dc }),
     });
 }
+
 function vtInst(geo, mat, n) {
     const m = new THREE.InstancedMesh(geo, mat, n);
     m.frustumCulled = false;
@@ -42,8 +41,8 @@ function vtInst(geo, mat, n) {
     return m;
 }
 
-// ---------- モデル: ヘビーマシンガン ----------
-//   ふた(cover)は前の軸で開く。弾の帯は箱から受け皿まで曲がった道の上に並び、撃つと1発ずつ吸い込まれる
+// モデル: ヘビーマシンガン
+// ふた(cover)は前の軸で開く。弾の帯は箱から受け皿まで曲がった道の上に並び、撃つと1発ずつ吸い込まれる
 const VT_BELT_N = 13,
     VT_BELT_PITCH = 0.0128;
 const VT_BELT = (() => {
@@ -64,11 +63,13 @@ const VT_BELT = (() => {
     out.len = L;
     return out;
 })();
+
 function vtBeltAt(s, out) {
     const u = Math.max(0, Math.min(1, s / VT_BELT.len)) * 60,
         i = Math.min(59, Math.floor(u));
     return out.lerpVectors(VT_BELT[i], VT_BELT[i + 1], u - i);
 }
+
 function buildHmgModel(key) {
     const m = vtMats(),
         w = chtWrap(key),
@@ -113,6 +114,7 @@ function buildHmgModel(key) {
         .box(m.poly, 0.046, 0.132, 0.034, 0, 0.004, -0.255, 0, 0, 0, 0.01)
         .box(m.rubber, 0.048, 0.136, 0.016, 0, 0.004, -0.276, 0, 0, 0, 0.007);
     K.box(m.oliveD, 0.042, 0.01, 0.11, 0, 0.065, -0.17, 0, 0, 0, 0.004);
+
     // 前: 銃身の覆い(穴あき)・ガス管・握り・二脚
     K.box(m.olive, 0.054, 0.052, 0.15, 0, 0.036, 0.31, 0, 0, 0, 0.012);
     for (let i = 0; i < 4; i++)
@@ -158,6 +160,7 @@ function buildHmgModel(key) {
             0
         ).box(m.rubber, 0.014, 0.01, 0.026, s * 0.021, 0.004, 0.345, 0, 0, 0, 0.003);
     K.box(m.gun, 0.054, 0.016, 0.02, 0, 0.008, 0.578, 0, 0, 0, 0.004);
+
     // 取っ手・照準
     K.bar(m.gun, 0.006, 0.05, 0.02, 0.08, 0.29, 10, 0, -0.55).box(
         m.poly,
@@ -176,6 +179,7 @@ function buildHmgModel(key) {
         .box(m.gun, 0.026, 0.02, 0.004, 0, 0.114, 0.612, 0, 0, 0, 0.001)
         .box(m.white, 0.003, 0.01, 0.005, 0, 0.112, 0.609, 0, 0, 0, 0.001);
     K.done(b);
+
     // 銃身: 撃ち続けると赤くなる(材質はこの銃だけの物)
     const heatMat = m.gun.clone();
     heatMat.userData.plasticFinished = true;
@@ -186,6 +190,7 @@ function buildHmgModel(key) {
     B.tube(m.gun, 0.0175, 0.0205, 0.062, 0, 0.052, 0.672, 16);
     for (let i = 0; i < 3; i++) B.box(m.rubber, 0.043, 0.012, 0.007, 0, 0.052, 0.656 + i * 0.015, 0, 0, 0, 0.001);
     B.done(b);
+
     // ふた: 後ろ端の留め具を押して、上へ開く
     const cover = new THREE.Group();
     cover.position.set(0, 0.0905, 0.228);
@@ -223,6 +228,7 @@ function buildHmgModel(key) {
         0.001
     );
     C.done(cover);
+
     // 弾の箱(左にぶら下がる)
     const box = new THREE.Group();
     box.position.set(0.084, -0.05, 0.098);
@@ -235,6 +241,7 @@ function buildHmgModel(key) {
         .box(m.brass, 0.002, 0.03, 0.062, 0.0418, -0.006, 0, 0, 0, 0, 0.0005)
         .box(m.gun, 0.02, 0.016, 0.05, -0.044, 0.046, 0, 0, 0, 0, 0.003);
     X.done(box);
+
     // 帯: 薬きょう・弾頭・つなぎ金具
     const cg = new THREE.CylinderGeometry(0.005, 0.005, 0.044, 10);
     cg.rotateX(Math.PI / 2);
@@ -304,8 +311,8 @@ function vtBeltDraw(u, lay, left) {
     }
 }
 
-// ---------- モデル: ネイルガン ----------
-//   釘の束は、先端から握りの下へ斜めに入る。左に圧力計(残りの釘に合わせて針が動く)、後ろから空気のホース
+// モデル: ネイルガン
+// 釘の束は、先端から握りの下へ斜めに入る。左に圧力計(残りの釘に合わせて針が動く)、後ろから空気のホース
 const VT_NAIL_AXIS = [0, -0.7071, -0.7071];
 function buildNailgunModel(key) {
     const m = vtMats(),
@@ -392,6 +399,7 @@ function buildNailgunModel(key) {
     const needle = new THREE.Mesh(new THREE.BoxGeometry(0.001, 0.012, 0.0022).translate(0, 0.0045, 0), m.red);
     needle.position.set(0.0514, 0.05, 0.044);
     b.add(needle);
+
     // 先端: 撃つたびに引っ込む
     const nose = new THREE.Group();
     b.add(nose);
@@ -403,6 +411,7 @@ function buildNailgunModel(key) {
     for (let i = 0; i < 5; i++)
         N.put(m.steel, new THREE.TorusGeometry(0.014, 0.0016, 6, 18), 0, 0.044, 0.184 + i * 0.008);
     N.done(nose);
+
     // 釘の束: 中の釘が窓から見える
     const mag = new THREE.Group();
     mag.position.set(0, -0.034, 0.104);
@@ -438,6 +447,7 @@ function buildNailgunModel(key) {
     vtNailStrip(w.userData, 12);
     return w;
 }
+
 function vtNailStrip(u, n) {
     if (u.nailsN === n) return;
     u.nailsN = n;
@@ -451,8 +461,8 @@ function vtNailStrip(u, n) {
     }
 }
 
-// ---------- モデル: ブーメラン ----------
-//   平らな面はXY、回る軸はZ。手に持つ時は、片方の羽の先を握る
+// モデル: ブーメラン
+// 平らな面はXY、回る軸はZ。手に持つ時は、片方の羽の先を握る
 const VT_BOOM_A = [-0.205, -0.105],
     VT_BOOM_C = [0, 0.245],
     VT_BOOM_B = [0.205, -0.105];
@@ -485,6 +495,7 @@ function vtBoomShape(w0, w1, from, to) {
     s.closePath();
     return s;
 }
+
 function vtBoomMesh() {
     const m = vtMats(),
         g = new THREE.Group(),
@@ -520,6 +531,7 @@ function vtBoomMesh() {
     K.done(g);
     return g;
 }
+
 function buildBoomerangModel(key) {
     const w = chtWrap(key),
         g = vtBoomMesh(),
@@ -533,7 +545,7 @@ function buildBoomerangModel(key) {
     return w;
 }
 
-// ---------- 音 ----------
+// 音
 Object.assign(CHT_SND, {
     hmg: [
         { n: 'highpass', f0: 2000, f1: 1200, d: 0.045, g: 0.85 },

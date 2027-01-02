@@ -27,6 +27,7 @@ function arkRock(z0, z1, hw, top, seed, open) {
             arkQ(a, b, c, d, [AK.x, AK.y1 + 1.8, a[2]], [AKC.rock, 0x7d7262, 0x968a76][(i * 7 + j * 3) % 3], 0.8);
         }
 }
+
 function arkLocker(x, z, yaw, n) {
     arkPut(x, z, yaw, () => {
         for (let i = 0; i < n; i++) {
@@ -40,6 +41,7 @@ function arkLocker(x, z, yaw, n) {
     });
     arkObsAt(x, z, yaw, 0, 0, n * 0.62, 0.55);
 }
+
 function arkShelf(x, z, yaw, w) {
     arkPut(x, z, yaw, () => {
         for (const a of [0, w])
@@ -57,6 +59,7 @@ function arkShelf(x, z, yaw, w) {
     });
     arkObsAt(x, z, yaw, -0.05, 0, w + 0.05, 0.72);
 }
+
 function arkDesk(x, z, yaw, w, o) {
     const S = o || {};
     arkPut(x, z, yaw, () => {
@@ -134,6 +137,7 @@ function arkDesk(x, z, yaw, w, o) {
     });
     arkObsAt(x, z, yaw, -w / 2 - 0.04, 0, w / 2 + 0.04, 1.27);
 }
+
 function arkChair(x, z, yaw, soft) {
     arkPut(x, z, yaw, () => {
         if (soft) {
@@ -155,6 +159,7 @@ function arkChair(x, z, yaw, soft) {
     });
     arkObsAt(x, z, yaw, -0.26, -0.22, 0.26, 0.3);
 }
+
 function arkRing(x, y, z, R) {
     const X = AK.x + x,
         Y = AK.y1 + y,
@@ -230,6 +235,7 @@ function arkRing(x, y, z, R) {
     }
     ark.halo.push([X, Y, z, R * 5.2, [0.2, 0.15, 0.05]]);
 }
+
 function arkTruss(p, q, s, col) {
     const A = new THREE.Vector3(AK.x + p[0], AK.y1 + p[1], p[2]),
         B = new THREE.Vector3(AK.x + q[0], AK.y1 + q[1], q[2]),
@@ -261,6 +267,7 @@ function arkTruss(p, q, s, col) {
             hgrBeam(P(i / n, ...(f ? a : b)), P((i + 1) / n, ...(f ? b : a)), 0.045, 0.045, col);
         }
 }
+
 function arkRail(pts) {
     for (let i = 1; i < pts.length; i++) {
         const a = pts[i - 1],
@@ -272,6 +279,7 @@ function arkRail(pts) {
         for (let k = 0; k <= n; k++) dpTube(at(k / n, 0), at(k / n, 1.02), 0.026, 0.026, AKC.steel, 6);
     }
 }
+
 function arkSconce(x, y, z, nx, nz, c) {
     const X = AK.x + x,
         Y = AK.y1 + y,
@@ -321,29 +329,7 @@ function arkBrushed(w, h, c0, lines) {
         if (lines) lines(k, w, h);
     });
 }
+
 function arkMark(k, x, y, s, c) {
-    k.save();
-    k.translate(x, y);
-    k.strokeStyle = k.fillStyle = c;
-    k.lineCap = 'butt';
-    for (const [r, a, b, w] of [
-        [0.46, 0.35, 2.55, 0.075],
-        [0.46, 3.45, 5.95, 0.075],
-        [0.33, -0.75, 1.55, 0.06],
-        [0.33, 2.35, 4.75, 0.06],
-        [0.205, 1.0, 3.1, 0.045],
-        [0.205, 4.15, 6.25, 0.045],
-    ]) {
-        k.lineWidth = w * s;
-        k.beginPath();
-        k.arc(0, 0, r * s, a, b);
-        k.stroke();
-    }
-    k.beginPath();
-    k.moveTo(0, -0.6 * s);
-    k.lineTo(0.052 * s, 0);
-    k.lineTo(0, 0.6 * s);
-    k.lineTo(-0.052 * s, 0);
-    k.fill();
-    k.restore();
+    arkLogo(k, 'mark', x, y, s * 0.8, c);
 }

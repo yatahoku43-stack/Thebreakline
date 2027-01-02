@@ -1,7 +1,6 @@
-// ===== 片手で持つ武器の、作り直した動き(ガンブレード・フレアガン。接頭辞 hd*) =====
+// 片手で持つ武器の、作り直した動き(ガンブレード・フレアガン)
 // 武器を先に置いて、両手をIKで付ける(道具は cht* のもの)。台本 clips の gun は、構えからの差ではなく「目から見た場所」そのもの
-//   gun: [時刻, [左右(−が画面右), 上下, 前後, 上向き, 左向き, 傾き], 動き方]。値が null の所は、始まりなら「今の姿勢」、途中と終わりなら「その時の構え」
-//   L: 空いた手 / roll: 引き金の指を中心に回る回数 / p: 部品 / ev: 音と出来事 / lock: 次に動けるようになる時刻
+// gun: [時刻, [左右(−が画面右), 上下, 前後, 上向き, 左向き, 傾き], 動き方]。値が null の所は、始まりなら「今の姿勢」、途中と終わりなら「その時の構え」
 const HD_REST = { rig: 1, fp: [0.3, -0.62, 0.24], tp: [0.3, -0.56, 0.06], d: [0, -0.85, 0.5], z: [1, 0, 0] }; // 下ろした空いた手
 const HD = {
     gunblade: {
@@ -492,7 +491,7 @@ function hdGbMats() {
     return _hdGbM || (_hdGbM = gbMaterials());
 }
 
-// ---------- 状態と台本 ----------
+// 状態と台本
 function hdState(mesh) {
     const d = mesh.userData;
     return (
@@ -527,14 +526,17 @@ function hdState(mesh) {
         })
     );
 }
+
 function hdOf(mesh) {
     const g = mesh.userData.heldGun;
     return (g && g.userData.isHd) || '';
 }
+
 function hdDrop(st) {
     if (st.prop && st.prop.parent) st.prop.parent.remove(st.prop);
     st.prop = null;
 }
+
 function hdClear(mesh, key) {
     // 別の武器へ替えた時
     const st = mesh.userData.hd;
@@ -555,6 +557,7 @@ function hdClear(mesh, key) {
     const D = HD[key];
     if (D) st.cur.set(D.stance);
 }
+
 function hdNow(st) {
     // 続けて別の動きへ移る時、手は今ある場所から動き出す
     const D = HD[st.key];
@@ -569,6 +572,7 @@ function hdNow(st) {
     }
     st.hmR = 0;
 }
+
 function hdPlay(mesh, clip) {
     const st = hdState(mesh),
         key = hdOf(mesh);
@@ -584,6 +588,7 @@ function hdPlay(mesh, clip) {
     st.hm = 0;
     return true;
 }
+
 function hdStop(mesh) {
     // 途中で止める。今の姿勢から、構えへなめらかに戻る
     const st = mesh.userData.hd;
@@ -595,9 +600,11 @@ function hdStop(mesh) {
     st.mix = 0;
     st.hm = 0;
 }
+
 function hdClip(st) {
     return st && st.clip && HD[st.key] ? HD[st.key].clips[st.clip] : null;
 }
+
 function hdTrack(K, t, from, H, out) {
     let i = 1;
     while (i < K.length - 1 && t >= K[i][0]) i++;
@@ -613,6 +620,7 @@ function hdSound(n, mesh, v) {
     if (HD_RING[n]) chtSound(n, mesh, v);
     else revSound(n, mesh, v);
 }
+
 function hdFling(u, o, at, vel, spin) {
     // 銃から飛び出す物。vel: 銃の向きでの速さ + 上
     const B = u.body;
@@ -626,6 +634,7 @@ function hdFling(u, o, at, vel, spin) {
     v.y += vel[3];
     activeCasings.push({ mesh: o, vel: v, rotVel: new THREE.Vector3(...spin), bounces: 0 });
 }
+
 function hdEvent(n, st, mesh, u, local) {
     const D = HD[st.key];
     if (D.step) {
@@ -696,6 +705,7 @@ function hdEvent(n, st, mesh, u, local) {
         }
     hdSound(n, mesh);
 }
+
 // 1コマ進める(自分も相手も同じ)
 function hdAdvance(mesh, u, delta, local) {
     const st = hdState(mesh),
@@ -744,6 +754,7 @@ function hdAdvance(mesh, u, delta, local) {
         applyFlareTransforms(u);
     }
 }
+
 function hdBusy(k) {
     // 使っている途中や、手に何も無い時は、眺めない
     if (k === 'fist') return fistAttack.punching;
@@ -765,6 +776,7 @@ function hdBusy(k) {
     if (k === 'knife') return knifeSwing.active || knifeThrust.active;
     return k === 'shield' && shieldState.bashing;
 }
+
 function updateHd(delta) {
     // 毎フレーム、武器の処理の前に呼ぶ
     const one = (mesh, eq, local) => {
@@ -804,7 +816,8 @@ function updateHd(delta) {
     }
     if (isRangeActive()) for (const b of rangeBots) if (b.kind === 'grenade') one(b.rig, null, false); // 射撃場の、手榴弾を投げるボット
 }
-// ---------- カタナ(台本。構えは両手。当たりの判定・時間は KATANA_CONFIG と MELEE_SWEEP_CONFIG のまま) ----------
+
+// カタナ(台本。構えは両手。当たりの判定・時間は KATANA_CONFIG と MELEE_SWEEP_CONFIG のまま)
 HD.katana = {
     stance: [-0.145, -0.285, 0.48, 0.88, 0.3, 0.2],
     run: [-0.3, -0.4, 0.4, 0.62, -0.42, 0.5],

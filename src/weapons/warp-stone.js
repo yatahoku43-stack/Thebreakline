@@ -48,6 +48,7 @@ function getWarpGlowTex() {
     _warpGlowTex = new THREE.CanvasTexture(c);
     return _warpGlowTex;
 }
+
 function buildWarpStoneModel(flying) {
     const wrapper = new THREE.Group();
     const g = new THREE.Group();
@@ -153,12 +154,14 @@ function startWarpHum(p) {
     [o1, o2, o3, lfo, lfo2].forEach((o) => o.start(now));
     return { out, oscs: [o1, o2, o3, lfo, lfo2], p };
 }
+
 function updateWarpHum(v) {
     const ctx = gunAudio.ctx;
     const d = v.p.pos.distanceTo(player.position);
     const vol = Math.max(0.05, Math.min(1, 1.35 - d / 50)) * 0.42;
     v.out.gain.setTargetAtTime(vol, ctx.currentTime, 0.05);
 }
+
 function stopWarpHum(v) {
     if (!v || v.stopped) return;
     v.stopped = true;
@@ -172,6 +175,7 @@ function stopWarpHum(v) {
         } catch (e) {}
     });
 }
+
 function playWarpArriveSound(pos) {
     gunAudio.init();
     const ctx = gunAudio.ctx,
@@ -269,6 +273,7 @@ function makeWarpTrail(p) {
     warpTrails.push(tr);
     return tr;
 }
+
 function warpTrailAddPoint(tr, v) {
     if (tr.n >= tr.max) return;
     tr.geo.attributes.position.setXYZ(tr.n, v.x, v.y, v.z);
@@ -276,6 +281,7 @@ function warpTrailAddPoint(tr, v) {
     tr.geo.setDrawRange(0, tr.n);
     tr.geo.attributes.position.needsUpdate = true;
 }
+
 function updateWarpTrails(delta) {
     for (let i = warpTrails.length - 1; i >= 0; i--) {
         const tr = warpTrails[i];
@@ -354,6 +360,7 @@ function getWarpNoiseTex() {
     _warpNoiseTex.minFilter = THREE.NearestFilter;
     return _warpNoiseTex;
 }
+
 function redrawWarpNoise() {
     const c = _warpNoiseCanvas,
         g = c.getContext('2d');
@@ -377,6 +384,7 @@ function redrawWarpNoise() {
     g.putImageData(img, 0, 0);
     _warpNoiseTex.needsUpdate = true;
 }
+
 function spawnWarpNoise(feet) {
     const mat = new THREE.MeshBasicMaterial({
         map: getWarpNoiseTex(),
@@ -446,6 +454,7 @@ function updateWarpNoises(delta) {
         }
     }
 }
+
 function spawnWarpArriveFx(feet) {
     const c = new THREE.Vector3(feet.x, feet.y + 1.0, feet.z);
     for (let i = 0; i < 26; i++) {

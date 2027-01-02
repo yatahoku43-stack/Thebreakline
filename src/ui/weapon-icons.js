@@ -79,6 +79,7 @@ const WEAPON_SLOT_ICONS = {
     satchel:
         '<rect x="14" y="20" width="36" height="30" rx="4" fill="currentColor" /><path d="M14 22 L50 46" stroke="rgba(0,0,0,0.4)" stroke-width="4" stroke-linecap="round" /><path d="M14 46 L50 22" stroke="rgba(0,0,0,0.4)" stroke-width="4" stroke-linecap="round" /><rect x="24" y="10" width="6" height="11" rx="2" fill="currentColor" /><rect x="34" y="10" width="6" height="11" rx="2" fill="currentColor" /><path d="M22 18 Q30 8 38 16" fill="none" stroke="currentColor" stroke-width="2.2" opacity="0.8" /><path d="M26 20 Q34 26 42 18" fill="none" stroke="#e0b62c" stroke-width="2.2" opacity="0.85" /><circle cx="32" cy="35" r="4.5" fill="#ff3b3b" />',
 };
+
 function weaponIconSvg(weaponKey, cls) {
     const photo = weaponPhotoIcons && weaponPhotoIcons[weaponKey];
     if (photo)
@@ -192,17 +193,24 @@ function weaponPhotoSetup() {
 }
 const _wpBox = new THREE.Box3(),
     _wpV = new THREE.Vector3();
-function renderWeaponPhoto(key) {
+function renderWeaponPhoto(key, dress) {
+    // dress(模型) = 撮る前に見た目を替える
     const rig = weaponPhotoSetup();
     const reg = WEAPON_REGISTRY[key];
     let model = null,
         borrowed = false;
     if (key === 'fist') model = buildFistPhotoModel();
-    else if (HELD_WEAPON_MODELS[key] && player.userData.heldGun !== HELD_WEAPON_MODELS[key]) {
+    else if (
+        !dress &&
+        HELD_WEAPON_MODELS[key] &&
+        player.userData.heldGun !== HELD_WEAPON_MODELS[key] &&
+        !HELD_WEAPON_MODELS[key].userData.skId
+    ) {
         model = HELD_WEAPON_MODELS[key];
         borrowed = true;
     } else if (reg && reg.buildModel) model = reg.buildModel();
     if (!model) return null;
+    if (dress) dress(model);
 
     const saved = {
         parent: model.parent,

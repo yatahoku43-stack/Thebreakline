@@ -80,6 +80,7 @@ function isDummyShownInScene(obj) {
     }
     return false;
 }
+
 function updateDpsLabels() {
     const inRange = gameMode === 'arena' && activeArenaMap === 'range';
     for (const label of dpsLabels) {

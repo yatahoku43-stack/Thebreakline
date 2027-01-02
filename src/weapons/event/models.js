@@ -57,6 +57,7 @@ function chtKit() {
     };
     return k;
 }
+
 function chtWrap(key, extra) {
     const w = new THREE.Group(),
         body = new THREE.Group();
@@ -78,10 +79,12 @@ function chtWrap(key, extra) {
     );
     return w;
 }
+
 function chtMuzzle(w, x, y, z) {
     w.userData.muzzleLightLocalPos.set(x, y, z);
     w.userData._muzzleLocal.set(x, y, z);
 }
+
 function chtGrip(K, m, y, z, tilt) {
     // ピストル型の握り
     K.box(m.rubber, 0.034, 0.115, 0.046, 0, y, z, tilt || 0.24, 0, 0, 0.008);
@@ -135,6 +138,7 @@ function buildMinigunModel(key) {
             0.085
         );
     }
+
     // 上の取っ手と、左手の横の握り
     K.box(m.dark, 0.014, 0.042, 0.018, 0, 0.122, -0.055)
         .box(m.dark, 0.014, 0.042, 0.018, 0, 0.122, 0.065)
@@ -168,6 +172,7 @@ function buildMinigunModel(key) {
     chtMuzzle(w, 0, 0.076, 0.72);
     return w;
 }
+
 function buildFlamerModel(key) {
     const m = chtMats(key),
         w = chtWrap(key),
@@ -185,6 +190,7 @@ function buildFlamerModel(key) {
         K.tube(m.glow, 0.0462, 0.0462, 0.006, s * 0.047, 0.018, -0.215, 20);
     }
     K.box(m.dark, 0.07, 0.026, 0.2, 0, 0.062, -0.205).box(m.steel, 0.024, 0.03, 0.03, 0, 0.022, -0.045);
+
     // 本体と筒
     K.box(m.dark, 0.062, 0.07, 0.18, 0, 0.032, 0.035, 0, 0, 0, 0.012)
         .box(m.red, 0.066, 0.026, 0.15, 0, 0.044, 0.035, 0, 0, 0, 0.005)
@@ -237,6 +243,7 @@ function buildFlamerModel(key) {
     chtMuzzle(w, 0, 0.038, 0.53);
     return w;
 }
+
 function buildRedPistolModel(key) {
     const m = chtMats(key),
         w = chtWrap(key, { gun: { magAmmo: CHT[key].mag, maxAmmo: CHT[key].mag, weaponKey: key } }),
@@ -279,6 +286,7 @@ function buildRedPistolModel(key) {
     chtGrip(K, m, -0.04, -0.03, 0.3);
     K.box(m.gold, 0.036, 0.008, 0.048, 0, -0.1, -0.05, 0.3);
     K.done(b);
+
     // 残りの弾の灯り: 銃口の中と、横の2つの窓
     w.userData.lamps = [0.078, 0.034].map((y) => {
         const g = new THREE.Group(),
@@ -292,6 +300,7 @@ function buildRedPistolModel(key) {
     chtMuzzle(w, 0, 0.078, 0.29);
     return w;
 }
+
 function buildAimbotModel(key) {
     const m = chtMats(key),
         w = chtWrap(key, { gun: { magAmmo: CHT[key].mag, maxAmmo: CHT[key].mag, weaponKey: key } }),
@@ -302,6 +311,7 @@ function buildAimbotModel(key) {
         .box(m.steel, 0.03, 0.01, 0.2, 0, 0.09, 0.05);
     K.tube(m.steel, 0.013, 0.013, 0.08, 0, 0.056, 0.205, 14).tube(m.dark, 0.019, 0.019, 0.03, 0, 0.056, 0.235, 14);
     for (const s of [-1, 1]) K.box(m.glow, 0.003, 0.005, 0.12, s * 0.0255, 0.04, 0.06, 0, 0, 0, 0.001);
+
     // 上の照準装置: 台・レンズ・アンテナ
     K.box(m.dark, 0.03, 0.026, 0.06, 0, 0.108, 0.03)
         .tube(m.steel, 0.015, 0.015, 0.012, 0, 0.11, 0.064, 14)
@@ -321,6 +331,7 @@ function buildAimbotModel(key) {
     k.done(mag);
     mag.position.set(0, -0.032, 0.112);
     b.add(mag);
+
     // 回る照準の輪
     const holo = new THREE.Group(),
         hm = new THREE.MeshBasicMaterial({
@@ -344,6 +355,7 @@ function buildAimbotModel(key) {
     chtMuzzle(w, 0, 0.056, 0.26);
     return w;
 }
+
 function buildGlitchBladeModel(key) {
     const m = chtMats(key),
         w = chtWrap(key),
@@ -356,6 +368,7 @@ function buildGlitchBladeModel(key) {
     for (let i = 0; i < 5; i++) K.bar(m.dark, 0.0168, 0.008, 0, -0.08 + i * 0.038, 0, 12);
     K.box(m.steel, 0.008, 0.76, 0.012, 0, 0.52, 0, 0, 0, 0, 0.002);
     K.done(b);
+
     // 刃: ずれて点滅する光の板
     const segs = [],
         n = 7,
@@ -387,6 +400,7 @@ function buildGlitchBladeModel(key) {
     w.userData.glitchT = 0;
     return w;
 }
+
 // 貰ったバンハンマーのモデル(ban hammer.obj)。形はそのままで、色が無いので、位置で部品を見分けて絵と同じ色を付けている
 const CHT_HAMMER = {
     n: [1368, 288, 1332, 3348, 360],
@@ -421,6 +435,7 @@ function chtHammerGeos() {
         return g;
     }));
 }
+
 function buildBanHammerModel(key) {
     const m = chtMats(key),
         w = chtWrap(key),
@@ -432,6 +447,7 @@ function buildBanHammerModel(key) {
     });
     return w;
 }
+
 // 目から出るレーザー: 手には何も持たない。光る目を顔に付ける(自分の画面では見えない)
 function buildLaserEyesModel(key) {
     const m = chtMats(key),
@@ -513,6 +529,7 @@ function chtScreenTex(key) {
     x.fillText('ON', 64, 222);
     return (_chtScreen[key] = new THREE.CanvasTexture(c));
 }
+
 function buildWallhackModel(key) {
     const m = chtMats(key),
         w = chtWrap(key),
@@ -533,6 +550,7 @@ function buildWallhackModel(key) {
     b.add(s);
     return w;
 }
+
 function buildGodModeModel(key) {
     const m = chtMats(key),
         w = chtWrap(key),
@@ -558,6 +576,7 @@ function buildGodModeModel(key) {
     Object.assign(w.userData, { orb, r1, r2, halo });
     return w;
 }
+
 function buildHoloModel(key) {
     // 手のひらに載せる丸い映写機。上の光る玉(lens)から映す
     const m = chtMats(key),

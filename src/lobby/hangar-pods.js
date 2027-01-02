@@ -1,4 +1,4 @@
-// ---- ポッド: 1区画に2基ずつ。左=1v1の列+FFA、右=チーム戦の列 ----
+// ポッド: 1区画に2基ずつ。左=1v1の列+FFA、右=チーム戦の列
 function hgrPadTex(ring, ring2) {
     return lobbyCreateTextureFromCanvas(
         (c, w, h) => {
@@ -35,6 +35,7 @@ function hgrPadTex(ring, ring2) {
         512
     );
 }
+
 function lobbyBuildHangarPods() {
     const H = HGR,
         T = {
@@ -77,6 +78,7 @@ function lobbyBuildHangarPods() {
             [T.B, '0/2', true, '3v2', 'B'],
         ],
     ];
+
     // スポーンから見て左は +x 側(通路は +z へ伸びる)
     for (const [side, col] of [
         [1, L],
@@ -155,6 +157,7 @@ function lobbyBuildHangar() {
     for (const x of [17.6, 21, 24.4, 27.8])
         for (const z of [-2.2, 1.8, 5.8, 9.8, 12.6]) if (x > 18 || z !== 9.8) hgrSpot(x, H.arH - 0.02, z, 0.8, 1.3);
     for (const x of [7.8, 12.2]) hgrSpot(x, 4.1, -14.5, 0.8, 1.3);
+
     // 天井の棒灯(cone 0 = 円盤と筋は作らない)
     const strips = [];
     for (let z = H.bay0 + 2; z < H.podZ1 - 1; z += 3.73)
@@ -173,6 +176,7 @@ function lobbyBuildHangar() {
         }
 
     hgrHfInit();
+
     // 2. 広間
     hgr.floorY = 0;
     hgrBox(H.x0, -0.4, H.z0 - 0.4, H.x1, 0, H.z1, HC.floor, { seg: 1.1, skip: 'x-x+y-' });
@@ -187,6 +191,7 @@ function lobbyBuildHangar() {
     hgrWall(fE, H.z0, H.z1, 0, H.h, 0.4, [AR], HC.wall);
     hgrWall(fS, H.x0, H.x1, 0, H.h, 0.4, [WIN, GATE], HC.wall);
     hgrWall(fN, H.x0, H.x1, 0, H.h, 0.4, [POD], HC.wall);
+
     // 巾木と、入口の枠
     fW.box(H.z0, 0, 0, B.doorZ - 1.05, 0.34, 0.07, HC.grey);
     fW.box(B.doorZ + 1.05, 0, 0, H.z1, 0.34, 0.07, HC.grey);
@@ -213,6 +218,7 @@ function lobbyBuildHangar() {
         hgrBalcony(fE, H.z0 + 0.6, H.z1 - 0.6, y, dp, HC.grey);
     }
     hgrBalcony(fN, 7.2, 13, lv[1], dp, HC.grey);
+
     // 通路の入口の両脇の壁: 青い板と案内の帯
     for (const [a, b] of [
         [-10.2, -7.3],
@@ -221,6 +227,7 @@ function lobbyBuildHangar() {
         fN.box(a, 5.2, 0, b, 7.9, 0.06, 0x46517c, { seg: 1 });
         frame(fN, [a, b, 5.2, 7.9], 0.14, 0.12, HC.grey);
     }
+
     // 2階・3階の壁の暗い開口(シャッター)
     for (const f of [fW, fE])
         for (const y of lv)
@@ -242,11 +249,14 @@ function lobbyBuildHangar() {
         hgrBeam([H.x0 + 0.1, H.h - 2.4, z], [H.x0 + 2.4, H.h - 0.4, z], 0.4, 0.4, HC.steel);
         hgrBeam([H.x1 - 0.1, H.h - 2.4, z], [H.x1 - 2.4, H.h - 0.4, z], 0.4, 0.4, HC.steel);
     }
+
     // 大窓の手すり
     hgrRail(fS, WIN[0], WIN[1], 0, 0.12, 0x6f80a6);
     hgrHf(H.x0, H.z0 - 0.5, H.x1, H.z0 + 0.25, null);
+
     // 窓の外のひさし
     hgrBox(WIN[0] - 1, -0.6, H.z0 - 1.6, WIN[1] + 1, -0.15, H.z0 - 0.4, HC.grey);
+
     // 射撃場の入口(窓の横の奥まった部屋)
     hgrBox(6.0, -0.4, -18, 14, 0, H.z0, HC.deck, { seg: 1.1, skip: 'x-x+y-' });
     hgrHf(6.6, -17.6, 13.4, H.z0 + 0.4, 0);
@@ -282,6 +292,7 @@ function lobbyBuildHangar() {
     hgrBox(6.6, 0, -16.4, 13.4, 0.9, -16.1, HC.orange, { seg: 1 });
     hgrBox(6.6, 0.9, -16.5, 13.4, 1.0, -16.0, HC.grey);
     hgrHf(6.6, -18, 13.4, -16, null);
+
     // 広間の置物
     hgrCounter(-10.9, 9.5, -9.7, 16.5);
     hgrBarrel(-10.6, 8.2);
@@ -389,6 +400,7 @@ function lobbyBuildHangar() {
         hgrBox(a - 0.05, y + 0.1, z - 0.2, b + 0.05, y + 0.22, z + 0.2, HC.steelD);
         hgrHalo((a + b) / 2, y - 0.02, z, (b - a) / 2 + 0.7, 0.75, 0.38);
     }
+
     // つきあたりの両隅の木箱(茶と紺)
     for (const s of [-1, 1]) {
         hgrCrate(s * 8.7, py, 92.8, 1.5, 1.3, 1.5, 0xc0622c);
@@ -412,6 +424,7 @@ function lobbyBuildHangar() {
     hgrBox(H.x1, -0.4, az0, ax1, 0, az1, 0xa2a0b4, { seg: 1.1, skip: 'x-x+y-' });
     hgrHf(ax0, az0, ax1, az1, 0);
     hgrHf(H.x1 - 0.3, AR[0], ax0 + 0.3, AR[1], 0);
+
     // 天井。エレベーターの縦穴(x18.2まで・z8.3〜11.7)は空ける。張るとかごの中を床が降りてくるように見える
     for (const [a, b, c, d] of [
         [ax0, az0, ax1, 8.3],
@@ -460,9 +473,11 @@ function lobbyBuildHangar() {
         const y = GW[2] + ((GW[3] - GW[2]) * i) / 4;
         aS.box(GW[0], y - 0.05, -0.27, GW[1], y + 0.05, -0.03, HC.grey);
     }
+
     // 有孔ボード(東の壁に6列、北の壁に5列)
     hgrPegboard(aE, az0 + 0.7, az1 - 0.7);
     hgrPegboard(aN, ax0 + 1.2, ax1 - 1.4);
+
     // 棚・工具箱・カウンター
     hgrShelf(16.0, -3.8, 17.6, -2.7, 1.9, 2);
     hgrShelf(24.8, -3.8, 28.0, -2.8, 2.1, 2);
@@ -506,6 +521,7 @@ function lobbyBuildHangar() {
         lobbyGroup.add(m);
         return m;
     };
+
     // 視界の外を捨てられるように、本体は z で4つに分ける
     {
         const cuts = [-19, 14, 48, 71, 1e9],
@@ -568,6 +584,7 @@ function lobbyBuildHangar() {
     hgrHf(-26, -1, H.x0 - 0.3, 21, 0);
     hgrHf(H.x0 - 0.5, B.doorZ - 0.99, H.x0 + 0.25, B.doorZ + 0.99, 0); // 休憩所の中は当たり判定が別にある
 }
+
 // 有孔ボード: 灰色の枠+白い板+穴の点。武器は後で掛ける(lobbyBuildHangarArmoury)
 function hgrPegboard(f, a, b) {
     f.box(a, 0.75, 0, b, 3.95, 0.1, 0xf3f4f8, { seg: 0.9 });
@@ -583,6 +600,7 @@ function hgrPegboard(f, a, b) {
     const p = f.xz(a - 0.2, 0),
         q = f.xz(b + 0.2, 0.5);
     hgrHf(p[0], p[1], q[0], q[1], 0.6);
+
     // 穴の点は繰り返し模様のテクスチャ1枚
     const t = lobbyCreateTextureFromCanvas(
         (c, w, h) => {
@@ -608,6 +626,7 @@ function hgrPegboard(f, a, b) {
     m.raycast = () => {};
     lobbyGroup.add(m);
 }
+
 // 床の色: 広間の真ん中の濃い青+白いふち線、窓からの日なた
 function hgrFloorPaint() {
     const P = [

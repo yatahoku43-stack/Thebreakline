@@ -21,12 +21,14 @@ function getSfxNoise(ctx, key, seconds, sampleFn) {
 function sfxDecay(k) {
     return (i, len) => (Math.random() * 2 - 1) * Math.exp(-i / (len * k));
 }
+
 function sfxHump(a) {
     return (i, len) => {
         const u = i / len;
         return (Math.random() * 2 - 1) * Math.sin(u * Math.PI) * (1 - u * a);
     };
 }
+
 function sfxFlat(i, len) {
     return Math.random() * 2 - 1;
 }
@@ -48,11 +50,13 @@ let VOLUME_SETTINGS = (() => {
     } catch (e) {}
     return { ...VOLUME_DEFAULT };
 })();
+
 function clampVolumePercent(v, fallback) {
     v = Number(v);
     if (!isFinite(v)) return fallback;
     return Math.max(0, Math.min(100, v));
 }
+
 function saveVolumeSettings() {
     try {
         localStorage.setItem(VOLUME_STORAGE_KEY, JSON.stringify(VOLUME_SETTINGS));
@@ -63,12 +67,15 @@ const sfxMasterGainNodes = [];
 function registerSfxMasterGain(node) {
     sfxMasterGainNodes.push(node);
 }
+
 function getSfxVolumeGain() {
     return (VOLUME_SETTINGS.master / 100) * (VOLUME_SETTINGS.sfx / 100);
 }
+
 function getBgmVolumeGain() {
     return (VOLUME_SETTINGS.master / 100) * (VOLUME_SETTINGS.bgm / 100);
 }
+
 function applyVolumeSettings() {
     const sfxGain = getSfxVolumeGain();
     for (const node of sfxMasterGainNodes) {
@@ -84,6 +91,7 @@ function applyVolumeSettings() {
 
     if (typeof refreshLobbyBgmVolume === 'function') refreshLobbyBgmVolume();
 }
+
 function setVolumeSetting(kind, value) {
     if (!(kind in VOLUME_SETTINGS)) return;
     VOLUME_SETTINGS[kind] = clampVolumePercent(value, VOLUME_DEFAULT[kind]);

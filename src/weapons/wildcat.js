@@ -52,6 +52,7 @@ function addWildcatRecoil() {
     }
     wildcatRecoil.sinceShot = 0;
 }
+
 function updateWildcatRecoil(delta) {
     if (wildcatRecoil.climb <= 0.00001) {
         wildcatRecoil.climb = 0;
@@ -145,6 +146,7 @@ function abortWildcatReload() {
 function isUziHeldNow() {
     return isHolding('uzi');
 }
+
 function runUziFireAnimation(gd) {
     const g = gd.gun;
     const token = (g.fireAnimToken || 0) + 1;
@@ -196,6 +198,7 @@ function tryFireUzi() {
         fpRecoilPitch -= 0.035;
     }
 }
+
 // リロードは台本(sidearm_gmo.js)で動く。残弾があってもなくても 1.50 秒
 function triggerUziReload() {
     if (!isUziHeldNow() || reloadAnim.active) return;
@@ -220,6 +223,7 @@ function triggerUziReload() {
     gmoStartReload('uzi');
     broadcastReloadEvent('uzi', !reloadAnim.arRack);
 }
+
 function cancelUziReload() {
     // 途中でやめる(持ち替え・補充)
     if (!reloadAnim.active || reloadAnim.gunData !== heldUziModel.userData) return;

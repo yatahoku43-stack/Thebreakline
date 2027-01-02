@@ -62,6 +62,7 @@ function duelSpawnTableOf(map) {
                       ? SPLASH_TEAM_SPAWNS
                       : DUEL_TEAM_SPAWNS;
 }
+
 function duelTeamSpawnsOf(map, mode) {
     if (map === 'classic' && (mode === '1v1' || mode === 'ch1v1')) return DUEL_TEAM_SPAWNS_1V1;
     const t = duelSpawnTableOf(map);
@@ -92,7 +93,7 @@ function isDockActive() {
 let dockSunAt = null,
     mapLightingNow = 'day';
 const DAY_LIGHTING = { hemiSky: 0xb9d8ea, hemiGround: 0x464b52, hemiI: 0.9, sunC: 0xffffff, sunI: 0.95 };
-// マップごとの空・霧・光。top/mid/hor=空の上から地平線、lit/shd=雲の明るい所と影、cov=雲の量(0で標準)、rot=雲の向き、L=[空の光, 地面の光, 強さ, 日なたの色, 強さ]
+// マップごとの空・霧・光
 // 影の側も明るく、日なたは白飛びしない強さにそろえる(敵の見えやすさを変えない)
 const MAP_SKY = {
     classic: { hor: 0xcdecff, rot: 1.1, L: [0xe9eefc, 0x9ca3ba, 0.82, 0xfffdf8, 0.62] }, // ロビーの窓の外と同じ空
@@ -175,6 +176,7 @@ const MAP_SKY = {
         L: [0xf4fbff, 0x9ec4cf, 0.84, 0xfffaf0, 0.62],
     }, // 夏のもや
 };
+
 function mapSkyKey() {
     return gameMode === 'lobby'
         ? 'day'
@@ -184,6 +186,7 @@ function mapSkyKey() {
             ? activeDuelMap
             : 'classic';
 }
+
 function mapSkyFog(key) {
     const q = LOBBY_HANGAR && MAP_SKY[key];
     if (q) {
@@ -196,6 +199,7 @@ function mapSkyFog(key) {
         }
     }
 }
+
 function applyMapLighting(dusk) {
     // マップの名前。true=ステーション false/'day'=ロビー
     if (dusk === 'day') dusk = false;
@@ -222,6 +226,7 @@ function applyMapLighting(dusk) {
     }
     mapLightingNow = dusk === true ? 'station' : dusk || 'day';
 }
+
 function updateDockSun() {
     const station = isStationActive();
     const want = mapSkyKey();
@@ -260,6 +265,7 @@ function updateDockSun() {
 function isForestTerrainActive() {
     return gameMode === 'duelArena' && activeDuelMap === 'forest';
 }
+
 function isTerrainActive() {
     return isForestTerrainActive() || isStationActive();
 }
@@ -285,7 +291,7 @@ function pickDuelMap() {
 
 let activeArenaMap = 'range';
 
-// ===== 射撃場の赤いゴミ箱(接頭辞 rbin*): そばで E(スマホは表示を押す)で、射撃場の中のまま武器を替えられる =====
+// 射撃場の赤いゴミ箱: そばで E(スマホは表示を押す)で、射撃場の中のまま武器を替えられる
 const RBIN = {
     at: [
         [-3.4, 0, 9.4, Math.PI],
@@ -301,6 +307,7 @@ const RBIN = {
     lids: [],
     el: null,
 }; // x, 床, z, 向き
+
 // 色つきの部品 [形, 色] を、頂点の色を持つ1つの形にまとめる
 function binMerge(parts, shade) {
     const P = [],
@@ -326,9 +333,11 @@ function binMerge(parts, shade) {
     o.computeBoundingSphere();
     return o;
 }
+
 function binBox(w, h, d, x, y, z) {
     return new THREE.BoxGeometry(w, h, d).translate(x, y, z);
 }
+
 function rbinBuild() {
     const cyl = (a, b, h, y) => new THREE.CylinderGeometry(a, b, h, 20).translate(0, y, 0);
     const body = [
@@ -384,6 +393,7 @@ function rbinBuild() {
         registerCollider(x, y, z, 0.66, 1.0, 0.66);
     }
 }
+
 function rbinAt() {
     if (gameMode !== 'arena' || activeArenaMap !== 'range' || duel.active || pvp.isDown) return null;
     const p = player.position;
@@ -399,12 +409,14 @@ function rbinAt() {
     }
     return b;
 }
+
 function rbinSfx() {
     try {
         gunAudio.init();
         lobbyDrinkSfx('trash');
     } catch (e) {}
 }
+
 function rbinOpen() {
     const b = RBIN.near;
     if (!b || RBIN.open || loadoutScreenOpen) return false;
@@ -421,6 +433,7 @@ function rbinOpen() {
     rbinSfx();
     return true;
 }
+
 // 画面を閉じた後: 替えていたら、今の武器を片づけて、新しい武器を満タンで持つ
 function rbinClosed() {
     const o = RBIN.open;
@@ -433,6 +446,7 @@ function rbinClosed() {
     refillAllGunAmmo();
     if (!pvp.isDown) equipHotbarSlot(Math.max(0, o.slot));
 }
+
 function updateRbin(dt) {
     const b = (RBIN.near = RBIN.open ? RBIN.open.b : rbinAt()),
         show = !!b && !RBIN.open && !loadoutScreenOpen;
@@ -494,6 +508,7 @@ function syncDummyActivation() {
         stashedDummies = null;
     }
 }
+
 function setActiveArenaMap(name) {
     activeArenaMap = 'range';
     if (typeof clearAllBrickWalls === 'function') clearAllBrickWalls();

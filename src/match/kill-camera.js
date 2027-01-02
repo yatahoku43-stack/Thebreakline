@@ -1,4 +1,4 @@
-// ===== 倒された時のカメラ(接頭辞 kv*)。どのモードでも、倒した相手の一人称視点を見る =====
+// 倒された時のカメラ。どのモードでも、倒した相手の一人称視点を見る
 // 相手が倒れた・抜けた・相手のいない死に方(落下など)の時は、試合なら味方 → ほかの敵の順に見る。だれもいなければ最後の所で止まる
 var kv = {
     from: null,
@@ -22,6 +22,7 @@ var kv = {
     eye: new THREE.Vector3(),
     v: new THREE.Vector3(),
 };
+
 function kvLive(id) {
     const e = remotePlayers[id];
     return !!(e && e.mesh && !e.isDown && e.remoteGameMode === gameMode && !(e.adminInvis && !adminReal()));
@@ -34,9 +35,11 @@ const KV_GUNS =
 function kvIs(mesh) {
     return !!kv && !!kv.on && kv.fp === mesh;
 }
+
 function kvFp(mesh) {
     return (mesh === player && !state.thirdPerson) || kvIs(mesh);
 }
+
 function kvPick() {
     // 見る相手 { key, mesh, yaw, pitch, entry }
     const f = kv.from;
@@ -55,6 +58,7 @@ function kvPick() {
     const e = remotePlayers[id];
     return { key: id, mesh: e.mesh, yaw: e.mesh.rotation.y, pitch: e.netPitch || 0, entry: e };
 }
+
 function kvUnrig() {
     if (!kv.rig) return;
     const U = kv.rig.userData.upperBody;
@@ -62,6 +66,7 @@ function kvUnrig() {
     U.quaternion.copy(kv.q);
     kv.rig = false;
 }
+
 function kvShow() {
     kvUnrig();
     kv.fp = null;
@@ -69,6 +74,7 @@ function kvShow() {
     kv.hid.length = 0;
     kv.on = null;
 }
+
 function kvEnd() {
     if (kv.on || kv.held) {
         kvShow();
@@ -77,6 +83,7 @@ function kvEnd() {
     kv.from = null;
     kv.fov = 0;
 }
+
 function kvFrame(delta) {
     if (!pvp.isDown || duelResultShow.active || duel.spectator) {
         if (kv.on || kv.held || (kv.from && !pvp.isDown)) kvEnd();
@@ -117,6 +124,7 @@ function kvFrame(delta) {
     kv.eye.x -= Math.sin(t.yaw) * FP_CAMERA_BACK;
     kv.eye.z -= Math.cos(t.yaw) * FP_CAMERA_BACK;
     kv.eye.y += EYE_HEIGHT - FP_CAMERA_DROP - kv.drop;
+
     // 相手の腕は水平に作ってあるので、目を中心に、見ている上下の向きまで回す
     const U = u.upperBody,
         gun = u.heldGun;
@@ -153,6 +161,7 @@ function kvFrame(delta) {
     kv.rot.copy(camera.quaternion);
     kv.held = true;
 }
+
 // 倒された時の文。どのモードでも同じ
 function kvText(fromId, weaponKind) {
     if (weaponKind === 'fall') return '落下で倒れました';

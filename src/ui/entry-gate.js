@@ -1,6 +1,6 @@
-// ===== 読み込みの画面と、入口(接頭辞 gate*) =====
-//   読み込みが終わったら「ゲストとして続行 / アカウントにログイン」を選ぶ。前にログインした人は、選ばずにそのまま入る
-//   ロビーに出るのは、ログイン・名前・部屋への接続が全部終わってから。通信は、読み込んでいる間に先に始めておく
+// 読み込みの画面と、入口
+// 読み込みが終わったら「ゲストとして続行 / アカウントにログイン」を選ぶ。前にログインした人は、選ばずにそのまま入る
+// ロビーに出るのは、ログイン・名前・部屋への接続が全部終わってから。通信は、読み込んでいる間に先に始めておく
 const LOAD_ICONS = {
     file: '<path d="M12 4v10m0 0l-4-4m4 4l4-4M5 19h14"/>',
     light: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6L7 7m10 10l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
@@ -28,6 +28,7 @@ function loadIconKey(s) {
                     ? 'map'
                     : 'file';
 }
+
 function loadIconSet(k) {
     const el = document.getElementById('load-icon');
     if (!el) return;
@@ -41,6 +42,7 @@ function loadIconSet(k) {
     void el.offsetWidth;
     el.classList.add('pop');
 }
+
 // 1歩ごとに、武器を準備している間は次の武器に替わる
 loadHop.t = setInterval(() => {
     if (loadHop.key === 'gun') loadIconSet('gun');
@@ -70,6 +72,7 @@ function gatePrepare() {
         () => {}
     ); // 名前が使えなくて替わっていたら、表示も合わせる
 }
+
 function gateAuth() {
     return (
         gate.auth ||
@@ -79,12 +82,14 @@ function gateAuth() {
         }))
     );
 }
+
 function gateView(v, text) {
     // choose=選ぶ / wait=通信中 / fail=つながらない
     gateEl.className = 'show ' + v;
     const t = gateEl.querySelector('.gate-msg');
     if (t) t.textContent = text || '';
 }
+
 function gateOpen() {
     clearInterval(loadHop.t);
     if (!IS_IOS_DEVICE) vwWarm(); // iOSは、ロードアウトを開いた時に作る
@@ -109,10 +114,12 @@ function gateOpen() {
         gateGo((nm ? nm + ' で' : '') + 'ログインしています', true);
     });
 }
+
 function gateChoose(msg) {
     gateEl.querySelector('.gate-name').textContent = localPlayerName;
     gateView('choose', msg);
 }
+
 // つなぎ終わるのを待って、部屋に入り、在室の一覧が届いたらロビーへ
 function gateGo(text, member) {
     const run = (gate.run = {});
@@ -163,6 +170,7 @@ function gateGo(text, member) {
         }
     );
 }
+
 function gateEnter() {
     if (gate.done) return;
     gate.done = true;
@@ -181,6 +189,7 @@ function gateEnter() {
         }
     }, 1000);
 }
+
 // ログインの画面で入り終わったら、そのまま進む。BANの画面からつなぎ直した時は、もう部屋にいるのでそのまま出る
 setInterval(() => {
     if (gate.on && !gate.run && !ban.on && currentRoomId && presenceCount > 0) {

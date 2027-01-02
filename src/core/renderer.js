@@ -225,6 +225,7 @@ var gpuHealth = {
     prCap: 0,
     lastReason: '',
 };
+
 function recoverGpuMemory(reason) {
     const now = performance.now();
     if (now - gpuHealth.lastRecoverMs < 10000 || gpuHealth.recovers >= 4) return;
@@ -243,6 +244,7 @@ function recoverGpuMemory(reason) {
     } catch (e) {}
     recoverAfterGlContextRestore();
 }
+
 function gpuHealthCheck() {
     const now = performance.now();
     if (now - gpuHealth.lastMs < 2000) return;
@@ -310,6 +312,7 @@ function applyRenderQuality() {
     setShadowMapSize(sh);
     if (gameMode === 'lobby') lobbyShadowBakePending = true;
 }
+
 function setShadowMapSize(n) {
     if (sun.shadow.mapSize.x === n) return;
     sun.shadow.mapSize.set(n, n);
@@ -319,6 +322,7 @@ function setShadowMapSize(n) {
     }
     shadowForceUpdate = true;
 }
+
 function setRenderQuality(key) {
     if (!RENDER_QUALITY_LEVELS[key]) return;
     renderQuality = key;
@@ -381,6 +385,7 @@ function acquireMuzzleLight() {
     }
     return muzzleLightPool[0];
 }
+
 function releasePoolLight(L) {
     if (!L || muzzleLightPool.indexOf(L) < 0) {
         if (L && L.parent) L.parent.remove(L);
@@ -471,6 +476,7 @@ const blockMaterial = new THREE.MeshStandardMaterial({
     roughness: 0.85,
     metalness: 0.02,
 });
+
 function makeBlockGeometry(w, h, d) {
     const geo = new THREE.BoxGeometry(w, h, d);
 

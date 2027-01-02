@@ -234,7 +234,7 @@ const sickleAttack = {
     dashT: 0,
 };
 
-// ---- 刃の軌跡: 刃先と根元が通った所に、すっと消える光の帯を張る(黒地に加算なので、iOSでも色のノイズが出ない) ----
+// 刃の軌跡: 刃先と根元が通った所に、すっと消える光の帯を張る(黒地に加算なので、iOSでも色のノイズが出ない)
 const BLADE_TRAIL = { life: 0.17, sub: 6, max: 24, color: [0.62, 0.74, 1.0] };
 const bladeTrails = new Map();
 function bladeTrailFor(mesh) {
@@ -317,6 +317,7 @@ function bladeTrailStep(mesh, model, on, delta) {
     pos.needsUpdate = col.needsUpdate = true;
     t.geo.setDrawRange(0, Math.max(0, (n / 2 - 1) * 6));
 }
+
 function bladeTrailOn(sk) {
     return !!sk && sk.swinging && sk.progress > 0.24 && sk.progress < 0.76;
 }
@@ -340,6 +341,7 @@ function hdTrails(delta) {
         if (e.mesh) one(e.mesh, e.mesh.visible && !e.isDown);
     }
 }
+
 function updateBladeTrails(delta) {
     const g = player.userData.heldGun;
     bladeTrailStep(

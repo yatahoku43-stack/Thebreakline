@@ -1,4 +1,4 @@
-// ---------- 姿勢: 銃を先に置いて、両手をIKで銃の部品に付ける ----------
+// 姿勢: 銃を先に置いて、両手をIKで銃の部品に付ける
 const _k98 = {
     F: new THREE.Matrix4(),
     Fi: new THREE.Matrix4(),
@@ -27,7 +27,7 @@ const _k98 = {
     h1: { p: new THREE.Vector3(), q: new THREE.Quaternion() },
 };
 const K98_HOLD = {
-    //        左右    上下    前後   上向き 左向き  傾き
+    // 左右    上下    前後   上向き 左向き  傾き
     fp: [-0.128, -0.166, 0.43, 0.012, 0.03, -0.045],
     fpRun: [-0.03, -0.265, 0.44, 0.33, 0.92, 0.2],
     fpDown: [-0.17, -0.42, 0.3, -0.62, 0.3, -0.5], // しまっている時
@@ -35,6 +35,7 @@ const K98_HOLD = {
     tpRun: [-0.08, -0.19, 0.33, 0.42, 0.95, 0.1],
     tpDown: [-0.24, -0.33, 0.2, -0.7, 0.25, -0.3],
 };
+
 // 姿勢を決める時に使う、この武器の決まりごと(スナイパーも同じ形の表を持つ)
 const K98_IK = {
     state: 'k98',
@@ -85,6 +86,7 @@ function k98HandTarget(name, u, out) {
     out.q.premultiply(k.q3);
     return out;
 }
+
 function k98HandTrack(K, t, u, out) {
     const k = _k98;
     let i = 1;
@@ -104,6 +106,7 @@ function k98HandTrack(K, t, u, out) {
     out.p.y -= arc * 0.15; // まっすぐ動かさず、少し外へ膨らませる
     return out;
 }
+
 // 腕1本のIK。肩(親=aimPitchPivot)から手首まで。届かない分だけ腕を少し伸ばす(ほかの銃は常に1.38倍)
 const K98_WRIST = 0.0847; // 手首から手の中心まで
 function k98Arm(data, i, H, maxStretch) {
@@ -150,6 +153,7 @@ function k98Arm(data, i, H, maxStretch) {
     ua.position.y = -a / 2;
     la.position.y = -b / 2;
 }
+
 // 物を、手の子のまま「肩の座標での狙った場所」へ置く。手が狙い通りの場所に来ていない時(肩のすぐ近くを通る・届かない)でも、
 // 本当の手の位置から逆算するので、銃が手に引っ張られて一瞬ブレることがない
 function k98PlaceInHand(data, i, o, pos, quat) {
@@ -165,6 +169,7 @@ function k98PlaceInHand(data, i, o, pos, quat) {
         .decompose(o.position, o.quaternion, k.b);
     o.scale.setScalar(sx);
 }
+
 function k98Unpose(data) {
     // ほかの武器へ持ち替えた時、IKで付けたひねりを消す
     data.k98On = false;
@@ -176,6 +181,7 @@ function k98Unpose(data) {
     data.aimPitchPivot.position.set(0, data.adsPivotBaseY, 0);
     data.aimPitchPivot.quaternion.identity();
 }
+
 function poseKar98k(mesh, delta) {
     const data = mesh.userData,
         gun = data.heldGun;
@@ -233,7 +239,7 @@ function poseKar98k(mesh, delta) {
     data.aimPitchPivot.quaternion.copy(k.q1);
     data.aimPitchPivot.position.copy(k.c.set(S[0], S[1], S[2]).applyMatrix4(k.A));
 
-    // --- 混ぜる割合
+    // 混ぜる割合
     const ads = fp ? adsBlend : 0;
     st.ads = ads;
     const running =
@@ -261,7 +267,7 @@ function poseKar98k(mesh, delta) {
     }
     if (!eq || eq.state !== 'draw') st.drew = false;
 
-    // --- 銃の姿勢 = 構え + 台本 + 走り + 息 + 視点の遅れ + ばね
+    // 銃の姿勢 = 構え + 台本 + 走り + 息 + 視点の遅れ + ばね
     const P = k.P,
         H0 = fp ? W.hold.fp : W.hold.tp,
         HR = fp ? W.hold.fpRun : W.hold.tpRun,
@@ -319,6 +325,7 @@ function poseKar98k(mesh, delta) {
         P[0] += st.slide * 0.02 * free;
     }
     k98Springs(st, dt);
+
     // のぞく姿勢: 照門の溝と照星の先を、目の正面の線にぴったり合わせる
     const R = W.geo.rear,
         T = W.geo.front,
@@ -333,7 +340,7 @@ function poseKar98k(mesh, delta) {
     k.q.setFromEuler(k.e);
     k.G.compose(k.p.set(P[0], P[1], P[2]), k.q, k.one);
 
-    // --- 両手
+    // 両手
     const RH = k.H[0],
         LH = k.H[1];
     if (C) k98HandTrack(C.R, st.t, u, RH);
@@ -349,15 +356,17 @@ function poseKar98k(mesh, delta) {
             LH.q.slerp(k.h1.q, h);
         }
     } // 左手は遅れて前を掴む
+
     // 肩の座標へ(Fと向きは同じで、位置だけずれている)
     for (const h of k.H) h.p.sub(k.c.set(S[0], S[1], S[2]));
     k98Arm(data, 0, RH, W.stretch);
     k98Arm(data, 1, LH, W.stretch);
 
-    // --- 銃は右手の子なので、手の中での位置に直して置く
+    // 銃は右手の子なので、手の中での位置に直して置く
     k98PlaceInHand(data, HAND_IDX_RIGHT, gun, k.p.set(P[0] - S[0], P[1] - S[1], P[2] - S[2]), k.q);
     data.gunDesiredWorldQuat = null;
-    // --- 手に持っている弾・クリップ・マガジン: 差し込む所で、ちょうど銃の決まった位置に重なる
+
+    // 手に持っている弾・クリップ・マガジン: 差し込む所で、ちょうど銃の決まった位置に重なる
     if (st.prop) {
         const E = W.seats[st.propKind],
             hi = E.hand || 0,
@@ -383,8 +392,8 @@ function poseKar98k(mesh, delta) {
     if (W.after) W.after(data, u, st, RH, S);
 }
 
-// ---------- 通信: 相手の Kar98k ----------
-//   撃った合図とリロードの合図だけで、相手の側でも同じ台本を進める(ボルトの合図は使わない)。残りの弾は合図の m と n で合わせる
+// 通信: 相手の Kar98k
+// 撃った合図とリロードの合図だけで、相手の側でも同じ台本を進める(ボルトの合図は使わない)。残りの弾は合図の m と n で合わせる
 function k98RemoteEvent(entry, gunData, data) {
     const m = entry.mesh,
         g = gunData.gun,

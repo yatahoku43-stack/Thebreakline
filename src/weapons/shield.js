@@ -121,6 +121,7 @@ function resolveShieldBashHit() {
     }
     return true;
 }
+
 function applyShieldDamageToRemotePlayer(remoteId, part, distance) {
     const entry = remotePlayers[remoteId];
     if (!entry || entry.isDown) return;
@@ -184,6 +185,11 @@ function updateLocalStowedShield() {
 }
 
 function tryFireGun() {
+    if (wskLev(player)) {
+        player.userData.wsl.sync = true;
+        wskLevStop(player);
+        player.userData.wsl.sync = false;
+    } // 弾は、いつもの構えの銃口から出す
     if (pvp.isDown || duelFreezeMovement) return;
     if (grappledStunned()) return;
     if (!player.userData.heldGun) return;

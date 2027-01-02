@@ -1,4 +1,4 @@
-// ---- B1: 通路の先の大きな武器庫。初めて降りる時に作る ----
+// B1: 通路の先の大きな武器庫。初めて降りる時に作る
 // 広間は東西に6つに分け、灯りも6つの列。スイッチを入れると手前から順番につく。形は区切りごとに1つにまとめ、暗さは材質の色で決める
 function hqBuildDeep() {
     if (hq.deep) return;
@@ -343,6 +343,7 @@ function hqMakeBays() {
     });
     const ez = [5.0, 26.6, 15.8];
     R.slice(0, 3).forEach((e, i) => place(e, 5, HQ.bx1, ez[i], -Math.PI / 2));
+
     // 見出しは1枚の絵にまとめる
     const N = hq.bays.length;
     hq.headTex = hqTex(1024, 64 * 16, (k) => {
@@ -370,6 +371,7 @@ function hqMakeBays() {
         b.headGeo = q;
     });
 }
+
 function hqBayShape(b) {
     // 棚: 下の引き出し・有孔ボード・柱・上の灯り
     const Y = HQ.by,
@@ -403,6 +405,7 @@ function hqBayShape(b) {
         q = [b.x - w * b.n[1], b.z + w * b.n[0]];
     hq.obsB.push([Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])]);
 }
+
 // 武器1つを、光の当たり方まで頂点の色に焼いた軽い形にする(元の材質は使わない)
 const _hqMapC = new WeakMap();
 function hqMapColor(t) {
@@ -424,6 +427,7 @@ function hqMapColor(t) {
     _hqMapC.set(t, c);
     return c;
 }
+
 function hqBakeWeapon(key) {
     const h = lobbyCreateDisplayWeapon(key, 1);
     if (!h) return null;
@@ -521,6 +525,7 @@ function hqBakeWeapon(key) {
     }
     return { pos: pos, col: col, idx: idx };
 }
+
 function hqBayTick() {
     // 近い区画だけ作る。1コマに1つずつ。離れたら捨てる
     const p = player.position;
@@ -592,6 +597,7 @@ function hqBayTick() {
     hq.deep.add(m);
     work.mesh = m;
 }
+
 function hqBayPlate(b) {
     // 名札6枚+掛ける金具を1つの形に
     const t = hqTex(768, 128, (k) => {
@@ -641,11 +647,13 @@ function hqBayPlate(b) {
     m.rotation.y = b.yaw;
     b.plate = m;
 }
-// ---- B1の照明 ----
+
+// B1の照明
 function hqDimOf(i) {
     const b = hq.bank[i];
     return b ? 0.035 + 0.965 * b.v : 1;
 }
+
 function hqLightSet(on, quiet) {
     if (hq.lt.on === (on ? 1 : 0)) return;
     hq.lt.on = on ? 1 : 0;
@@ -653,11 +661,13 @@ function hqLightSet(on, quiet) {
     for (const b of hq.bank) b.fired = !!quiet;
     if (!quiet) hqSnd('lever', { x: HQ.bx, y: HQ.by + 1.3, z: 18.3 });
 }
+
 function hqLightKey() {
     hq.eCd = 0.6;
     hqSnd('deny', { x: HQ.bx, y: HQ.by + 1.3, z: 18.3 });
     lobbyDrinkToast('カバーに鍵がかかっています');
 } // スイッチには触れない
+
 function hqLightTick(delta) {
     const L = hq.lt;
     L.t += delta;
@@ -692,7 +702,8 @@ function hqLightTick(delta) {
         hq.lamp.color.setHex(L.on ? 0x35ff78 : hq.t % 1.2 < 0.6 ? 0xff5a2a : 0x7a2410);
     }
 }
-// ---- アーケード2台(自作のゲーム)。だれも遊んでいない時は、見本の動きが機械の画面に流れる ----
+
+// アーケード2台(自作のゲーム)。だれも遊んでいない時は、見本の動きが機械の画面に流れる
 const ARC_KEY = 'breakline_arcade_v1',
     ARC_W = 240,
     ARC_H = 320;

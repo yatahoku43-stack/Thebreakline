@@ -1,8 +1,6 @@
-// ===== サーバーをまたぐマッチング =====
-//   待っている人は、どちらのサーバーにいても共通の置き場の mm/q/<ID> に自分の札を置く。全員が同じ一覧を見て同じ組を計算し、
-//   組の先頭の人が「全員分の招待を置く・全員の札を消す」を1回の書き込みでやる(札が1枚でも消えていたらルールが丸ごと断るので、二重に組まれない)。
-//   招待を受けた人は、試合の部屋があるサーバーへ移ってから入る。mm が使えない時(ルールがまだ・共通の置き場が落ちている)は、
-//   今まで通り、同じサーバーの中だけで組む
+// サーバーをまたぐマッチング
+// 組の先頭の人が「全員分の招待を置く・全員の札を消す」を1回の書き込みでやる(札が1枚でも消えていたらルールが丸ごと断るので、二重に組まれない)。
+// 招待を受けた人は、試合の部屋があるサーバーへ移ってから入る。mm が使えない時(ルールがまだ・共通の置き場が落ちている)は、
 const MM_BEAT_MS = 5000,
     MM_STALE_MS = 16000;
 var mm = {
@@ -17,6 +15,7 @@ var mm = {
     extra: null,
     going: false,
 };
+
 function mmEnter(mode, extra) {
     mmLeave();
     if (fullyOffline || !fbAuthUid) return;
@@ -147,6 +146,7 @@ function mmEnter(mode, extra) {
             }
         });
 }
+
 function mmLeave() {
     const R = mm.refs;
     mm.refs = null;
@@ -174,6 +174,7 @@ function mmLeave() {
         hubPin(-1);
     }
 }
+
 // 全員が行けるサーバーのうち、いちばん多くの人がいる所
 function mmServerFor(entries) {
     let best = FSV_PLAY[0],
@@ -188,6 +189,7 @@ function mmServerFor(entries) {
     }
     return best;
 }
+
 function mmLaunch(roster) {
     if (mm.firing || !mm.refs) return;
     const entries = roster.participants.map((id) => mm.list.find((e) => e.id === id));
@@ -221,6 +223,7 @@ function mmLaunch(roster) {
             }
         );
 }
+
 // 招待された部屋へ行く。部屋が別のサーバーにあれば、先にそっちへ移る
 function mmGo(d) {
     if (duel.active || mm.going) return;

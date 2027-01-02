@@ -13,6 +13,7 @@ const ADMIN_GENRES = [
     { id: 'ng', label: '禁止語' },
     { id: 'crp', label: '死体撃ち' },
     { id: 'sweep', label: '掃除' },
+    { id: 'gem', label: 'ジェム' },
     { id: 'mod', label: 'モデ' },
     { id: 'blog', label: '担当' },
     { id: 'dm', label: 'DM' },
@@ -76,6 +77,7 @@ function buildAdminPanel() {
         if (adminState.open && !isAdminPanelTyping() && !adminPanelPressing) renderAdminPanel();
     }, 1000);
 }
+
 function updateAdminNavActive() {
     const body = document.getElementById('ap-body');
     if (!body) return;
@@ -89,10 +91,12 @@ function updateAdminNavActive() {
         .querySelectorAll('#admin-panel .ap-nav button')
         .forEach((b) => b.classList.toggle('on', b.getAttribute('data-id') === cur));
 }
+
 function isAdminPanelTyping() {
     const a = document.activeElement;
     return !!(a && a.classList && a.classList.contains('admin-input'));
 }
+
 function setAdminPanelOpen(open) {
     adminState.open = !!open && isStaff();
     const panel = document.getElementById('admin-panel');
@@ -105,6 +109,7 @@ function setAdminPanelOpen(open) {
         blExitLock();
     }
 }
+
 function syncAdminPanelVisibility() {
     if (isStaff()) buildAdminPanel();
     const btn = document.getElementById('admin-panel-btn');
@@ -123,16 +128,19 @@ function syncAdminPanelVisibility() {
     }
     if (!isStaff()) setAdminPanelOpen(false);
 }
+
 function adminEsc(s) {
     return String(s).replace(
         /[&<>"']/g,
         (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
     );
 }
+
 // Q&A。モデレーターは、まだ答えの無い質問に答えるのと、自分の回答の書き直しだけ(消せない)
 function qaMayAnswer(v) {
     return !localMod || !v.a || v.an === localPlayerName;
 }
+
 function qaPanelHtml(act, sec, input) {
     const qaList = qaAdminEntries();
     const qaOpen = qaList.filter((e) => !e.v.a).length;
@@ -169,6 +177,7 @@ function qaPanelHtml(act, sec, input) {
     }
     return h;
 }
+
 function renderAdminPanel() {
     const body = document.getElementById('ap-body');
     if (!body || !adminState.open) return;
@@ -460,7 +469,19 @@ function renderAdminPanel() {
     document.querySelectorAll('#admin-panel .ap-nav button').forEach((b) => {
         b.style.display = localMini && !MINI_GENRES.includes(b.getAttribute('data-id')) ? 'none' : '';
     });
-    if (!localMini) h += modAdmHtml(act, sec) + modLogHtml(act, sec) + crpPanelHtml(act, sec) + dmaPanelHtml(act, sec);
+    if (!localMini)
+        h +=
+            sec('gem', 'ジェム', gem.adm.n ? '注文 ' + gem.adm.n + '件' : '') +
+            act(
+                'gem-open',
+                '',
+                'ショップの管理を開く(注文・渡す・プロモコード)' + (gem.adm.n ? ' 申請' + gem.adm.n : ''),
+                'wide blue'
+            ) +
+            modAdmHtml(act, sec) +
+            modLogHtml(act, sec) +
+            crpPanelHtml(act, sec) +
+            dmaPanelHtml(act, sec);
     h += qaPanelHtml(act, sec, input);
 
     h +=
@@ -547,6 +568,7 @@ function adminWhoRun() {
             if (adminState.open) renderAdminPanel();
         });
 }
+
 function adminSweepRun() {
     if (adminSweep.on || !localIsAdmin) return;
     if (fullyOffline || !fbAuthUid || typeof firebase === 'undefined') {
@@ -634,6 +656,16 @@ function onAdminPanelAction(a, id) {
     }
     if (a === 'mod-page') {
         recOpen();
+        return;
+    }
+    if (a === 'gem-open') {
+        if (!adminReal()) return;
+        if (duel.active || gameMode !== 'lobby') {
+            showAdminToast('ロビーで開けます', 'ジェム');
+            return;
+        }
+        gmsOpen();
+        gmsAct('tab:adm');
         return;
     }
     if (a.startsWith('blog-')) {

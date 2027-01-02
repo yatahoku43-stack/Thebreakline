@@ -10,12 +10,15 @@ const STATION_TRAIN = {
     farX: 175,
     killMinSpeed: 1.0,
 };
+
 function isStationActive() {
     return gameMode === 'duelArena' && activeDuelMap === 'station';
 }
+
 function stationTrainEpoch() {
     return duel.active && duel.currentRoundStartAt ? duel.currentRoundStartAt : 0;
 }
+
 function stationTrainAt(nowMs) {
     const T = STATION_TRAIN,
         epoch = stationTrainEpoch();
@@ -94,6 +97,7 @@ function playTrainHorn(vol) {
         o.stop(now + 1.85);
     }
 }
+
 function playStationBell(vol) {
     if (vol <= 0.02) return;
     gunAudio.init();

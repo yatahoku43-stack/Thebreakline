@@ -10,6 +10,7 @@ function updateRemoteThrowAnims(delta) {
         }
     }
 }
+
 function updateRemotePlayers(delta) {
     updateRemoteThrowAnims(delta);
 
@@ -182,14 +183,15 @@ function updateRemotePlayers(delta) {
         if (entry.nametag) {
             const isAlly2v2 = gameMode === 'duelArena' && duel.active && isDuelTeamMode(duel.mode) && isTeammate(id);
             setNametagName(entry.nametag, entry.name, isAlly2v2);
-            entry.nametag.visible = isAlly2v2 || gameMode === 'lobby' || gameMode === 'arena';
+            entry.nametag.visible = isAlly2v2
+                ? !cfg.hideAlly
+                : gameMode === 'arena' || (gameMode === 'lobby' && cfg.lobbyTag !== 'none');
 
             entry.nametag.renderOrder = isAlly2v2 ? 1000 : 998;
             if (isAlly2v2) updateAllyNametagScale(entry.nametag);
 
             if (entry.aimAssistIcon) {
-                entry.aimAssistIcon.visible =
-                    !!entry.aimAssistOn && (isAlly2v2 || gameMode === 'lobby' || gameMode === 'arena');
+                entry.aimAssistIcon.visible = !!entry.aimAssistOn && entry.nametag.visible;
                 entry.aimAssistIcon.renderOrder = isAlly2v2 ? 1000 : 998;
             }
         }

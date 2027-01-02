@@ -1,4 +1,4 @@
-// ---- エレベーター2号機(B1・2階・R)。かごの動きは、押した合図から各自の画面で同じ手順を再生する ----
+// エレベーター2号機(B1・2階・R)。かごの動きは、押した合図から各自の画面で同じ手順を再生する
 function lftBuild() {
     const E = LF,
         C = 0x59627c,
@@ -72,6 +72,7 @@ function lftBuild() {
         lft.cab.add(d);
         lft.dc.push(d);
     }
+
     // 乗り口の扉: 階ごとの部屋に付ける(B1は、B1を作った時)
     lft.mkDoors = (f, par) => {
         lft.dl[f] = [-1, 1].map((s) => {
@@ -92,6 +93,7 @@ function lftBuild() {
     lft.mkDoors(1, hq.room);
     lft.mkDoors(2, hq.top);
     hqAdd(lft.cab, new THREE.PlaneGeometry(0.36, 0.18), lft.fm, E.fx - 0.086, 2.48, E.cz).rotation.y = -Math.PI / 2;
+
     // かごの中のボタンと読み取り機
     hqReader(lft.cab, 6).scale.setScalar(0.72);
     const ic = (k) =>
@@ -164,6 +166,7 @@ function lftBuild() {
             fn: () => hqDo('tap', 6),
         });
     }
+
     // 外の読み取り機(3階分)
     for (const [i, f] of [
         [3, 1],
@@ -211,6 +214,7 @@ function lftBuild() {
             fn: () => hqDo('tap', 7),
         });
     }
+
     // 縦穴の壁: 下るほど灯りの色が変わる
     hq.shaft = hqCap(() => {
         const X = 26.0;
@@ -230,6 +234,7 @@ function lftBuild() {
     lftPose();
     lftFace();
 }
+
 function lftPose() {
     lft.cab.position.y = lft.y;
     const o = lft.open * lft.open * (3 - 2 * lft.open) * LF.dh * 0.97;
@@ -240,6 +245,7 @@ function lftPose() {
             if (lft.dl[f]) lft.dl[f][i].position.z = LF.cz + s * (f === lft.floor && !lft.moving ? o : 0);
     }
 }
+
 function lftFace() {
     // 動いている間は、深さも出す
     const up = lft.to > lft.from,
@@ -272,6 +278,7 @@ function lftFace() {
     }
     lft.ft.needsUpdate = true;
 }
+
 function lftBtn(op, f) {
     // かごの中のボタン。階のボタンは、カードをかざした後の12秒だけ効く(まだなら先にかざす)
     if (op === 'go' && !lft.moving && f === lft.floor) op = 'open';
@@ -288,6 +295,7 @@ function lftBtn(op, f) {
     lftPress(op, f);
     broadcastEvent('hq', null, { hq: ['lf', op, f, lft.moving ? lft.to : lft.floor].join(',') });
 }
+
 function lftPress(op, f) {
     if (op === 'open') {
         if (!lft.moving) {
@@ -310,6 +318,7 @@ function lftPress(op, f) {
         lft.want = 0;
     }
 }
+
 function lftBusy() {
     const b = (p) => p.x > 25.4 && p.x < 26.6 && Math.abs(p.z - LF.cz) < 0.95 && Math.abs(p.y - lft.y) < 1.2;
     if (b(player.position)) return true;
@@ -319,6 +328,7 @@ function lftBusy() {
     }
     return false;
 }
+
 function lftTick(delta) {
     const p = player.position,
         E = LF,
@@ -392,6 +402,7 @@ function lftTick(delta) {
     lftPose();
     lftFace();
 }
+
 function lftFixRemotes() {
     if (!hq.built || !lft.moving || gameMode !== 'lobby') return;
     for (const id in remotePlayers) {

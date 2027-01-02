@@ -23,6 +23,7 @@ const throwableAmmo = {
     satchel: THROWABLE_CONFIG.satchel.maxCount,
     warpstone: THROWABLE_CONFIG.warpstone.maxCount,
 };
+
 function refillThrowables() {
     for (const k in THROWABLE_CONFIG) throwableAmmo[k] = THROWABLE_CONFIG[k].maxCount;
     if (typeof throwRegen !== 'undefined') resetThrowRegen();
@@ -53,6 +54,7 @@ var throwRegen = { grenade: 0, molotov: 0, smoke: 0, flash: 0, warpstone: 0 };
 function resetThrowRegen() {
     for (const k in throwRegen) throwRegen[k] = 0;
 }
+
 function updateGrenadeRegen(delta) {
     for (const k in THROW_REGEN_SEC) {
         const max = THROWABLE_CONFIG[k].maxCount;
@@ -259,6 +261,7 @@ function getSatchelGlowMaterial() {
     _satchelGlowMat.userData.wltShared = true; // 点滅は、置いてある全部で1つ
     return _satchelGlowMat;
 }
+
 function getSatchelLampMaterial() {
     if (!_satchelLampMat) {
         _satchelLampMat = new THREE.MeshBasicMaterial({ color: 0x5a1010, toneMapped: false });
@@ -318,6 +321,7 @@ function buildSatchelDetonatorModel() {
     wrapper.visible = false;
     return wrapper;
 }
+
 function buildGrenadeModel() {
     const wrapper = new THREE.Group();
     const bodyMat = new THREE.MeshStandardMaterial({ color: 0x4a5a3a, roughness: 0.55, metalness: 0.35 });
@@ -375,6 +379,7 @@ function buildGrenadeModel() {
     };
     return applyPlasticFinish(wrapper);
 }
+
 function buildMolotovModel() {
     const wrapper = new THREE.Group();
     const glassMat = new THREE.MeshStandardMaterial({
@@ -455,6 +460,7 @@ function buildSmokeGrenadeModel() {
 function buildFlashbangModel() {
     return buildPinCanisterModel('flash');
 }
+
 function buildPinCanisterModel(kind) {
     const isFlash = kind === 'flash';
     const wrapper = new THREE.Group();

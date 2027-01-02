@@ -1,6 +1,6 @@
-// ===== 勝利の演出(接頭辞 vic*) =====
-//   勝ったチーム全員が、試合で一番使った武器を片手に奥から歩いてくる → MVP が肩をすくめる → カメラが引いて、すぐ寄る
-//   → 武器の種類ごとの決めポーズ → 画面(シアンサイド・戦績・リマッチ)。仲間は近くの壁にもたれるか、銃を構える
+// 勝利の演出
+// 勝ったチーム全員が、試合で一番使った武器を片手に奥から歩いてくる → MVP が肩をすくめる → カメラが引いて、すぐ寄る
+// → 武器の種類ごとの決めポーズ → 画面(シアンサイド・戦績・リマッチ)。仲間は近くの壁にもたれるか、銃を構える
 const VIC = {
     speed: 1.7,
     shrugAt: 0.3,
@@ -38,6 +38,7 @@ function sortDuelMvpOrder(ids) {
         return x < y ? -1 : x > y ? 1 : 0;
     });
 }
+
 function duelResultNameOf(id) {
     if (id === localPlayerId) return shownName();
     const e = remotePlayers[id];
@@ -65,6 +66,7 @@ function duelResultWeaponOf(id) {
         'ar'
     );
 }
+
 function duelResultColorOf(id) {
     if (id === localPlayerId) return player.userData.bodyColorHex;
     const e = remotePlayers[id];
@@ -117,12 +119,14 @@ const VIC_KIND = {
     fist: 'fist',
     eyelaser: 'fist',
 };
+
 function vicKind(key) {
     return VIC_KIND[key] || VIC_KIND[chtBase(key)] || 'item';
 }
+
 // 姿勢の表。座標は両肩の真ん中から [外側, 上, 前](武器を持つ手の側が外側の+)。左右どちらの手の武器でも同じ表を使う
-//   g=握る手の場所 f=武器の先の向き u=武器の上の向き(f が無ければ、いつもの構えの向き) / o=空いた手の場所 d=指先の向き z=手の幅の向き(空いた手の側が外側の+)
-//   b=[体のひねり, 前傾, 傾き, 首の左右, 首の上下, 首の傾き, 肩の上がり] / l=脚 [武器側の股の前後, 股の開き, ひざ, 反対側の股の前後, 開き, ひざ]
+// g=握る手の場所 f=武器の先の向き u=武器の上の向き(f が無ければ、いつもの構えの向き) / o=空いた手の場所 d=指先の向き z=手の幅の向き(空いた手の側が外側の+)
+// b=[体のひねり, 前傾, 傾き, 首の左右, 首の上下, 首の傾き, 肩の上がり] / l=脚 [武器側の股の前後, 股の開き, ひざ, 反対側の股の前後, 開き, ひざ]
 const VIC_HIP = { o: [0.4, -0.4, 0.02], d: [-0.75, -0.45, 0.45], z: [0.3, 0.5, 0.8], el: 0.9 },
     VIC_HANG = { o: [0.37, -0.5, 0.06], d: [0, -0.95, 0.3], z: [0, 0.3, 0.95] },
     VIC_UP = { o: [0.56, 0.56, 0.1], d: [0.12, 0.98, 0.1], z: [0.2, 0, 0.98], el: 0.5 };
@@ -149,6 +153,7 @@ const VIC_POSE = {
         b: [0, -0.05, 0.05, 0.16, 0.1, 0.24, 0.06],
         l: [0.02, 0.09, 0.02, -0.03, 0.09, 0.02],
     },
+
     // 決めポーズ(w=その前の溜め)
     rifle: Object.assign(
         {
@@ -279,6 +284,7 @@ function vicBasis(f, u, out) {
     y.normalize();
     return out.setFromRotationMatrix(_vicN.makeBasis(_vicX.crossVectors(y, z), y, z));
 }
+
 // いつもの構えを1度作って、武器が手のどこにどう付いているかを測る。これで、どの武器も同じ表の姿勢で持てる
 function vicCapture(key) {
     const kind = vicKind(key),
@@ -329,6 +335,7 @@ function vicCapture(key) {
         h.p.y -= base;
         C.H.push(h);
     }
+
     // 手から見た武器の頂点: 先の向き・長さ・反対側の長さ
     const pts = [],
         inv = new THREE.Matrix4().copy(hand.matrixWorld).invert(),
@@ -376,6 +383,7 @@ function vicCapture(key) {
     });
     return C;
 }
+
 // 表の姿勢を、この人の体と武器の数字にする
 function vicPose(a, P) {
     const C = a.cap,
@@ -443,6 +451,7 @@ function vicPose(a, P) {
     free(Q, -s, out.p2, out.q2);
     return out;
 }
+
 function vicMix(A, B, k, out) {
     out.p.lerpVectors(A.p, B.p, k);
     out.q.copy(A.q).slerp(B.q, k);
@@ -457,13 +466,22 @@ function vicMix(A, B, k, out) {
     out.tilt = A.tilt + (B.tilt - A.tilt) * k;
     return out;
 }
+
 function createDuelResultActor(id) {
     const mesh = createPlayerModel(DEFAULT_PLAYER_MODEL_CONFIG, duelResultColorOf(id)),
         d = mesh.userData,
         cap = vicCapture(duelResultWeaponOf(id)),
-        a = { id, mesh, cap, shY: d.aimPitchPivot.position.y, hipY: d.legHips[0].position.y };
+        a = {
+            id,
+            mesh,
+            cap,
+            sk: cap.gun && wskApply(cap.gun, cap.key, wskOfAny(id, cap.key), true),
+            shY: d.aimPitchPivot.position.y,
+            hipY: d.legHips[0].position.y,
+        };
     applySkinToModel(mesh, id === localPlayerId ? localSkinPack() : (remoteMeta[id] || {}).sk | 0);
     setModelAdminBadge(mesh, playerBadgeOn(id));
+
     // 首: 頭と頭のスキンを1つにまとめて、うなずけるようにする
     const neck = new THREE.Group(),
         ny = d.skinDims.headY - d.skinDims.headR * 0.9;
@@ -475,6 +493,7 @@ function createDuelResultActor(id) {
         }
     d.upperBody.add(neck);
     a.neck = neck;
+    d.emoNeck = neck;
     if (cap.gun) {
         cap.gun.visible = true;
         d.gunAttachPoints[cap.mi].add(cap.gun);
@@ -495,6 +514,7 @@ function createDuelResultActor(id) {
     if (W) a.wind = vicPose(a, Object.assign({}, VIC_POSE[K], W));
     return a;
 }
+
 // 1人分の姿勢を付ける。walk=歩きの割合 / spin=手の中で回す角度 / toss=投げ上げる高さ
 function vicApply(a, pose, moved, dt, walk, spin, toss) {
     const d = a.mesh.userData,
@@ -503,6 +523,7 @@ function vicApply(a, pose, moved, dt, walk, spin, toss) {
         s = i === 0 ? -1 : 1,
         B = pose.b,
         lw = pose.lw === undefined ? (pose.l ? 1 : 0) : pose.lw;
+    unposeEmo(a.mesh);
     if (a.save) {
         const v = a.save;
         for (let n = 0; n < 2; n++) {
@@ -564,6 +585,7 @@ function vicApply(a, pose, moved, dt, walk, spin, toss) {
     d.aimPitchPivot.quaternion.identity();
     a.mesh.position.y = a.gy + drop;
     a.mesh.rotation.set(-pose.tilt, a.yaw, 0, 'YXZ');
+
     // 両手。歩く間は、足と逆に振る
     const H = _chtK.H,
         M = H[i],
@@ -593,9 +615,20 @@ function vicApply(a, pose, moved, dt, walk, spin, toss) {
             if (toss) C.gun.position.add(_vicY.set(0, toss, 0).applyQuaternion(_vicQ.copy(pose.q).invert()));
         }
     }
+    if (d.emo) {
+        poseEmo(a.mesh, dt);
+        const e = d.emo;
+        if (e) {
+            a.mesh.position.y = a.gy + drop * (1 - e.w);
+            a.mesh.rotation.x *= 1 - e.w;
+        }
+    }
     a.mesh.updateMatrixWorld(true);
 }
+
 function disposeDuelResultActor(mesh) {
+    emoClear(mesh);
+
     const gun = mesh.userData.vicGun || mesh.userData.heldGun; // 武器の形は全員で共用なので、捨てない
     if (gun && gun.parent) gun.parent.remove(gun);
     if (mesh.userData.skin) applySkinToModel(mesh, 0);
@@ -621,6 +654,7 @@ function duelResultFreeDist(origin, dir, maxDist) {
     }
     return best;
 }
+
 function duelResultLineClear(from, target) {
     _drV.copy(target).sub(from);
     const dist = _drV.length();
@@ -629,6 +663,7 @@ function duelResultLineClear(from, target) {
     const hits = _drRay.intersectObjects(collidableMeshes, false);
     return !(hits.length && hits[0].distance < dist - 0.3);
 }
+
 function vicBlocked(x, z, y, r) {
     for (const c of activeCollidersNow())
         if (
@@ -642,6 +677,7 @@ function vicBlocked(x, z, y, r) {
             return true;
     return false;
 }
+
 function vicWalkable(a, b, y0, r) {
     // a から b まで、ぶつからず、段差も大きくない
     const n = Math.max(1, Math.ceil(a.distanceTo(b) / 0.3));
@@ -654,6 +690,7 @@ function vicWalkable(a, b, y0, r) {
     }
     return true;
 }
+
 function vicSegClear(a, b, m) {
     // 箱だけで見る、速い見通し
     for (const c of activeCollidersNow()) {
@@ -687,6 +724,7 @@ function vicSegClear(a, b, m) {
     }
     return true;
 }
+
 // 仲間の立つ場所 [横, MVP より後ろ]。広い並び → 狭い並び
 const VIC_SLOTS = [
     [
@@ -711,6 +749,7 @@ const VIC_SLOTS = [
 function vicTanH() {
     return Math.tan(((camera.fov || 75) * Math.PI) / 360) * camera.aspect;
 }
+
 // 舞台を探す: MVP の止まる所・歩いてくる向き・カメラの距離。全員が画面に入り、見通せる所
 function vicPlan(spots, mates, center) {
     const tan = vicTanH() * 0.8,
@@ -807,6 +846,7 @@ function vicPlan(spots, mates, center) {
     }
     return spare;
 }
+
 // もたれる壁: カメラから見えて、MVP の近くで、正面がだいたいカメラを向く面
 function vicLeanSpot(P, start, taken) {
     const tan = vicTanH() * 0.78;
@@ -985,6 +1025,7 @@ function startDuelResultShow(winTeam) {
         a.prev = a.start.clone();
         a.yaw = a.walkYaw;
     });
+
     // カメラは、全員の真ん中を見る
     let lat = 0;
     for (const a of actors) lat += latOf(a.end) / actors.length;
@@ -1056,6 +1097,7 @@ function fillDuelResultStats() {
 }
 
 function endDuelResultShow() {
+    if (emo && emo.open) emoToggle(false);
     if (!duelResultShow.active && duelResultShow.actors.length === 0) return;
     for (const a of duelResultShow.actors) disposeDuelResultActor(a.mesh);
     duelResultShow.actors = [];
@@ -1070,6 +1112,7 @@ function endDuelResultShow() {
 function vicShrugK(u) {
     return u < 0.24 ? easeOutCubic(u / 0.24) : u < 0.7 ? 1 : 1 - easeInOutQuad(Math.min(1, (u - 0.7) / 0.3));
 }
+
 function vicActorStep(a, n, delta) {
     const S = duelResultShow,
         T = S.T,
@@ -1136,6 +1179,7 @@ function vicActorStep(a, n, delta) {
     }
     vicApply(a, out, moved, delta, walk, spin, toss);
 }
+
 function updateDuelResultShow(delta) {
     const S = duelResultShow,
         T = S.T,
@@ -1208,11 +1252,13 @@ function updateDuelResultShow(delta) {
     }
     if (!S.buttonsShown && t >= T.btn) {
         S.buttonsShown = true;
+        document.getElementById('duel-btn-emote').style.display = emoVicMe() ? '' : 'none'; // エモートは、画面に出ている人(勝った側)だけ
         const btns = document.getElementById('duel-result-buttons');
         if (btns) btns.classList.add('show');
     }
     updateDuelResultCards();
 }
+
 // 押すと、決めポーズの所まで飛ばす
 window.addEventListener('pointerdown', () => {
     const S = duelResultShow;

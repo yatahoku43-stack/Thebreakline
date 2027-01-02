@@ -14,6 +14,7 @@ function tryFireBurst() {
     burstState.nextT = 0;
     updateBurst(0);
 }
+
 function fireBurstShot() {
     const gunData = heldBurstModel.userData;
     const g = gunData.gun;
@@ -39,6 +40,7 @@ function fireBurstShot() {
     }
     return true;
 }
+
 function updateBurst(delta) {
     if (burstState.cooldown > 0) burstState.cooldown = Math.max(0, burstState.cooldown - delta);
     if (!isHolding('burst') || pvp.isDown || reloadAnim.active) {

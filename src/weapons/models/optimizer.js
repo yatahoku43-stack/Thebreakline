@@ -1,7 +1,6 @@
-// ===== 武器の軽量化(wlt*) =====
+// 武器の軽量化
 // 1. 同じグループの中で一緒にしか動かない部品を、1つの形にまとめて1回で描く。色・粗さ・金属感・映り込みの強さは頂点に持たせ、
-//    光の計算はもとの MeshStandardMaterial のまま(見た目は変わらない)。userData から指されている部品・透明な部品・絵を貼った部品は、まとめない
-// 2. 1度作った武器を型として取っておき、2つ目からは写す。形は全員で共有する(人が増えた時・持ち替えた時に固まらない)
+// 光の計算はもとの MeshStandardMaterial のまま(見た目は変わらない)。userData から指されている部品・透明な部品・絵を貼った部品は、まとめない
 const WLT_NUM = ['color', 'roughness', 'metalness', 'envMapIntensity'];
 const _wltMat = new Map(); // 同じ設定の材質は、武器が違っても1つを使い回す
 function wltShade(sh) {
@@ -18,9 +17,11 @@ function wltShade(sh) {
                 '#include <envmap_common_pars_fragment>\n#define envMapIntensity vPbr.z'
             );
 }
+
 function wltKey() {
     return 'wlt';
 }
+
 function wltSig(m) {
     // 色などの数字を除いた設定が全部同じ材質だけを、まとめる
     if (
@@ -45,6 +46,7 @@ function wltSig(m) {
     }
     return m.type + '|' + o.join(',');
 }
+
 function wltMaterial(sig, src) {
     let m = _wltMat.get(sig);
     if (m) return m;
@@ -59,6 +61,7 @@ function wltMaterial(sig, src) {
     _wltMat.set(sig, m);
     return m;
 }
+
 // 色の違う部品どうしで、同じ向きの面がぴったり重なっている物を探す。重なった所のチラつきの模様は、座標の丸めで決まる。まとめると模様が変わるので、もとのまま描く
 function wltFights(root) {
     root.updateMatrixWorld(true);
@@ -282,6 +285,7 @@ function wltMerge(root, dyn, own, skip, keep) {
     }
     return root;
 }
+
 // 飾る時や写真の時の大きさ。まとめた形の箱で測ると、傾けた時に少し大きく出て、飾る位置がずれる
 const _wltB = new THREE.Box3(),
     _wltM = new THREE.Matrix4();
@@ -290,6 +294,7 @@ function wltBox(box, o) {
         box.union(_wltB.copy(b).applyMatrix4(_wltM.multiplyMatrices(o.matrixWorld, m)));
     return box;
 }
+
 // まとめる前の部品の形を順に渡す。銃口の位置は頂点の平均で決めるので、まとめた形の頂点で計算するとずれる
 function wltEach(o, m, f) {
     const L = o.geometry.userData.wltParts;
@@ -306,6 +311,7 @@ function wltEach(o, m, f) {
         return this;
     };
 }
+
 // 型から写す。userData の中の部品・材質・数字も、写した側の物に付け替える
 function wltCopy(src, dyn) {
     const map = new Map(),
@@ -372,6 +378,7 @@ function wltCopy(src, dyn) {
     }
     return root;
 }
+
 // ぴったり重なった面は、後に描いた方が見える。まとめる前の順番(なめらかでない材質 → なめらかな材質 → 光を受けない材質、その中は材質を作った順)を、武器の中で守る
 function wltOrder(root, last) {
     const L = [],
@@ -392,6 +399,7 @@ function wltOrder(root, last) {
         o.renderOrder = (i - L.length) * 1e-4;
     });
 }
+
 // opt.own(ud) = 途中で色や光り方が変わる材質 / opt.skip(ud) = まとめないグループ / opt.solo = 全部の材質を1つずつ別にする(丸ごと光る物)
 function wltBuilder(build, opt) {
     // 作る関数を、型から写す関数にする。引数ごとに型を分ける

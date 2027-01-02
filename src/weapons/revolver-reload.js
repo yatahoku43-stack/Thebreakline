@@ -14,6 +14,7 @@ function revFling(gunData, src, obj, vel, spin) {
     v.y += vel[3];
     activeCasings.push({ mesh: obj, vel: v, rotVel: new THREE.Vector3(...spin), bounces: 0 });
 }
+
 function revEjectCases(gunData) {
     // 6発を全部落とす。撃ち残した弾は弾頭つきのまま落ちる
     const g = gunData.gun,
@@ -32,6 +33,7 @@ function revEjectCases(gunData) {
         );
     });
 }
+
 function revEvent(name, st, mesh, gunData, local) {
     const g = gunData.gun,
         snd = (n, v) => revSound(n, mesh, v);
@@ -91,6 +93,7 @@ function revEvent(name, st, mesh, gunData, local) {
             snd(name);
     }
 }
+
 // 台本を進める。戻り値: まだ続いているか
 function revAdvance(mesh, gunData, delta, local) {
     const st = revState(mesh),
@@ -164,6 +167,7 @@ function triggerRevolverReload() {
     revPlay(revState(player), live ? 'loaded' : 'empty');
     broadcastReloadEvent('revolver', live > 0);
 }
+
 function updateRevolverReloadAnimation(delta) {
     const gunData = heldRevolverModel.userData,
         g = gunData.gun,
@@ -181,6 +185,7 @@ function updateRevolverReloadAnimation(delta) {
     if (st.clip === 'inspect' && (equipAnim.state !== 'idle' || state.sliding || g.fanning || lbaNo()))
         cancelRevolverInspect();
 }
+
 function abortRevolverReload() {
     // 持ち替え・倒れた時
     const gunData = heldRevolverModel.userData,
@@ -201,11 +206,13 @@ function startRevolverInspect() {
     revolverInspectAnim.active = true;
     broadcastFireEvent('revolver', { ins: 1 });
 }
+
 function cancelRevolverInspect() {
     if (!revolverInspectAnim.active) return;
     revolverInspectAnim.active = false;
     revStop(player);
 }
+
 function updateRevolverInspect() {
     if (!isRevolverHeldNow() || revolverInspectAnim.active) return;
     const g = heldRevolverModel.userData.gun;
@@ -222,11 +229,12 @@ function updateRevolverInspect() {
     if (inspTake()) startRevolverInspect();
 }
 
-// ---------- ほかの人のリボルバー ----------
+// ほかの人のリボルバー
 function startRemoteRevolverInspect(entry, gunData) {
     if (!gunData || !gunData.isRevolver || (entry.revolverReload && entry.revolverReload.active)) return;
     revPlay(revState(entry.mesh), 'inspect');
 }
+
 function startRemoteRevolverReload(entry, gunData, hadRounds) {
     if (!gunData || !gunData.isRevolver) return;
     revStop(entry.mesh);
@@ -235,6 +243,7 @@ function startRemoteRevolverReload(entry, gunData, hadRounds) {
     if (entry.revolverReload) entry.revolverReload.active = true;
     gunData.gun.reloading = true;
 }
+
 function updateRemoteRevolver(entry, delta) {
     const model = entry.weaponModel,
         st = entry.mesh && entry.mesh.userData.rev;
@@ -252,6 +261,7 @@ function updateRemoteRevolver(entry, delta) {
     const g = model.userData.gun;
     if (g.fanning && performance.now() / 1000 - g.lastFireTime > 0.45) g.fanning = false;
 }
+
 function updateRemoteRevolverReloadAnimations(delta) {
     for (const id in remotePlayers) {
         const entry = remotePlayers[id];
@@ -262,9 +272,9 @@ function updateRemoteRevolverReloadAnimations(delta) {
     }
 }
 
-// ---------- 姿勢 ----------
+// 姿勢
 const REV_HOLD = {
-    //       左右    上下    前後   上向き  左向き  傾き
+    // 左右    上下    前後   上向き  左向き  傾き
     fp: [-0.145, -0.335, 0.56, 0.03, 0.075, -0.04],
     fpRun: [-0.13, -0.44, 0.52, 0.43, 0.44, 0.12],
     fan: [0.02, -0.085, -0.02, 0.02, 0.03, -0.12], // ファニング中に足す
@@ -272,6 +282,7 @@ const REV_HOLD = {
     tp: [-0.11, -0.19, 0.42, 0.0, 0.04, 0.0],
     tpRun: [-0.12, -0.3, 0.32, 0.62, 0.35, 0.08],
 };
+
 function revHand(name, u, fp, out) {
     // 置き場所の名前 → 体の座標での手の中心と向き
     const D = REV_HANDS[name],
@@ -320,6 +331,7 @@ function revHandTrack(K, t, u, fp, out) {
     out.p.y -= arc * 0.3;
     return out; // まっすぐ動かさず、少し外へ膨らませる
 }
+
 function poseRevolver(mesh, delta) {
     const data = mesh.userData,
         gun = data.heldGun;
@@ -361,6 +373,7 @@ function poseRevolver(mesh, delta) {
     k.A.decompose(k.a, k.q1, k.b);
     data.aimPitchPivot.quaternion.copy(k.q1);
     data.aimPitchPivot.position.copy(k.c.set(S[0], S[1], S[2]).applyMatrix4(k.A));
+
     // 銃の姿勢 = 構え + 走り + 台本 + 息 + 視点の遅れ + ばね
     const P = k.P,
         H0 = fp ? HD.fp : HD.tp,
@@ -445,6 +458,7 @@ function poseRevolver(mesh, delta) {
     k.q.setFromEuler(k.e);
     k.G.compose(k.p.set(P[0], P[1], P[2]), k.q, k.one);
     k.S.set(S[0], S[1], S[2]);
+
     // 両手
     const RH = k.H[0],
         LH = k.H[1];
@@ -483,6 +497,7 @@ function poseRevolver(mesh, delta) {
         st.last.p.copy(LH.p);
         st.last.q.copy(LH.q);
     } // 台本が替わる時は、直前の手の位置からつなぐ
+
     // 弾をまとめた道具: 差し込む所で、シリンダーの後ろにちょうど重なるように手の中へ置く
     if (st.prop) {
         const o = st.prop,
@@ -512,6 +527,7 @@ function poseRevolver(mesh, delta) {
             .multiply(k.q2.setFromAxisAngle(k.b.set(0, 0, 1), a));
         o.scale.setScalar(REVOLVER_SCALE);
     }
+
     // 指で回す時は、手はそのままで、銃だけが引き金の輪を中心に回る
     const roll = C && C.roll ? revTrack(C.roll, st.t) * Math.PI * 2 : 0;
     k.q.setFromRotationMatrix(k.G);

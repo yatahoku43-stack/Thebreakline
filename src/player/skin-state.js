@@ -11,19 +11,23 @@ function skinClamp(s) {
         shoes: c(s.shoes, SKIN_PRESENCE_MAX.shoes),
     };
 }
+
 function skinPack(s) {
     s = skinClamp(s);
     return s.head | ((s.torso & 31) << 5) | (s.shoes << 10) | ((s.torso >> 5) << 15);
 } // 胴は32着を超えたので、上の2ビット(15・16)も使う
+
 function skinUnpack(n) {
     n = n | 0;
     return skinClamp({ head: n & 31, torso: ((n >> 5) & 31) | (((n >> 15) & 3) << 5), shoes: (n >> 10) & 31 });
 }
+
 function skinToCode(s) {
     s = skinClamp(s);
     const p = (v) => String(v).padStart(2, '0');
     return 'SKIN-' + p(s.head) + '-' + p(s.torso) + '-' + p(s.shoes);
 }
+
 function skinFromCode(str) {
     const m = /^\s*SKIN-(\d{1,2})-(\d{1,2})-(\d{1,2})\s*$/i.exec(String(str || ''));
     if (!m) return null;
@@ -40,6 +44,7 @@ let skinChoice = (() => {
         return skinClamp(null);
     }
 })();
+
 function localSkinPack() {
     return skinPack(skinChoice);
 }
@@ -67,6 +72,7 @@ function skinEnsureSlots(model) {
     u.skin = sk;
     return sk;
 }
+
 function skinClearGroup(g, sk) {
     while (g.children.length) {
         const c = g.children[0];
@@ -76,6 +82,7 @@ function skinClearGroup(g, sk) {
         });
     }
 }
+
 function applySkinToModel(model, pack) {
     if (!model || !model.userData || !model.userData.skinDims) return;
     pack = pack | 0;
@@ -106,6 +113,7 @@ function applySkinToModel(model, pack) {
     fill(sk.shoes[0], SKINS.shoes[s.shoes], -1);
     fill(sk.shoes[1], SKINS.shoes[s.shoes], 1);
 }
+
 function setSkinChoice(slot, idx) {
     if (SKIN_SLOT_IDS.indexOf(slot) < 0) return;
     const next = Object.assign({}, skinChoice);
@@ -113,10 +121,12 @@ function setSkinChoice(slot, idx) {
     skinChoice = skinClamp(next);
     skinSaveAndApply();
 }
+
 function setSkinAll(s) {
     skinChoice = skinClamp(s);
     skinSaveAndApply();
 }
+
 function skinSaveAndApply() {
     try {
         localStorage.setItem(SKIN_STORAGE_KEY, JSON.stringify(skinChoice));

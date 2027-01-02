@@ -1,9 +1,6 @@
-// ===== 死体撃ちの記録(接頭辞 crp*) =====
-//   対人の試合で、倒れてから少したった敵の死体を狙って攻撃した回数を数える。本人には何も出さない(画面・音・通知・アカウントの画面のどこにも)
-//   置き場は共通の置き場の cs/。読めるのは本物の管理者だけで、本人も読めない(だから accounts/ には入れない)
-//     cs/s/<名前> = { n: 表示名, c: 合計の回数, m: した試合の数, ts: 最後にした時刻 }
-//     cs/l/<名前>/<番号> = { c: 回数, v: 撃たれた人, w: 武器, md: モード, mp: マップ, ts }   1試合に1つ
-//   倒した時の勢いで撃ちすぎた分(CRP.grace)と、死体の向こうの生きている敵を狙った分は数えない
+// 置き場は共通の置き場の cs/。読めるのは本物の管理者だけで、本人も読めない(だから accounts/ には入れない)
+// cs/s/<名前> = { n: 表示名, c: 合計の回数, m: した試合の数, ts: 最後にした時刻 }
+// cs/l/<名前>/<番号> = { c: 回数, v: 撃たれた人, w: 武器, md: モード, mp: マップ, ts }   1試合に1つ
 const CRP = { grace: 700, far: 120, melee: 2.8, show: 50, keep: 40 };
 const CRP_SKIP = new Set([
     'warhorn',
@@ -31,7 +28,6 @@ const CRP_MELEE = new Set([
 ]);
 const crp = { n: 0, vic: {}, wep: {}, md: '', mp: '', key: '', send: [], busy: false, wait: 0 };
 const _crpRay = new THREE.Raycaster();
-// 倒れた相手の死体に、誰のものかを付ける(from = 作る前の corpses の数)
 function crpTag(from, id) {
     if (!accIsPvp() || !duel.teams || !duel.teams[id] || duel.teams[id] === duel.myTeam) return;
     for (let i = from; i < corpses.length; i++) {
@@ -39,7 +35,7 @@ function crpTag(from, id) {
         corpses[i].crpAt = performance.now();
     }
 }
-// 攻撃した瞬間に呼ぶ。狙いの線が死体に当たっていれば1回
+
 function crpShot(kind, x) {
     if (!corpses.length || !acc.ready || !accIsPvp() || CRP_SKIP.has(kind)) return;
     if (x && (x.ins || x.dry || x.dashEnd || x.parry || x.b || x.sl || x.k === 'st' || x.k === 'rt' || x.k === 'tr'))
@@ -64,7 +60,6 @@ function crpShot(kind, x) {
         if (h && (!best || h.distance < best.d)) best = { d: h.distance, id: c.crpId };
     }
     if (!best) return;
-    // 生きている敵を狙った線の上に、たまたま死体があっただけの時は数えない
     for (const id in remotePlayers) {
         const e = remotePlayers[id];
         if (!e || !e.mesh || e.isDown || (duel.teams[id] && duel.teams[id] === duel.myTeam)) continue;
@@ -94,6 +89,7 @@ function crpShot(kind, x) {
     crp.md = rankNow.on ? RANK_MODE : duel.mode;
     crp.mp = duel.map || '';
 }
+
 // 1試合ぶんを締めて、送る列に入れる
 function crpClose() {
     if (!crp.n) return;
@@ -111,6 +107,7 @@ function crpClose() {
     crp.vic = {};
     crp.wep = {};
 }
+
 // 試合が終わった後に送る。失敗しても何も出さず、あとでもう一度送る
 function crpFlush() {
     if (duel.active && duel.phase !== 'matchEnd') return;
@@ -142,7 +139,7 @@ function crpFlush() {
         });
 }
 
-// ----- 管理者パネル(本物の管理者だけ) -----
+// 管理者パネル(本物の管理者だけ)
 const crpA = { list: null, sel: null, log: null, msg: '', busy: false, del: false };
 function crpLoad() {
     if (crpA.busy || !adminReal()) return;
@@ -165,6 +162,7 @@ function crpLoad() {
             renderAdminPanel();
         });
 }
+
 function crpOpen(k) {
     Object.assign(crpA, { sel: k, log: null, msg: '', del: false });
     dmHubReq('GET', accPath('cs/l', k)).then(
@@ -188,6 +186,7 @@ function crpOpen(k) {
         }
     );
 }
+
 function crpPanelHtml(act, sec) {
     const E = adminEsc;
     let h = sec('crp', '死体撃ち', '本人には何も出ない');
@@ -260,6 +259,7 @@ function crpPanelHtml(act, sec) {
             .join('') || '<div class="ap-empty">まだ記録はありません</div>')
     );
 }
+
 function crpAction(a, k) {
     if (!adminReal()) return;
     if (a === 'crp-load') crpLoad();

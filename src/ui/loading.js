@@ -254,6 +254,7 @@ function skipHiddenMapMatrices() {
         };
     }
 }
+
 function finishLoadingAndEnterGame() {
     if (!currentRoomId) connectToRoom(MAIN_LOBBY_ID);
 

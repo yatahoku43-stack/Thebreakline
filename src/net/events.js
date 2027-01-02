@@ -5,6 +5,7 @@ function encodeEventType(type) {
     const i = EVENT_TYPE_NET_CODES.indexOf(type);
     return i < 0 ? type : i + 1;
 }
+
 function decodeEventType(v) {
     if (typeof v !== 'number') return v;
     return EVENT_TYPE_NET_CODES[v - 1] || null;
@@ -15,6 +16,7 @@ function encodeEventWeapon(kind) {
     const code = encodeWeaponKey(kind);
     return code > 0 ? code : kind;
 }
+
 function decodeEventWeapon(v) {
     if (typeof v !== 'number') return v || null;
     return decodeWeaponKey(v);
@@ -106,8 +108,10 @@ function broadcastEvent(type, weaponKind, extra) {
 
     eventsRef.child(localPlayerId).set(packet);
 }
+
 function broadcastFireEvent(weaponKind, extra) {
     crpShot(weaponKind, extra);
+    if (player.position.y < -46 && !(extra && extra.ins)) crwScare(player.position, state.yaw);
     if (!extra || !extra.ins) gmoHit();
     if (state.isRunning) state.runHoldTime = Math.min(state.runHoldTime, RUN_POSE_DELAY - RUN_CARRY_FIRE_HOLD);
     broadcastEvent('fire', weaponKind, extra);
@@ -116,6 +120,7 @@ function broadcastFireEvent(weaponKind, extra) {
 function broadcastReloadEvent(weaponKind, chamberWasLive) {
     broadcastEvent('reload', weaponKind, Object.assign({ chamberWasLive: !!chamberWasLive }, magzNow()));
 }
+
 function broadcastBoltEvent() {
     broadcastEvent('bolt', 'sniper');
 }
@@ -133,8 +138,25 @@ function handleRemoteEvent(data) {
         dnRemote(data);
         return;
     }
+    if (data.type === 'bx') {
+        bxHear(data);
+        return;
+    }
+    if (data.type === 'em') {
+        emoHear(data);
+        return;
+    }
+    if (data.type === 'wsl') {
+        const e = remotePlayers[data.from];
+        if (e && e.mesh) wskLevStart(e.mesh);
+        return;
+    }
     if (data.type === 'ksnd') {
         killSndRemote(data);
+        return;
+    }
+    if (data.type === 'sig') {
+        sigHear(data);
         return;
     }
     if (data.type === 'kc' || data.type === 'cam') {
@@ -142,6 +164,10 @@ function handleRemoteEvent(data) {
         return;
     }
     if (gameMode === 'lobby' && !lbaFrom(data.from)) return; // ロビーで武器を使えるのは本物の管理者だけ
+    if (data.type === 'fire' && !data.ins && player.position.y < -46) {
+        const e = remotePlayers[data.from];
+        if (e && e.mesh) crwScare(e.mesh.position, e.mesh.rotation.y);
+    }
     if (data.type === 'detonate') {
         handleRemoteDetonateEvent(data);
         return;

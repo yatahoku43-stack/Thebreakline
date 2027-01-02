@@ -1,4 +1,4 @@
-// ---- マップの絵をロビーに合わせる ----
+// マップの絵をロビーに合わせる
 const MAP_STYLE = [
     [duelArenaGroup, 0, 'classic'],
     [duelForestGroup, null, 'forest', 0.4],
@@ -33,6 +33,7 @@ function mapStyleColor(c, amt) {
     c.lerp(new THREE.Color().copy(a[1]).lerp(b[1], Math.min(1, (L - a[0]) / (b[0] - a[0]))), k * amt);
     return true;
 }
+
 function mapStyleRecolor(root, amt) {
     // 材質はほかと共有している事があるので、写しを作って差し替える
     const done = new Map(),
@@ -62,6 +63,7 @@ function mapStyleRecolor(root, amt) {
         if (o.isMesh && o.material) o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
     });
 }
+
 // 仕上げ: 壁の下をふわっと暗く、暗い所にラベンダーを足す(ロビーの頂点色の焼き込みと同じ見え方を、描く時に計算する)
 function mapStyleShade(root, base) {
     const f = (sh) => {
@@ -105,6 +107,7 @@ gl_FragColor.rgb = c; }
             }
     });
 }
+
 function mapStyleSky(root, key) {
     const old = [];
     root.traverse((o) => {

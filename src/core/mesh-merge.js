@@ -99,6 +99,7 @@ function splitMultiMaterialFaces(root, filter) {
         }
     }
 }
+
 function mergeStaticMeshes(root, opts) {
     hiddenMatrixSkipPaused++;
     try {
@@ -107,6 +108,7 @@ function mergeStaticMeshes(root, opts) {
         hiddenMatrixSkipPaused--;
     }
 }
+
 function mergeStaticMeshesImpl(root, opts) {
     const CELL = opts.cell;
     const targetOf = opts.targetOf || (() => root);

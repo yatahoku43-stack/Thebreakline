@@ -1,4 +1,4 @@
-// ---------- 姿勢 ----------
+// 姿勢
 const _chtK = {
     F: new THREE.Matrix4(),
     G: new THREE.Matrix4(),
@@ -23,6 +23,7 @@ const _chtK = {
     S: new THREE.Vector3(),
     H: [0, 1].map(() => ({ p: new THREE.Vector3(), q: new THREE.Quaternion() })),
 };
+
 // 構え [左右(+左), 上下, 前後, 上向き, 左向き, 傾き]。体の座標: 一人称は目、三人称は両肩の真ん中
 // 手: ax=握っている棒の向き(手首の向きは腕に合わせて自動) / d,z=指先の向きと手の幅の向き / rig=武器ではなく体に付いている
 const CHT_REST_L = { rig: 1, fp: [0.3, -0.62, 0.24], tp: [0.3, -0.56, 0.06], d: [0, -0.85, 0.5], z: [1, 0, 0] };
@@ -113,6 +114,7 @@ function chtEase(u, e) {
     }
     return u * u * u * (u * (u * 6 - 15) + 10);
 }
+
 function chtTrack(K, t, out) {
     // [時刻, 6つの値, 動き方] の並び。out へ足す
     let i = 1;
@@ -162,9 +164,11 @@ const CHT_SWING = {
         [1, CHT_Z],
     ],
 };
+
 function chtKick(st, v) {
     for (let i = 0; i < 6; i++) st.sp[6 + i] += v[i];
 }
+
 function chtSprings(st, dt) {
     const n = Math.max(1, Math.ceil(dt * 240)),
         h = dt / n;
@@ -206,6 +210,7 @@ function chtHand(D, fp, out) {
     if (!D.rig) out.q.premultiply(k.q3);
     return out;
 }
+
 function chtArm(data, i, H) {
     // 腕1本のIK。肩(親=aimPitchPivot)から手首まで。届かない分だけ少し伸ばす
     const k = _chtK,
@@ -251,6 +256,7 @@ function chtArm(data, i, H) {
     ua.position.y = -a / 2;
     la.position.y = -b / 2;
 }
+
 // 武器を、手の子のまま狙った場所へ置く。手が狙い通りに来ていない時も、本当の手の位置から逆算するのでブレない
 function chtPlaceInHand(data, o, pos, quat) {
     const k = _chtK,
@@ -264,6 +270,7 @@ function chtPlaceInHand(data, o, pos, quat) {
         .multiply(k.A.compose(pos, quat, k.one))
         .decompose(o.position, o.quaternion, k.b);
 }
+
 function unposeCheat(mesh) {
     // ほかの武器へ持ち替えた時、IKで付けたひねりを消す(毎フレームの頭で見る)
     const d = mesh.userData;
@@ -279,6 +286,7 @@ function unposeCheat(mesh) {
     d.aimPitchPivot.position.set(0, d.adsPivotBaseY, 0);
     d.aimPitchPivot.quaternion.identity();
 }
+
 function poseCheat(mesh, delta) {
     const data = mesh.userData,
         gun = data.heldGun,
@@ -318,6 +326,7 @@ function poseCheat(mesh, delta) {
     if (VT[kb] && !local) vtAdvance(mesh, st, u, delta || 0, false);
     if (st.goal) st.aim.lerp(st.goal, smoothK(dt, 22));
     if (local) st.dir = currentAimForward();
+
     // 体の座標
     k.e.set(fp ? -pitch : -pitch * 0.75, yaw, 0, 'YXZ');
     k.q.setFromEuler(k.e);
@@ -340,6 +349,7 @@ function poseCheat(mesh, delta) {
     k.A.decompose(k.a, k.q1, k.b);
     data.aimPitchPivot.quaternion.copy(k.q1);
     data.aimPitchPivot.position.copy(k.c.set(S[0], S[1], S[2]).applyMatrix4(k.A));
+
     // 武器の姿勢 = 構え + 走り + 振り + 息 + 視点の遅れ + ばね
     const P = k.P,
         H0 = fp ? W.fp : W.tp,
@@ -414,6 +424,7 @@ function poseCheat(mesh, delta) {
     k.q.setFromEuler(k.e);
     k.G.compose(k.p.set(P[0], P[1], P[2]), k.q, k.one);
     k.S.set(S[0], S[1], S[2]);
+
     // 両手
     const RH = k.H[0],
         LH = k.H[1];
@@ -481,6 +492,7 @@ function poseCheat(mesh, delta) {
         chtFlameDraw(st, gun, mesh, dt);
     }
 }
+
 // 動く部品
 function chtParts(u, key, st, local, dt, c) {
     if (key === 'minigun') {
@@ -528,7 +540,7 @@ function chtParts(u, key, st, local, dt, c) {
     }
 }
 
-// ---------- 画面 ----------
+// 画面
 function chtAmmoText(k) {
     const n = WEAPON_DISPLAY_NAME[k] + '  ',
         c = CHT[k],

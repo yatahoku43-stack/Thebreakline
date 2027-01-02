@@ -44,9 +44,11 @@ function makeShotgunActionState() {
         usedSaddle: [],
     };
 }
+
 function makeShotgunRig() {
     return { x: 0, y: 0, z: 0, yaw: 0, roll: 0 };
 }
+
 function isShotgunRigZero(r) {
     return !r.x && !r.y && !r.z && !r.yaw && !r.roll;
 }
@@ -325,6 +327,7 @@ function updateShotgunCarry(st, gunData, mesh, delta) {
         }
     }
 }
+
 function startShotgunShellFlight(st, gunData, mesh, target, dur, h, turns) {
     const loose = gunData.looseShell;
     if (!loose || !loose.visible || !mesh) return;
@@ -427,6 +430,7 @@ function abortLocalShotgunAction() {
     finishShotgunAction(st, gunData);
     updateAmmoUI();
 }
+
 function updateShotgunAction(delta) {
     const st = shotgunAction;
     if (!isHolding('shotgun')) {
@@ -472,6 +476,7 @@ function updateShotgunAction(delta) {
         inspBusy();
     if (!busy && inspTake()) startShotgunInspect();
 }
+
 function startShotgunInspect() {
     const g = heldShotgunModel.userData.gun;
     if (shotgunAction.active) return;
@@ -531,6 +536,7 @@ function updateRemoteShotgunActions(delta) {
         entry.reloadGunTilt = st.roll;
     }
 }
+
 function startRemoteShotgunAction(entry, gunData, kind, steps) {
     const st = entry.shotgunAction;
     if (!st || !gunData || !gunData.isShotgun) return;

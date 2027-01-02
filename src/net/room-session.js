@@ -137,6 +137,7 @@ function startPresenceKeeper(roomId) {
     presenceKeep = k;
     k.onSelf = healOn(k.selfRef, 'value', onSelf, () => presenceKeep === k);
 }
+
 function stopPresenceKeeper() {
     const k = presenceKeep;
     if (!k) return;
@@ -147,9 +148,11 @@ function stopPresenceKeeper() {
     } catch (e) {}
     if (k.retryTimer) clearTimeout(k.retryTimer);
 }
+
 function presenceReassert(k) {
     if (!k || presenceKeep !== k || currentRoomId !== k.roomId || !myPresenceRef) return;
     const now = Date.now();
+
     // 書けない時(BANなど)に連打しないよう、3秒に1回まで
     if (now - k.lastAt < 3000) {
         if (!k.retryTimer)
@@ -162,6 +165,7 @@ function presenceReassert(k) {
             );
         return;
     }
+
     // BANなどでずっと書けない時は5回で諦める(次につなぎ直した時にまた試す)
     if (++k.tries > 5) return;
     k.lastAt = now;

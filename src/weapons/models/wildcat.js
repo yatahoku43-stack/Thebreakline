@@ -1,7 +1,7 @@
 const WILDCAT_SCALE = 0.52;
 const WILDCAT_ARM_STRETCH = 1.1;
 
-// ---------- ワイルドキャットのモデル ----------
+// ワイルドキャットのモデル
 // 琥珀色の角ばった受けに、前の黒い角ばった弾倉の口・六角の穴の引き金・黒いグリップを抱えた肩当て。
 // 弾倉は2本を互い違い(上下逆さ)にして帯でくくった物。束の真ん中を軸に、前後の軸まわりで半回転させると、もう1本が上を向く
 const WLC_GEO = {
@@ -26,6 +26,7 @@ const WLC_COLORS = {
     mag: 0x25262f,
     band: 0x3e4552,
 };
+
 function buildWildcatModel() {
     const G = WLC_GEO,
         K = WLC_COLORS,
@@ -61,7 +62,7 @@ function buildWildcatModel() {
             f(-1);
             f(1);
         };
-    // --- 上の受け: 角を落とした長い箱と、横の段。前は斜めに細くなる
+    // 上の受け: 角を落とした長い箱と、横の段。前は斜めに細くなる
     U.add(
         M.amber,
         burstPrism(
@@ -150,7 +151,8 @@ function buildWildcatModel() {
         ])
             U.add(M.pin, new THREE.CylinderGeometry(r, r, 0.022, 10), [s * x, y, z], [0, 0, Math.PI / 2]);
     });
-    // --- 上の黒い帯と、前の照準(開いた2本の爪)
+
+    // 上の黒い帯と、前の照準(開いた2本の爪)
     U.add(
         M.dark,
         burstPrism(
@@ -211,7 +213,8 @@ function buildWildcatModel() {
         g.translate(0, 0, G.frontZ - 0.02);
         U.add(M.dark, g);
     });
-    // --- 後ろの照準(八角の輪)
+
+    // 後ろの照準(八角の輪)
     U.add(
         M.dark,
         revSlab(
@@ -256,7 +259,8 @@ function buildWildcatModel() {
         g.translate(0, SY, G.rearZ - 0.015);
         U.add(M.dark, g);
     }
-    // --- 銃身: 根元の輪と、先が少し細い八角の筒。中は空洞
+
+    // 銃身: 根元の輪と、先が少し細い八角の筒。中は空洞
     U.add(
         M.block,
         revLathe([
@@ -285,7 +289,8 @@ function buildWildcatModel() {
         g.rotateZ(Math.PI / 8);
         U.add(M.hole, g, [0, Y, G.muzzleZ - 0.11]);
     }
-    // --- 後ろの黒い帯
+
+    // 後ろの黒い帯
     U.add(
         M.block,
         burstPrism(
@@ -303,7 +308,8 @@ function buildWildcatModel() {
         )
     );
     U.to(upperGroup);
-    // --- 下の受け: 前の鼻先から、弾倉の口の後ろの縦の柱まで
+
+    // 下の受け: 前の鼻先から、弾倉の口の後ろの縦の柱まで
     L.add(
         M.amber,
         revSlab(
@@ -347,7 +353,7 @@ function buildWildcatModel() {
             0.008
         )
     ); // 引き金の囲い(六角の穴)
-    // --- 弾倉の口: 前の黒い大きなブロック。口は空いている
+    // 弾倉の口: 前の黒い大きなブロック。口は空いている
     {
         const x = 0.112,
             w = 0.02;
@@ -385,7 +391,8 @@ function buildWildcatModel() {
         );
         L.add(M.hole, new THREE.BoxGeometry(0.184, 0.01, 0.18), [0, 0.06, 0.196]);
     }
-    // --- グリップ
+
+    // グリップ
     L.add(
         M.block,
         revSlab(
@@ -404,7 +411,8 @@ function buildWildcatModel() {
             0.018
         )
     );
-    // --- 肩当て: 首から斜めに下り、足がグリップの底へ回り込む
+
+    // 肩当て: 首から斜めに下り、足がグリップの底へ回り込む
     L.add(
         M.amber,
         revSlab(
@@ -467,7 +475,8 @@ function buildWildcatModel() {
         M.block
     );
     lowerGroup.add(triggerMesh);
-    // --- 引く取っ手: 右の上のすき間を通る
+
+    // 引く取っ手: 右の上のすき間を通る
     const boltHandle = new THREE.Group();
     boltHandle.position.set(-0.118, 0.37, G.boltZ);
     boltHandle.userData.baseZ = G.boltZ;
@@ -495,7 +504,8 @@ function buildWildcatModel() {
     const ejectPort = new THREE.Object3D();
     ejectPort.position.set(-0.13, 0.356, 0.385);
     upperGroup.add(ejectPort);
-    // --- 弾倉の束。magGroup は手で運ぶ入れ物、magSpin がひっくり返る中身
+
+    // 弾倉の束。magGroup は手で運ぶ入れ物、magSpin がひっくり返る中身
     const magGroup = new THREE.Group(),
         magSpin = new THREE.Group();
     magGroup.position.set(-G.gap, G.magY, G.magZ);
@@ -575,7 +585,8 @@ function buildWildcatModel() {
             );
         B.to(magSpin);
     }
-    // --- のぞく時に合わせる2点(見えない)
+
+    // のぞく時に合わせる2点(見えない)
     const dot = (z) => {
         const m = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.004, 0.004), M.line);
         m.position.set(0, SY, z);

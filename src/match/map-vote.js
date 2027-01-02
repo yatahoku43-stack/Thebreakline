@@ -135,6 +135,7 @@ function subscribeDuelVotes(duelRoomId) {
         () => duelVote.ref === vR
     );
 }
+
 function unsubscribeDuelVotes() {
     if (duelVote.ref) {
         duelVote.ref.off();
@@ -146,6 +147,7 @@ function unsubscribeDuelVotes() {
     }
     hideDuelVoteOverlay();
 }
+
 function castDuelVote(option) {
     if (!duel.roomId || !fbDb || duelVote.decided || Date.now() >= duelVote.endsAt) return;
     fbDb.ref('rooms/' + duel.roomId + '/votes/' + localPlayerId).set(option);
@@ -326,6 +328,7 @@ function duelThumbIsBlank(px) {
     }
     return lit < n * 0.02;
 }
+
 function duelVoteCardBackground(option) {
     if (option === 'random') {
         return 'radial-gradient(circle at 50% 42%, rgba(255,255,255,0.18) 0 18%, transparent 19%), linear-gradient(135deg, #5b2bd6, #1b8fd6 55%, #19c08a)';
@@ -343,6 +346,7 @@ function duelVoteCardBackground(option) {
         ? 'linear-gradient(160deg, #2c6b3a, #173d22)'
         : 'linear-gradient(160deg, #7c8793, #3f4650)';
 }
+
 function buildDuelVoteCards() {
     const grid = document.getElementById('duel-vote-grid');
     if (!grid) return;
@@ -378,6 +382,7 @@ function buildDuelVoteCards() {
         grid.appendChild(card);
     }
 }
+
 function renderDuelVoteCards() {
     const grid = document.getElementById('duel-vote-grid');
     if (!grid) return;
@@ -402,6 +407,7 @@ function renderDuelVoteCards() {
         }
     }
 }
+
 function showDuelVoteOverlay(data) {
     const key = 'vote-' + data.voteStartAt;
     duelVote.startAt = data.voteStartAt || Date.now();
@@ -428,6 +434,7 @@ function showDuelVoteOverlay(data) {
     duelVote.uiTimer = setInterval(updateDuelVoteTimerUI, 100);
     updateDuelVoteTimerUI();
 }
+
 function updateDuelVoteTimerUI() {
     const timerEl = document.getElementById('duel-vote-timer');
     const sub = document.getElementById('duel-vote-sub');
@@ -473,6 +480,7 @@ function showDuelVoteResult(result) {
     if (duelVote.resultHideTimer) clearTimeout(duelVote.resultHideTimer);
     duelVote.resultHideTimer = setTimeout(hideDuelVoteOverlay, DUEL_VOTE_RESULT_SHOW_MS - 200);
 }
+
 function hideDuelVoteOverlay() {
     const el = document.getElementById('duel-vote-overlay');
     if (el) el.style.display = 'none';

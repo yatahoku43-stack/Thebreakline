@@ -97,6 +97,7 @@ function getRodGlintMaterial() {
     });
     return _rodGlintMat;
 }
+
 function buildOrbitalRodModel() {
     const wrapper = new THREE.Group();
     const rodGroup = new THREE.Group();
@@ -222,6 +223,7 @@ const ORB_AIM_POSE_CONFIG = Object.assign({}, KNIFE_AIM_POSE_CONFIG, {
     offShoulderYaw: -0.45,
     offElbowYaw: 0.0,
 });
+
 function refillOrbital() {
     orbState.hasRod = true;
     orbState.regen = 0;
@@ -299,6 +301,7 @@ function getOrbTntMaterials() {
     _orbTntMats = [mk(sT), mk(sT), mk(tT), mk(bT), mk(sT), mk(sT)];
     return _orbTntMats;
 }
+
 function buildOrbTnt() {
     const m = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 1.1), getOrbTntMaterials());
     m.castShadow = true;
@@ -308,6 +311,7 @@ function buildOrbTnt() {
     });
     return m;
 }
+
 function buildOrbMark(radius) {
     const g = new THREE.Group();
     const M = (c, o) =>
@@ -355,6 +359,7 @@ function buildOrbMark(radius) {
     });
     return g;
 }
+
 function createOrbStrike(markPos, ownerId, isOwner, t0) {
     const mark = buildOrbMark(ORB.radius),
         tnt = buildOrbTnt();
@@ -367,6 +372,7 @@ function createOrbStrike(markPos, ownerId, isOwner, t0) {
     orbStrikes.push(st);
     return st;
 }
+
 function removeOrbStrike(st) {
     scene.remove(st.mark);
     scene.remove(st.tnt);
@@ -500,6 +506,7 @@ function getOrbBlastGeo() {
     ]);
     return _orbBlastGeo;
 }
+
 function orbFireballMat(uniforms, alpha, intensity) {
     return new THREE.ShaderMaterial({
         uniforms,
@@ -525,6 +532,7 @@ function orbFireballMat(uniforms, alpha, intensity) {
             }`,
     });
 }
+
 function spawnOrbBlast(pos) {
     const G = getOrbBlastGeo(),
         R = ORB.radius;
@@ -744,6 +752,7 @@ function spawnOrbBlast(pos) {
     orbScorches.push({ mesh: sc, mat: sm, t: 0, mode: gameMode });
     return b;
 }
+
 function disposeOrbBlast(b) {
     scene.remove(b.root);
     for (const o of b.objs) {
@@ -754,6 +763,7 @@ function disposeOrbBlast(b) {
     const i = orbBlasts.indexOf(b);
     if (i >= 0) orbBlasts.splice(i, 1);
 }
+
 function disposeOrbScorch(sc) {
     scene.remove(sc.mesh);
     sc.mat.dispose();
@@ -909,6 +919,7 @@ function orbBlastFlash(pos) {
     orbFlash.t = 0;
     orbFlash.last = -1;
 }
+
 function updateOrbFlash(delta) {
     if (!_orbFlashEl || orbFlash.t > 3) return;
     orbFlash.t += delta;
@@ -920,6 +931,7 @@ function updateOrbFlash(delta) {
         _orbFlashEl.style.display = v ? 'block' : 'none';
     }
 }
+
 function playOrbBlastSound(pos) {
     gunAudio.init();
     const ctx = gunAudio.ctx,
@@ -984,6 +996,7 @@ function playOrbBlastSound(pos) {
     dg.connect(out);
     dbs.start(now + 0.35);
 }
+
 function explodeOrbTnt(pos, ownerId) {
     const ground = pos.clone();
     ground.y -= 0.3;
@@ -1021,6 +1034,7 @@ function computeOrbMark() {
     p.y = dh.length ? dh[0].point.y : floorBaseAt(p.x, p.z);
     return p;
 }
+
 function tryFireOrbital() {
     if (!isOrbHeldNow() || equipAnim.state !== 'idle' || pvp.isDown || duelFreezeMovement || grappledStunned())
         return false;
@@ -1160,6 +1174,7 @@ function updateOrbital(delta) {
 function clearAllOrbStrikes() {
     while (orbStrikes.length) removeOrbStrike(orbStrikes[orbStrikes.length - 1]);
 }
+
 function handleRemoteOrbDetonate(data) {
     const pos = new THREE.Vector3(data.px, data.py, data.pz);
     let best = null,

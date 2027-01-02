@@ -6,7 +6,7 @@ const UZI = {
     equipDuration: 0.35,
 };
 const UZI_ARM_STRETCH = 1.1;
-// ---------- UZI のモデル ----------
+// UZI のモデル
 // ほぼ黒の角ばった箱。細い八角の銃身と根元の太い輪、爪のような前の照準、横に青灰の筋2本、段の付いた横の板と青紫のピン、
 // 下まで真っすぐで後ろ下だけ斜めに欠けたグリップ、長い青灰の弾倉。上の平たいふたが、引くと後ろへすべる。原点は握る所、+Z が銃口
 const UZI_GRIP_RAKE = 0;
@@ -46,6 +46,7 @@ function uziMat() {
         hole: new THREE.MeshBasicMaterial({ color: 0x030406, side: THREE.DoubleSide }),
     });
 }
+
 function buildUziMagazine() {
     // 原点は口。下へ長く、いちばん下が少し広い
     const M = uziMat(),
@@ -97,6 +98,7 @@ function buildUziMagazine() {
     B.to(g);
     return g;
 }
+
 function buildUziModel() {
     const G = UZI_GEO,
         M = uziMat(),
@@ -125,7 +127,7 @@ function buildUziModel() {
                 [x, y, z],
                 [0, 0, Math.PI / 2]
             );
-    // --- 本体の箱。後ろの下の角は斜め。前の面から少し奥まって下の段が付く
+    // 本体の箱。後ろの下の角は斜め。前の面から少し奥まって下の段が付く
     B.add(
         M.body,
         revSlab(
@@ -232,7 +234,8 @@ function buildUziModel() {
         pinX(s * 0.0405, 0.112, -0.072);
         pinX(s * 0.038, 0.088, -0.118, 0.0086);
     });
-    // --- 銃身: 根元の太い輪と、細い八角の筒。中は空洞
+
+    // 銃身: 根元の太い輪と、細い八角の筒。中は空洞
     B.add(
         M.dark,
         revLathe([
@@ -260,9 +263,11 @@ function buildUziModel() {
         g.rotateZ(Math.PI / 8);
         B.add(M.hole, g, [0, Y, G.muzzleZ - 0.024]);
     }
-    // --- 上の溝(ふたの下)。ふたが下がると、前に黒い口が見える
+
+    // 上の溝(ふたの下)。ふたが下がると、前に黒い口が見える
     B.add(M.hole, new THREE.BoxGeometry(0.04, 0.0012, 0.176), [0, 0.2084, 0.076]);
-    // --- 前から見た形に厚みをつける
+
+    // 前から見た形に厚みをつける
     const face = (mat, pts, d, x, z, hole) => {
         const s = new THREE.Shape();
         pts.forEach((p, i) => s[i ? 'lineTo' : 'moveTo'](p[0], p[1]));
@@ -348,7 +353,8 @@ function buildUziModel() {
     B.add(M.dark, new THREE.BoxGeometry(0.014, 0.012, 0.007), [0, 0.217, G.rearZ]);
     face(M.dark, ring(0.0178), 0.007, 0, G.rearZ, ring(0.013));
     B.to(bodyGroup);
-    // --- 引いてすべらせるふた。前の端に、指を掛ける段
+
+    // 引いてすべらせるふた。前の端に、指を掛ける段
     const knob = grp(),
         knobBaseZ = 0.066;
     knob.position.set(0, 0.2095, knobBaseZ);
@@ -371,7 +377,8 @@ function buildUziModel() {
         for (const z of [0.07, 0.058, 0.046]) k.add(M.dark, new THREE.BoxGeometry(0.04, 0.003, 0.005), [0, 0.007, z]);
         k.to(knob);
     }
-    // --- グリップ: 前は真っすぐ、後ろの下が斜めに欠ける
+
+    // グリップ: 前は真っすぐ、後ろの下が斜めに欠ける
     {
         const k = revBaker();
         k.add(

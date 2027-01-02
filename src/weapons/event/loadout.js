@@ -21,8 +21,8 @@ try {
 } catch (e) {}
 chtLo.normal = Object.assign({}, currentLoadout);
 
-// ---------- 開催(管理者パネル) ----------
-//   共通の置き場の1か所。書けるのは本物の管理者だけ(ルールの ghosts と同じ)。読み方は禁止ワード(ngWatch)と同じ
+// 開催(管理者パネル)
+// 共通の置き場の1か所。書けるのは本物の管理者だけ(ルールの ghosts と同じ)。読み方は禁止ワード(ngWatch)と同じ
 const CHT_PATH = 'rooms/_global/ghosts/cheat';
 function chtApply(v) {
     const on = !!(v && v.on),
@@ -38,6 +38,7 @@ function chtApply(v) {
     }
     if (!on) chtEv.told = false;
 }
+
 function chtWatch() {
     if (fullyOffline || (fbDb && fbDb.isBotLocalDb)) return;
     if (fsv.cur === 0) {
@@ -71,6 +72,7 @@ function chtWatch() {
             }
         }, 60000);
 }
+
 function chtRead() {
     if (Date.now() - chtEv.last < 20000) return;
     chtEv.last = Date.now();
@@ -78,6 +80,7 @@ function chtRead() {
         .then(chtApply)
         .catch(() => {});
 }
+
 function chtPanelHtml(act, sec) {
     return (
         sec('event', 'イベント', chtEv.on ? '開催中' : '開催していません') +
@@ -92,6 +95,7 @@ function chtPanelHtml(act, sec) {
         wvPanelHtml(act)
     );
 }
+
 function chtPanelAction(a, id) {
     if (a !== 'cht-set' || !adminReal()) return;
     const on = id === '1';
@@ -119,6 +123,7 @@ function chtPanelAction(a, id) {
             if (adminState.open) renderAdminPanel();
         });
 }
+
 // プレイ画面の一番上に、開催中だけ出す段
 function qmCheatRow() {
     const e = document.getElementById('pm-cheat');

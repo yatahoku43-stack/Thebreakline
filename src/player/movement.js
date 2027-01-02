@@ -87,14 +87,17 @@ const STAND_MAX = {
     rooms: 2,
     splash: 6,
 };
+
 function standMaxNow() {
     return gameMode === 'duelArena' && !adminState.fly ? STAND_MAX[activeDuelMap] || Infinity : Infinity;
 }
+
 function overlapsCollider(c, x, z) {
     const dx = x - Math.max(c.minX, Math.min(x, c.maxX)),
         dz = z - Math.max(c.minZ, Math.min(z, c.maxZ));
     return dx * dx + dz * dz < PLAYER_RADIUS * PLAYER_RADIUS;
 }
+
 function resolveCollision(nextX, nextZ, y) {
     if (NEW_LOBBY && gameMode === 'lobby' && lobbyHF.ready && lobbyHFBlocked(nextX, nextZ, y)) return true;
     const activeColliders =
@@ -195,6 +198,7 @@ function updateRocketRide(delta) {
     rocketRide.last.copy(best.pos);
     return bestTop;
 }
+
 function tryMove(dx, dz) {
     const startX = player.position.x,
         startZ = player.position.z;

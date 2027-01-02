@@ -1,4 +1,4 @@
-// ---- お裾分け(J)と火のリレー(K) ----
+// お裾分け(J)と火のリレー(K)
 // 他の人の状態は位置パケットの a に乗っている。bit15 差し出し中 / bit16 受け取った直後 / bit17 火を借りている最中
 const CIG_SHARE_RANGE = 2.6,
     CIG_FIRE_RANGE = 1.9;
@@ -21,9 +21,11 @@ function cigPeers(range, test) {
     }
     return best;
 }
+
 function cigPeerName(pr) {
     return (pr && pr.e && pr.e.name) || '誰か';
 }
+
 function cigCanUseKeys() {
     return (
         gameMode === 'lobby' &&
@@ -35,6 +37,7 @@ function cigCanUseKeys() {
         !isLoadoutScreenOpen()
     );
 }
+
 function cigJKey() {
     if (!cigCanUseKeys()) return false;
     const S = cigSt;
@@ -75,6 +78,7 @@ function cigJKey() {
     }
     return false;
 }
+
 function cigKKey() {
     if (!cigCanUseKeys()) return false;
     const S = cigSt;
@@ -84,6 +88,7 @@ function cigKKey() {
     cigStartTake(true);
     return true;
 }
+
 function cigShareTick(delta) {
     const S = cigSt;
     if (S.acceptT > 0) S.acceptT -= delta;
@@ -104,6 +109,7 @@ function cigShareTick(delta) {
             }
         }
     }
+
     // 火を貸した時の通知
     if (S.lit && (S.phase === 'hold' || S.phase === 'puff') && S.lendCd <= 0) {
         const b = cigPeers(CIG_FIRE_RANGE + 0.7, (c) => !!((c >> 17) & 1));
@@ -113,6 +119,7 @@ function cigShareTick(delta) {
         }
     }
 }
+
 function cigAshKey() {
     const S = cigSt;
     if (S.phase !== 'hold' && S.phase !== 'puff') return false;
@@ -121,6 +128,7 @@ function cigAshKey() {
     cigEnd('灰皿に入れました', 'out', a);
     return true;
 }
+
 function cigShopEKey() {
     if (
         gameMode !== 'lobby' ||
@@ -186,6 +194,7 @@ function cigBuildHoleMesh() {
     m.scale.setScalar(0.001);
     return cigFinishMesh(m);
 }
+
 function cigPenaltyStart() {
     const P = cigPen;
     if (P.active) return;
@@ -211,6 +220,7 @@ function cigPenaltyStart() {
     cigHidePrompts();
     cigSfx('rumble');
 }
+
 function cigPenTick(delta) {
     const P = cigPen,
         S = cigSt;
@@ -241,6 +251,7 @@ function cigPenTick(delta) {
         state.onGround = false;
     }
 }
+
 function cigBanShow() {
     cigEnsureUi();
     cigBanActive = true;
@@ -250,6 +261,7 @@ function cigBanShow() {
     cigBanTick();
     if (!cigBanTimer) cigBanTimer = setInterval(cigBanTick, 250);
 }
+
 function cigBanStart() {
     cigBanUntil = Date.now() + CIG_BAN_MS;
     try {
@@ -261,6 +273,7 @@ function cigBanStart() {
     cigSt.fadeEl.style.opacity = '1';
     cigBanShow();
 }
+
 function cigBanTick() {
     if (!cigBanActive) return;
     const rest = cigBanUntil - Date.now();
@@ -271,6 +284,7 @@ function cigBanTick() {
     const sec = Math.ceil(rest / 1000);
     if (cigSt.banTimeEl) cigSt.banTimeEl.textContent = Math.floor(sec / 60) + ':' + ('0' + (sec % 60)).slice(-2);
 }
+
 function cigBanEnd() {
     cigBanActive = false;
     try {
@@ -463,6 +477,7 @@ function updateCigarette(delta) {
             htmlU = '<b>U</b> 火を消す';
         }
     }
+
     // お裾分け(J)・火を借りる(K)
     let htmlJ = '',
         modeJ = '',

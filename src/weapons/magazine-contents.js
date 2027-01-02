@@ -1,8 +1,6 @@
-// ===== 弾倉と薬室の中身(接頭辞 magz) =====
+// 弾倉と薬室の中身
 // 残りの弾に合わせて、弾倉の口に見える弾(2発・1発・なし)と、排莢口から見える薬室の弾を出し入れする。空の弾倉は、弾を押し上げる板だけが見える
-//   mags=弾倉の部品(ワイルドキャットは2本)。at/rx/top=弾倉の筒の位置・傾き・口の高さ、w/d=口の幅と奥行き、r/len=弾の太さと長さ、flip=銃口が -Z のモデル
-//   port=排莢口 [親, 横, 高さ, 前後, 縦, 長さ]。ふたは bolt の部品に付けるので、引いている間だけ中が見える
-//   sep=薬室の弾を別に数えている銃(ほかは「残弾 = 薬室の1発 + 弾倉」)
+// mags=弾倉の部品(ワイルドキャットは2本)
 const MAGZ = {
     ar: {
         mags: (u) => [u.magazineGroup.children[0]],
@@ -68,6 +66,7 @@ const MAGZ_MAT = {
     plate: new THREE.MeshStandardMaterial({ color: 0x8b93a1, roughness: 0.5, metalness: 0.06 }),
     steel: new THREE.MeshStandardMaterial({ color: 0x4a505c, roughness: 0.45, metalness: 0.06 }),
 };
+
 function magzRound(D) {
     // 弾1発。+Z が弾の先
     const g = new THREE.Group(),
@@ -84,6 +83,7 @@ function magzRound(D) {
     if (D.flip) g.rotation.y = Math.PI;
     return g;
 }
+
 function magzMouth(D) {
     // 弾倉の口: 黒い穴・弾を押し上げる板・弾2発
     const g = new THREE.Group(),
@@ -113,6 +113,7 @@ function magzMouth(D) {
     g.userData.set(2);
     return g;
 }
+
 function magzOf(u, k) {
     if (u.magz) return u.magz;
     const D = MAGZ[k],
@@ -153,6 +154,7 @@ function magzOf(u, k) {
     }
     return Z;
 }
+
 // 1丁分を今の状態に合わせる。R=リロードの状態(自分は reloadAnim など、相手は entry の中)、st=gmo の状態
 function magzSync(u, k, n, live, R, st, grant) {
     const Z = magzOf(u, k),
@@ -199,6 +201,7 @@ function magzSync(u, k, n, live, R, st, grant) {
     if (Z.ch) Z.ch.visible = !!ch;
     return done || inMag === grant;
 }
+
 function updateMagz() {
     const k = heldWeaponKey(player),
         gun = player.userData.heldGun;
@@ -243,11 +246,13 @@ function updateMagz() {
         if (fresh && busy) u.magzN = g.maxAmmo; // 新しい弾倉を差した後も、弾は入ったまま
     }
 }
+
 function magzNow() {
     const w = player.userData.heldGun,
         g = w && w.userData.gun;
     return g && typeof g.magAmmo === 'number' ? { m: g.magAmmo } : {};
 } // 合図に付ける残弾
+
 function magzHear(entry, data) {
     const u = entry.weaponModel && entry.weaponModel.userData;
     if (!u || typeof data.m !== 'number') return;

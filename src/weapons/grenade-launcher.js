@@ -52,6 +52,7 @@ function buildGlShellModel() {
     g.add(r);
     return g;
 }
+
 function computeGlLaunch() {
     const fwd = new THREE.Vector3(
         Math.sin(state.yaw) * Math.cos(state.pitch),
@@ -105,6 +106,7 @@ function glAdvanceAfterShot(g) {
     }
     g.cur = (g.cur + 1) % GL_CHAMBERS;
 }
+
 function tryFireGl() {
     const gd = heldGlModel.userData;
     const g = gd.gun;
@@ -293,6 +295,7 @@ const GL_RELOAD_KEYS = (() => {
     k.push([4.6, 'barrel_under'], [4.78, 'barrel_up'], [5.0, 'grip']);
     return k;
 })();
+
 function glReloadHandPose(t) {
     const K = GL_RELOAD_KEYS;
     let i = 0;
@@ -305,11 +308,13 @@ function glReloadHandPose(t) {
         B = GL_RELOAD_POSES[b] || GL_RELOAD_POSES.grip;
     return A.map((x, k) => x + (B[k] - x) * e);
 }
+
 function glReloadStateOf(mesh) {
     if (mesh === player) return glReload.active && isGlHeldNow() ? glReload : null;
     const entry = findRemoteEntryByMesh(mesh);
     return entry && entry.glReload && entry.glReload.active && entry.weaponKey === 'launcher' ? entry.glReload : null;
 }
+
 function triggerGlReload() {
     if (!isGlHeldNow() || glReload.active) return;
     if (equipAnim.state !== 'idle' || pvp.isDown) return;
@@ -347,6 +352,7 @@ function beginGlReloadState(st, gd, isLocal) {
     st.handClip = null;
     g.reloading = true;
 }
+
 function cleanupGlReloadProps(st) {
     for (const k of ['handRound', 'handClip']) {
         if (st[k]) {
@@ -381,10 +387,12 @@ const GL_SKIP_FROM = 0.66,
 function glEffT(st) {
     return st.skipClip && st.t >= GL_SKIP_FROM ? st.t + (GL_SKIP_TO - GL_SKIP_FROM) : st.t;
 }
+
 function glEase(u) {
     u = Math.max(0, Math.min(1, u));
     return u * u * (3 - 2 * u);
 }
+
 function glTiltAt(t) {
     return 0; // 傾きは GMO.launcher の台本
     const T = GL_RELOAD_T;
@@ -412,6 +420,7 @@ function glHoldAt(t) {
     if (t < T.holdOut0) return 1;
     return 1 - glEase((t - T.holdOut0) / (T.holdOut1 - T.holdOut0));
 }
+
 function stepGlReload(st, mesh, gd, delta, isLocal) {
     st.t += delta;
     const t = glEffT(st),
@@ -532,6 +541,7 @@ function stepGlReload(st, mesh, gd, delta, isLocal) {
     applyGlTransforms(gd);
     if (t >= GL.reloadDuration) finishGlReload(st, gd);
 }
+
 function finishGlReload(st, gd) {
     st.active = false;
     cleanupGlReloadProps(st);
@@ -563,6 +573,7 @@ function cancelGlReload() {
     finishGlReload(glReload, gd);
     updateAmmoUI();
 }
+
 function updateGl(delta) {
     if (!glReload.active) return;
     if (!isGlHeldNow() || pvp.isDown) {
@@ -594,6 +605,7 @@ function startRemoteGlReload(entry, gd) {
         gmoPlay(entry.mesh, 'launcher', entry.glReload.skipClip ? 'rlE' : 'rl');
     }
 }
+
 function updateRemoteGlReloads(delta) {
     for (const id in remotePlayers) {
         const entry = remotePlayers[id];

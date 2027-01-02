@@ -1,12 +1,6 @@
-// ===== Breaklineアカウント =====
-//   ユーザーネーム+パスワードだけ。未ログインは「ゲスト」で、今まで通り遊べる。ゲストの記録とは完全に別物
-//   Firebase のメール/パスワードのログインを、本人には見えないでたらめなアドレスで使う(アドレスは accNames/<名前>/e)
-//   ゲーム中のUID(匿名)はそのままで、別のログイン(アプリ名 'account')として持つ。読み書きはRESTなので同時接続の枠を使わない
-//     accNames/<名前> = { u: 持ち主のUID, n: 表示名, e: 隠しアドレス, ts: 登録日 }   名前は1人だけのもの
-//     accounts/<名前> = { set: 設定, st: 参考戦績, hist: 履歴 }                       本人と管理者だけ
-//     accOf/<匿名UID> = { a: 名前, u: 持ち主のUID }                                   この端末は誰か(登録名を使える・ランクに出られる)
-//     accReset/<名前> = { c: 復旧コード, exp }                                       管理者だけ
-//     admins/<持ち主のUID> があれば、ログインした端末が管理者になる
+// Breaklineアカウント
+// ユーザーネーム+パスワードだけ。未ログインは「ゲスト」で、今まで通り遊べる。ゲストの記録とは完全に別物
+// ゲーム中のUID(匿名)はそのままで、別のログイン(アプリ名 'account')として持つ。読み書きはRESTなので同時接続の枠を使わない
 const ACC_MIN_PASS = 8,
     ACC_MAIL = '@acc.breakline.invalid',
     ACC_RESET_MS = 24 * 3600 * 1000;
@@ -50,7 +44,7 @@ const ACC_KEYS = [
             const o = JSON.parse(v);
             for (const q in VOLUME_DEFAULT) VOLUME_SETTINGS[q] = clampVolumePercent(o[q], VOLUME_DEFAULT[q]);
             applyVolumeSettings();
-            syncVolumeUI();
+            cfgUiSync();
         },
     },
     {
@@ -67,16 +61,11 @@ const ACC_KEYS = [
     },
     { k: 'breakline_skin_v1', ap: (v) => setSkinAll(JSON.parse(v)) },
     { k: 'breakline_finisher_v1', ap: (v) => setFinisherChoice(v) },
+    { k: 'breakline_wskin_v1', ap: () => wskRead() },
+    { k: 'breakline_charm_v1', ap: () => chmRead() },
     { k: 'breakline_killsnd_v1', ap: (v) => setKillSnd(v) },
     { k: 'breakline_scope_zoom_v1', ap: (v) => setScopeZoom(+v) },
-    {
-        k: 'aimAssistEnabled',
-        ap: (v) => {
-            setAimAssistEnabled(v === '1');
-            const t = document.getElementById('settings-aim-assist-toggle');
-            if (t) t.checked = v === '1';
-        },
-    },
+    { k: 'aimAssistEnabled', ap: () => {} }, // 前の版の設定。今は cfg.aa
     { k: 'perfHudEnabled', ap: (v) => setPerfHudEnabled(v === '1') },
     { k: 'breakline_chat_collapsed', ap: (v) => setChatCollapsed(v === '1') },
     {
@@ -116,7 +105,16 @@ const ACC_KEYS = [
         dev: 1,
         ap: (v) => {
             setLookSensitivity(v);
-            syncSensitivityUI();
+            cfgUiSync();
+        },
+    },
+    {
+        k: 'breakline_cfg_v1',
+        dev: 1,
+        ap: () => {
+            cfgRead();
+            cfgApply();
+            cfgUiSync();
         },
     },
     {
@@ -142,15 +140,18 @@ function accLs(k) {
         return null;
     }
 }
+
 function accLsSet(k, v) {
     try {
         if (v === null || v === undefined) localStorage.removeItem(k);
         else localStorage.setItem(k, v);
     } catch (e) {}
 }
+
 function accSetKey(d) {
     return (d.dev ? (blHasTouch() ? 'm_' : 'p_') : '') + d.k;
 }
+
 function accCollect() {
     const o = {};
     for (const d of ACC_KEYS) {
@@ -159,6 +160,7 @@ function accCollect() {
     }
     return o;
 }
+
 function accApplySettings(set) {
     for (const d of ACC_KEYS) {
         const v = set && set[accSetKey(d)];
@@ -175,9 +177,11 @@ function accApplySettings(set) {
 function accApp() {
     return firebase.apps.find((a) => a.name === 'account') || firebase.initializeApp(FB_SERVERS[0].cfg, 'account');
 }
+
 function accAuth() {
     return accApp().auth();
 }
+
 function accFetch(method, path, body, token, query) {
     const q = [query, token ? 'auth=' + token : ''].filter(Boolean).join('&');
     return withTimeout(
@@ -196,18 +200,22 @@ function accFetch(method, path, body, token, query) {
         return r.json();
     });
 }
+
 // 名前のキーには % が入るので、URLではもう一度エンコードする
 function accPath(root, aid, sub) {
     return root + '/' + encodeURIComponent(aid) + (sub ? '/' + sub : '');
 }
+
 function accReq(method, path, body, query) {
     return acc.user
         ? rlAuth(acc.user, (t) => accFetch(method, path, body, t, query), method === 'GET')
         : Promise.reject(new Error('no login'));
 }
+
 function accAnonReq(method, path, body) {
     return fsvAuth(0).then(() => rlAuth(rlUser(0), (t) => accFetch(method, path, body, t), method === 'GET'));
 }
+
 function accLoggedIn() {
     return !!acc.aid;
 }
@@ -237,11 +245,13 @@ function accErr(e) {
     if (/http 401|http 403|permission/i.test(c)) return 'サーバーに断られました(ルールの設定待ちかもしれません)';
     return '失敗しました(' + c.slice(0, 60) + ')';
 }
+
 function accRandMail() {
     const a = new Uint8Array(12);
     crypto.getRandomValues(a);
     return 'u' + Array.from(a, (b) => (b & 31).toString(32) + (b >> 5).toString(32)).join('') + ACC_MAIL;
 }
+
 function accMemberNo() {
     // 会員番号: 名前と登録日から決まる8けた
     if (!acc.info) return '--------';
@@ -253,6 +263,7 @@ function accMemberNo() {
     const n = String(h % 100000000).padStart(8, '0');
     return n.slice(0, 4) + '-' + n.slice(4);
 }
+
 function accCleanName(s) {
     return String(s || '')
         .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '')
@@ -305,6 +316,7 @@ function accRegister(name, pw) {
             throw e;
         });
 }
+
 function accLogin(name, pw) {
     const aid = nameKeyOf(accCleanName(name));
     if (!aid || !pw) return Promise.reject(new Error('say:ユーザーネームとパスワードを入れてください'));
@@ -324,6 +336,7 @@ function accLogin(name, pw) {
             throw e;
         });
 }
+
 // 復旧: 管理者にもらったコードで、同じ名前に新しいログインを結び直す(戦績と設定は名前に付いているので残る)
 function accRecover(name, code, pw) {
     const aid = nameKeyOf(accCleanName(name)),
@@ -368,6 +381,7 @@ function accRecover(name, code, pw) {
             throw e;
         });
 }
+
 function accChangePass(oldPw, newPw) {
     if (!acc.user) return Promise.reject(new Error('say:ログインしてください'));
     if (String(newPw).length < ACC_MIN_PASS)
@@ -383,6 +397,7 @@ function accChangePass(oldPw, newPw) {
 // ログインした後にやること(新規・ログイン・復旧・ページを開き直した時の全部)。fresh=登録したばかり
 function accEnter(user, aid, fresh, boot) {
     acc.user = user;
+
     // 名前の持ち主と中身は同時に読む(持ち主でなければ中身はルールで断られる)
     const say = (m) => {
         const e = new Error('say:' + m);
@@ -450,11 +465,13 @@ function accEnter(user, aid, fresh, boot) {
             return accMigReady();
         });
 }
+
 // 登録名に禁止ワードが入っているアカウント: その名前は無期限BANで、もう使えない。
-//   データ(設定・戦績・履歴・ランク・管理者の印)を引き継いで、新しい名前とパスワードに決め直してもらう
+// データ(設定・戦績・履歴・ランク・管理者の印)を引き継いで、新しい名前とパスワードに決め直してもらう
 function accMigNeed() {
     return !!acc.aid && ngNameBad(acc.name);
 }
+
 function accMigReady() {
     // 管理者が外した言葉を先に読む(最初の一覧だけで決めつけない)
     if (!accMigNeed()) return;
@@ -471,6 +488,7 @@ function accMigReady() {
         accMigTick();
     });
 }
+
 function accMigTick() {
     if (!accMigNeed() || ban.on || acc.formBusy || (accOpenNow && acc.view === 'mig')) return;
     if (adminState.open) setAdminPanelOpen(false);
@@ -526,7 +544,7 @@ function accMigrate(name, pw, old) {
             .then(() => accSaveNow().catch(() => {}))
             .then(() => accReq('GET', accPath('accounts', from)))
             .then((d) => accReq('PUT', accPath('accounts', aid), d || { st: Object.assign({}, ACC_ST0) }))
-            // rankMv は、GASがランクの点数を新しい名前へ移すための頼み(1分以内)
+            // rankMv は、Apps Scriptがランクの点数を新しい名前へ移すための頼み(1分以内)
             .then(() =>
                 accReq('PATCH', '', {
                     ['accMove/' + from]: { to: aid, n: name, ts: { '.sv': 'timestamp' } },
@@ -555,7 +573,8 @@ function accMigrate(name, pw, old) {
             })
     );
 }
-// 遊ぶサーバー(共通の置き場は別)の管理者は、GASがこの印を見て付ける。s=どのサーバーか
+
+// 遊ぶサーバー(共通の置き場は別)の管理者は、Apps Scriptがこの印を見て付ける。s=どのサーバーか
 function accSrvAdm(off) {
     return FSV_PLAY.filter((i) => i && fsv.st[i].uid).map((i) =>
         accReq(
@@ -565,7 +584,8 @@ function accSrvAdm(off) {
         )
     );
 }
-// アカウントが管理者かを共通の置き場で確かめて、この端末にも印を付ける。遊ぶサーバーの印はGASが後から付けるので、待たずにここで決める
+
+// アカウントが管理者かを共通の置き場で確かめて、この端末にも印を付ける。遊ぶサーバーの印はApps Scriptが後から付けるので、待たずにここで決める
 function accAdmCheck() {
     const u = acc.user && acc.user.uid;
     if (!u) return Promise.resolve();
@@ -600,6 +620,7 @@ function accAdmCheck() {
         });
     });
 }
+
 // 遊ぶサーバーの印がまだ無い時は、付くまで頼み直す(管理者でなくなっていれば、ここで外れる)。確かめるのに失敗した時もやり直す
 let accAdmT = 0;
 setInterval(() => {
@@ -615,6 +636,7 @@ setInterval(() => {
     }
     if (++accAdmT % 4 === 1) accAdmCheck().catch(() => {});
 }, 10000);
+
 // この端末の匿名UIDを、アカウントに結ぶ。管理者のアカウントなら端末も管理者にする
 function accLink() {
     const link = fsvAuth(0)
@@ -633,12 +655,14 @@ function accLink() {
     const adm = accAdmCheck().catch(() => {}); // 結び終わるのを待たずに、管理者かどうかを聞き始める(失敗したら、下の10秒ごとの確かめ直しが拾う)
     return link.then(() => (gate.on ? Promise.race([adm, rlWait(1500)]) : adm)); // 入口では、返事が遅い時に入るのを待たせない
 }
+
 function accKeepGuest() {
     const o = { name: localPlayerName, k: {} };
     for (const d of ACC_KEYS) o.k[d.k] = accLs(d.k);
     accLsSet(ACC_GUEST_KEEP_KEY, JSON.stringify(o));
     acc.guest = o;
 }
+
 function accLogout() {
     if (duel.active) return Promise.reject(new Error('say:試合中はログアウトできません'));
     qmCancel();
@@ -693,6 +717,7 @@ function accLogout() {
         })
         .then(() => accSyncUi());
 }
+
 // ページを開いた時、前のログインが残っていれば入り直す(つながる前に1回だけ。長くても6秒で諦めてゲストで入る)
 function accBoot() {
     if (acc.bootP) return acc.bootP;

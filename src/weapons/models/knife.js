@@ -18,9 +18,9 @@ const KNIFE_CONFIG = {
     thrustHitTime: 0.2,
 };
 
-// ---------- ナイフのモデル ----------
+// ナイフのモデル
 // 実寸(m)、+Z=刃先、-Y=刃、原点はつばのすぐ後ろ。まっすぐな背・腹のふくらんだ幅広の刃・大きな八角のつば・巻き溝の柄
-//   KNF_ST: [前後, 背の高さ, 背側のしのぎ, 刃側のしのぎ, 刃先の高さ, 厚みの半分]
+// KNF_ST: [前後, 背の高さ, 背側のしのぎ, 刃側のしのぎ, 刃先の高さ, 厚みの半分]
 const KNF_ST = [
         [0.074, 0.032, 0.026, -0.022, -0.036, 0.007],
         [0.16, 0.034, 0.024, -0.026, -0.044, 0.007],
@@ -39,6 +39,7 @@ function triGeo(list) {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((v.length / 3) * 2), 2));
     return g;
 }
+
 function buildKnifeModel() {
     const wrapper = new THREE.Group(),
         body = new THREE.Group(),
@@ -80,6 +81,7 @@ function buildKnifeModel() {
     B.add(flat, triGeo(F));
     B.add(back, triGeo(K));
     B.add(edge, triGeo(E));
+
     // 首・つば
     B.add(
         neck,
@@ -110,6 +112,7 @@ function buildKnifeModel() {
             0.005
         )
     );
+
     // 柄: 太めの八角。溝をはさんで巻き、間に細い茶の線
     const oct = (k) => [
         [0, 0.029 * k],

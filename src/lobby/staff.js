@@ -45,6 +45,7 @@ function devStaffForced() {
     } catch (e) {}
     return null;
 }
+
 function devStaffPresentNow() {
     const f = devStaffForced();
     if (f !== null) return f;
@@ -111,6 +112,7 @@ function devStaffBuildLaptop() {
     const lid = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.21, 0.32), mt(0x7d838c, 0.4, 0.6));
     lid.position.y = 0.105;
     hinge.add(lid);
+
     // 画面はドット絵の静止画(コード風のスクロールはやめた)。読み込み前は黒
     const tex = new THREE.Texture();
     tex.magFilter = THREE.NearestFilter;
@@ -134,6 +136,7 @@ function devStaffBuildLaptop() {
     scene.add(g);
     return g;
 }
+
 function devStaffReset(n) {
     const m = n.mesh,
         d = n.def,
@@ -184,6 +187,7 @@ function devStaffReset(n) {
         m.rotation.y = w[2];
     }
 }
+
 function devStaffBuild() {
     if (devStaff.built || lobbySeats.length === 0 || !breakBoard.x) return;
     devStaff.built = true;
@@ -243,6 +247,7 @@ function devArmSet(n, i, tgt, dt, rate) {
     d.armElbows[i].rotation.set(a[3], 0, 0);
     d.armWrists[i].rotation.set(a[4], 0, 0);
 }
+
 function devArmSync(n) {
     const d = n.mesh.userData;
     for (let i = 0; i < 2; i++) {
@@ -288,6 +293,7 @@ function devStaffTick(delta) {
         devStaff.laptop.visible = !!(kam && kam.mesh.visible);
     }
 }
+
 function devStaffAnimate(n, dt) {
     const m = n.mesh,
         d = m.userData,
@@ -412,6 +418,7 @@ function devStaffAnimate(n, dt) {
         }
     }
 }
+
 function updateDevStaff(delta) {
     if (devStaff.broken) return;
     try {

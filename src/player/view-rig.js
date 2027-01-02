@@ -1,4 +1,4 @@
-// ===== 一人称の腕と武器を、視点に付いてこさせる =====
+// 一人称の腕と武器を、視点に付いてこさせる
 // 腕のポーズは水平を向いた姿勢のまま作り、最後に「目を中心に、腕ごと」視点の上下へ回す。次のフレームの始めに元へ戻す。
 // 視点を振った時は、少し遅れて付いてくる。userData.ownViewRig の武器は自分で付いてくるので、何もしない
 const FP_VIEW_RIG = {
@@ -25,6 +25,7 @@ const _fvr = {
     eye: new THREE.Vector3(),
     v: new THREE.Vector3(),
 };
+
 function unapplyFpViewRig(mesh) {
     const R = FP_VIEW_RIG;
     if (mesh !== player || !R.on) return;
@@ -32,6 +33,7 @@ function unapplyFpViewRig(mesh) {
     mesh.userData.upperBody.quaternion.copy(R.q);
     R.on = false;
 }
+
 function applyFpViewRig(mesh, delta) {
     if (mesh !== player) return;
     const R = FP_VIEW_RIG,
@@ -92,6 +94,8 @@ function applyFpViewRig(mesh, delta) {
 function updatePlayerWalkAnimation(mesh, movedDist, delta, airState) {
     if (kv && kv.rig === mesh) kvUnrig();
 
+    unposeEmo(mesh);
+    wskUnpose(mesh);
     unposeHq(mesh);
     unapplyFpViewRig(mesh);
     unapplyStepLagToArms(mesh);
@@ -118,7 +122,9 @@ function updatePlayerWalkAnimation(mesh, movedDist, delta, airState) {
 
     applyFpViewRig(mesh, delta);
     moLate(mesh);
+    wskPose(mesh, delta);
     poseHq(mesh);
+    if (mesh.userData.emo && !mesh.userData.emoNeck) poseEmo(mesh, delta, movedDist);
 }
 
 function unapplyStepLagToArms(mesh) {
@@ -128,6 +134,7 @@ function unapplyStepLagToArms(mesh) {
         d.stepLagArmOfs = 0;
     }
 }
+
 function applyStepLagToArms(mesh) {
     if (mesh !== player || state.thirdPerson || duelResultShow.active || cameraStepLag === 0) return;
     const d = mesh.userData;
@@ -135,6 +142,7 @@ function applyStepLagToArms(mesh) {
     d.stepLagArmOfs = cameraStepLag;
     mesh.updateMatrixWorld(true);
 }
+
 // 走りの持ち方を止めるためのリロード判定(武器ごとにリロードの状態の持ち方が違うので全部見る)
 function runCarryIsReloading(mesh, entry) {
     const on = (o) => !!(o && (o.active === true || (o.active === undefined && o.t !== undefined && o.t >= 0)));

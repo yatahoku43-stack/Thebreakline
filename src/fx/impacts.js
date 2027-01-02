@@ -1,6 +1,6 @@
-// ===== 壁や地面に弾が当たった時の弾け(接頭辞 imp*) =====
+// 壁や地面に弾が当たった時の弾け
 // 閃光・火花の筋・飛び散る破片・土ぼこり・弾の跡。全部1回の描画にまとめた使い回しの入れ物で、数には上限がある
-//   弾の跡は「掛け算の合成」、光は「足し算の合成」で描く(透明つきの絵にすると、iOS Safari で色のノイズが出るため)
+// 弾の跡は「掛け算の合成」、光は「足し算の合成」で描く(透明つきの絵にすると、iOS Safari で色のノイズが出るため)
 const IMP = { holes: 90, holeLife: 14, glows: 220, chips: 160 };
 const imp = { hole: null, glow: null, chip: null, frame: 0, budget: 0, acc: 0 };
 const _im = {
@@ -16,6 +16,7 @@ const _im = {
     z: new THREE.Vector3(0, 0, 1),
     cam: new THREE.Vector3(),
 };
+
 function impPool(cap, geo, mat, attrs) {
     const mesh = new THREE.InstancedMesh(geo, mat, cap);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -36,6 +37,7 @@ const IMP_VS =
     'attribute vec4 iA; attribute vec3 iC; varying vec2 vP; varying vec4 vA; varying vec3 vC; void main() { vP = position.xy * 2.0; vA = iA; vC = iC; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }';
 function impInit() {
     if (imp.hole) return;
+
     // 弾の跡: 真ん中の黒い穴+欠けた明るい縁+放射状のひび+すすけた輪。形は種(iA.y)で1つずつ変わる
     imp.hole = impPool(
         IMP.holes,
@@ -54,6 +56,7 @@ function impInit() {
         { iA: 4, iC: 3 }
     );
     imp.hole.mesh.renderOrder = 1;
+
     // 光: iA.z=0 は火花の筋、1 は当たった瞬間の星形の閃光、2 は広がる輪
     imp.glow = impPool(
         IMP.glows,
@@ -79,11 +82,13 @@ function impInit() {
     imp.chip.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(IMP.chips * 3), 3);
     imp.chip.mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
 }
+
 function impPush(P, o) {
     if (P.list.length >= P.cap) P.list.shift();
     P.list.push(o);
     return o;
 }
+
 // 当たった面の色(材質の色。頂点に色があればそこから)
 function impSurface(hit, out) {
     out.setRGB(0.62, 0.62, 0.64);
@@ -104,9 +109,10 @@ function impSurface(hit, out) {
     out.b = Math.max(out.b, 0.15);
     return out; // 真っ黒な壁でも破片が見えるように
 }
+
 function impBurst(point, color, hit, vel) {
     impInit();
-    const lo = renderQuality === 'low',
+    const lo = renderQuality === 'low' || cfg.liteFx,
         dist = camera.getWorldPosition(_im.cam).distanceTo(point);
     if (dist > 90) return;
     if (imp.frame !== fxFrameNo) {
@@ -211,6 +217,7 @@ function impShown(o) {
     while (o && o !== scene && o.visible) o = o.parent;
     return o === scene;
 }
+
 function updateImpacts(dt) {
     fxFrameNo++;
     if (!imp.hole) return;
@@ -300,9 +307,9 @@ function updateImpacts(dt) {
 }
 const _imR = new THREE.Matrix4();
 
-// ===== 当てた時の数字 =====
+// 当てた時の数字
 // 文字は大きめの解像度で絵に描いておき、縮めて見せる(前は文字の輪郭をCSSで太らせていて、拡大した時にぼやけていた)
-//   1文字ずつ: 斜め下へ重ねた厚み → 黒いふち → 単色の面
+// 1文字ずつ: 斜め下へ重ねた厚み → 黒いふち → 単色の面
 const DMG_ST = {
     n: { face: '#ffffff', side: '#7d8493', rim: '#0b0f1a' }, // 胴体: 白
     h: { face: '#ff2a2a', side: '#8a0d0d', rim: '#210202' }, // 頭: 赤
@@ -345,6 +352,7 @@ function dmgGlyph(ch, k) {
     c.fillText(ch, x, y);
     return (dmgGl[id] = { cv, w });
 }
+
 function dmgPaint(p) {
     const s = formatDamageNumber(p.total),
         k = p.head ? 'h' : 'n',
@@ -378,9 +386,11 @@ function damagePopupStackKey(weaponKind, targetKey) {
     if (!weaponKind || !targetKey) return null;
     return weaponKind + '@' + targetKey;
 }
+
 function dummyPopupTargetKey(dummy) {
     return dummy ? 'd:' + dummy.uuid : null;
 }
+
 function remotePopupTargetKey(remoteId) {
     return remoteId ? 'p:' + remoteId : null;
 }
@@ -393,6 +403,7 @@ function formatDamageNumber(n) {
     if (Number.isInteger(n)) return String(n);
     return String(Math.round(n * 10) / 10);
 }
+
 function createDamagePopup(worldPos, amount, isHeadshot, stackKey) {
     const el = document.createElement('div');
     el.className = 'damage-popup' + (isHeadshot ? ' headshot' : '');
@@ -423,20 +434,25 @@ const hitmEl = document.getElementById('hitm');
 let hitmAnim = null;
 function hitMark(head) {
     // レティクルのまわりの4つのくさび
+    if (!cfg.hm) return;
+    const a = 1 - (head ? cfg.hmHAlpha : cfg.hmAlpha) / 100;
+    hitmEl.style.fill = head ? cfg.hmHCol : cfg.hmCol;
     hitmEl.classList.toggle('head', !!head);
     if (hitmAnim) hitmAnim.cancel();
     hitmAnim = hitmEl.animate(
         [
-            { opacity: 1, scale: 1.25 },
-            { opacity: 1, scale: 1, offset: 0.3 },
-            { opacity: 1, scale: 1, offset: 0.6 },
+            { opacity: a, scale: 1.25 },
+            { opacity: a, scale: 1, offset: 0.3 },
+            { opacity: a, scale: 1, offset: 0.6 },
             { opacity: 0, scale: 1 },
         ],
         { duration: 260, easing: 'ease-out' }
     );
 }
+
 function spawnDamagePopup(worldPos, amount, isHeadshot, stackKey) {
     if (!(stackKey && stackKey.endsWith('@self'))) hitMark(isHeadshot);
+    if (!cfg.dmg) return;
     if (stackKey) {
         const st = damagePopupStacks.get(stackKey);
         if (st && damagePopupClock - st.lastAt <= DAMAGE_POPUP_STACK_WINDOW) {
@@ -541,6 +557,7 @@ function dummyDownFinisher(dummy) {
 
     dummy.userData.respawnTimer = Math.min(6.5, Math.max(DUMMY_RESPAWN_DELAY, (c.expireAt - Date.now()) / 1000 - 0.8));
 }
+
 function applyDamageToDummy(dummy, part, weaponKind, distance, pellets) {
     if (dummy.userData.respawnTimer > 0) return;
 
@@ -568,6 +585,7 @@ function applyDamageToDummy(dummy, part, weaponKind, distance, pellets) {
     hitMesh.getWorldPosition(worldPos);
 
     spawnDamagePopup(worldPos, amount, isHeadshot, damagePopupStackKey(weaponKind, dummyPopupTargetKey(dummy)));
+    cfgHitGlow(dummy);
 
     if (!dummy.userData.isDpsDummy && dummy.userData.health <= 0) {
         dummy.userData.respawnTimer = DUMMY_RESPAWN_DELAY;
@@ -597,6 +615,7 @@ function applyDamageToRemotePlayer(remoteId, part, weaponKind, distance, pellets
 
     const hitMesh = part === 'head' ? entry.mesh.userData.head : entry.mesh.userData.torso;
     const worldPos = new THREE.Vector3();
+    cfgHitGlow(entry.mesh);
     hitMesh.getWorldPosition(worldPos);
     spawnDamagePopup(worldPos, amount, isHeadshot, damagePopupStackKey(weaponKind, remotePopupTargetKey(remoteId)));
     if (rankNow.on) rankNow.dd += amount;

@@ -139,6 +139,7 @@ function listLiveDuelsOnce(cb) {
         cb(out);
     });
 }
+
 function startAdminGhost(duelRoomId) {
     if (srv.on && duelRoomId === srv.roomId) {
         if (duel.active || adminGhost.active || srv.viewer) return;
@@ -221,6 +222,7 @@ function startAdminGhost(duelRoomId) {
     );
     renderAdminPanel();
 }
+
 function stopAdminGhost() {
     if (!adminGhost.active) return;
     for (const r of adminGhost.refs) r[0].off(r[1], r[2]);

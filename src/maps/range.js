@@ -11,6 +11,7 @@ function registerColliderInto(list, x, y, z, w, h, d) {
         maxZ: z + d / 2,
     });
 }
+
 function registerCollider(x, y, z, w, h, d) {
     registerColliderInto(colliders, x, y, z, w, h, d);
 }

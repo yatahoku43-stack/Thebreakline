@@ -18,6 +18,7 @@ for (const c of HUD_CONTROLS) {
     c.move = document.getElementById(c.moveEl);
     c.scaleTarget = document.getElementById(c.scaleEl || c.moveEl);
 }
+
 function sanitizeHudLayout(raw) {
     const out = {};
     if (!raw || typeof raw !== 'object') return out;
@@ -35,18 +36,21 @@ function sanitizeHudLayout(raw) {
     }
     return out;
 }
-// 初期配置は2回変えた。並べ替えていた人の配置は、画面の上で同じ場所・同じ大きさになるように直す(保存の v: 無し=最初の版 / 3=次の版 / 4=今。v:2 は配る前の試しの版なので、初期配置に戻す)
-//   今の場所と大きさは最初の版と同じで、のぞき込みだけがチャットの右横に移った
+
+// 初期配置は2回変えた
+// 今の場所と大きさは最初の版と同じで、のぞき込みだけがチャットの右横に移った
 const HUD_V3 = {
     fire: [190, 146, 80],
     ads: [107, 188, 80],
     reload: [274, 122, 58],
     jump: [107, 75, 92],
     slide: [220, 57, 80],
-}; // [真ん中の右から, 下から, 大きさ]。hudU() を掛ける前
+}; // [真ん中の右から, 下から, 大きさ]。hudU を掛ける前
+
 function padK() {
     return document.body.classList.contains('lba') ? 1 : Math.min(1, innerHeight / 458);
 } // 背の低い画面で、全体を縮める割合。style.css の --p と同じ
+
 function hudDefault(k, one) {
     // 今の初期配置の [真ん中の右から, 下から, 大きさ]。style.css と同じ値
     const v = {
@@ -59,8 +63,9 @@ function hudDefault(k, one) {
         n = one ? 1 : padK();
     return v ? v.map((x) => x * n) : k === 'view' ? [innerWidth - 53, innerHeight - 53, 66] : undefined;
 }
+
 function hudBars(old, was) {
-    // 右上の枠・クイック・虫眼鏡の [右から, 下から, 大きさ]。old: 本体 v1.5.8 のころ(枠が小さく、虫眼鏡は視点切替の右)/ was: 縮める前の大きさ(5 = 低い画面でクイックを左へ出していた版)
+    // 右上の枠・クイック・虫眼鏡の [右から, 下から, 大きさ]
     const W = innerWidth,
         H = innerHeight,
         u = hudU(),
@@ -81,6 +86,7 @@ function hudBars(old, was) {
         inspect: old ? [W - 20 - i * 1.5 - 15 * u, H - 20 - i / 2, i] : [16 + i / 2, H - 8 * n - i / 2, i],
     };
 }
+
 function hudFromOld(raw) {
     const out = sanitizeHudLayout(raw);
     if (!raw || raw.v === 6 || !Object.keys(out).length) return out;
@@ -132,6 +138,7 @@ function hudFromOld(raw) {
     put('view', innerWidth - 20 - vz / 2, innerHeight - 20 - vz / 2, vz);
     return out;
 }
+
 function hudLoad() {
     try {
         const old = localStorage.getItem('breakline_oldpad_v1') === '1' && localStorage.getItem('hudLayoutOld'); // 短い間だけあった「前の操作画面」で並べ替えた配置
@@ -145,6 +152,7 @@ let hudEditDraft = null;
 function currentHudLayout() {
     return hudEditDraft || hudLayout;
 }
+
 function getHudScale(id) {
     const v = currentHudLayout()[id];
     return v ? v.s : 1;
@@ -154,22 +162,41 @@ function applyHudControl(c) {
     if (!c.move || !c.scaleTarget) return;
     const v = currentHudLayout()[c.id] || { x: 0, y: 0, s: 1 };
     c.scaleTarget.style.scale = v.s === 1 ? '' : String(v.s);
-    c.move.style.translate = v.x || v.y ? `${v.x}px ${v.y}px` : '';
-    const r = c.scaleTarget.getBoundingClientRect();
+    const play = !hudEditDraft,
+        e = play ? +cfg.hudPad : 0,
+        left = ['joystick', 'view', 'inspect'].includes(c.id),
+        up = ['view', 'inspect', 'slots', 'quickUtility', 'quickMelee'].includes(c.id),
+        lefty = play && cfg.lefty && !['view', 'inspect', 'slots', 'quickUtility', 'quickMelee'].includes(c.id); // 並べ替えている間は、余白も左利きも付けない
+    const bx = lefty && c.id === 'joystick' ? -v.x : v.x,
+        ex = (left ? e : -e) * (lefty ? -1 : 1),
+        ey = up ? e : -e;
+    const at = (x, y) => {
+        c.move.style.translate = x || y ? `${x}px ${y}px` : '';
+    };
+    at(bx, v.y);
+    let r = c.scaleTarget.getBoundingClientRect();
     if (r.width === 0 && r.height === 0) return;
     const W = window.innerWidth,
         H = window.innerHeight;
+    let px = bx + ex;
+    if (lefty && c.id !== 'joystick') px += W - r.left - r.right;
+    if (px !== bx || ey) {
+        at(px, v.y + ey);
+        r = c.scaleTarget.getBoundingClientRect();
+    }
     let fx = 0,
         fy = 0;
     if (r.left < 0) fx = -r.left;
     else if (r.right > W) fx = W - r.right;
     if (r.top < 0) fy = -r.top;
     else if (r.bottom > H) fy = H - r.bottom;
-    if (fx || fy) c.move.style.translate = `${v.x + fx}px ${v.y + fy}px`;
+    if (fx || fy) at(px + fx, v.y + ey + fy);
 }
+
 function applyHudLayout() {
     for (const c of HUD_CONTROLS) applyHudControl(c);
 }
+
 function saveHudLayout() {
     try {
         localStorage.setItem(HUD_LAYOUT_STORAGE_KEY, JSON.stringify(Object.assign({ v: 6 }, hudLayout)));
@@ -192,8 +219,6 @@ const hudEditorResetAllEl = document.getElementById('hud-editor-reset-all');
 const hudEditorCancelEl = document.getElementById('hud-editor-cancel');
 const hudEditorSaveEl = document.getElementById('hud-editor-save');
 const hudEditorFlipEl = document.getElementById('hud-editor-flip');
-const settingsHudLayoutRowEl = document.getElementById('settings-hud-layout-row');
-const settingsHudLayoutBtnEl = document.getElementById('settings-hud-layout-btn');
 let hudEditSelectedId = null;
 let hudDrag = null;
 
@@ -211,6 +236,7 @@ function hudLayoutToCode(layout) {
         .replace(/=+$/, '');
     return HUD_CODE_PREFIX + b64;
 }
+
 function hudCodeToLayout(code) {
     code = String(code || '').replace(/\s+/g, '');
     const ver = +(/^BLH([13456])-/.exec(code) || [])[1];
@@ -243,10 +269,12 @@ function hudCodeMsg(t, ok) {
         hudCodeMsgEl.style.color = ok === false ? '#ff8f8f' : '#7dffb0';
     }
 }
+
 function hudCodeClose() {
     hudCodeMode = null;
     if (hudCodePanelEl) hudCodePanelEl.style.display = 'none';
 }
+
 function hudCodeOpen(mode) {
     if (!hudCodePanelEl || !hudEditDraft) return;
     if (hudCodeMode === mode) {
@@ -269,6 +297,7 @@ function hudCodeOpen(mode) {
         hudCodeGoEl.textContent = '読み込む';
     }
 }
+
 function hudCodeGo() {
     if (hudCodeMode === 'export') {
         const text = hudCodeTextEl.value;
@@ -304,12 +333,11 @@ const hudExportEl = document.getElementById('hud-editor-export'),
 if (hudExportEl) hudExportEl.addEventListener('click', () => hudCodeOpen('export'));
 if (hudImportEl) hudImportEl.addEventListener('click', () => hudCodeOpen('import'));
 
-if (settingsHudLayoutRowEl && !isMobileDevice()) settingsHudLayoutRowEl.style.display = 'none';
-
 function hudDraftEntry(id) {
     if (!hudEditDraft[id]) hudEditDraft[id] = { x: 0, y: 0, s: 1 };
     return hudEditDraft[id];
 }
+
 function refreshHudEditorUI() {
     const c = HUD_CONTROLS.find((k) => k.id === hudEditSelectedId);
     for (const k of HUD_CONTROLS) {
@@ -331,6 +359,7 @@ function refreshHudEditorUI() {
     hudEditorSizeValueEl.textContent = Math.round(s * 100) + '%';
     hudEditorResetOneEl.disabled = false;
 }
+
 function openHudEditor() {
     if (!hudEditorOverlayEl) return;
 
@@ -350,6 +379,7 @@ function openHudEditor() {
     applyHudLayout();
     refreshHudEditorUI();
 }
+
 function closeHudEditor(save) {
     if (!hudEditorOverlayEl || !hudEditorOverlayEl.classList.contains('active')) return;
     if (save) {
@@ -460,9 +490,4 @@ if (hudEditorFlipEl)
     hudEditorFlipEl.addEventListener('click', () => {
         const bottom = hudEditorToolbarEl.classList.toggle('at-bottom');
         hudEditorFlipEl.textContent = bottom ? 'パネルを上へ' : 'パネルを下へ';
-    });
-if (settingsHudLayoutBtnEl)
-    settingsHudLayoutBtnEl.addEventListener('click', (e) => {
-        e.preventDefault();
-        openHudEditor();
     });

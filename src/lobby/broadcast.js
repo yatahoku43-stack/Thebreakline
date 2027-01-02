@@ -1,4 +1,4 @@
-// ---- 音 ----
+// 音
 function secSfx(kind) {
     const p = player.position,
         k =
@@ -40,6 +40,7 @@ function secSfx(kind) {
         } else if (kind === 'cam') tone('square', 900, 1100, 0, 0.03, 0.03);
     } catch (e) {}
 }
+
 // 館内放送のスピーカー: 声を聞き取りやすい音量にそろえ → 小さな胴の鳴りと少しの割れ → 天井の2台(左右でわずかにずれて届く)+ 広い建物の響き
 function secHornIn() {
     if (sec.horn && sec.horn.context === gunAudio.ctx) return sec.horn;
@@ -125,6 +126,7 @@ function secHornIn() {
     sec.horn = inn;
     return inn;
 }
+
 // 音の細かさを変える時の、なめらかな取り出し方(前は隣の平均と直線だったので、こもって細かい雑音が乗っていた)。cut=残す高さ(元の細かさに対する割合)
 function paTake(at, len, pos, cut, half) {
     let v = 0,
@@ -138,6 +140,7 @@ function paTake(at, len, pos, cut, half) {
     }
     return w ? v / w : 0;
 }
+
 function secChime(at, down) {
     const c = gunAudio.ctx,
         N = down ? [1047, 784, 659, 523] : [523, 659, 784, 1047];
@@ -160,7 +163,8 @@ function secChime(at, down) {
         }
     });
 }
-// ---- 館内放送: 音声は12kHzの1バイト/サンプル(μ-law)に縮めて送る。30秒で約0.5MB ----
+
+// 館内放送: 音声は12kHzの1バイト/サンプル(μ-law)に縮めて送る。30秒で約0.5MB
 function secEncode(buf) {
     const r = SEC.rate,
         sec_ = Math.min(SEC.maxSec, buf.duration),
@@ -189,6 +193,7 @@ function secEncode(buf) {
     for (let i = 0; i < n; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192));
     return { a: btoa(s), s: Math.round(sec_ * 100) / 100, cut: buf.duration > SEC.maxSec + 0.05 };
 }
+
 function secDecode(b64) {
     const s = atob(b64),
         n = s.length,
@@ -207,8 +212,9 @@ function secDecode(b64) {
     }
     return b;
 }
-// ---- リンクの放送: 配るのはURLだけで、音は各自がその場所から直接流す。長さの制限は無い ----
-//   途中からロビーに来た人は、今流れている所から聞く。終わるか、管理者が止めるまで続く
+
+// リンクの放送: 配るのはURLだけで、音は各自がその場所から直接流す。長さの制限は無い
+// 途中からロビーに来た人は、今流れている所から聞く。終わるか、管理者が止めるまで続く
 function secLinkFix(u) {
     // 共有ページのURLを、音声そのもののURLに直す(分かる物だけ)
     u = String(u || '').trim();
@@ -231,6 +237,7 @@ function secLinkFix(u) {
         return { u: 'https://raw.githubusercontent.com' + x.pathname.replace('/blob/', '/') };
     return { u: x.href };
 }
+
 function secLinkEl(url, cors) {
     const a = new Audio();
     if (cors) a.crossOrigin = 'anonymous';
@@ -238,6 +245,7 @@ function secLinkEl(url, cors) {
     a.src = url;
     return a;
 }
+
 // 流せるリンクか先に確かめて、長さ(秒。生放送のように終わりが無ければ0)を返す
 function secLinkProbe(url) {
     const one = (cors) =>
@@ -263,6 +271,7 @@ function secLinkProbe(url) {
         return one(false);
     });
 }
+
 function secLinkStart(P, cors) {
     const a = (P.el = secLinkEl(P.link, cors)),
         mine = () => sec.pa === P && P.el === a;
@@ -300,6 +309,7 @@ function secLinkStart(P, cors) {
             secLinkOver(P);
         }
     };
+
     // 置き場所が他のサイトからの加工を許していない時は、スピーカーの響きを付けずにそのまま流す
     a.onerror = () => {
         if (!mine()) return;
@@ -313,6 +323,7 @@ function secLinkStart(P, cors) {
         }
     };
 }
+
 function secLinkFree(P) {
     const a = P.el;
     P.el = null;
@@ -332,6 +343,7 @@ function secLinkFree(P) {
     } catch (e) {}
     P.node = null;
 }
+
 function secLinkGo(P) {
     // 音の許可がまだの端末では失敗するので、次の操作でもう一度(その時は今の位置から)
     const a = P.el;
@@ -349,6 +361,7 @@ function secLinkGo(P) {
             }
         );
 }
+
 function secLinkRetry() {
     const P = sec.pa;
     if (P && P.link && gunAudio.ctx && gunAudio.ctx.state !== 'running') gunAudio.init();
@@ -369,12 +382,14 @@ function secLinkOver(P) {
     const db = secDb();
     if (db) secDropPa(db.ref(SEC.path + '/pa'), P.ts);
 } // 終わった記録は、その場にいる管理者の端末が片付ける
+
 function secDropPa(ref, ts) {
     ref.once('value', (s) => {
         const v = s.val();
         if (v && v.ts === ts) ref.remove();
     });
 }
+
 function secPlayLink(d, from) {
     // from: 始まってから何秒たっているか
     const late = from > 4,
@@ -421,6 +436,7 @@ function paHushBgm(on) {
         applyLobbyBgmState();
     } catch (e) {}
 }
+
 function secStopAll() {
     // 管理者: 全員の放送を止める(自分だけの試聴も止まる)
     if (!localIsAdmin) return;
@@ -434,6 +450,7 @@ function secStopAll() {
         secFail(e);
     }
 }
+
 function secPlayPa(d, from) {
     secStopPa();
     if (d && typeof d.l === 'string' && gameMode === 'lobby') {
@@ -468,6 +485,7 @@ function secPlayPa(d, from) {
     } catch (e) {
         src = null;
     }
+
     // 字幕: 文の切れ目で分けて、長さに合わせて順に出す
     const seg = (text.match(/[^。!?！？\n]+[。!?！？]*/g) || []).map((s) => s.trim()).filter(Boolean),
         tot = seg.reduce((a, s) => a + s.length, 0) || 1;
@@ -490,6 +508,7 @@ function secPlayPa(d, from) {
     };
     paHushBgm(true);
 }
+
 function secStopPa() {
     if (sec.pa) {
         try {
@@ -502,6 +521,7 @@ function secStopPa() {
     }
     if (sec.sub) sec.sub.style.display = 'none';
 }
+
 function secUpdatePa(delta) {
     const P = sec.pa;
     if (!P) return;
@@ -536,9 +556,11 @@ function secUpdatePa(delta) {
     }
     if (P.t > P.end + 2.7) secStopPa();
 }
+
 function secDb() {
     return (typeof fullyOffline !== 'undefined' && fullyOffline) || !fbDb || fbDb.isBotLocalDb ? null : fbDb;
 }
+
 function secFail(e) {
     const w = String((e && (e.code || e.message)) || e || '');
     showAdminToast(
@@ -546,6 +568,7 @@ function secFail(e) {
         '送れなかった'
     );
 }
+
 function secSendLink(url, dur, text) {
     if (!localIsAdmin) return;
     const d = {
@@ -572,6 +595,7 @@ function secSendLink(url, dur, text) {
         secFail(e);
     } // 終わりの無いリンクだけは、流した人が抜けたら止める
 }
+
 function secSendPa(text) {
     if (!localIsAdmin) return;
     const c = sec.clip,
@@ -597,11 +621,10 @@ function secSendPa(text) {
         secFail(e);
     } // 流し終わったら音声は消す
 }
-// ===== コントロールセンターの管内操作(接頭辞 fac*) =====
-//   操作盤(secCtl)で変えた状態は rooms/_global/ghosts/ctl に1つにまとめて入り、ロビーにいる全員に同じように効く
-//     切り替え: al 警報 / dk 消灯 / st エレベーター停止 / sp スプリンクラー / lg 低重力 / bg 音楽停止 / lk ポッド停止
-//     1回だけ: fw 花火 / cf 紙吹雪(押した時刻) 順番: lc 照明の色(FAC_LIGHT の番号) cd カウントダウンの終わる時刻(0=なし)
-//   操作した管理者がいなくなると、全部ふだんの状態に戻る(ctl の onDisconnect)
+
+// コントロールセンターの管内操作
+// 操作盤(secCtl)で変えた状態は rooms/_global/ghosts/ctl に1つにまとめて入り、ロビーにいる全員に同じように効く
+// 切り替え: al 警報 / dk 消灯 / st エレベーター停止 / sp スプリンクラー / lg 低重力 / bg 音楽停止 / lk ポッド停止
 var facBgmOff = false; // 操作盤の音楽停止
 const FAC_SW = ['al', 'dk', 'st', 'sp', 'lg', 'bg', 'lk'],
     FAC_GRAV = 0.45;

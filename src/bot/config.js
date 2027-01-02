@@ -3,6 +3,7 @@ const BOT_ID_PREFIX = 'bot_';
 function isBotRoomId(id) {
     return typeof id === 'string' && id.indexOf(BOT_ROOM_PREFIX) === 0;
 }
+
 function isDuelBotId(id) {
     return typeof id === 'string' && id.indexOf(BOT_ID_PREFIX) === 0;
 }
@@ -671,17 +672,21 @@ function botDbSplit(path) {
         .split('/')
         .filter(Boolean);
 }
+
 function botDbClone(v) {
     return v === null || v === undefined ? null : JSON.parse(JSON.stringify(v));
 }
+
 function botDbPrefix(a, b) {
     if (a.length > b.length) return false;
     for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
     return true;
 }
+
 function botDbSame(a, b) {
     return a.length === b.length && botDbPrefix(a, b);
 }
+
 class BotSnap {
     constructor(db, parts, v) {
         this._db = db;
@@ -713,6 +718,7 @@ class BotSnap {
         return false;
     }
 }
+
 class BotLocalRef {
     constructor(db, parts) {
         this.db = db;
@@ -783,6 +789,7 @@ class BotLocalRef {
         return q;
     }
 }
+
 class BotLocalDb {
     constructor() {
         this.root = {};

@@ -1,5 +1,5 @@
-// ===== 用意した効果音(sfx/<名前>.mp3) =====
-//   最初に画面を押した時に全部読む。playSfx は鳴らせなければ null を返すので、合成音がある所は「|| 前の音」で予備に残せる
+// 用意した効果音(sfx/<名前>.mp3)
+// 最初に画面を押した時に全部読む。playSfx は鳴らせなければ null を返すので、合成音がある所は「|| 前の音」で予備に残せる
 const SFX_VOL = {
     pa_chime: 1.1,
     countdown: 0.9,
@@ -61,6 +61,7 @@ function sfxLoad(k) {
             return null;
         }));
 }
+
 // opts: pos=鳴る場所(遠いほど小さい) / from=途中から(秒) / vol=音量の倍率
 function playSfx(name, opts) {
     const b = sfxBuf[name],
@@ -75,7 +76,7 @@ function playSfx(name, opts) {
         const src = ctx.createBufferSource(),
             g = ctx.createGain();
         src.buffer = b;
-        g.gain.value = SFX_VOL[name] * far * (o.vol || 1);
+        g.gain.value = SFX_VOL[name] * far * (o.vol || 1) * cfgFinK;
         src.connect(g);
         g.connect(o.pos ? gunAudio.destination : gunAudio.dry);
         src.start(ctx.currentTime, from);
@@ -99,6 +100,7 @@ function playSfx(name, opts) {
         return null;
     }
 }
+
 // 試合の残り10秒: 1秒ごとの音が10個入った1本なので、残り時間に合わせた位置から鳴らす。決着したら止める
 let sfxLast10 = null;
 function sfxMatchLeft(ms) {
@@ -112,6 +114,7 @@ function sfxMatchLeft(ms) {
     if (sfxLast10) sfxLast10.stop();
     sfxLast10 = playSfx('countdown', { from: at });
 }
+
 // 「3・2・1」の数字が変わるたびに1回
 let sfxNumLast = '';
 function sfxNumber(txt) {
@@ -119,6 +122,7 @@ function sfxNumber(txt) {
     sfxNumLast = txt;
     if (/^[123]$/.test(txt)) playSfx('number_countdown');
 }
+
 // 画面のボタン。スマホは click が来ない作りのボタンが多いので、指を離した時に見る(スクロールと、戦うためのボタンでは鳴らさない)
 {
     let dx = 0,
@@ -151,6 +155,7 @@ function sfxNumber(txt) {
     );
     window.addEventListener('keydown', sfxLoadAll, true);
 }
+
 // 胴体ヒット音(sfx/hit_body.wav)。撃った側が胴体に当てた時に鳴らす。頭に当てた直後(ペレットが混ざる時)は鳴らさない
 const bodyHitSfx = { buf: null, state: 0, last: 0 };
 function bodyHitSfxLoad() {
@@ -187,6 +192,7 @@ function bodyHitSfxLoad() {
         bodyHitSfx.state = 3;
     }
 }
+
 function playBodyHitSound() {
     if (bodyHitSfx.state === 0) {
         bodyHitSfxLoad();
@@ -261,6 +267,7 @@ function slideVoiceStop(v, fast) {
     } catch (e) {}
     clearInterval(v.timer);
 }
+
 function slideVoiceUpdate(data, mesh, isSelf, surface) {
     let v = data._slideVoice;
     const ctx = gunAudio.ctx;
@@ -321,6 +328,7 @@ function slideVoiceUpdate(data, mesh, isSelf, surface) {
     if (v.sp) v.sp.pan.setTargetAtTime(pan, t, 0.05);
     return true;
 }
+
 function slideScrapeTick(mesh, data, delta) {
     const isSelf = mesh === player;
     const entry = isSelf ? null : findRemoteEntryByMesh(mesh);
@@ -359,6 +367,7 @@ function footstepFor(mesh, kind) {
     const base = kind === 'crouch' ? FOOTSTEP.crouchVol : kind === 'run' ? FOOTSTEP.runVol : FOOTSTEP.walkVol;
     playFootstepSound(sf, base, isSelf ? null : mesh.position, null);
 }
+
 function footstepLandFor(mesh) {
     const isSelf = mesh === player;
     const entry = isSelf ? null : findRemoteEntryByMesh(mesh);
@@ -368,6 +377,7 @@ function footstepLandFor(mesh) {
     const sf = footstepSurfaceAt(mesh.position);
     playFootstepSound(sf, FOOTSTEP.landVol, isSelf ? null : mesh.position, { heavy: true });
 }
+
 // 歩行位相が接地点(πの倍数)を跨いだか
 function footstepPhaseTick(mesh, data, kind) {
     const idx = Math.floor((data.walkPhase || 0) / Math.PI);

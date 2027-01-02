@@ -1,8 +1,9 @@
-// ---- 格納庫のクリスマス飾り(NL_XMAS で一括オンオフ)。緑のガーランド・リース・ツリーは本体の頂点に混ぜ、電球だけ色ごとに4つにまとめて明滅させる ----
+// 格納庫のクリスマス飾り(NL_XMAS で一括オンオフ)。緑のガーランド・リース・ツリーは本体の頂点に混ぜ、電球だけ色ごとに4つにまとめて明滅させる
 const hgrXm = { bulbs: [[], [], [], []], n: 0, hat: null };
 function hgrBulb(x, y, z) {
     hgrXm.bulbs[hgrXm.n++ % 4].push([x, y, z]);
 }
+
 // もこもこのガーランド: p→q を sag だけたるませ、緑の葉の面を交差させて並べる。step ごとに電球
 function hgrGarland(p, q, sag, w, step) {
     const L = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]),
@@ -42,6 +43,7 @@ function hgrGarland(p, q, sag, w, step) {
         }
     }
 }
+
 function hgrCord(p, q, sag, step) {
     // 細いコード+電球
     const L = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]),
@@ -67,6 +69,7 @@ function hgrCord(p, q, sag, step) {
         a = b;
     }
 }
+
 // 赤いリボン(f: 壁の枠, u/y/v: 結び目)
 function hgrBow(f, u, y, v, s) {
     const Q = (pts, c) => {
@@ -115,6 +118,7 @@ function hgrBow(f, u, y, v, s) {
         0xff4456
     );
 }
+
 function hgrWreath(f, u, y, v, r) {
     // リース: 葉の輪+電球+下にリボン
     const N = 26,
@@ -146,6 +150,7 @@ function hgrWreath(f, u, y, v, r) {
     }
     hgrBow(f, u, y - r * 0.85, v + 0.14, r * 0.8);
 }
+
 function hgrGift(x, y, z, w, h, d, c, rc) {
     hgrBox(x - w / 2, y, z - d / 2, x + w / 2, y + h, z + d / 2, c);
     hgrBox(x - w * 0.09, y, z - d / 2 - 0.012, x + w * 0.09, y + h + 0.012, z + d / 2 + 0.012, rc);
@@ -162,6 +167,7 @@ function hgrGift(x, y, z, w, h, d, c, rc) {
         );
     }
 }
+
 // ツリー: ぎざぎざの段を重ねて、枝先に雪。らせんの電球と大きい玉、てっぺんに星、足元にプレゼント
 function hgrTree(x, y, z, H, R) {
     hgrCyl(x, y, z, R * 0.14, R * 0.11, H * 0.14, 0x6a4326, 8);
@@ -271,6 +277,7 @@ function hgrTree(x, y, z, H, R) {
     hgrHf(x - R * 0.95, z - R * 0.6, x + R * 0.95, z + R * 0.6, null);
     hgrHf(x - R * 0.6, z - R * 0.95, x + R * 0.6, z + R * 0.95, null);
 }
+
 function hgrCane(x, y, z, h, dir) {
     // 杖の形のキャンディ
     const P = [];
@@ -286,6 +293,7 @@ function hgrCane(x, y, z, h, dir) {
     }
     hgrHf(x - 0.25, z - 0.25, x + 0.25, z + 0.25, null);
 }
+
 // 形を集める(本体のメッシュを作る前に呼ぶ)
 function hgrBuildXmas() {
     if (!NL_XMAS) return;
@@ -305,6 +313,7 @@ function hgrBuildXmas() {
             if (bow && i) hgrBow(f, a + ((b - a) * i) / n, y, v + 0.12, 0.7);
         }
     };
+
     // 広間: 張り出しの手すり、大窓と通路の入口の枠
     for (const f of [fW, fE]) {
         swags(f, H.z0 + 0.9, H.z1 - 0.9, lv[0] + 1.2, 2.2, 8, 0.45, 0.13, 0.5, true);
@@ -326,6 +335,7 @@ function hgrBuildXmas() {
     hgrCane(5.0, 0, 21.2, 2.5, -1);
     hgrCane(7.0, 0, -11.2, 2.3, 1);
     hgrCane(13.0, 0, -11.2, 2.3, -1);
+
     // ツリーのてっぺんから張り出しへ伸びる電飾
     for (const [x, z] of [
         [13, 4],
@@ -340,6 +350,7 @@ function hgrBuildXmas() {
     hgrGift(-10.3, 1.14, 15.4, 0.6, 0.35, 0.5, 0xf4f4f8, 0xc81e2b);
     hgrGift(24.2, 1.14, 4.75, 0.5, 0.4, 0.5, 0xc81e2b, 0xf1c84a);
     hgrGift(21.0, 1.14, 4.75, 0.4, 0.3, 0.4, 0x1f7f41, 0xf4f4f8);
+
     // ポッド通路: 両側の手すり、柱のリース、横に渡す電飾
     for (let i = 0; i < H.bays; i++)
         for (const f of [hgrFrame('x+', -H.podX), hgrFrame('x-', H.podX)]) {
@@ -357,6 +368,7 @@ function hgrBuildXmas() {
             hgrWreath(hgrFrame(d, x), z, py + 3.5, 0, 0.62);
         hgrCord([-7.4, plv[1] + 0.4, z], [7.4, plv[1] + 0.4, z], 1.5, 0.5);
     }
+
     // 武器庫: 天井ぎわの鉄骨に沿って
     const aE = hgrFrame('x-', H.arX1),
         aN = hgrFrame('z-', H.arZ1),
@@ -366,6 +378,7 @@ function hgrBuildXmas() {
     swags(aN, H.arX0 + 0.4, H.arX1 - 0.4, y, 0.4, 5, 0.22, 0.1, 0.42, true);
     swags(aS, H.arX0 + 0.4, H.arX1 - 0.4, y, 0.4, 5, 0.22, 0.1, 0.42, true);
 }
+
 // 電球と、窓の外に降る雪
 function hgrBuildXmasLive() {
     if (!NL_XMAS) return;
@@ -423,7 +436,8 @@ function hgrBuildXmasLive() {
     hgrXm.count = hgrXm.n;
     hgrXm.bulbs = null;
 }
-// ===== お正月の飾り(接頭辞 ny*)。1月1日〜7日(日本時間)だけ、自動で出て自動で片付く。毎年くり返す。見る時は window.__nyDay = '2027-01-01' =====
+
+// お正月の飾り。1月1日〜7日(日本時間)だけ、自動で出て自動で片付く。毎年くり返す。見る時は window.__nyDay = '2027-01-01'
 // 門松・しめ縄・紅白幕・ちょうちん・鏡餅・凧・書。広間・ポッド通路と、休憩室・屋上のテレビ(nyTv)。最初に要る時に作り、形は3つにまとめて描く
 var NY = { g: null, on: false, t: 0, cells: null, year: 0, sway: [], tv: [], wall: null };
 function nyDate() {
@@ -432,6 +446,7 @@ function nyDate() {
         new Date((typeof fsvNow === 'function' ? fsvNow() : Date.now()) + 9 * 3600e3).toISOString().slice(0, 10)
     );
 }
+
 function nyIn(d) {
     return d.slice(5, 7) === '01' && +d.slice(8, 10) <= 7;
 }
@@ -444,6 +459,7 @@ function nyLathe(x, y, z, prof, c, seg, glow) {
     for (let i = 0; i < prof.length - 1; i++)
         hgrCyl(x, y + prof[i][1], z, prof[i][0], prof[i + 1][0], prof[i + 1][1] - prof[i][1], c, seg || 18, glow);
 }
+
 function nyBamboo(x, z, y, h, r, cut) {
     // 斜めに切った竹。切り口は前(-z)を向く
     const N = 12,
@@ -467,6 +483,7 @@ function nyBamboo(x, z, y, h, r, cut) {
     }
     for (let k = 0.42; k < h - cut - 0.1; k += 0.44) hgrCyl(x, y + k, z, r * 1.09, r * 1.09, 0.035, 0x447a34, 12);
 }
+
 function nyKadomatsu(x, z, s) {
     nyLathe(
         x,
@@ -546,6 +563,7 @@ function nyKadomatsu(x, z, s) {
         }
     hgrBow(hgrFrame('z-', z - 0.55 * s), x, 0.46 * s, 0, 0.42 * s);
 }
+
 function nyShide(x, y, z, s, zz) {
     let X = x,
         Y = y;
@@ -566,6 +584,7 @@ function nyShide(x, y, z, s, zz) {
         Y -= h * 0.9;
     }
 } // 紙垂
+
 function nyRope(p, q, sag, w) {
     // しめ縄: 真ん中ほど太い、ねじった縄
     const L = Math.hypot(q[0] - p[0], q[2] - p[2]),
@@ -601,6 +620,7 @@ function nyRope(p, q, sag, w) {
     }
     return at;
 }
+
 function nyLantern(x, y, z, s, red) {
     const c = red ? 0xf04a3c : 0xfff6e6;
     nyLathe(
@@ -656,6 +676,7 @@ function nyLantern(x, y, z, s, red) {
     );
     hgrBox(x - 0.01, y - 0.68 * s, z - 0.01, x + 0.01, y - 0.42 * s, z + 0.01, 0xd8b04a);
 }
+
 function nyLine(p, q, sag, n, s) {
     const at = (u) => [
         p[0] + (q[0] - p[0]) * u,
@@ -668,6 +689,7 @@ function nyLine(p, q, sag, n, s) {
         nyLantern(e[0], e[1] - 0.4 * s, e[2], s, i % 2 === 0);
     }
 }
+
 function nyCurtain(f, a, b, y, v, h) {
     const n = Math.round((b - a) / 0.62),
         w = (b - a) / n;
@@ -691,6 +713,7 @@ function nyCurtain(f, a, b, y, v, h) {
         }
     f.box(a, y - 0.02, v - 0.02, b, y + 0.05, v + 0.05, 0xe4c25c);
 }
+
 function nyKagami(x, z, s) {
     // 三方の上の、二段の餅とだいだい
     hgrBox(x - 0.62 * s, 0, z - 0.62 * s, x + 0.62 * s, 0.1 * s, z + 0.62 * s, 0x9c7440);
@@ -775,6 +798,7 @@ function nyKagami(x, z, s) {
         );
     hgrHalo(x, 0.02, z, 1.5 * s, 1.5 * s, 0.06);
 }
+
 function nyPlate(w, h, W, H, draw, x, y, z, ry) {
     const c = document.createElement('canvas');
     c.width = W;
@@ -998,6 +1022,7 @@ function nyBuild() {
         }
     });
 }
+
 // 休憩室のテレビと屋上のミニテレビの飾り。座標はテレビの正面が -z、床が 0(x は画面に向かって左が +)
 function nyTv() {
     const T = LOBBY_TV,
@@ -1090,6 +1115,7 @@ function nyTv() {
         for (const k of [-1, 1]) hgrBow(hgrFrame('z-', -0.02), (k * M.w) / 2, 0.09, 0, 0.07);
     });
 }
+
 function nyTvWall(on) {
     // 門松2つの当たり
     if (!on) {
@@ -1119,6 +1145,7 @@ function nyTvWall(on) {
         )
             p.x = c.maxX + 0.4;
 }
+
 function nyCells(on) {
     // 当たり: 床の表の、門松と鏡餅の所を壁にする。片付ける時は元に戻す
     const F = lobbyHF;
@@ -1142,12 +1169,13 @@ function nyCells(on) {
             p.z = z0 - 0.9; // 中に立っていた人は、前へ出す
     }
 }
+
 function updateNy(delta) {
     NY.t -= delta;
     if (NY.t <= 0) {
         NY.t = 5;
         if (gameMode === 'lobby') lobbyBgmPick();
-        const want = LOBBY_HANGAR && gameMode === 'lobby' && lobbyHF.ready && nyIn(nyDate());
+        const want = LOBBY_HANGAR && gameMode === 'lobby' && lobbyHF.ready && cfgDeco() && nyIn(nyDate());
         if (want !== NY.on) {
             NY.on = want;
             if (want && !NY.g) {
@@ -1168,6 +1196,7 @@ function updateNy(delta) {
         });
     }
 }
+
 // 地球儀のサンタ帽(パネルに変わる時は縮んで消える)
 function hgrGlobeHat(g) {
     if (!NL_XMAS) return;

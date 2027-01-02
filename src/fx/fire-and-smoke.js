@@ -19,6 +19,7 @@ function getSoftGlowTexture() {
     _softGlowTex = new THREE.CanvasTexture(c);
     return _softGlowTex;
 }
+
 function makeSoftGlowSprite(color, size) {
     const sp = new THREE.Sprite(
         new THREE.SpriteMaterial({
@@ -43,6 +44,7 @@ function spawnSoftGlowFlash(pos, color, size, durationMs) {
     scene.add(sp);
     flareFlashes.push({ sprite: sp, life: durationMs / 1000, maxLife: durationMs / 1000, size });
 }
+
 function spawnFireZone(pos, ownerId, isLocalOwner) {
     const glow = makeSoftGlowSprite(0xff7a1a, 4.4);
     glow.position.copy(pos).add(new THREE.Vector3(0, 0.8, 0));
@@ -88,6 +90,7 @@ function spawnFireZone(pos, ownerId, isLocalOwner) {
         spawnAcc: 0,
     });
 }
+
 function updateFireZones(delta) {
     for (let i = fireZones.length - 1; i >= 0; i--) {
         const z = fireZones[i];
@@ -163,6 +166,7 @@ function updateFireZones(delta) {
         }
     }
 }
+
 function removeFireZone(i) {
     const z = fireZones[i];
     if (z.light) {
@@ -198,6 +202,7 @@ function spawnSmokeZone(pos, ownerId, isLocalOwner) {
         puffs: [],
     });
 }
+
 function updateSmokeZones(delta) {
     for (let i = smokeZones.length - 1; i >= 0; i--) {
         const z = smokeZones[i];
@@ -239,6 +244,7 @@ function updateSmokeZones(delta) {
         }
     }
 }
+
 function removeSmokeZone(i) {
     smokeZones.splice(i, 1);
 }
@@ -329,6 +335,7 @@ function explodeGrenade(pos, ownerId, isLocalOwner, noKnockback) {
 
     if (!noKnockback) applyBlastKnockback(pos, BLAST_KNOCKBACK.grenade);
 }
+
 function shatterMolotov(pos, ownerId, isLocalOwner) {
     playGlassShatterSound();
     playFireIgniteSound();
@@ -391,8 +398,10 @@ function popSmokeGrenade(pos, ownerId, isLocalOwner) {
 
 const camShake = { power: 0 };
 function triggerCameraShake(p) {
+    if (!cfg.shake) return;
     camShake.power = Math.max(camShake.power, Math.min(1, p));
 }
+
 function applyCameraShake(delta) {
     if (camShake.power <= 0.001) {
         camShake.power = 0;
@@ -414,6 +423,7 @@ function isBlockedByWall(from, to) {
     const hits = raycaster.intersectObjects(collidableMeshes, false);
     return hits.length > 0 && hits[0].distance < dist - 0.05;
 }
+
 function areaDamageFalloff(dist, radius, dmgMax, dmgMin, coreR) {
     if (dist <= coreR) return dmgMax;
     if (dist >= radius) return 0;
@@ -545,6 +555,7 @@ function playExplosionSound(pos) {
     crack.start(now);
     crack.stop(now + 0.15);
 }
+
 function playGlassShatterSound() {
     gunAudio.init();
     const ctx = gunAudio.ctx,
@@ -567,6 +578,7 @@ function playGlassShatterSound() {
     g.connect(gunAudio.destination);
     src.start(now);
 }
+
 function playFireIgniteSound() {
     gunAudio.init();
     const ctx = gunAudio.ctx,

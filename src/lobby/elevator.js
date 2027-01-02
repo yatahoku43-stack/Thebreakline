@@ -1,4 +1,4 @@
-// ===== エレベーター(1階 武器庫・2階 警備フロア・R 屋上) =====
+// エレベーター(1階 武器庫・2階 警備フロア・R 屋上)
 // 武器庫の西の壁ぎわ(x15.4〜18.2, z8.3〜11.7)に立つシャフト。乗り口は東向き。案内の文字は出さず、ボタン・階数表示・音だけで動かす。
 // 押したことだけを 'elv' イベントで部屋に流し、かごの動きは各自の画面で同じ手順を再生する
 const ELV = {
@@ -50,6 +50,7 @@ const elv = {
     hum: null,
     time: 0,
 };
+
 // hgr の組み立て関数で作った形を、本体に混ぜずに別のメッシュとして取り出す
 function hgrCapture(fn, o) {
     const keep = ['pos', 'col', 'idx', 'gp', 'gc', 'gi', 'spots', 'unlit', 'floorY', 'ark'].map((k) => [k, hgr[k]]);
@@ -96,10 +97,12 @@ function hgrCapture(fn, o) {
     for (const [k, v] of keep) hgr[k] = v;
     return g;
 }
+
 // 乗り口のある前の壁と枠(b: その階の床, top: 壁の上端)
 function elvLevel(y) {
     return y > 8.6 ? 2 : y > 4 ? 1 : 0;
 }
+
 function elvFront(b, top, color) {
     const E = ELV,
         a = E.cz - E.dh,
@@ -115,6 +118,7 @@ function elvFront(b, top, color) {
     hgrBox(E.x1, b + 0.88, E.bz - 0.11, E.x1 + 0.025, b + 1.36, E.bz + 0.11, 0xd3d8e2);
     hgrBox(E.x1, h + 0.2, E.cz - 0.36, E.x1 + 0.05, h + 0.56, E.cz + 0.36, 0x10141e);
 }
+
 // 武器庫側(本体の頂点に混ぜる)
 function hgrBuildElevator() {
     const E = ELV,
@@ -126,6 +130,7 @@ function hgrBuildElevator() {
     for (const z of [E.z0, E.z1]) hgrBox(E.x1 - 0.1, 0, z - 0.05, E.x1 + 0.05, H, z + 0.05, HC.steel);
     hgrBox(E.x0, 0, E.z0 - 0.04, E.x1 + 0.04, 0.3, E.z0, HC.grey);
     hgrBox(E.x0, 0, E.z1, E.x1 + 0.04, 0.3, E.z1 + 0.04, HC.grey);
+
     // かごの窓から見える、階と階のあいだの壁(横の帯と灯り)
     hgrBox(18.0, H, E.z0, E.x1, E.y[1], E.z1, 0x6d7488, { seg: 1 });
     hgrBox(18.0, 9.4, E.z0, E.x1, E.y[2], E.z1, 0x6d7488, { seg: 1 });
@@ -139,7 +144,8 @@ function hgrBuildElevator() {
         hgrGarland([18.33, E.doorH + 0.15, 9.0], [18.33, E.doorH + 0.15, 11.0], 0.12, 0.09, 0.3);
     }
 }
-// ---- 屋上でもたばこを吸えるように(エレベーターの小屋の中は除く) ----
+
+// 屋上でもたばこを吸えるように(エレベーターの小屋の中は除く)
 function cigOnRoof(p) {
     return (
         p.y > ELV.y[2] - 0.6 &&

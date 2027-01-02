@@ -33,6 +33,7 @@ const _cqM = new THREE.Matrix4(),
 function cigW(out, v) {
     return out.copy(_cvO).addScaledVector(_cvR, v[0]).addScaledVector(_cvU, v[1]).addScaledVector(_cvF, v[2]);
 }
+
 function cigDirW(out, d) {
     return out
         .set(0, 0, 0)
@@ -41,9 +42,11 @@ function cigDirW(out, d) {
         .addScaledVector(_cvF, d[2])
         .normalize();
 }
+
 function cigLerpA(a, b, k) {
     return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 }
+
 function cigQuatFrom(out, n, up) {
     cigDirW(_cqZ, n);
     cigDirW(_cqY, up);
@@ -53,6 +56,7 @@ function cigQuatFrom(out, n, up) {
     out.setFromRotationMatrix(_cqM);
     return out;
 }
+
 function cigSmokeInit() {
     const S = cigSt;
     if (S.smoke.length) return;
@@ -73,6 +77,7 @@ function cigSmokeInit() {
         S.smoke.push({ sp: sp, v: new THREE.Vector3(), t: 0, life: 1, size: 0.05, alpha: 0.3, on: false });
     }
 }
+
 function cigEmit(pos, vx, vy, vz, size, life, alpha) {
     const S = cigSt;
     cigSmokeInit();
@@ -161,6 +166,7 @@ function updateCigaretteVisual(delta) {
     if (S.cigMesh) S.cigMesh.visible = show;
     if (S.lighter) S.lighter.visible = show && S.phase === 'light' && !S.borrow;
     if (!show || !S.brand) return;
+
     // 三人称は体のモーション側(updateActProps)で手に持たせる
     if (state.thirdPerson) {
         if (S.packMesh) S.packMesh.visible = false;
@@ -286,7 +292,7 @@ function updateCigaretteVisual(delta) {
 
 // たばこ・飲み物の体モーション(三人称の自分と他プレイヤー)
 // 状態はロビーの位置パケットの a に詰めて送る
-//   bit0-2 たばこ段階(1取り出す 2火をつける 3持つ 4吸う) / bit3-5 燃え具合 / bit6-9 飲み物(番号+1) / bit10 空 / bit11 飲んでる / bit12-14 銘柄(番号+1)
+// bit0-2 たばこ段階(1取り出す 2火をつける 3持つ 4吸う) / bit3-5 燃え具合 / bit6-9 飲み物(番号+1) / bit10 空 / bit11 飲んでる / bit12-14 銘柄(番号+1)
 var ACT_READY = false;
 var ACT_POSE = {
     low: [-0.3, 0.25, -1.7, 0],
@@ -330,6 +336,7 @@ function localActCode() {
         if (bi >= 0) a |= (bi + 1) << 12;
     }
     if (S.acceptT > 0) a |= 1 << 16;
+
     // 前の版の人にも見えるように、1つ目の飲み物だけは前の場所にも入れる
     const s = [1, 0].map((i) => dn.h[i]).find((q) => q && q.n < DN_BASE);
     if (s)
@@ -421,6 +428,7 @@ function unposeActArms(mesh) {
         v[0] = v[1] = v[2] = v[3] = 0;
     }
 }
+
 function poseActArms(mesh, delta) {
     if (!ACT_READY) return;
     const d = mesh.userData;
@@ -472,6 +480,7 @@ function actRemoveProp(P, key) {
         P[key] = null;
     }
 }
+
 function actClearProps(mesh) {
     const P = mesh.userData.actProps;
     if (!P) return;
@@ -482,6 +491,7 @@ function actClearProps(mesh) {
     P.packBrand = 0;
     P.prevPh = 0;
 }
+
 function actHideProps(P) {
     if (P.cig) P.cig.visible = false;
     if (P.pack) P.pack.visible = false;

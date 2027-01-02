@@ -1,7 +1,6 @@
-// ===== 窓の外の空の飛行船・気球: 今やっている試合の名前と点数を大きな画面に出して、街の上を横切る(mbl*) =====
+// 窓の外の空の飛行船・気球: 今やっている試合の名前と点数を大きな画面に出して、街の上を横切る
 // 試合がある時だけ、MBL.cycle 秒ごとに MBL.stay 秒かけて通る。時刻から位置を決めるので、全員の画面でほぼ同じ所に見える。
 // 広間の窓の前(MBL.x)ではゆっくり、端では速い。奥のコンクリの塔(z=-29.6 から)の手前を通す
-// 読むのは、飛んでいる間だけ、選んだ1試合の round と presence(名前)だけ。位置の通信は読まないので軽い
 const MBL = { cycle: 200, stay: 120, x: -3, far: 130, y: 11.2, z: -24.6, w: 10.2, h: 4.38, joinSec: 8, waitMs: 6000 };
 const mbl = {
     root: null,
@@ -21,6 +20,7 @@ const mbl = {
     skip: {},
     key: '',
 };
+
 // 形を1つのメッシュにまとめる。色は面の向きで焼き込む(上が明るく、下が暗い)
 function mblMesh(parts) {
     const P = [],
@@ -49,10 +49,12 @@ function mblMesh(parts) {
     m.userData.noMerge = true;
     return m;
 }
+
 function mblAt(x, y, z, rx, ry, rz) {
     const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx || 0, ry || 0, rz || 0));
     return m.setPosition(x, y, z);
 }
+
 function mblRope(a, b) {
     const d = new THREE.Vector3().subVectors(b, a),
         g = new THREE.CylinderGeometry(0.05, 0.05, d.length(), 5),
@@ -62,6 +64,7 @@ function mblRope(a, b) {
     d.addVectors(a, b).multiplyScalar(0.5);
     return [g, HC.steelD, m.setPosition(d.x, d.y, d.z)];
 }
+
 function mblBuild() {
     const M = MBL,
         V = (x, y, z) => new THREE.Vector3(x, y, z),
@@ -85,6 +88,7 @@ function mblBuild() {
         const k = Math.floor(i / 3) * 3;
         return (p[f](k) + p[f](k + 1) + p[f](k + 2)) / 3;
     };
+
     // 飛行船(形は +z 向きに作り、進む向きへ回す)。両側の横腹に画面
     const ship = new THREE.Group(),
         pr = [],
@@ -154,6 +158,7 @@ function mblBuild() {
         mbl.props.push(p);
     }
     ship.add(mblMesh(S));
+
     // 気球。下に両面の画面を吊る
     const ball = new THREE.Group(),
         bp = [],
@@ -218,6 +223,7 @@ function mblBuild() {
     root.userData.cullRoom = -1;
     lobbyGroup.add(root);
 }
+
 function mblUnsub() {
     for (const q of mbl.refs) {
         try {
@@ -231,6 +237,7 @@ function mblUnsub() {
     mbl.names = {};
     if (mbl.root) mbl.root.visible = false;
 }
+
 function mblSub(id) {
     mblUnsub();
     mbl.id = id;
@@ -254,6 +261,7 @@ function mblSub(id) {
         else if (mbl.round) mbl.round = Object.assign({}, mbl.round, { phase: 'matchEnd' });
     }); // 部屋がなくなったら、最後の点数のまま「試合終了」
 }
+
 function mblPick(cyc) {
     if (srv.on && srv.db) return srv.roomId;
     const now = Date.now(),
@@ -272,6 +280,7 @@ function mblPick(cyc) {
     L.sort();
     return L.length ? L[cyc % L.length] : null;
 }
+
 function mblRows() {
     // 画面に出す中身。3列まで(チーム戦)か、FFAの順位
     const r = mbl.round,
@@ -303,6 +312,7 @@ function mblRows() {
         win: r.winnerTeam,
     };
 }
+
 function mblDraw() {
     const r = mbl.round;
     if (!r) return;
@@ -386,6 +396,7 @@ function mblDraw() {
     fit(foot, 54, W - 40, W / 2, 398);
     mbl.tex.needsUpdate = true;
 }
+
 function updateMatchBlimp(delta) {
     if (!LOBBY_HANGAR || !lobbyTv.built) return;
     const now = Date.now(),
@@ -393,7 +404,7 @@ function updateMatchBlimp(delta) {
         M = MBL,
         cyc = Math.floor(sec / M.cycle),
         t = sec - cyc * M.cycle;
-    if (gameMode !== 'lobby' || !lobbyGroup.visible || t >= M.stay || (mbl.id && mbl.cyc !== cyc)) {
+    if (gameMode !== 'lobby' || !cfgDeco() || !lobbyGroup.visible || t >= M.stay || (mbl.id && mbl.cyc !== cyc)) {
         if (gameMode !== 'lobby') mbl.inAt = 0;
         if (mbl.id) mblUnsub();
         if (mbl.root) mbl.root.visible = false;
@@ -460,6 +471,7 @@ function renderLobbyTv(delta) {
     lobbyTv.renderAcc += delta;
     if (lobbyTv.renderAcc < 1 / (isMobileDevice() ? LOBBY_TV_FPS : 30)) return;
     lobbyTv.renderAcc = 0;
+
     // 今回描く画面を選ぶ。まだ1回も描いていない画面が先、あとは順番
     const use = tvd.tiles.filter((t, i) => !i || tvd.cut[i] < 1 + TVD.slant),
         job = use.filter((t) => !t.drawn).slice(0, 2);
@@ -489,6 +501,7 @@ function renderLobbyTv(delta) {
     setVis(player, false);
     for (const id in remotePlayers) setVis(remotePlayers[id].mesh, false);
     setVis(lobbyTv.proxyGroup, true);
+
     // 写す物だけを残して、ほかは全部隠す(開発者のダミー・ノートPC・ロビーの置物・ロビーの人の効果などが写っていた)
     {
         const map3d = duelMapGroupOf(map),

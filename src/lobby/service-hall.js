@@ -1,4 +1,4 @@
-// 位置はどれも x82 より東。床は -28(通路)と -38(扉の前と、その奥)。歩く判定は dpBlocked / dpGround、知らせは 'hq' イベントに乗せる(場所の番号 8〜12)
+// 位置はどれも x82 より東。床は -28(通路)と -38(扉の前と、その奥)
 // 扉を動かせて、奥へ入れるのは本物の管理者だけ。扉の動きは dp.door.t(0〜DP.sec 秒)だけで決まるので、閉じる時は逆に進めるだけ
 const DP = {
     y0: -28,
@@ -62,15 +62,18 @@ const dp = {
     deny: 0,
     net: null,
 };
+
 function dpGap() {
     const u = Math.max(0, Math.min(1, (dp.door.t - DP.slide) / (DP.sec - DP.slide)));
     return DP.gw * u * u * (3 - 2 * u);
 } // 扉が片側どれだけ開いているか
+
 function dpIn(p) {
     return (
         p.x > DP.lx0 - 0.05 && p.x < DP.lx1 + 0.05 && Math.abs(p.z - DP.cz) < 1.15 && Math.abs(p.y - dp.lift.y) < 1.2
     );
 }
+
 function dpBlocked(x, z, y) {
     const r = PLAYER_RADIUS * 0.9,
         dz = Math.abs(z - DP.cz),
@@ -87,9 +90,11 @@ function dpBlocked(x, z, y) {
     if (x < DP.bx0 + r) return dz > dpGap() - r;
     return !(x < DP.bx1 - r && z > DP.bz0 + r && z < DP.bz1 - r) || Math.hypot(x - DP.mx, z - DP.cz) < 3.75 + r;
 }
+
 function dpGround(x, z, y) {
     return x > DP.x1 && x < DP.ax0 && Math.abs(y - dp.lift.y) < 1.5 ? dp.lift.y : y > -33 ? DP.y0 : DP.y1;
 }
+
 function dpCeil(p) {
     return dpIn(p)
         ? dp.lift.y + 0.5
@@ -101,17 +106,21 @@ function dpCeil(p) {
               ? DP.y1 + 5.6
               : DP.y1 + 14;
 }
+
 function dpLit(p) {
     return p.y > -33 ? 0.3 : p.x < DP.ax1 ? 0.55 : 0.12 + 0.7 * dp.v;
 }
+
 function dpOk(spot, cd) {
     if (spot >= 13) return arkOk(spot, cd);
     return spot === 0 || (spot >= 11 ? adminReal() : cd === 1 || spot === 9 || (spot === 10 && dp.lift.at === 1));
 }
+
 function dpRemoteOk(id, spot, ad) {
     if (spot >= 13) return arkRemoteOk(id, spot, ad);
     return spot >= 11 ? lbaFrom(id) : ad || spot === 0 || spot === 9 || (spot === 10 && dp.lift.at === 1);
 }
+
 function dpFire(spot, go) {
     if (spot >= 13) {
         arkFire(spot, go);
@@ -134,6 +143,7 @@ function dpFire(spot, go) {
         L.want = 0;
     }
 }
+
 function dpHint(p) {
     const K = 'キーカード',
         L = dp.lift,
@@ -164,6 +174,7 @@ function dpHint(p) {
             }
     return null;
 }
+
 function dpHi(f, o, from) {
     if (f !== 0 && f !== 1) return;
     const L = dp.lift;
@@ -179,7 +190,7 @@ function dpHi(f, o, from) {
     }
 }
 
-// ---- 音: 遠くまで聞こえる機械の音 ----
+// 音: 遠くまで聞こえる機械の音
 function dpSnd(kind, x, z, vol) {
     const p = player.position,
         k = (vol || 1) * Math.max(0, 1 - Math.hypot(p.x - x, (p.y - DP.y1) * 2, p.z - z) / 46);
@@ -282,7 +293,7 @@ function dpSnd(kind, x, z, vol) {
     } catch (e) {}
 }
 
-// ---- 形の道具: 面の表が必ず外を向くように、中心から見て並べ直す ----
+// 形の道具: 面の表が必ず外を向くように、中心から見て並べ直す
 function dpQ(a, b, c, d, cen, col, glow) {
     const n = [
             (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]),
@@ -293,6 +304,7 @@ function dpQ(a, b, c, d, cen, col, glow) {
     if (n[0] * m[0] + n[1] * m[1] + n[2] * m[2] >= 0) hgrQuad(a, b, c, d, col, 0, glow);
     else hgrQuad(d, c, b, a, col, 0, glow);
 }
+
 function dpTube(p, q, r0, r1, col, n, glow) {
     // 好きな向きの円柱
     const a = new THREE.Vector3(...p),
@@ -316,6 +328,7 @@ function dpTube(p, q, r0, r1, col, n, glow) {
         dpQ(q, at(b, r1, i), at(b, r1, i + 1), q, cen, col, glow);
     }
 }
+
 // 横から見た形(前後f・高さu の並び)を、左右 s0〜s1 に伸ばした板。k で上の方を細くできる。O = 足元の中心。前は -x
 function dpSlab(O, pts, s0, s1, col, inset, glow) {
     const k = inset || 0,
@@ -340,7 +353,7 @@ function dpSlab(O, pts, s0, s1, col, inset, glow) {
     }
 }
 
-// ---- 通路とかご ----
+// 通路とかご
 function dpBuildA() {
     const F = lobbyHF,
         keep = F.data;
@@ -441,7 +454,8 @@ function dpBuildA() {
     }
     dpLiftPose();
 }
-// ---- 扉の前の広間と、扉 ----
+
+// 扉の前の広間と、扉
 function dpBuildB() {
     const F = lobbyHF,
         keep = F.data;
@@ -780,7 +794,7 @@ function dpSoft() {
     );
 }
 
-// ---- ホコリと蒸気: 黒地の絵の足し算。1回の描画にまとめる ----
+// ホコリと蒸気: 黒地の絵の足し算。1回の描画にまとめる
 const DP_PUFF = 130,
     _dpM = new THREE.Matrix4(),
     _dpC = new THREE.Color(),
@@ -812,6 +826,7 @@ function dpPuffBuild() {
     m.visible = false;
     dp.puff = { m: m, L: [], n: 0 };
 }
+
 function dpPuff(x, y, z, vx, vy, vz, life, r, grow, k, tint) {
     const P = dp.puff;
     if (!P) return;
@@ -832,6 +847,7 @@ function dpPuff(x, y, z, vx, vy, vz, life, r, grow, k, tint) {
     if (P.L.length < DP_PUFF) P.L.push(o);
     else P.L[P.n++ % DP_PUFF] = o;
 }
+
 function dpPuffTick(dt) {
     const P = dp.puff;
     if (!P || (!P.L.length && !P.m.visible)) return;
@@ -1315,6 +1331,7 @@ function dpBotShape(O) {
         T([0.1, 3.75, s * 1.9], [0.1, 3.75, s * 2.7], 0.33, 0.33, C.d, 18);
         T([0.1, 3.75, s * 2.68], [0.1, 3.75, s * 2.76], 0.19, 0.19, C.o, 14);
     }
+
     // 腰・腹・胸の真ん中・背中
     S(
         [
@@ -1382,6 +1399,7 @@ function dpBotShape(O) {
         C.b
     );
     T([-0.2, 5.9, 0], [0.2, 6.15, 0], 0.4, 0.34, C.k, 16);
+
     // 右腕(画面では左): 6本の銃身
     {
         const z = -2.3,
@@ -1423,6 +1441,7 @@ function dpBotShape(O) {
         T([0.2, 3.2, z], [0.2, 2.75, z], 0.42, 0.42, C.d, 18);
         T([0.2, 2.9, z], [0.2, 2.82, z], 0.44, 0.44, C.o, 18);
     }
+
     // 左腕: 3本の爪
     {
         const z = 2.3;
@@ -1494,6 +1513,7 @@ function dpBotShape(O) {
         );
     }
 }
+
 function dpBotHead() {
     const C = DP_C,
         O = [0, 0, 0],
@@ -1580,7 +1600,7 @@ function dpBotHead() {
     );
 }
 
-// ---- 動き ----
+// 動き
 function dpLiftPose() {
     const L = dp.lift;
     if (!dp.car) return;
@@ -1623,6 +1643,7 @@ function dpDoorPose() {
     dp.wheel.position.x = DP.ax1 + 0.72 - 0.14 * k(DP_T.wheel + 2.5, 0.3);
     for (const b of dp.bar) b.m.position.z = b.z + b.s * 0.95 * k(DP_T.bar(b.i), 0.35);
 }
+
 function dpLamp() {
     const v = dp.v;
     for (const m of dp.dim) m.color.setRGB(v, v, v * 1.02);
@@ -1635,6 +1656,7 @@ function dpLamp() {
     dp.core[0].color.setRGB(0.55 * f, 0.13 * f, 0.03 * f);
     dp.core[1].color.setRGB(0.5 * h, 0.22 * h, 0.05 * h);
 }
+
 function dpPeople(fn) {
     if (fn(player.position)) return true;
     for (const id in remotePlayers) {
@@ -1643,6 +1665,7 @@ function dpPeople(fn) {
     }
     return false;
 }
+
 function dpTick(dt) {
     const p = player.position,
         L = dp.lift,
@@ -1651,6 +1674,7 @@ function dpTick(dt) {
     if (deep && p.x > 60 && !dp.a) dpBuildA();
     if (deep && p.x > 83 && !dp.b) dpBuildB();
     if (deep && p.x > 87 && !dp.c) dpBuildC();
+
     // かご
     if (L.moving) {
         const was = dpIn(p);
@@ -1829,6 +1853,7 @@ function dpTick(dt) {
         dp.posed = D.t;
         dpDoorPose();
     }
+
     // 奥の灯り: 開き切ってから奥へ順に。最後に目がつく
     const l0 = dp.lit;
     dp.lit = t >= DP.sec ? Math.min(6, dp.lit + dt) : Math.max(0, dp.lit - dt * 2);
@@ -1857,6 +1882,7 @@ function dpTick(dt) {
         dp.head.rotation.y += (y - dp.head.rotation.y) * k;
         dp.head.rotation.z += (z - dp.head.rotation.z) * k;
     }
+
     // 描く物と、警告灯・赤い線
     if (dp.a) {
         const on = deep && p.x > 60,
@@ -1901,6 +1927,7 @@ function dpTick(dt) {
         state.velocityY = 0;
     }
 }
+
 function dpFixRemotes() {
     if (!dp.lift.moving || gameMode !== 'lobby') return;
     for (const id in remotePlayers) {

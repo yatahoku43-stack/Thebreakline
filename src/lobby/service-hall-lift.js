@@ -110,10 +110,7 @@ function arkBuildPass() {
                 k.fillStyle = 'rgba(10,12,18,.18)';
                 k.fillRect(0, h * 0.93, w, h * 0.07);
                 arkMark(k, w / 2, h * 0.32, 118, 'rgba(38,42,54,.55)');
-                k.fillStyle = 'rgba(38,42,54,.60)';
-                k.textAlign = 'center';
-                k.font = '700 21px sans-serif';
-                k.fillText('A R K L I N E', w / 2, h * 0.505);
+                arkLogo(k, 'word', w / 2, h * 0.49, 26, 'rgba(38,42,54,.60)');
             }),
         });
         for (const s of [-1, 1]) {
@@ -193,7 +190,7 @@ function arkBuildPass() {
         hqAdd(c, new THREE.PlaneGeometry(0.56, 0.14), fm, X, 2.32, b - 0.055).rotation.y = Math.PI;
         hqAdd(c, new THREE.PlaneGeometry(0.4, 0.1), fm, X - 1.0, 1.86, b - 0.066).rotation.y = Math.PI;
         hqAdd(g, new THREE.PlaneGeometry(0.56, 0.14), fm, X, Y + A.doorH + 0.25, z1 - 0.03).rotation.y = Math.PI;
-        ark.bt = ['B1', 'B4'].map((t, i) => {
+        ark.bt = ['B1', '駅', 'B4'].map((t, i) => {
             const m = hqMat({
                 map: hqTex(96, 96, (k) => {
                     k.fillStyle = '#15181f';
@@ -217,6 +214,26 @@ function arkBuildPass() {
             return m;
         });
         hqReader(c, 15).scale.setScalar(0.78);
+        hqAdd(c, new THREE.BoxGeometry(0.34, 0.4, 0.03), hqMat({ color: 0x15181f }), X + 1.0, 1.34, b - 0.04);
+        hqLabel(c, '非常用・直通', 0.28, 0.05, '#15181f', '#ff9a55', X + 1.0, 1.48, b - 0.058, Math.PI);
+        arkBtn(
+            c,
+            'B4',
+            '#b3261c',
+            [X + 1.0, 1.32, b - 0.062],
+            [0, 0, -1],
+            'em',
+            () => {
+                if (!localIsAdmin) {
+                    secSfx('deny');
+                    return;
+                }
+                hqDo('tap', 15, 2);
+            },
+            null,
+            0.075
+        );
+        elv.btns[elv.btns.length - 1].ok = () => arkIn(player.position) && !ark.lift.moving && ark.lift.at !== 2;
         hqLabel(c, '定員 12名   900kg', 0.34, 0.05, '#15181f', '#8f95a3', X - 1.0, 0.9, b - 0.066, Math.PI);
     } finally {
         F.data = keep;
@@ -224,6 +241,7 @@ function arkBuildPass() {
     arkLiftPose();
     arkFace();
 }
+
 function arkLiftPose() {
     const L = ark.lift;
     if (!ark.car) return;
@@ -237,17 +255,16 @@ function arkLiftPose() {
                     m.position.x = AK.x + s * (AK.dh * (0.5 + 0.71 * k));
                 });
         };
-    for (let i = 0; i < 2; i++) {
-        const k = !L.moving && L.at === i ? o : 0;
-        set(ark.cd[i], k);
-        set(ark.ld[i], k);
-    }
+    for (let i = 0; i < 3; i++) set(ark.ld[i], !L.moving && L.at === i ? o : 0);
+    set(ark.cd[0], !L.moving && !L.at ? o : 0);
+    set(ark.cd[1], !L.moving && L.at ? o : 0);
 }
+
 function arkFace() {
     const L = ark.lift,
         dn = L.to > L.from,
         a = L.moving ? (dn ? 'd' : 'u') + (Math.floor(hq.t * 2.4) % 3) : '',
-        n = L.moving ? '-' + Math.round(-L.y) + ' m' : L.at ? 'B4' : 'B1',
+        n = L.moving ? '-' + Math.round(-L.y) + ' m' : ['B1', '駅', 'B4'][L.at],
         k = n + a;
     if (k === ark.ft || !ark.fc) return;
     ark.ft = k;
@@ -272,9 +289,11 @@ function arkFace() {
     ark.fx.needsUpdate = true;
     if (ark.bt) ark.bt.forEach((m, i) => m.color.setHex((L.moving ? L.to : L.at) === i ? 0xffc48a : 0x9a9ea8));
 }
+
 function arkL(x, y, z, k, r, c, dn) {
     return [AK.x + x, AK.y1 + y, z, k, r, AKL[c || 'y'], dn ? 1 : 0];
 }
+
 function arkQ(a, b, c, d, to, col, seg, glow) {
     const n = [
             (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]),
@@ -285,9 +304,11 @@ function arkQ(a, b, c, d, to, col, seg, glow) {
     if (n[0] * m[0] + n[1] * m[1] + n[2] * m[2] >= 0) hgrQuad(a, b, c, d, col, seg, glow);
     else hgrQuad(d, c, b, a, col, seg, glow);
 }
+
 function arkB(x0, y0, z0, x1, y1, z1, c, o) {
     hgrBox(AK.x + x0, AK.y1 + y0, z0, AK.x + x1, AK.y1 + y1, z1, c, o);
 }
+
 function arkSheet(x0, z0, x1, z1, y, amp, st, seed, up, col) {
     const N = Math.ceil((x1 - x0) / st),
         M = Math.ceil((z1 - z0) / st),
@@ -308,6 +329,7 @@ function arkSheet(x0, z0, x1, z1, y, amp, st, seed, up, col) {
                 col || AKC.rock
             );
 }
+
 function arkFloor(x0, z0, x1, z1, st) {
     const S = st || 2.4;
     arkB(x0, -0.35, z0, x1, -0.012, z1, 0x2a2824, { seg: 3 });
@@ -320,12 +342,15 @@ function arkFloor(x0, z0, x1, z1, st) {
             });
         }
 }
+
 function arkPane(c, i) {
     ark.pane.push([c, i]);
 }
+
 function arkTube(x0, y0, z0, x1, y1, z1, r, col, n, gl) {
     dpTube([AK.x + x0, AK.y1 + y0, z0], [AK.x + x1, AK.y1 + y1, z1], r, r, col, n || 10, gl);
 }
+
 function arkLamp(x, y, z, up) {
     arkTube(x, y + 0.22, z, x, up, z, 0.018, 0x1c1b19, 5);
     dpTube([AK.x + x, AK.y1 + y, z], [AK.x + x, AK.y1 + y + 0.24, z], 0.3, 0.09, 0x2b2a27, 14);

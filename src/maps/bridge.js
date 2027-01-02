@@ -40,6 +40,7 @@ const BRIDGE_TEAM_SPAWNS = {
         ],
     },
 };
+
 function isBridgeActive() {
     return gameMode === 'duelArena' && activeDuelMap === 'bridge';
 }

@@ -1,4 +1,4 @@
-// ---- 動く物: ロボの頭と目・処理用アーム・爆弾の時計 ----
+// 動く物: ロボの頭と目・処理用アーム・爆弾の時計
 function secBuildLive(g, add, basic) {
     const Y = SEC.y,
         cap = (fn) => hgrCapture(fn, { spots: [], unlit: true, floorY: 0 });
@@ -91,6 +91,7 @@ function secUpdateLive(delta, p, here) {
         b.m.color.setRGB(al ? k : 0.08 + 0.12 * k, al ? 0.08 : 0.19 + 0.75 * k, al ? 0.06 : 0.25 + 0.75 * k); // 警報中は全部の目が赤
     }
     if (!near) return;
+
     // アーム: 時刻から位置を出すので、全員に同じ動きで見える。2.4秒ごとに次の点へ
     const u = (T / 2.4) % SEC_ARM.length,
         i = Math.floor(u),
@@ -110,6 +111,7 @@ function secUpdateLive(delta, p, here) {
     A.u.rotation.z = up;
     A.f.rotation.z = el;
     A.c.rotation.z = -Math.PI / 2 - up - el;
+
     // 爆弾の時計: 10分で一回り。0になっても爆発せず「SAFE」が出て、また始まる
     const m = 600 - Math.floor(T % 610),
         k = m > 0 ? String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0') : 'SAFE';
@@ -127,24 +129,30 @@ function secUpdateLive(delta, p, here) {
         sec.bomb.t.needsUpdate = true;
     }
 }
-// ---- 管理者の扉 ----
+
+// 管理者の扉
 function secHere(p) {
     return p.x > 15.3 && p.z > -4.2 && p.z < 14.2 && p.y > 4.9 && p.y < 8.6;
 }
+
 function secAtCams(p) {
     return secInCtl(p) && p.z > 0.5;
 } // モニターの前(窓ぎわの操作卓は含めない)
+
 function secInBay(p) {
     return secHere(p) && p.x < 22.5 && p.z < 8.3;
 }
+
 function secInCtl(p) {
     return secHere(p) && (p.x > 26.1 || (p.x > 22.6 && p.z < 8.3));
 }
+
 function secBlocked(x, z, y) {
     // 扉が開いていても、管理者でない人は通れない(後ろについて入れない)
     if (!sec.built || y < 4.9 || y > 8.6 || Math.abs(x - 26.08) > 0.42 || Math.abs(z - SEC.dz) > 1.1) return null;
     return hqPass() && sec.open > 0.7 ? (Math.abs(z - SEC.dz) > 0.8 - PLAYER_RADIUS * 0.9 ? true : false) : true;
 }
+
 function secCardShow(ok) {
     sec.cardT = 0.55;
     sec.led = ok ? 1 : -1;
@@ -153,9 +161,11 @@ function secCardShow(ok) {
     secSfx(ok ? 'ok' : 'deny');
     if (ok) secSfx('gate');
 }
+
 function secCard() {
     hqDo('tap', 0);
 }
+
 function secEKey() {
     const p = player.position;
     if (!sec.built || !secHere(p)) return false;
@@ -169,6 +179,7 @@ function secEKey() {
     }
     return false;
 }
+
 function secRemote(d) {
     // 他の人のカード・見ているカメラ
     if (!sec.built) return;

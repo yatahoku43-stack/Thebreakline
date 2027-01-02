@@ -1,5 +1,5 @@
-// ---------- 刺さった釘 ----------
-//   壁や床に8秒残る(1人10本まで)。同じ相手には0.7秒あける。相手が触れると、釘を撃った人の側で当たりにして、少しの間足を遅くする。自分と味方の釘は水色、相手の釘は赤
+// 刺さった釘
+// 壁や床に8秒残る(1人10本まで)。同じ相手には0.7秒あける。相手が触れると、釘を撃った人の側で当たりにして、少しの間足を遅くする。自分と味方の釘は水色、相手の釘は赤
 const VT_NAIL = { life: 8, max: 10, again: 700, r: 0.62, dmg: 10, slow: 0.75, slowMul: 0.55 };
 const vtNails = { L: [], a: null, b: null, wait: {} };
 function vtNailStick(point, vel, owner) {
@@ -23,6 +23,7 @@ function vtNailStick(point, vel, owner) {
     const v = Math.max(0, 1 - point.distanceTo(player.position) / 26);
     if (v > 0.05) chtSound('nailIn', null, v * 0.6);
 }
+
 function vtNailMeshes() {
     const N = vtNails;
     if (N.a) return;
@@ -34,6 +35,7 @@ function vtNailMeshes() {
     N.b.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(96 * 3).fill(1), 3);
     scene.add(N.a, N.b);
 }
+
 function vtNailGone(q, pop) {
     const i = vtNails.L.indexOf(q);
     if (i >= 0) vtNails.L.splice(i, 1);
@@ -51,9 +53,11 @@ function vtNailGone(q, pop) {
     const v = Math.max(0, 1 - q.p.distanceTo(player.position) / 26);
     if (v > 0.05) chtSound('nailPop', null, v);
 }
+
 function vtNailTouch(q, x, y, z) {
     return Math.hypot(q.p.x - x, q.p.z - z) < VT_NAIL.r && q.p.y > y - 0.35 && q.p.y < y + 1.95;
 }
+
 function vtNailStep(dt) {
     const N = vtNails,
         now = performance.now();
@@ -131,6 +135,7 @@ function vtNailStep(dt) {
     }
     N.b.instanceColor.needsUpdate = true;
 }
+
 function vtTrapHit(id) {
     const e = remotePlayers[id];
     playBodyHitSound();
@@ -145,12 +150,13 @@ function vtTrapHit(id) {
         .push()
         .set({ from: localPlayerId, part: 'body', weaponKind: 'nailgun', amount: VT_NAIL.dmg, sl: 1, ts: Date.now() });
 }
+
 function vtSlowed() {
     vtS.slowUntil = performance.now() + VT_NAIL.slow * 1000;
 }
 
-// ---------- ブーメラン ----------
-//   行き25・帰り35。飛んでいる間は、見ている方へ曲がる。戻ってきたのを受け取ると、すぐ次を投げられる。続けて投げられるのは3回までで、8秒ごとに1回戻る。壁に当たると落ちて、拾うか12秒待つ
+// ブーメラン
+// 行き25・帰り35。飛んでいる間は、見ている方へ曲がる。戻ってきたのを受け取ると、すぐ次を投げられる。続けて投げられるのは3回までで、8秒ごとに1回戻る
 const VT_BOOM = { range: 18, speed: 23, back: 21, hit: 0.8, pick: 1.7, max: 6.5 };
 const vtB = {
         on: false,
@@ -214,6 +220,7 @@ function vtBoomFly() {
     scene.add(g);
     return g;
 }
+
 function vtBoomPlace(m, p, d, dt, ground) {
     m.visible = true;
     m.scale.setScalar(ground ? 1.15 : 1.45);
@@ -228,6 +235,7 @@ function vtBoomPlace(m, p, d, dt, ground) {
     m.rotation.set(-Math.PI / 2 + 0.3, Math.atan2(d.x, d.z), 0.22 * (u.bank || 1));
     u.spin.rotation.z += dt * 27;
 }
+
 function vtThrow(k, c, st) {
     if (vtB.on) {
         gunAudio.playDryClick();
@@ -246,6 +254,7 @@ function vtThrow(k, c, st) {
     chtSound('boomOut', null, 0.9);
     return true;
 }
+
 function vtBoomRelease() {
     const B = vtB,
         f = currentAimForward();
@@ -267,6 +276,7 @@ function vtBoomRelease() {
     B.sndT = 0;
     vtBoomSend('o');
 }
+
 function vtBoomSend(s) {
     broadcastFireEvent('boomerang', { s, p: [vtB.p.x, vtB.p.y, vtB.p.z].map((v) => +v.toFixed(2)), n: vtB.streak });
 }
@@ -279,6 +289,7 @@ function vtWallHit(a, b) {
     _vtRay.far = l + 0.12;
     return _vtRay.intersectObjects(collidableMeshes, false)[0] || null;
 }
+
 function vtBoomDrop(at) {
     const B = vtB;
     B.ph = 'ground';
@@ -304,6 +315,7 @@ function vtBoomDrop(at) {
             { drag: 3, gravity: -7 }
         );
 }
+
 function vtBoomEnd(got) {
     // 手に戻った
     const B = vtB,
@@ -329,6 +341,7 @@ function vtBoomEnd(got) {
     if (chtHeld() === 'boomerang') chtKick(st, [0.1, -0.25, -1.0, 0.6, 0.5, -0.5]);
     updateAmmoUI();
 }
+
 function vtBoomHit(prev) {
     const B = vtB,
         back = B.ph === 'back',
@@ -391,6 +404,7 @@ function vtBoomHit(prev) {
         }
     }
 }
+
 function vtBoomStep(dt) {
     const B = vtB;
     if (B.wait >= 0) {
@@ -487,6 +501,7 @@ function vtBoomStep(dt) {
     if (Math.random() < dt * 40)
         fxSpawn('spark', B.p, new THREE.Vector3(0, 0.2, 0), 0.22, 0.022, 0x46e8dc, { fade: 1.4 });
 }
+
 function vtBoomRemoteStep(dt) {
     for (const id in vtBR) {
         const o = vtBR[id];
@@ -526,7 +541,7 @@ function vtBoomRemoteStep(dt) {
     }
 }
 
-// ---------- 毎フレーム・相手の動き ----------
+// 毎フレーム・相手の動き
 function updateVt(dt) {
     const k = chtHeld(),
         kb = k && VT[k] ? k : null,
@@ -542,6 +557,7 @@ function updateVt(dt) {
             vtStop(st, kb);
         vtAdvance(player, st, player.userData.heldGun.userData, dt, true);
     }
+
     // ヘビーマシンガン: 撃ち続けると、だんだんまとまる。しゃがむと最初からまとまる。走りながらは散る
     const fire = kb === 'hmg' && act && cht.hold && !vtLoading(st) && player.userData.heldGun.userData.gun.magAmmo > 0,
         brace = state.crouching && state.onGround;
@@ -565,6 +581,7 @@ function updateVt(dt) {
     vtBoomRemoteStep(dt);
     vtShellStep(dt);
 }
+
 function vtReset() {
     vtNails.L.length = 0;
     vtNails.wait = {};
@@ -582,6 +599,7 @@ function vtReset() {
     if (st) st.clip = null;
     for (const k in vtBR) vtBR[k].age = 99;
 }
+
 function vtRemote(entry, u, data, k, m, st) {
     st.u = u;
     const g = u.gun;

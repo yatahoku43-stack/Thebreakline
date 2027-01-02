@@ -1,4 +1,4 @@
-// --- スキンショップの画面 ---
+// スキンショップの画面
 const skinShop = {
     built: false,
     x: 0,
@@ -13,6 +13,7 @@ const skinShop = {
     tab: 'head',
     t: 0,
 };
+
 function ensureSkinUi() {
     if (skinShop.panelEl) return;
     const p = document.createElement('div');
@@ -64,6 +65,7 @@ function ensureSkinUi() {
     document.body.appendChild(pr);
     skinShop.promptEl = pr;
 }
+
 function skinRenderPanel() {
     const p = skinShop.panelEl;
     if (!p) return;
@@ -87,6 +89,7 @@ function skinRenderPanel() {
     });
     box.scrollTop = top;
 }
+
 function openSkinPanel() {
     if (gameMode !== 'lobby') return;
     ensureSkinUi();
@@ -95,6 +98,7 @@ function openSkinPanel() {
     skinShop.panelEl.classList.add('show');
     blExitLock();
 }
+
 function closeSkinPanel() {
     if (!skinShop.panelEl) return;
     skinShop.open = false;
@@ -115,7 +119,7 @@ window.addEventListener('keydown', (e) => {
     } else if (e.code === 'Escape' && skinShop.open) closeSkinPanel();
 });
 
-// --- 設定: スキンデータ(コード)の発行と読み込み ---
+// 設定: スキンデータ(コード)の発行と読み込み
 function skinRenderSettings() {
     const el = document.getElementById('settings-skin-code');
     if (el) el.textContent = skinToCode(skinChoice);
@@ -150,7 +154,7 @@ function skinRenderSettings() {
     skinRenderSettings();
 }
 
-// --- 屋台(3D) ---
+// 屋台(3D)
 function lobbyBuildSkinShop(cx, cz, cy, mirror) {
     if (skinShop.built) return;
     cy = cy || 0;
@@ -267,6 +271,7 @@ function lobbyBuildSkinShop(cx, cz, cy, mirror) {
         maxZ: cz + 0.6,
     });
 }
+
 function updateSkinShop(delta) {
     const lobby = gameMode === 'lobby';
     if (lobby && !skinShop.built) {

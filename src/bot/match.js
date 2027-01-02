@@ -28,6 +28,7 @@ function botGeoValue(bot, x, z) {
         botMemAt(mm.hit, x, z) * 0.4;
     return Math.max(-6, Math.min(6, v)) * Math.min(1, bot.E.learn * 1.2);
 }
+
 function botMemAdd(bot, tbl, x, z, w) {
     if (bot.E.learn <= 0) return;
     const mm = botMemMap(bot.mem, duel.map),
@@ -35,9 +36,11 @@ function botMemAdd(bot, tbl, x, z, w) {
     if (Object.keys(mm[tbl]).length > 500 && !mm[tbl][k]) return;
     mm[tbl][k] = (mm[tbl][k] || 0) + w;
 }
+
 function botMemKey(x, z, s) {
     return Math.round(x / s) + ',' + Math.round(z / s);
 }
+
 function botMemTop(tbl, n) {
     return Object.keys(tbl)
         .sort((a, b) => tbl[b] - tbl[a])
@@ -60,6 +63,7 @@ const _bv1 = new THREE.Vector3(),
 function botGauss() {
     return Math.sqrt(-2 * Math.log(Math.max(1e-6, Math.random()))) * Math.cos(Math.PI * 2 * Math.random());
 }
+
 function botWrap(a) {
     return Math.atan2(Math.sin(a), Math.cos(a));
 }
@@ -279,12 +283,14 @@ function botPickPersona() {
     }
     return 'balanced';
 }
+
 function createDuelBot(id, effortKey, db, roomId) {
     const bot = createDuelBotBase(id, effortKey, db, roomId);
     bot.personaKey = botPickPersona();
     bot.persona = BOT_PERSONAS[bot.personaKey];
     return bot;
 }
+
 function createDuelBotBase(id, effortKey, db, roomId) {
     const E = BOT_EFFORT[effortKey] || BOT_EFFORT.medium;
     return {
@@ -400,6 +406,7 @@ function createDuelBotBase(id, effortKey, db, roomId) {
         scanIdx: 0,
     };
 }
+
 function botResetForRound(bot, spawn) {
     bot.form = 0.88 + Math.random() * 0.3;
     bot.bored = 0;
@@ -484,6 +491,7 @@ function botResetForRound(bot, spawn) {
         });
     } else botSendPresence(bot);
 }
+
 function botSendPresence(bot) {
     const lo = BOT_SLOT_ORDER.map((s) => bot.loadout[s]).join('.');
     bot.db
@@ -510,9 +518,11 @@ function botNoteRoundEnd(bot, won) {
     H.rounds.push({ won, primary: lo.primary, secondary: lo.secondary, melee: lo.melee, utility: lo.utility });
     if (H.rounds.length > 12) H.rounds.shift();
 }
+
 function botEye(bot, out) {
     return out.set(bot.pos.x, bot.pos.y + EYE_HEIGHT - (bot.slide ? CAMERA_SLIDE_DROP_TARGET : 0), bot.pos.z);
 }
+
 function botMyHead(out) {
     const h = player.userData.head;
     if (h) {
@@ -521,6 +531,7 @@ function botMyHead(out) {
     }
     return out.set(player.position.x, player.position.y + 1.4, player.position.z);
 }
+
 function botMyChest(out) {
     const t = player.userData.torso;
     if (t) {
@@ -562,6 +573,7 @@ const BOT_PLAYER_FOE = {
         return !!state.sliding;
     },
 };
+
 function botBotFoe(other) {
     return {
         isPlayer: false,
@@ -592,6 +604,7 @@ function botBotFoe(other) {
         },
     };
 }
+
 function botRoomRef(bot, sub) {
     return bot.db.ref('rooms/' + bot.roomId + '/' + sub);
 }
@@ -599,6 +612,7 @@ function botRoomRef(bot, sub) {
 function botWorldLive() {
     return duel.active || !!botMatch.rangeRoom;
 }
+
 function botFighting(bot) {
     if (bot.free) return botWorldLive() && !bot.down && Date.now() >= (bot.freeGo || 0);
     if (!duel.active || bot.down || duel.timeUp || (duelFreezeMovement && !duel.spectator)) return false;
@@ -669,6 +683,7 @@ function botKnock(bot, dirX, dirZ, speed, up) {
         bot.onGround = false;
     }
 }
+
 function botApplyAdminCommand(bot, d) {
     if (!adminReal()) return;
     const nowMs = performance.now();
@@ -747,6 +762,7 @@ function botApplyAdminCommand(bot, d) {
     bot.hv.admin = (bot.hv.admin | 0) + 1;
     botSendState(bot, true);
 }
+
 function botDisconnect(bot) {
     for (const u of bot.unsub) {
         try {
@@ -755,6 +771,7 @@ function botDisconnect(bot) {
     }
     bot.unsub.length = 0;
 }
+
 function botOnRound(bot, d) {
     if (d.matchId) bot.matchId = d.matchId;
 
@@ -849,6 +866,7 @@ function botHearErr(bot, sigma) {
     _botHE.z = hb.z + botGauss() * sigma * 0.25;
     return _botHE;
 }
+
 function botHearEvent(bot, snap) {
     if (snap.key !== bot.foe.id) return;
     const raw = snap.val();
@@ -868,6 +886,7 @@ function botHearEvent(bot, snap) {
     const he = botHearErr(bot, 0.6 + (dist * 0.05) / bot.E.hearM);
     botLearnPos(bot, _bv2.set(bot.foe.pos.x + he.x, bot.foe.pos.y, bot.foe.pos.z + he.z), 'hear');
 }
+
 function botLearnPos(bot, p, src) {
     if (!bot.know) bot.know = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), t: 0, src };
     bot.know.pos.copy(p);
@@ -925,6 +944,7 @@ function botTakeHit(bot, d) {
     bot.reactNeed = Math.min(bot.reactNeed, bot.E.react * 0.7);
     if (bot.hp <= 0) botDie(bot, d.from || bot.foe.id, d.weaponKind);
 }
+
 function botDie(bot, killer, weaponKind) {
     if (bot.down) return;
     bot.down = true;

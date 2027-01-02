@@ -1,9 +1,6 @@
-// ===== サーバー(Firebase)を2つ使う =====
-//   入る時に両方の人数を数えて、30人未満のうち「人が多い方」へ入る。片方が使えない(設定がまだ・落ちている)時は、もう片方だけで動く
-//   マッチングは両方のサーバーの人を共通の置き場の mm/ でまとめて組み、試合の部屋があるサーバーへ全員が飛ぶ。終わったら元のロビーへ戻る
-//   FB_SERVERS[0] は「共通の置き場」(Q&A・アカウント・ランク・マッチング・禁止ワード)で、ここでは遊ばない。使う時だけつなぐ。
-//   ロビーと試合の通信で無料枠を使い切っても、アカウントは使えるように分けてある。遊ぶサーバーの番号は FSV_PLAY(表示の順)
-//   番号は前の版ともマッチングで共通なので、変えない(1=サーバー2、2=サーバー1)。FIREBASE_CONFIG_1 が無い時は、共通の置き場がサーバー1を兼ねる
+// サーバー(Firebase)を2つ使う
+// 入る時に両方の人数を数えて、30人未満のうち「人が多い方」へ入る。片方が使えない(設定がまだ・落ちている)時は、もう片方だけで動く
+// マッチングは両方のサーバーの人を共通の置き場の mm/ でまとめて組み、試合の部屋があるサーバーへ全員が飛ぶ。終わったら元のロビーへ戻る
 const FB_SERVERS = [{ name: 'サーバー1', cfg: FIREBASE_CONFIG }];
 if (typeof FIREBASE_CONFIG_2 !== 'undefined' && FIREBASE_CONFIG_2 && FIREBASE_CONFIG_2.apiKey)
     FB_SERVERS.push({ name: 'サーバー2', cfg: FIREBASE_CONFIG_2 });
@@ -41,23 +38,29 @@ function fsvApp(i) {
                 : firebase.initializeApp(FB_SERVERS[i].cfg, 'server' + (i + 1));
     return st.app;
 }
+
 function fbEnsureApp() {
     fsvApp(fsv.cur);
 }
+
 function fsvDb(i) {
     return fsvApp(i).database();
 }
+
 function fbDatabase() {
     return fsvDb(fsv.cur);
 } // 今いるサーバーのデータベース
+
 // 共通の置き場。最後に使ってから2分で接続を切る(同時接続の枠を食わないように)
 function hubDb() {
     hubTouch();
     return fsvDb(0);
 }
+
 function hubUid() {
     return fsv.st[0].uid;
 }
+
 function hubTouch() {
     if (fsv.cur === 0) return;
     try {
@@ -66,6 +69,7 @@ function hubTouch() {
     clearTimeout(fsv.hubT);
     fsv.hubT = setTimeout(hubIdle, 120000);
 }
+
 function hubIdle() {
     if (fsv.cur !== 0 && fsv.hubPin <= 0 && !localIsAdmin) {
         try {
@@ -73,6 +77,7 @@ function hubIdle() {
         } catch (e) {}
     }
 }
+
 function hubPin(n) {
     fsv.hubPin = Math.max(0, fsv.hubPin + n);
     if (fsv.cur !== 0) hubTouch();
@@ -120,10 +125,12 @@ function fsvAuth(i) {
     });
     return st.authP;
 }
+
 function fsvToken(i) {
     const u = fsvApp(i).auth().currentUser;
     return u ? u.getIdToken() : Promise.reject(new Error('no user'));
 }
+
 // データベースにつながずに読む(同時接続の枠を使わない)
 function fsvRest(i, path, query) {
     return rlAuth(
@@ -142,6 +149,7 @@ function fsvRest(i, path, query) {
         true
     );
 }
+
 function withTimeout(p, ms) {
     return new Promise((res, rej) => {
         const t = setTimeout(() => rej(new Error('timeout')), ms);
@@ -157,6 +165,7 @@ function withTimeout(p, ms) {
         );
     });
 }
+
 // 今のサーバー時刻(つなぐ前は、前回つないだ時に測ったずれを使う)
 function fsvNow() {
     let o = nameServerOffset;
@@ -167,8 +176,9 @@ function fsvNow() {
     }
     return Date.now() + o;
 }
+
 // online の中身から、最近(ONLINE_ACTIVE_MS)心拍があった人だけを残す
-//   数えるのは ACT_KEY で始まる印だけ(画面が見えていて、5分以内に触った人だけが置く)。それ以外の印は「つながっているだけ」
+// 数えるのは ACT_KEY で始まる印だけ(画面が見えていて、5分以内に触った人だけが置く)。それ以外の印は「つながっているだけ」
 const ACT_KEY = 'act',
     ACT_IDLE_MS = 300000;
 function fsvAlive(v) {
@@ -185,6 +195,7 @@ function fsvAlive(v) {
     }
     return out;
 }
+
 // online の一覧が読めない古いルールの時: ロビーの在室情報のうち、名前の心拍が最近あった人だけを数える
 function fsvAliveByName(i) {
     return fsvRest(i, 'rooms/' + MAIN_LOBBY_ID + '/presence').then((v) => {
@@ -209,6 +220,7 @@ function fsvAliveByName(i) {
         ).then(() => out);
     });
 }
+
 // そのサーバーにいる人数(試合中の人も入る)
 function fsvCount(i) {
     const banP = fsvAuth(i)
@@ -252,6 +264,7 @@ function fsvCount(i) {
         return null;
     });
 }
+
 // 人数の配列(null=使えない)から入るサーバーを決める。全部満員なら -1
 function fsvChoose(counts) {
     let best = -1,
@@ -264,6 +277,7 @@ function fsvChoose(counts) {
     });
     return best >= 0 ? best : any ? -1 : FSV_PLAY[0];
 }
+
 function fsvPick() {
     if (fsv.picked) return Promise.resolve(fsv.home);
     if (fsv.pickP) return fsv.pickP;
@@ -307,6 +321,7 @@ function fsvPick() {
         });
     return (fsv.pickP = step());
 }
+
 function fsvWanted() {
     try {
         const m = /[?&]server=([12])\b/.exec(location.search);
@@ -356,6 +371,7 @@ function ensureFirebaseAuth() {
         });
     return fbAuthPromise;
 }
+
 // 別のサーバーへ移る。部屋からは先に出ておくこと(leaveCurrentRoom)
 function fsvSwitch(i) {
     if (i === fsv.cur && fbAuthUid) return Promise.resolve();
@@ -368,6 +384,7 @@ function fsvSwitch(i) {
     nameClaimedKey = null;
     stopOnlineMark();
     fsvDetachUser();
+
     // ロビーの設備・お知らせ・テレビは、前のサーバーのものを見ているので外す(新しいサーバーで自動でつなぎ直る)
     try {
         if (sec.ref) {
@@ -386,6 +403,7 @@ function fsvSwitch(i) {
     fbAuthUid = null;
     fbAuthPromise = null;
     fsv.cur = i;
+
     // 消す命令が届くまで少し待ってから切る(切れれば onDisconnect でも消える)
     return new Promise((r) => setTimeout(r, 350))
         .then(() => {
@@ -406,6 +424,7 @@ function fsvSwitch(i) {
             }
         );
 }
+
 // 設定画面の「もう一方へ移る」
 function fsvMoveLobby(i) {
     if (i === fsv.cur || duel.active || fullyOffline || fsv.moving || !FSV_PLAY.includes(i))
@@ -448,6 +467,7 @@ function fsvMoveLobby(i) {
         );
     });
 }
+
 function syncServerSettingUi() {
     const el = document.getElementById('settings-server-value'),
         b = document.getElementById('settings-server-btn');
@@ -471,17 +491,19 @@ function syncServerSettingUi() {
     show();
     if (!fullyOffline && fbAuthUid) Promise.all(FSV_PLAY.map((i) => fsvCount(i))).then(show);
 }
+
 // admins/<uid> 見て決める
 // ミニ管理者: miniadmins/<uid> = true。バッジと名前の表示は管理者と同じ。
-//   使えるのは 飛行・バッジの表示/非表示・告知のバー・Q&A とコントロールルームだけで、パネルにもそれだけを出す。
-//   サーバーのルールも同じ線で断る(ここを書き換えられても、ほかの人には何もできない)
+// 使えるのは 飛行・バッジの表示/非表示・告知のバー・Q&A とコントロールルームだけで、パネルにもそれだけを出す。
+// サーバーのルールも同じ線で断る(ここを書き換えられても、ほかの人には何もできない)
 let localMini = false;
 function adminReal() {
     return localIsAdmin && !localMini;
 }
+
 // 管理者かどうかは「アカウント(acc.admin / acc.mini)」か「遊ぶサーバーの印(adminBy.a / m)」のどちらかで決める。
-//   アカウントで分かっていれば、サーバーを移っても、印が遅れても変わらない。
-//   adminBy.srv = 今のサーバーで印が付いているか('a' / 'm' / '')。ほかの人へ知らせる ad は、これが付いてから(先に書くとルールが在室の情報ごと断る)
+// アカウントで分かっていれば、サーバーを移っても、印が遅れても変わらない。
+// adminBy.srv = 今のサーバーで印が付いているか('a' / 'm' / '')。ほかの人へ知らせる ad は、これが付いてから(先に書くとルールが在室の情報ごと断る)
 const adminBy = { a: false, m: false, o: false, srv: '' }; // o = モデレーターの印(localIsAdmin には関係しない)
 function adminBySet(k, v) {
     adminBy[k] = v;
@@ -492,6 +514,7 @@ function adminBySet(k, v) {
     adminSync();
     if (chg && (localIsAdmin || localMod) && typeof publishPresenceMeta === 'function') publishPresenceMeta();
 }
+
 function adminSync() {
     const a = adminBy.a || !!acc.admin,
         m = adminBy.m || !!acc.mini,
@@ -511,6 +534,7 @@ function adminSync() {
     alsSync();
     if (isStaff() && adminState.open && !isAdminPanelTyping()) renderAdminPanel();
 }
+
 function setLocalAdmin(on) {
     on = !!on;
     if (localIsAdmin === on) return;
@@ -542,6 +566,7 @@ function fsvDetachUser() {
     adminBy.srv = '';
     if (acc.admin || acc.mini) adminBy.a = adminBy.m = false; // アカウントで決まっている間は、前のサーバーの印は要らない
 }
+
 function onFirebaseSignedIn(uid) {
     alsStart();
     const el = document.getElementById('settings-uid-value');

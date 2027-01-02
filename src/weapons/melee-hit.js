@@ -183,7 +183,7 @@ function meleeBlockedByWall(point) {
     return wallHits.length > 0;
 }
 
-// ===== 近接武器の当たり: 目に見える刃の通り道 =====
+// 近接武器の当たり: 目に見える刃の通り道
 // 刃の真ん中と先が、目から見てどちらにあるか(振っている間だけ)。1行 = [進み具合0〜1, 真ん中の左右, 上下, 先の左右, 上下](ラジアン。左が正・上が正)。
 // 実際の動き(台本)を60コマで測った値なので、振りの動きを変えたら測り直す
 const MELEE_TRACK = {
@@ -433,6 +433,7 @@ function meleeTrackAt(T, p) {
     for (let j = 0; j < 4; j++) _mtO[j] = a[j + 1] + (b[j + 1] - a[j + 1]) * u;
     return _mtO;
 }
+
 // 頭に当たったことにするのは、頭を狙っている時だけ(刃が頭のそばを通っただけでは体)
 function meleeAimPart(hit) {
     const h = hit.kind === 'player' ? remotePlayers[hit.remoteId].mesh.userData.head : hit.dummy.userData.headHit;
@@ -440,6 +441,7 @@ function meleeAimPart(hit) {
     h.getWorldPosition(_mtD).sub(_mtE).normalize();
     return _mtD.dot(_mFwd) > Math.cos(0.15) ? 'head' : 'body';
 }
+
 // from〜to の間に刃が通った所を、目から扇のように調べる。reach = 届く長さ
 function meleeTrackSweep(st, T, from, to, reach, onHit) {
     from = Math.max(from, T[0][0]);
@@ -480,6 +482,7 @@ function meleeTrackSweep(st, T, from, to, reach, onHit) {
     }
     return any;
 }
+
 function meleeRegisterHit(st, hit, onHit) {
     const key = hit.kind === 'player' ? 'p:' + hit.remoteId : 'd:' + (hit.dummy.id || hit.dummy.uuid);
     if (st.hitSet.has(key)) return false;
@@ -487,6 +490,7 @@ function meleeRegisterHit(st, hit, onHit) {
     onHit(hit);
     return true;
 }
+
 function meleeSweepNew() {
     return { prevP: 0, hitSet: new Set() };
 }

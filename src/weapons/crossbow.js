@@ -59,6 +59,7 @@ function poseCrossbowHandBolt(st, mesh, gd) {
     st.handBolt.position.copy(_xbP).add(off);
     st.handBolt.quaternion.copy(_xbQ);
 }
+
 function stepCrossbowReload(st, mesh, gd, delta, isLocal) {
     const prevT = st.t;
     st.t += delta;
@@ -107,6 +108,7 @@ function stepCrossbowReload(st, mesh, gd, delta, isLocal) {
         if (gd.body) gd.body.rotation.set(0, 0, 0, 'YXZ');
     }
 }
+
 function cancelCrossbowReload() {
     crossbowReload.active = false;
     removeCrossbowHandBolt(crossbowReload);
@@ -119,6 +121,7 @@ function cancelCrossbowReload() {
         applyCrossbowTransforms(gd);
     }
 }
+
 function updateCrossbow(delta) {
     const gd = heldCrossbowModel.userData;
     if (!isCrossbowHeldNow() || pvp.isDown) {
@@ -174,6 +177,7 @@ function xbowLockCandidates() {
     }
     return out;
 }
+
 function xbowFindCandidate(key, list) {
     for (const c of list) if (c.key === key) return c;
     return null;
@@ -257,6 +261,7 @@ function xbowBlocked(from, to) {
     raycaster.far = Infinity;
     return hits.length > 0;
 }
+
 function xbowLockScoping() {
     return state.adsActive && isHolding('crossbow') && adsBlend > 0.85 && !pvp.isDown;
 }
@@ -319,6 +324,7 @@ function xbowIntelLines(c) {
         ...leadRows,
     ];
 }
+
 function xbowMakeLockEl() {
     const el = document.createElement('div');
     el.className = 'xbow-lock';
@@ -332,17 +338,20 @@ function xbowMakeLockEl() {
     xbowLockLayerEl.appendChild(lead);
     return { el, leadEl: lead };
 }
+
 function xbowUnlock(key) {
     const L = xbowLock.locked.get(key);
     if (L && L.el && L.el.parentNode) L.el.parentNode.removeChild(L.el);
     if (L && L.leadEl && L.leadEl.parentNode) L.leadEl.parentNode.removeChild(L.leadEl);
     xbowLock.locked.delete(key);
 }
+
 function clearXbowLocks() {
     for (const k of Array.from(xbowLock.locked.keys())) xbowUnlock(k);
     xbowLock.progress.clear();
     xbowLock.currentKey = null;
 }
+
 function playXbowLockSound() {
     gunAudio.init();
     const ctx = gunAudio.ctx,
@@ -379,6 +388,7 @@ function xbowPrewarmScope() {
     if (hold) scopeOverlayEl.classList.add('wide');
     else if (!state.adsActive) scopeOverlayEl.classList.remove('wide');
 }
+
 function updateXbowLock(delta) {
     xbowPrewarmScope();
     const list = xbowLockCandidates();
@@ -451,6 +461,7 @@ function updateXbowLock(delta) {
     updateXbowHud(delta, scoping, range);
     updateXbowLockMarks(list);
 }
+
 function updateXbowHud(delta, scoping, range) {
     if (!xbowHudEl) return;
     if (!scoping) return;
@@ -563,6 +574,7 @@ function startRemoteCrossbowReload(entry, gunData) {
     gmoPlay(entry.mesh, 'crossbow', 'rl');
     crossbowFiredVisual(gunData);
 }
+
 function updateRemoteCrossbowReloads(delta) {
     for (const id in remotePlayers) {
         const entry = remotePlayers[id];

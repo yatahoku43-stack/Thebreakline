@@ -65,6 +65,7 @@ function srvEnter() {
     activeDuelMap = srv.map;
     if (srv.meshes) collidableMeshes = srv.meshes;
 }
+
 function srvLeave() {
     if (--srv.depth > 0) return;
     srv.duel = Object.assign({}, duel);
@@ -82,6 +83,7 @@ function srvLeave() {
         setActiveDuelMap(srv.map);
     }
 }
+
 function srvRun(fn) {
     srvEnter();
     try {
@@ -104,6 +106,7 @@ function srvSetMap(name) {
     }
     srv.mapDirty = true;
 }
+
 function srvPickMap() {
     const maps = duelMapsForMode('1v1');
     const c = srv.mapChoice;
@@ -187,6 +190,7 @@ function srvStart(effortKey, mapChoice, effortKeyB) {
     });
     return true;
 }
+
 function srvStop() {
     if (!srv.on) return;
     if (adminGhost.active && adminGhost.srv) stopAdminGhost();
@@ -232,6 +236,7 @@ function srvNewMatch() {
     }
     srvBeginRound();
 }
+
 function srvBeginRound() {
     srv.roundNo++;
     const startAt = Date.now() + SRV.countdownMs;
@@ -253,6 +258,7 @@ function srvBeginRound() {
         srvShowCountdown(true);
     }
 }
+
 function srvOnDeath(d) {
     if (srv.phase !== 'fighting' || duel.roundDecided) return;
     if (d.roundStartAt && d.roundStartAt !== srv.startAt) return;
@@ -260,6 +266,7 @@ function srvOnDeath(d) {
     if (!team) return;
     srvEndRound(team === 'A' ? 'B' : 'A', false);
 }
+
 function srvEndRound(winnerTeam, timeUp) {
     duel.roundDecided = true;
     srv.phase = 'roundEnd';
@@ -270,6 +277,7 @@ function srvEndRound(winnerTeam, timeUp) {
     srv.lastWinText = (w ? w.name : winnerTeam) + (timeUp ? '(体力判定)' : '') + ' が取った';
     if (srv.viewer) srvShowBanner(srv.lastWinText);
 }
+
 function srvTimeoutWinner() {
     const [A, B] = botMatch.bots;
     const ha = A.down ? 0 : A.hp,
@@ -277,6 +285,7 @@ function srvTimeoutWinner() {
     if (Math.abs(ha - hb) < 0.5) return Math.random() < 0.5 ? 'A' : 'B';
     return ha > hb ? 'A' : 'B';
 }
+
 function srvHostStep() {
     const now = Date.now();
     if (srv.phase === 'countdown') {
@@ -372,6 +381,7 @@ function srvSubscribeView(db, roomId, refs) {
         if (d && d.map && d.map !== activeDuelMap) srv.mapDirty = true;
     });
 }
+
 function srvAttachViewer() {
     if (!srv.on || srv.viewer || adminGhost.active || duel.active) return false;
     currentRoomId = null;
@@ -455,6 +465,7 @@ function srvEnsureOverlay() {
     document.body.appendChild(el);
     return el;
 }
+
 function srvShowCountdown(on, n) {
     const el = srvEnsureOverlay();
     const cd = el.querySelector('.srv-cd');
@@ -467,6 +478,7 @@ function srvShowCountdown(on, n) {
     el.style.display = 'block';
     el.querySelector('.srv-bn').textContent = '';
 }
+
 function srvShowBanner(text) {
     const el = srvEnsureOverlay();
     el.querySelector('.srv-bn').textContent = text || '';

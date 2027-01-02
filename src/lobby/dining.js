@@ -1,7 +1,6 @@
-// ===== 飲み物と食べ物(接頭辞 dn*。ロビーだけ) =====
-//   両手に1つずつ持てる: dn.h[0]=右手(画面の右) / dn.h[1]=左手。番号は、自販機の並びが 1〜、食堂の3つが 29〜31(相手へは5ビットで送る)
-//   残りの量 amt(1→0)がそのまま中身の見た目になる。水面は、入れ物をどう傾けても水平で、かさも変わらない(dnLiqSet)
-//   一人称は、カメラに付けた dn.rig の子に物と両手を置く。三人称とほかの人は dnBody が体の手に合わせて置く
+// 飲み物と食べ物(ロビーだけ)
+// 両手に1つずつ持てる: dn.h[0]=右手(画面の右) / dn.h[1]=左手。番号は、自販機の並びが 1〜、食堂の3つが 29〜31(相手へは5ビットで送る)
+// 残りの量 amt(1→0)がそのまま中身の見た目になる。水面は、入れ物をどう傾けても水平で、かさも変わらない(dnLiqSet)
 const DN_SHOP = [
     {
         id: 'b',
@@ -9,10 +8,11 @@ const DN_SHOP = [
         kind: 'beer',
         sips: 7,
         alc: 0.1,
+        pr: 20,
         desc: '生ビール 350ml。ふたが全部開く缶',
     },
-    { id: 'y', name: '焼き鳥(3本入り)', kind: 'yaki', sips: 12, desc: 'もも・ねぎま・つくね。タレ味' },
-    { id: 'k', name: '柿ピー', kind: 'kaki', sips: 10, desc: '柿の種とピーナッツ。小袋' },
+    { id: 'y', name: '焼き鳥(3本入り)', kind: 'yaki', sips: 12, pr: 20, desc: 'もも・ねぎま・つくね。タレ味' },
+    { id: 'k', name: '柿ピー', kind: 'kaki', sips: 10, pr: 10, desc: '柿の種とピーナッツ。小袋' },
 ];
 const DN_BASE = 29,
     DN_KEY = 'breakline_dine_v1',
@@ -49,9 +49,11 @@ const dn = {
     last: new THREE.Vector3(),
     vel: new THREE.Vector3(),
 };
+
 function dnItem(n) {
     return n >= DN_BASE ? DN_SHOP[n - DN_BASE] : LOBBY_VEND_MENU[n - 1];
 }
+
 function dnFood(it) {
     return it.kind === 'yaki' || it.kind === 'kaki';
 }
@@ -76,7 +78,7 @@ const _dnA = new THREE.Vector3(),
     _dnY = new THREE.Vector3(0, 1, 0),
     _dnX = new THREE.Vector3(1, 0, 0);
 
-// ---- 音 ----
+// 音
 function dnSfx(kind) {
     try {
         gunAudio.init();
@@ -164,7 +166,7 @@ function dnSfx(kind) {
     } catch (e) {}
 }
 
-// ---- 中身(液体と泡) ----
+// 中身(液体と泡)
 const DN_N = 18,
     _dnH = new Float32Array(DN_N),
     _dnCos = [],
@@ -173,6 +175,7 @@ for (let i = 0; i < DN_N; i++) {
     _dnCos.push(Math.cos((i / DN_N) * Math.PI * 2));
     _dnSin.push(Math.sin((i / DN_N) * Math.PI * 2));
 }
+
 function dnLiq(r, y0, H, side, top, foam) {
     const mk = (rings, cols, order) => {
         const n = rings * DN_N + 1,
@@ -232,6 +235,7 @@ function dnLiq(r, y0, H, side, top, foam) {
     if (o.userData.foam) o.add(o.userData.foam);
     return o;
 }
+
 // frac=中身の割合 / up=入れ物から見た真上 / fm=泡の厚み(m)。口から出る高さまで来たら、そこで止まる
 function dnLiqSet(o, frac, up, fm) {
     const u = o.userData,
@@ -306,6 +310,7 @@ function dnLiqSet(o, frac, up, fm) {
     put(DN_N * 4, 0, Math.min(top + 0.002, cl(l) + fm * 1.08 + 0.002), 0);
     u.foam.geometry.attributes.position.needsUpdate = true;
 }
+
 // 水面が口に届く傾き。少ないほど深く傾ける
 function dnTilt(v, H, r) {
     v = Math.max(0.03, v);
@@ -315,7 +320,7 @@ function dnTilt(v, H, r) {
     );
 }
 
-// ---- 形 ----
+// 形
 function dnFinish(g) {
     g.userData.noCull = g.userData.hqKeep = true;
     g.traverse((o) => {
@@ -342,6 +347,7 @@ function dnTex(k, w, h, fn) {
         })())
     );
 }
+
 function dnBeerLabel(k, W, H) {
     const g = k.createLinearGradient(0, 0, W, 0);
     for (let i = 0; i <= 8; i++) g.addColorStop(i / 8, i & 1 ? '#f4f6f8' : '#c3c8cf');
@@ -386,6 +392,7 @@ function dnBeerLabel(k, W, H) {
         k.fillText('お酒', cx, H * 0.8);
     }
 }
+
 function dnKakiArt(k, W, H) {
     const g = k.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, '#ff9a1f');
@@ -448,6 +455,7 @@ function dnKakiArt(k, W, H) {
         k.restore();
     }
 }
+
 function dnSkewer(kind) {
     // 串1本。+x が先。0=もも 1=ねぎま 2=つくね
     const g = new THREE.Group(),
@@ -501,6 +509,7 @@ function dnSkewer(kind) {
     }
     return dnFinish(g);
 }
+
 function dnSkewerSet(g, left, bite) {
     g.userData.pc.forEach((p, i) => {
         p.visible = i >= 4 - left;
@@ -508,6 +517,7 @@ function dnSkewerSet(g, left, bite) {
         p.scale.set(b, 1, 1);
     });
 }
+
 function dnNuts(n, seed) {
     // 柿の種とピーナッツを n 粒
     const g = new THREE.Group(),
@@ -528,6 +538,7 @@ function dnNuts(n, seed) {
     }
     return g;
 }
+
 function dnBuild(n) {
     const it = dnItem(n),
         g = new THREE.Group(),
@@ -844,6 +855,7 @@ function dnBuild(n) {
     }
     return dnFinish(g);
 }
+
 function dnBag(u, open, amt) {
     // 袋のふくらみと口の開き、中身の高さ
     const k = Math.round(open * 40),
@@ -880,6 +892,7 @@ function dnBag(u, open, amt) {
     }
     u.strip.visible = open < 0.02;
 }
+
 // 開ける動き(t秒)と残りを、形へ反映する。up=入れ物から見た真上
 function dnShow(g, s, up) {
     const u = g.userData,
@@ -934,6 +947,7 @@ function dnShow(g, s, up) {
         u.curLeft = n > 0 ? n - (2 - cur) * 4 : 0;
     } else dnBag(u, dnS(t, 0.5, 0.8), s.amt);
 }
+
 // 泡: 開けると口まで上がって少しこぼれ、だんだん落ち着く。飲むたびに少し立つ
 function dnStep(s, dt) {
     if (s.kind !== 'beer') return;
@@ -959,14 +973,17 @@ function lobbyDrinkToast(msg) {
     dn.toast.style.opacity = '1';
     dn.toastT = 2.6;
 }
-// ---- 持つ・使う・捨てる・渡す ----
+
+// 持つ・使う・捨てる・渡す
 function dnFree() {
     const cig = cigSt.phase !== 'none';
     return !dn.h[1] ? 1 : !dn.h[0] && !cig ? 0 : -1;
 }
+
 function dnBusy() {
     return dn.h.some((s) => s && (s.act === 'open' || s.act === 'use'));
 }
+
 function dnGet(n, o) {
     // 空いている手に持つ
     const i = dnFree();
@@ -980,6 +997,7 @@ function dnGet(n, o) {
     dn.uiT = 0;
     return true;
 }
+
 function dnDrop(i) {
     const s = dn.h[i];
     if (s && s.mesh && s.mesh.parent) s.mesh.parent.remove(s.mesh);
@@ -988,6 +1006,7 @@ function dnDrop(i) {
     if (dn.hold === i) dn.hold = -1;
     dn.uiT = 0;
 }
+
 function dnCan() {
     return (
         gameMode === 'lobby' &&
@@ -1001,6 +1020,7 @@ function dnCan() {
         !(finUi && finUi.open)
     );
 }
+
 function dnUse(i) {
     const s = dn.h[i];
     if (!s || !dnCan()) return false;
@@ -1028,6 +1048,7 @@ function dnUse(i) {
     s.act = s.open ? 'use' : 'open';
     return true;
 }
+
 function dnGiveKey() {
     if (!dnCan()) return false;
     const g = dn.near;
@@ -1052,6 +1073,7 @@ function dnGiveKey() {
     if (i === undefined || !dn.giveTo) return false;
     return dnOffer(i);
 }
+
 function dnOffer(i) {
     const s = dn.h[i];
     if (!s || s.act || !dnCan()) return false;
@@ -1061,6 +1083,7 @@ function dnOffer(i) {
     dn.uiT = 0;
     return true;
 }
+
 function dnRemote(data) {
     // 'dn' の知らせ: ask=ください / give=どうぞ
     if (gameMode !== 'lobby' || data.to !== localPlayerId) return;
@@ -1087,10 +1110,12 @@ function dnRemote(data) {
         lobbyDrinkToast(nm + 'さんから' + dnItem(n).name + 'をもらいました');
     }
 }
+
 // 近くのゴミ箱。4種類が並んでいる所では、合う箱へ自動で入れる
 function dnBinNow() {
     return lobbyDrinkNearestBin();
 }
+
 function dnToss(i, near) {
     const s = dn.h[i];
     if (!s || s.act) return false;
@@ -1138,6 +1163,7 @@ function dnToss(i, near) {
     lobbyDrinkToast('「' + nm + '」のゴミ箱に捨てました');
     return true;
 }
+
 function dnTossKey() {
     const b = dnBinNow();
     if (!b) return false;
@@ -1154,14 +1180,23 @@ function dnTossKey() {
     }
     return false;
 } // 空の物をまとめて。空が無ければ、残っている物を捨てる
+
 function lobbyVendBuy(it) {
-    lobbyVendClose();
-    if (!dnGet(LOBBY_VEND_MENU.indexOf(it) + 1)) {
+    if (dnFree() < 0) {
+        lobbyVendClose();
         lobbyDrinkToast('両手がふさがっています');
         return;
     }
-    lobbyDrinkSfx('buy');
-    lobbyDrinkToast(it.name + ' を買いました');
+    gemPay(gemPrice(it)).then((ok) => {
+        if (!ok) return;
+        lobbyVendClose();
+        if (!dnGet(LOBBY_VEND_MENU.indexOf(it) + 1)) {
+            lobbyDrinkToast('両手がふさがっています');
+            return;
+        }
+        lobbyDrinkSfx('buy');
+        lobbyDrinkToast(it.name + ' を買いました');
+    });
 }
 
 function dnTick(dt) {
@@ -1278,7 +1313,7 @@ function dnTick(dt) {
     }
 }
 
-// ---- 一人称: カメラに付いた物と両手 ----
+// 一人称: カメラに付いた物と両手
 function dnArmMesh() {
     const g = new THREE.Group(),
         sk = dnMat((player.userData && player.userData.bodyColorHex) || 0xf0f0f0, 0.5),
@@ -1290,6 +1325,7 @@ function dnArmMesh() {
     g.userData = { h, w, sk };
     return dnFinish(g);
 }
+
 function dnArmSet(a, x, y, z, s, on) {
     // 手の場所。前腕は画面の下の外から来る
     a.visible = on;
@@ -1330,6 +1366,7 @@ function dnFp(dt) {
     R.position.copy(camera.position);
     R.quaternion.copy(camera.quaternion);
     R.visible = true;
+
     // 目を中心に縮めると、見え方は同じまま物が手前に来る。壁や机にめり込んで隠れない(飲む時は顔に近く、描ける一番手前より近くなるので元の大きさ)
     {
         let k = 0;
@@ -1342,6 +1379,7 @@ function dnFp(dt) {
         hp = [null, null],
         hc = (player.userData && player.userData.bodyColorHex) || 0xf0f0f0;
     for (const a of dn.arm) a.userData.sk.color.setHex(hc);
+
     // 歩きで中身が少し揺れる
     dn.vel.subVectors(player.position, dn.last).multiplyScalar(dt > 0 ? Math.min(1, 1 / dt / 9) : 0);
     dn.last.copy(player.position);
@@ -1574,6 +1612,7 @@ function dnFp(dt) {
             need[i]
         );
 }
+
 function updateLobbyDrinkVisual(dt) {
     const on =
         gameMode === 'lobby' &&
@@ -1587,7 +1626,7 @@ function updateLobbyDrinkVisual(dt) {
     else if (dn.rig) dn.rig.visible = false;
 }
 
-// ---- 三人称とほかの人 ----
+// 三人称とほかの人
 const DN_POSE = {
     low: [-0.35, 0.22, -1.5],
     pack: [-0.55, 0.34, -1.15],
@@ -1596,6 +1635,7 @@ const DN_POSE = {
     bite: [-1.4, 0.42, -1.15],
     give: [-1.2, 0.1, -0.3],
 };
+
 function dnCode() {
     let b = 0;
     if (gameMode !== 'lobby' || pvp.isDown || lbaArmed()) return 0;
@@ -1605,6 +1645,7 @@ function dnCode() {
     }
     return b;
 }
+
 function dnRead(A, code, dt) {
     // 相手の分: 届いた番号から組み立てて、時間を進める
     const L = A.dn || (A.dn = [null, null]);
@@ -1643,6 +1684,7 @@ function dnRead(A, code, dt) {
     }
     return L;
 }
+
 function dnArms(L, tg) {
     // 腕の目標。空いている手も、開ける時と食べる時に使う
     if (!L) return;
@@ -1675,6 +1717,7 @@ function dnArms(L, tg) {
                 : mix(mix(o, P.work, k), P.bite, dnS(t, 0.5, 0.9) * (1 - dnS(t, 1.15, 1.5)));
     }
 }
+
 function dnBody(mesh, P, A, isLocal, show, dt) {
     const d = mesh.userData,
         L = A && A.dn,
@@ -1767,6 +1810,7 @@ function dnBody(mesh, P, A, isLocal, show, dt) {
         if (isLocal && s.mesh && s.mesh.parent) s.mesh.parent.remove(s.mesh);
     }
 }
+
 function dnBodyClear(P) {
     for (const o of P.dn || [])
         if (o) {
@@ -1776,10 +1820,11 @@ function dnBodyClear(P) {
     P.dn = null;
 }
 
-// ---- 食堂の店員と注文 ----
+// 食堂の店員と注文
 function dnNow() {
     return Date.now() + nameServerOffset;
 }
+
 function dnBought() {
     try {
         return JSON.parse(accLs(DN_KEY) || '{}') || {};
@@ -1787,15 +1832,18 @@ function dnBought() {
         return {};
     }
 }
+
 function dnLeft(it) {
     const v = +dnBought()[it.id] || 0,
         l = v + DN_WAIT - dnNow();
     return l > DN_WAIT ? 0 : Math.max(0, l);
 }
+
 function dnFmt(ms) {
     const s = Math.ceil(ms / 1000);
     return ((s / 60) | 0) + ':' + ('0' + (s % 60)).slice(-2);
 }
+
 function dnClerkBuild() {
     const m = createPlayerModel(DEFAULT_PLAYER_MODEL_CONFIG, 0xf0f0f0),
         D = BODY,
@@ -1836,6 +1884,7 @@ function dnClerkBuild() {
         t.position.set(0.12, tY + 0.1, D.td * 0.6 + 0.013);
         ad.add(t);
     }
+
     // 顔はプレイヤーと同じ。ピクセルサングラスを掛ける
     applySkinToModel(m, skinPack({ head: SKINS.head.findIndex((q) => q.id === 'pixelglass'), torso: 0, shoes: 0 }));
     m.traverse((o) => {
@@ -1845,6 +1894,7 @@ function dnClerkBuild() {
     m.position.set(-16.12, 0, DN_CNT.hz);
     m.rotation.y = Math.PI / 2;
     lobbyGroup.add(m);
+
     // カウンターの見本と札
     const demo = new THREE.Group();
     demo.position.set(-15.36, 1.0, 11.5);
@@ -1915,6 +1965,7 @@ function dnClerkBuild() {
         },
     };
 }
+
 function dnClerkSay(c, text) {
     if (c.say) {
         c.m.remove(c.say.sp);
@@ -1925,6 +1976,7 @@ function dnClerkSay(c, text) {
     c.m.add(sp);
     c.say = { sp, t: 0 };
 }
+
 function dnClerkTick(dt) {
     const p = player.position,
         vis = gameMode === 'lobby' && p.y > -3 && p.y < 13 && p.x < 15 && p.z > -12 && p.z < 23; // 入口の枠越しにも見える。見えない時は hgrCull が飛ばす
@@ -2034,6 +2086,7 @@ function dnClerkTick(dt) {
         }
     }
 }
+
 function dnAtCounter() {
     const p = player.position,
         Q = DN_CNT;
@@ -2047,6 +2100,7 @@ function dnAtCounter() {
         Math.sin(state.yaw) < -0.35
     );
 }
+
 // 商品の写真(3Dの形をそのまま小さく撮る)
 const _dnPic = {};
 function dnPhoto(n) {
@@ -2104,18 +2158,19 @@ function dnPhoto(n) {
         return '';
     }
 }
+
 function dnShopUi() {
     if (dn.shop) return dn.shop;
     const ov = (dn.shop = document.createElement('div'));
     ov.id = 'dn-shop';
     ov.innerHTML =
-        '<div class="dn-p"><h3><span>食堂のカウンター</span><button type="button" class="dn-x" aria-label="閉じる">×</button></h3><p>1つずつ買えます(無料)。同じ物は、買ってから8分後にまた買えます。</p><div class="dn-g"></div></div>';
+        '<div class="dn-p"><h3><span>食堂のカウンター</span><button type="button" class="dn-x" aria-label="閉じる">×</button></h3><p>同じ物は、買ってから8分後にまた買えます。<b class="g-purse"></b></p><div class="dn-g"></div></div>';
     const g = ov.querySelector('.dn-g');
     DN_SHOP.forEach((it, i) => {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'dn-i';
-        b.innerHTML = '<img alt=""><b></b><small></small><em></em>';
+        b.innerHTML = '<img alt=""><b></b><small></small><u>' + gemTag(gemPrice(it)) + '</u><em></em>';
         b.querySelector('b').textContent = it.name;
         b.querySelector('small').textContent = it.desc;
         b.addEventListener('click', (e) => {
@@ -2136,6 +2191,7 @@ function dnShopUi() {
     });
     return ov;
 }
+
 function dnShopOpen() {
     if (lobbyVendOpen || gameMode !== 'lobby') return;
     const ov = dnShopUi();
@@ -2144,14 +2200,16 @@ function dnShopOpen() {
     for (const k in keys) keys[k] = false;
     state.moveForward = 0;
     state.moveRight = 0;
-    ov.querySelectorAll('.dn-i img').forEach((e, i) => {
+    ov.querySelectorAll('.dn-i > img').forEach((e, i) => {
         const s = dnPhoto(DN_BASE + i);
         if (s) e.src = s;
     });
     dn.shopT = 0;
     dnShopDraw();
+    gemSync();
     ov.classList.add('show');
 }
+
 function dnShopDraw() {
     const full = dnFree() < 0;
     dn.shop.querySelectorAll('.dn-i').forEach((b, i) => {
@@ -2169,11 +2227,20 @@ function dnShopDraw() {
         if (e.textContent !== s) e.textContent = s;
     });
 }
+
 function dnBuy(i) {
     const it = DN_SHOP[i],
         c = dn.clerk;
     if (!c || c.serve || dnLeft(it) > 0 || dnFree() < 0) return;
-    const o = dnBought();
+    gemPay(gemPrice(it)).then((ok) => {
+        if (ok && !c.serve) dnServe(i);
+    });
+}
+
+function dnServe(i) {
+    const it = DN_SHOP[i],
+        c = dn.clerk,
+        o = dnBought();
     o[it.id] = Math.round(dnNow());
     accLsSet(DN_KEY, JSON.stringify(o));
     try {
@@ -2191,7 +2258,7 @@ function dnBuy(i) {
     lobbyDrinkSfx('buy');
 }
 
-// ---- 手元のボタン(右手・左手・たばこ)。空いている所を探して置く ----
+// 手元のボタン(右手・左手・たばこ)。空いている所を探して置く
 function dnBtn(key, down, up) {
     const b = document.createElement('div');
     b.className = 'dnb';
@@ -2228,16 +2295,20 @@ function dnBtn(key, down, up) {
     b.addEventListener('click', (e) => e.stopPropagation());
     return b;
 }
+
 function dnRing(b, v) {
     b.querySelector('.r').style.strokeDashoffset = (169.6 * (1 - v)).toFixed(1);
 }
+
 function dnDown(i) {
     dn.hold = i;
     if (!dnUse(i)) dn.hold = -1;
 }
+
 function dnUp() {
     dn.hold = -1;
 }
+
 function dnDockInit() {
     const D = (dn.dock = document.createElement('div'));
     D.id = 'dn-dock';
@@ -2272,6 +2343,7 @@ function dnDockInit() {
     window.addEventListener('pointerdown', () => cigMenu(false));
     D.addEventListener('pointerdown', (e) => e.stopPropagation());
 }
+
 // たばこのボタン: 押す=今いちばん使う動き / 長押し=そのほか(火を消す・お裾分け・火をもらう)
 function cigActs() {
     const S = cigSt,
@@ -2287,6 +2359,7 @@ function cigActs() {
     if (S.modeK) L.push(['K', '火をもらう', cigKKey]);
     return L;
 }
+
 function cigDown() {
     clearTimeout(dn.cigT);
     dn.cigLong = false;
@@ -2300,6 +2373,7 @@ function cigDown() {
         cigMenu(true);
     }, 380);
 }
+
 function cigUp() {
     clearTimeout(dn.cigT);
     if (dn.cigLong) return;
@@ -2307,6 +2381,7 @@ function cigUp() {
     const a = cigActs()[0];
     if (a) a[2]();
 }
+
 function cigMenu(on) {
     if (!dn.menu || !!dn.menuOn === !!on) return;
     dn.menuOn = on;
@@ -2342,6 +2417,7 @@ function cigMenu(on) {
     m.style.left = Math.max(8, r.left - w - 10) + 'px';
     m.style.top = Math.max(8, Math.min(innerHeight - h - 8, r.bottom - h)) + 'px';
 }
+
 function dnPlace() {
     // ほかのボタンと重ならない所を、上から順に試す
     const D = dn.dock,
@@ -2409,6 +2485,7 @@ function dnPlace() {
     D.style.right = Math.round(W - best[0]) + 'px';
     D.style.bottom = Math.round(H - best[1]) + 'px';
 }
+
 function dnDockTick(dt) {
     dn.uiT -= dt;
     const ok = dnCan(),
@@ -2484,6 +2561,7 @@ function dnDockTick(dt) {
     dn.shown = true;
     dnPlace();
 }
+
 function dnPeers() {
     // 近くで差し出している人・渡せる人
     dn.near = null;
@@ -2507,6 +2585,7 @@ function dnPeers() {
         }
     }
 }
+
 function updateLobbyDrink(delta) {
     if (dn.toastT > 0 && (dn.toastT -= delta) <= 0) dn.toast.style.opacity = '0';
     dnClerkTick(delta);
@@ -2544,7 +2623,7 @@ function updateLobbyDrink(delta) {
     } else if (dnAtCounter()) {
         m = 'clerk';
         h = '<b>E</b> 店員に注文する';
-    } else if (roofVendNear(p)) {
+    } else if (roofVendNear(p) || trnVendNear(p)) {
         m = 'vend';
         h = '<b>E</b> 自販機で飲み物を買う';
     } else if (cokuNear(p)) {
@@ -2567,6 +2646,7 @@ function updateLobbyDrink(delta) {
     lobbyDrinkPrompt(m, h);
     dnDockTick(delta);
 }
+
 function lobbyDrinkEKey() {
     if (gameMode !== 'lobby' || lobbyVendOpen || isLoadoutScreenOpen() || (typeof finUi !== 'undefined' && finUi.open))
         return false;
@@ -2581,6 +2661,7 @@ function lobbyDrinkEKey() {
     if (dn.modeE === 'trash') return dnTossKey();
     return false;
 }
+
 function lobbyDrinkPrompt(mode, html) {
     dn.modeE = mode;
     let el = dn.pe;

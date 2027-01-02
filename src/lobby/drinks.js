@@ -50,7 +50,7 @@ function lobbyDrinkEnsureUi() {
     ov.id = 'vend-overlay';
     const hex = (c) => '#' + ('000000' + c.toString(16)).slice(-6);
     ov.innerHTML =
-        '<div id="vend-panel"><h3><span>AZAHi 自販機</span><button type="button" aria-label="閉じる">×</button></h3><p>好きな飲み物を選んでください(ゲーム内に通貨は無いので無料です)。両手に1本ずつ、2本まで持てます</p><div id="vend-grid"></div></div>';
+        '<div id="vend-panel"><h3><span>AZAHi 自販機</span><button type="button" aria-label="閉じる">×</button></h3><p>好きな飲み物を選んでください。両手に1本ずつ、2本まで持てます<b class="g-purse"></b></p><div id="vend-grid"></div></div>';
     const grid = ov.querySelector('#vend-grid');
     for (const it of LOBBY_VEND_MENU) {
         const b = document.createElement('button');
@@ -70,7 +70,9 @@ function lobbyDrinkEnsureUi() {
             '<small>' +
             LOBBY_KIND_NAME[it.kind] +
             (it.alc ? '・お酒' : '') +
-            '</small></span>';
+            '</small><em>' +
+            gemTag(gemPrice(it)) +
+            '</em></span>';
         b.addEventListener('click', (e) => {
             e.stopPropagation();
             lobbyVendBuy(it);
@@ -91,6 +93,7 @@ function lobbyDrinkEnsureUi() {
     D.ui = { ov };
     return D.ui;
 }
+
 function lobbyVendOpenUi() {
     if (lobbyVendOpen || gameMode !== 'lobby') return;
     const ui = lobbyDrinkEnsureUi();
@@ -100,8 +103,10 @@ function lobbyVendOpenUi() {
     state.moveForward = 0;
     state.moveRight = 0;
     cokuSkin(ui.ov);
+    gemSync();
     ui.ov.classList.add('show');
 }
+
 function lobbyVendClose() {
     if (!lobbyVendOpen) return;
     lobbyVendOpen = false;
@@ -109,6 +114,7 @@ function lobbyVendClose() {
     if (dn.shop) dn.shop.classList.remove('show');
     for (const k in keys) keys[k] = false;
 }
+
 function lobbyDrinkNearestBin() {
     const p = player.position;
     let best = null,

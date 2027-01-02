@@ -1,4 +1,4 @@
-// ---- 案内(E で何ができるか)と操作 ----
+// 案内(E で何ができるか)と操作
 function hqSlotKey() {
     if (hq.slot) {
         if (hq.slot.by === localPlayerId) hqDo('rem', 2);
@@ -8,6 +8,7 @@ function hqSlotKey() {
         }
     } else hqDo('ins', 2);
 }
+
 function hqHintNow() {
     const gh = galHint() || exdHint();
     if (gh) return gh;
@@ -95,6 +96,7 @@ function hqHintNow() {
                 return { h: '<b>E</b> 「' + a.g.name + '」で遊ぶ', f: () => arcOpen(a) };
     return null;
 }
+
 function hqEKey() {
     if (hq.eCd > 0) return true;
     const h = hqHintNow();
@@ -102,6 +104,7 @@ function hqEKey() {
     h.f();
     return true;
 }
+
 function hqHintDraw() {
     const h = hqHintNow();
     let e = hq.el;
@@ -128,7 +131,7 @@ function hqHintDraw() {
     }
 }
 
-// ---- 部屋の人への知らせ ----
+// 部屋の人への知らせ
 function hqRemote(d) {
     if (!hq.built || gameMode !== 'lobby') return;
     const a = String(d.hq || '').split(','),
@@ -163,6 +166,8 @@ function hqRemote(d) {
         lftPress(a[1], n(2));
     } else if (a[0] === 'g3') galRemote(a);
     else if (a[0] === 'ex') exdShake();
+    else if (a[0] === 'cm') cmrRemote(d.from, a);
+    else if (a[0] === 'od' || a[0] === 'sc' || a[0] === 'gr') crwRemote(d.from, a);
     else if (a[0] === 'ak') ad && arkSet(a[1], n(2) ? 1 : 0);
     else if (a[0] === 'lt') lbaFrom(d.from) && hqLightSet(n(1) === 1, !hq.inDeep);
     else if (a[0] === 'hi') {
@@ -173,8 +178,10 @@ function hqRemote(d) {
         if (a[3] && isPlayerAdmin(a[3]) && remotePlayers[a[3]] && !hq.slot) hq.slot = { by: a[3], t: 0 };
         dpHi(n(4), n(5), d.from);
         arkHi(n(6), n(7));
+        cmrHi(a);
     }
 }
+
 function hqLftAt(f) {
     lft.floor = lft.to = f;
     lft.y = LF.y[f];
@@ -182,6 +189,7 @@ function hqLftAt(f) {
     lft.want = 0;
     lft.go = null;
 }
+
 function hqGreet(delta) {
     // 後から近くに来た人へ、今の様子(かごの階・照明・差さっているカード)を1回だけ伝える。伝えるのは番号がいちばん若い人
     hq.hiT -= delta;
@@ -217,12 +225,14 @@ function hqGreet(delta) {
                 dp.door.want,
                 ark.rack.want,
                 ark.lift.moving ? ark.lift.to : ark.lift.at,
-            ].join(','),
+            ]
+                .concat(cmrHiOut())
+                .join(','),
         });
     hq.seen = now;
 }
 
-// ---- 毎フレーム ----
+// 毎フレーム
 function hqSetDeep(on) {
     if (hq.inDeep === on) return;
     hq.inDeep = on;
@@ -238,6 +248,7 @@ function hqSetDeep(on) {
         if (hq.deep) hqBayTick();
     }
 }
+
 function updateHq(delta) {
     if (!hq.built) return;
     armTick(delta);
@@ -344,6 +355,7 @@ function updateHq(delta) {
             sun.intensity = D.ls = D.ls + (D.s * f - D.ls) * k;
         }
     }
+
     // 読み取り機のランプ
     hq.led.forEach((l, i) => {
         if (!l) return;
@@ -352,6 +364,7 @@ function updateHq(delta) {
         const idle = i === 2 ? (hq.slot ? 0x30ff6a : 0xff3a3a) : i === 6 && lft.unlock > 0 ? 0x30ff6a : 0x2f8bff;
         l.m.color.setHex(l.v > 0 ? 0x30ff6a : l.v < 0 ? (Math.sin(hq.t * 30) > 0 ? 0x3a0505 : 0xff2a2a) : idle);
     });
+
     // 差したカード: 差した人が離れたら手元へ戻る
     const S = hq.slot;
     if (S) {
@@ -376,6 +389,7 @@ function updateHq(delta) {
         if (hq.arcOn) arcClose();
         p.set(24.8, SEC.y, 10);
     }
+
     // B1に、管理者でない人だけが残ったら2階へ送る(エレベーターを動かせないので)
     if (deep && !localIsAdmin && !lft.moving) {
         let ad = false;
@@ -395,6 +409,7 @@ function updateHq(delta) {
         p.y = HQ.by;
         state.velocityY = 0;
     }
+
     // 誰もいなくなって20秒たったら、照明は消えている状態に戻す
     if (hq.lt.on) {
         let any = deep;
@@ -411,6 +426,7 @@ function updateHq(delta) {
     hqGreet(delta);
     hqHintDraw();
 }
+
 function hqCullDeep() {
     // B1にいる間は、上のロビーを丸ごと描かない(描き終わったら元に戻る)
     for (const o of lobbyGroup.children) if (o.visible && !o.userData.hqKeep && o.position.y > -6) hgrCullHide(o);

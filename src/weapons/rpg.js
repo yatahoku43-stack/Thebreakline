@@ -13,6 +13,7 @@ function computeRpgLaunch() {
         pos = eye.clone().addScaledVector(fwd, Math.max(0.05, wallHits[0].distance - 0.15));
     return { pos, vel: fwd.multiplyScalar(RPG7_CONFIG.rocketSpeed) };
 }
+
 function playRpgLaunchSound() {
     playFlareShotSound();
 }
@@ -258,9 +259,11 @@ function applyBlastKnockbackMulti(positions, cfg) {
     rpgBlast.boostLeft = RPG7_CONFIG.blastSpeedBoostTime;
     triggerCameraShake(Math.max(0.35, 1 - t));
 }
+
 function applyRpgSelfKnockback(pos) {
     applyBlastKnockback(pos, BLAST_KNOCKBACK.rpg);
 }
+
 function updateRpgBlast(delta) {
     if (rpgBlast.boostLeft > 0) rpgBlast.boostLeft = Math.max(0, rpgBlast.boostLeft - delta);
 
@@ -365,6 +368,7 @@ const RPG_RELOAD_GUN = {
     mainShoulderYaw: 0.5,
     mainElbow: -0.4,
 };
+
 function rpgReloadHandPose(t) {
     const K = RPG_RELOAD_KEYS;
     let i = 0;
@@ -429,10 +433,12 @@ function rpgReloadStateOf(mesh) {
     const entry = typeof findRemoteEntryByMesh === 'function' ? findRemoteEntryByMesh(mesh) : null;
     return entry && entry.rpgReload && entry.rpgReload.active ? entry.rpgReload : null;
 }
+
 function removeRpgSpare(st) {
     if (st.spare && st.spare.parent) st.spare.parent.remove(st.spare);
     st.spare = null;
 }
+
 function triggerRpgReload() {
     if (!isHolding('rpg') || rpgReloadAnim.active) return;
     if (equipAnim.state !== 'idle' || pvp.isDown) return;
@@ -446,6 +452,7 @@ function triggerRpgReload() {
     broadcastReloadEvent('rpg', false);
     gmoPlay(player, 'rpg', 'rl');
 }
+
 function cancelRpgReload() {
     removeRpgSpare(rpgReloadAnim);
     rpgReloadAnim.active = false;
@@ -497,6 +504,7 @@ function stepRpgReload(st, mesh, gunData, delta, isLocal) {
         resetRpgGunPose(gunData);
     }
 }
+
 function updateRpgReload(delta) {
     const gd = heldRpgModel.userData;
     if (!isHolding('rpg') || pvp.isDown) {
@@ -511,6 +519,7 @@ function updateRpgReload(delta) {
     const g = gd.gun;
     gd.warheadGroup.visible = g.magAmmo > 0;
 }
+
 function startRemoteRpgReload(entry, gunData) {
     if (!entry.rpgReload) entry.rpgReload = { active: false, t: 0, inserted: false, spare: null };
     const st = entry.rpgReload;
@@ -522,6 +531,7 @@ function startRemoteRpgReload(entry, gunData) {
     resetRpgGunPose(gunData);
     if (gunData && gunData.warheadGroup) gunData.warheadGroup.visible = false;
 }
+
 function updateRemoteRpgReloads(delta) {
     for (const id in remotePlayers) {
         const entry = remotePlayers[id];
@@ -542,6 +552,7 @@ const crossbowReload = { active: false, t: 0, loaded: false, handBolt: null };
 function isCrossbowHeldNow() {
     return isHolding('crossbow');
 }
+
 function crossbowSpeedMult() {
     return isCrossbowHeldNow() ? CROSSBOW.moveSpeedMul : 1.0;
 }
@@ -585,6 +596,7 @@ function crossbowFiredVisual(gd) {
     if (gd.boltGroup) gd.boltGroup.visible = false;
     applyCrossbowTransforms(gd);
 }
+
 function tryFireCrossbow() {
     const gd = heldCrossbowModel.userData;
     const g = gd.gun;
@@ -610,6 +622,7 @@ function tryFireCrossbow() {
     }
     updateAmmoUI();
 }
+
 function triggerCrossbowReload() {
     if (!isCrossbowHeldNow() || crossbowReload.active) return;
     if (equipAnim.state !== 'idle' || pvp.isDown) return;

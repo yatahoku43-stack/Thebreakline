@@ -10,6 +10,7 @@ function arkBay(P) {
         P[i] = t;
     }
 }
+
 function arkRackBuild(g) {
     const b = hq.bays.find((q) => q.w.includes('orbital') && q.z === HQ.bz1);
     if (!b) return;
@@ -47,6 +48,7 @@ function arkRackBuild(g) {
     S[2] = HQ.bz1 - 0.44;
     if (!ark.pass) arkBuildPass();
 }
+
 function arkTakes(b, k, q, ox, oy) {
     if (b !== ark.rack.bay || k !== 'orbital') return false;
     const g = new THREE.BufferGeometry();
@@ -67,6 +69,7 @@ function arkTakes(b, k, q, ox, oy) {
     arkRackPose();
     return true;
 }
+
 function arkUntake(b) {
     const w = ark.rack.w;
     if (b !== ark.rack.bay || !w) return;
@@ -75,6 +78,7 @@ function arkUntake(b) {
     w.material.dispose();
     ark.rack.w = null;
 }
+
 function arkRackPose() {
     const R = ark.rack,
         b = R.bay;
@@ -111,6 +115,7 @@ function arkRackPose() {
         }
     }
 }
+
 function arkRackTick(dt) {
     const R = ark.rack;
     if (!R.bay || !hq.deep) return;
@@ -170,11 +175,12 @@ function arkRackTick(dt) {
     }
     arkRackPose();
 }
+
 function arkTick(dt) {
     if (!hq.deep || !ark.pass) return;
     const p = player.position,
         L = ark.lift,
-        S = AK.sec,
+        S = L.dur || AK.sec,
         at = { x: AK.x, y: L.y + 1, z: 38.8 };
     ark.t += dt;
     arkRackTick(dt);
@@ -183,8 +189,8 @@ function arkTick(dt) {
         L.t += dt;
         const u = Math.min(1, L.t / S),
             s = u * u * u * (u * (u * 6 - 15) + 10),
-            a = L.from ? AK.y1 : AK.y0,
-            b = L.to ? AK.y1 : AK.y0;
+            a = AK.lv[L.from],
+            b = AK.lv[L.to];
         L.y = a + (b - a) * s;
         if (was) {
             p.y = L.y;
@@ -224,6 +230,7 @@ function arkTick(dt) {
             L.to = L.next;
             L.next = null;
             L.t = 0;
+            L.dur = 6 + 0.25 * Math.abs(AK.lv[L.to] - AK.lv[L.from]);
             L.moving = true;
             arkSnd('lift', at, 16);
         }
@@ -233,24 +240,36 @@ function arkTick(dt) {
     const deep = p.y < -46,
         up = arkAt(p) && !deep,
         ride = arkIn(p);
-    if ((arkAt(p) || (ark.rack.want && p.y < -6)) && ark.built < ARK_ROOM.length && (up || deep || ark.rack.d > 1)) {
-        if (deep && !ride) while (ark.built < ARK_ROOM.length) arkBuildRoom(ark.built);
+    const hqz = trnZone(p) === 'H';
+    if ((arkAt(p) || (ark.rack.want && p.y < -6)) && trn.built < TRN_STEPS.length && (up || deep || ark.rack.d > 1)) {
+        if (deep && !ride) while (trnBuildOne());
+        else if ((ark.bw = (ark.bw || 0) + dt) > 0.4) {
+            ark.bw = 0;
+            trnBuildOne();
+        }
+    } else if (
+        (arkAt(p) || (ark.rack.want && p.y < -6)) &&
+        ark.built < ARK_ROOM.length &&
+        (up || deep || ark.rack.d > 1)
+    ) {
+        if (hqz && p.z > 24 && !ride) while (ark.built < ARK_ROOM.length) arkBuildRoom(ark.built);
         else if ((ark.bw = (ark.bw || 0) + dt) > 0.5) {
             ark.bw = 0;
             arkBuildRoom(ark.built);
         }
     }
     ark.pass.visible = p.y < -6 && !deep && ark.rack.d > 0.3;
-    ark.car.visible = (deep && p.z < 64) || (p.y < -6 && !deep && ark.rack.d > 0.3);
+    ark.car.visible = (deep && p.z < 64 && p.z > 30 && !trn.on) || (p.y < -6 && !deep && ark.rack.d > 0.3);
     ark.g.forEach((g, i) => {
         g.visible =
-            deep &&
+            hqz &&
             ARK_ROOM[i].see(p.z, p.x, p.y) &&
             !(i > 1 && p.z < 93 && ark.gate.o < 0.01) &&
             !(i < 2 && p.z > 93.4 && ark.gate.o < 0.01);
     });
     const G = ark.gate,
-        nearG = dpPeople((q) => q.y < -46 && Math.abs(q.z - 93) < 6.5 && Math.abs(q.x - AK.x) < 5),
+        wG = (q) => q.y < -58 && Math.abs(q.z - 93) < 6.5 && Math.abs(q.x - AK.x) < 5,
+        nearG = dpPeople(wG) || crwAt(wG),
         g0 = G.o;
     if (nearG || G.keep) G.hold = 2.5;
     else G.hold = Math.max(0, (G.hold || 0) - dt);
@@ -259,12 +278,15 @@ function arkTick(dt) {
     const e = G.o * G.o * (3 - 2 * G.o);
     for (const m of G.leaf) {
         m.position.x = m.userData.s * 2.5 * e;
-        m.visible = deep && p.z > 60;
+        m.visible = hqz && p.z > 60 && p.z < 140;
     }
     if (ark.sky) {
         ark.sky.visible = deep || (ride && L.moving);
         ark.sky.position.copy(p);
     }
+    trnTick(dt);
+    cmrTick(dt);
+    crwTick(dt);
     if (deep) {
         arkLive(dt);
         arkLogTick(dt);
@@ -274,16 +296,6 @@ function arkTick(dt) {
         }
         ark.haloMat && (ark.haloMat.uniforms.k.value = 0.96 + 0.04 * Math.sin(ark.t * 1.9));
         if (ark.holo) ark.holo.rotation.y = ark.t * 0.25;
-        if (ark.win) {
-            ark.spark -= dt;
-            if (ark.spark < 0) {
-                ark.spark = 6 + Math.random() * 12;
-                ark.fl = 0.5;
-            }
-            ark.fl = Math.max(0, (ark.fl || 0) - dt);
-            const f = ark.fl > 0 ? (ark.fl > 0.42 || (ark.fl < 0.32 && ark.fl > 0.2) ? 1.75 : 1.2) : 1;
-            ark.win.color.setRGB(f, f, f);
-        }
     }
     if (arkAt(p) && !localIsAdmin) {
         let ad = false;

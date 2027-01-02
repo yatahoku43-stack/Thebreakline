@@ -1,8 +1,6 @@
-// ================= レティクルの右下の待ち時間の表示(接頭辞 cdr*) =================
-//   ammo : リロードで弾が入るまで(弾倉を差した瞬間に消える)
-//   busy : 弾が入った後、次に動けるまで(ammo が消えた所から、同じ場所に出る)。投げた後・ボルト操作・取り出しも、ここ
-//   skill: 能力のクールダウン(ナイフの突き・鎌のダッシュ・刀の受け流し・ガンブレード・盾・道具など)。こういう特殊な武器は、これだけを出す(cdrOwn)
-// どれも「あと何秒か」だけを返す。全体の長さは、残りが増えた瞬間の値を覚えて決める(cdrStep)
+// レティクルの右下の待ち時間の表示
+// ammo : リロードで弾が入るまで(弾倉を差した瞬間に消える)
+// busy : 弾が入った後、次に動けるまで(ammo が消えた所から、同じ場所に出る)。投げた後・ボルト操作・取り出しも、ここ
 const CDR_MIN = 0.42; // これより短い待ちは、チカチカするだけなので出さない
 const CDR_ICON = {
     ammo: '<path d="M33 55 A23 23 0 1 0 10 31" fill="none" stroke="currentColor" stroke-width="7.5"/><path d="M0 29.5 H20 L10 44Z" fill="currentColor"/><path d="M22 43 V31 Q23 23 26.5 20 Q30 23 31 31 V43Z M35 43 V31 Q36 23 39.5 20 Q43 23 44 31 V43Z" fill="currentColor"/>',
@@ -21,6 +19,7 @@ const cdrEv = (C, n) => {
     const e = C.ev.find((x) => x[1] === n);
     return e ? e[0] : 0;
 };
+
 // リロード中なら [弾が入るまで, 動きが終わるまで]。弾が入った後の1つ目は0以下
 function cdrReload(k) {
     if (reloadAnim.active) {
@@ -105,6 +104,7 @@ function cdrReload(k) {
     }
     return null;
 }
+
 // 自分の能力の表示だけを出す武器(近接・ガンブレード・投げ物でない道具など)。busy は出さない
 function cdrOwn(k) {
     return (
@@ -115,6 +115,7 @@ function cdrOwn(k) {
         (WEAPON_CATEGORY_OF[k] === 'utility' && !heldThrowableKind())
     );
 }
+
 // リロード以外で、次に動けるまでの秒
 function cdrLock(k) {
     if (cdrOwn(k)) return 0;
@@ -152,11 +153,13 @@ function cdrLock(k) {
     }
     return 0;
 }
+
 function cdrSteps(a) {
     let t = -a.t;
     for (let i = a.idx; a.steps && i < a.steps.length; i++) t += a.steps[i].dur || 0;
     return t;
 }
+
 // 能力: [残り, 全体] か null。持っていない武器の分も、4つの枠ぜんぶを見る。投げ物は、使い切った時だけ
 function cdrSkill(w) {
     if (!w) return null;
@@ -195,11 +198,13 @@ function cdrBuild() {
     }
     crosshairEl.parentNode.insertBefore(el, crosshairEl.nextSibling);
 }
+
 function cdrIcon(W, svg) {
     if (W.icon === svg) return;
     W.icon = svg;
     for (const s of W.svg) s.innerHTML = svg;
 }
+
 function cdrStep(W, key, left, total, min) {
     // total が無ければ、残りが増えた瞬間を始まりとみなす
     const fresh = key !== W.key || left > W.left + 0.03;
@@ -221,7 +226,8 @@ function cdrStep(W, key, left, total, min) {
     W.clip.style.width = p + '%';
     W.bar.style.width = p + '%';
 }
-// ===== 枠の残弾・右下の武器の名前・のぞいた時の四隅 =====
+
+// 枠の残弾・右下の武器の名前・のぞいた時の四隅
 const hudLook = { am: ['', '', '', ''], name: '', vig: false, hp: true };
 const AM_BUL =
     '<svg viewBox="0 0 22 18"><path d="M0 18 V8 Q0 3 3 0 Q6 3 6 8 V18 Z M8 18 V8 Q8 3 11 0 Q14 3 14 8 V18 Z M16 18 V8 Q16 3 19 0 Q22 3 22 8 V18 Z"/></svg>';
@@ -260,6 +266,7 @@ function slotAmmoHtml(i) {
     const t = /^(\d+)\s*\//.exec(el.textContent.replace(WEAPON_DISPLAY_NAME[w] || '', '').trim());
     return t ? '|' + t[1] : ''; // 出すのは残りの数だけ。「構え」「READY」などの言葉は、枠からはみ出るので出さない
 }
+
 function updateHudLook() {
     const k = heldWeaponKey(player),
         ok = !!(k && player.userData.heldGun && !pvp.isDown && (gameMode !== 'lobby' || lbaArmed())),
@@ -297,6 +304,7 @@ function updateHudLook() {
         else e.innerHTML = h;
     }
 }
+
 function updateCdr() {
     updateHudLook();
     if (!cdr.el) cdrBuild();

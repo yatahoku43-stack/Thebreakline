@@ -1,4 +1,4 @@
-// ===== 空(接頭辞 sky*): 時刻で変わる空・太陽・月・星・立体の雲 =====
+// 空: 時刻で変わる空・太陽・月・星・立体の雲
 // 軽くする仕組み: 重い雲の計算は、裏の絵(空ぜんぶを1枚に広げた物)へ、1コマに数行ずつ描き足す。1枚できたら、前の1枚からなめらかに移る。
 // 画面に描く空は、その絵を風の分だけずらして貼り、色・太陽・星を足すだけ。どの端末でも、同じ時刻なら同じ空になる(サーバーの時刻から決める)
 const SKY = {
@@ -21,6 +21,7 @@ const SKY = {
     off: 0,
     sea: [],
 };
+
 // 太陽の高さ(度) → 上・中ほど・地平線・太陽の側の地平線・雲の日なた・雲の影・太陽の光
 const SKY_PAL = [
     [-18, 0x040a1e, 0x0b1738, 0x1b2c56, 0x20325e, 0x7f93c4, 0x111a36, 0x000000],
@@ -31,7 +32,7 @@ const SKY_PAL = [
     [24, 0x1766cc, 0x559fe8, 0xcce5f7, 0xe9f3f8, 0xffffff, 0xaac0de, 0xfff0d0],
     [60, 0x0f55bc, 0x3f92e6, 0xbfdff8, 0xd4eaf9, 0xffffff, 0xb4c8e4, 0xfff8ea],
 ];
-// マップごとの時刻と天気。cyc=東京の今の空(ロビーと射撃場だけ) / alt=太陽の高さ(試合のマップは時刻を止める。動くのは雲だけ) / az=太陽の向き(影と同じ側) / cov=雲の量 / haze=もや
+// マップごとの時刻と天気
 const SKY_AZ = Math.atan2(12, 20),
     SKY_MAP = {
         day: { cyc: 1, cov: 0.5, haze: 0 },
@@ -49,6 +50,7 @@ function skyClock() {
     const o = window.__skyT;
     return o !== undefined ? o : (Date.now() + SKY.off) / 1000;
 }
+
 // 本当の空: 東京の今の太陽と月の位置(t は1970年からの秒)。東は(-0.6, -0.8)、南は(0.8, -0.6)。南を向くと左から右へ動く
 const SKY_LAT = (35.68 * Math.PI) / 180,
     SKY_LON = 139.77;
@@ -196,6 +198,7 @@ void main() {
     col = mix(cH, col, smoothstep(-0.005, 0.045, d.y + 0.01)); col += (h2(gl_FragCoord.xy) - 0.5) / 170.0;
     gl_FragColor = vec4(min(col, 1.0), 1.0);
 }`;
+
 function skyInit() {
     if (SKY.u) return;
     const N = 256,
@@ -264,6 +267,7 @@ function skyInit() {
     SKY.cam = new THREE.Camera();
     SKY.cm = m;
 }
+
 // 空の玉。どのマップの空かは key で決まる
 function skyDome(key) {
     skyInit();
@@ -323,10 +327,12 @@ function skyDome(key) {
     };
     return m;
 }
+
 function skyWind(t) {
     t %= 86400;
     return [t * SKY.wind[0], t * SKY.wind[1]];
 }
+
 // 毎フレーム: 空が見えている間だけ、雲の絵を数行描き足す
 function skyTick() {
     if (!SKY.u || (SKY.seen <= 0 && SKY.have >= 1)) return;
@@ -379,6 +385,7 @@ function skyTick() {
         } else SKY.solo = false;
         SKY.ready = true;
     }
+
     // rt[0]=1つ前 rt[1]=今 rt[2]=描いている途中。入ったばかりの時は、今の1枚だけを見せる
     if (SKY.ready) {
         U.tb.value = rt[1].texture;
@@ -393,7 +400,7 @@ function skyTick() {
     U.time.value = t % 3600;
 }
 
-// ---- 空に合わせて変わる物: 霧・マップの光・影の向き・窓の外の街・屋上 ----
+// 空に合わせて変わる物: 霧・マップの光・影の向き・窓の外の街・屋上
 const SKY_TINT = [
         [-14, 0x35426c],
         [-5, 0x7d76a4],
@@ -409,6 +416,7 @@ const SKY_TINT = [
 function skyHor(key, base) {
     return SKY_MAP[key] ? skyState(key).c[2].getHex() : base;
 }
+
 // 1日を回るマップは、光の色も時刻で変える。夜も敵が見えるように、明るさはあまり下げない
 function skyLight(key, L) {
     const q = SKY_MAP[key];
@@ -425,6 +433,7 @@ function skyLight(key, L) {
         L[4] - 0.14 * n,
     ];
 }
+
 function skySunOff() {
     // 影の向き。低い太陽では影が伸びすぎるので、高さはそろえる
     const q = SKY_MAP[mapSkyKey()],
@@ -443,6 +452,7 @@ function skySunOff() {
     o.z = Math.sin(a / 57.2958) * 23;
     return o;
 }
+
 // 窓の外の街と屋上: 焼き込みの色に、空の明るさを掛ける。夜は窓に明かりがつき、屋上は焚き火で照らされる
 function skyOutdoor(m, roof) {
     m.onBeforeCompile = (sh) => {
@@ -473,6 +483,7 @@ function skyOutdoor(m, roof) {
     m.customProgramCacheKey = () => (roof ? 'skyRoof' : 'skyCity');
     m.needsUpdate = true;
 }
+
 function skyFollow() {
     const t = skyClock();
     if (Math.abs(t - SKY.at) < 0.35) return;
@@ -504,6 +515,7 @@ function skyFollow() {
         }
     }
 }
+
 function hgrBuildCity() {
     let sd = 11;
     const R = () => {
@@ -513,6 +525,7 @@ function hgrBuildCity() {
     hgr.unlit = true;
     const G = -30;
     hgrQuad([-220, G, -25], [220, G, -25], [220, G, -300], [-220, G, -300], 0xa9c4ea, 60);
+
     // 1. コンクリの塔(六角。左の面は影、右の面は日なた)。枠の内側が一段くぼんだ面で、上に丸い穴
     {
         const cx = -19.6,
@@ -589,6 +602,7 @@ function hgrBuildCity() {
         }
         hgrRound(cx, cz, r * 1.7, r * 1.5, 3, top - 0.05, top + 0.0, 0xdbe7fb, 0xe8f0fd);
     }
+
     // 2. 白い壁+オレンジの木の格子のビル
     const lattice = (x0, x1, z, top, w2) => {
         hgrBox(x0 - 1.1, G, z - 7, x1 + w2, top + 0.7, z, 0xe0eafb, { skip: 'y-z-' });
@@ -609,16 +623,19 @@ function hgrBuildCity() {
     };
     lattice(-13.6, -9.9, -42, 10.2, 1.7);
     lattice(-9.2, -5.2, -72, 9.5, 0.6);
+
     // 3. 真ん中の段々のビル
     hgrTerrace(-7.5, -63, 9, 8, -2, 4, R, { k: 0, dir: -1 });
     const mid = hgrTerrace(4.5, -70, 19, 10, -8, 7, R, { k: 1, dir: -1 });
     hgrTerrace(-1.5, -50, 11, 7, -12, 3, R, { k: 1, dir: -1, roof: false });
     hgrRound(-1.5, -50, 11.6, 7.6, 2.4, -2.1, 0.6, 0xcfdffa, 0xe4edfc);
     hgrTerrace(9.5, -52, 13, 8, -14, 4, R, { k: 2, dir: 1, roof: false });
+
     // 4. 右の高いビル(看板つき)
     const rt = hgrTerrace(24.5, -62, 15, 10, -6, 6, R, { k: 0, dir: 1, fh: 3.6 });
     hgrTerrace(33, -54, 12, 9, -8, 6, R, { k: 1, dir: 1, fh: 3.4 });
     hgrTerrace(16.8, -58, 5.5, 6, -6, 5, R, { k: 1, dir: 1, fh: 3 });
+
     // 5. 奥と両脇のビル(武器庫の格子窓や端からも見える)
     for (let i = -6; i <= 6; i++) {
         const x = i * 21 + (R() - 0.5) * 8,
@@ -681,6 +698,7 @@ function hgrBuildCity() {
     hgrBox(5.7, 4.4, -18.8, 6.4, 4.75, -12.45, 0x9db6e4);
     hgrBox(5.8, 1.2, -17.4, 5.88, 3.2, -13.6, 0x8ea6d2); // 射撃場の部屋の外壁
     hgr.unlit = false;
+
     // 7. 看板: 1枚の画像に4種類(紫・赤・シアンは羽の絵、もう1つは紅白の放射)
     const cv = document.createElement('canvas');
     cv.width = 1024;
@@ -857,6 +875,7 @@ function hgrBuildCity() {
     bm.userData.noMerge = true;
     bm.raycast = () => {};
     lobbyGroup.add(bm);
+
     // 8. 空
     lobbyGroup.add(skyDome('day'));
 }

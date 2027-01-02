@@ -84,6 +84,7 @@ function lobbyBuildNewEnvironment() {
     ring.position.set(LOBBY_TO_ARENA_PORTAL.x, NLT.floorY + 0.1, LOBBY_TO_ARENA_PORTAL.z);
     lobbyGroup.add(ring);
     lobbyNewPortalRing = ring;
+
     // 光: 今のロビーと同じ、通路の左にシアン・右にオレンジ
     const cyanLight = new THREE.PointLight(NL_XMAS ? 0xff2233 : 0x00d9ff, 3, 25);
     cyanLight.position.set(nlX(-6), NLT.floorY + 2.5, nlZ(-40));
@@ -93,10 +94,12 @@ function lobbyBuildNewEnvironment() {
     lobbyGroup.add(orangeLight);
     lobbyNeonLights.cyan = cyanLight;
     lobbyNeonLights.orange = orangeLight;
+
     // 休憩所(旧ロビーの座標そのまま。新ロビーの方を合わせてある)とデュエルTV
     lobbyBuildBreakRoom();
     lobbyBuildBreakEntrance();
     lobbyBuildDuelTv();
+
     // 元モデルの置物(木・水風船・おもちゃのパトカー)。人の置物はスキンの定義の後で作る(lobbyBuildNewNpcs)
     lobbyBuildNewProps();
 }
@@ -342,6 +345,11 @@ function setGameMode(mode) {
     const qaBtnEl2 = document.getElementById('qa-btn');
     if (qaBtnEl2) qaBtnEl2.style.display = inLobby ? 'flex' : 'none';
     if (!inLobby && typeof closeQaOverlay === 'function') closeQaOverlay();
+    for (const q of ['gem-btn', 'emo-btn']) {
+        const e = document.getElementById(q);
+        if (e) e.style.display = inLobby ? 'flex' : 'none';
+    }
+    if (typeof emo !== 'undefined' && emo && emo.open) emoToggle(false);
     if (typeof recBtn === 'function') {
         try {
             if (!inLobby) recClose();

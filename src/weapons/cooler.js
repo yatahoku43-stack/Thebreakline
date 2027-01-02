@@ -100,6 +100,7 @@ function buildMiniCoolerBox() {
     g.userData = { lidHinge: hinge, iceMat, iceGroup, iceH: H };
     return g;
 }
+
 function buildCoolerFreezeModel() {
     const body = new THREE.MeshStandardMaterial({
         color: 0x5cc8f2,
@@ -266,6 +267,7 @@ const coolerState = { charges: COOLER.maxCharges, regen: 0, lastFire: -10 };
 function isCoolerHeldNow() {
     return isHolding('cooler');
 }
+
 function refillCooler() {
     coolerState.charges = COOLER.maxCharges;
     coolerState.regen = 0;
@@ -317,6 +319,7 @@ function getCoolerOrbParts() {
     };
     return _coolerOrbParts;
 }
+
 function buildCoolerOrbModel() {
     const P = getCoolerOrbParts();
     const g = new THREE.Group();
@@ -407,9 +410,11 @@ function breakFrozenSelf() {
             { gravity: -14, drag: 1.2 }
         );
 }
+
 function coolerThawSpeedMult() {
     return frozenSelf.slowLeft > 0 && !pvp.isDown ? COOLER.thawSlowMult : 1.0;
 }
+
 function startFrozenSelf(sec) {
     if (pvp.isDown) return;
     frozenSelf.left = Math.max(frozenSelf.left, sec);
@@ -463,6 +468,7 @@ function playCoolerShotSound(pos) {
     osc.start(now);
     osc.stop(now + 0.25);
 }
+
 function playIceShatterSound(pos, gainMul) {
     gunAudio.init();
     const ctx = gunAudio.ctx,
@@ -515,6 +521,7 @@ function computeCoolerLaunch() {
         pos = eye.clone().addScaledVector(fwd, Math.max(0.05, wallHits[0].distance - 0.2));
     return { pos, vel: fwd.multiplyScalar(COOLER.shellSpeed) };
 }
+
 function tryFireCooler() {
     if (!isCoolerHeldNow() || equipAnim.state !== 'idle' || pvp.isDown || duelFreezeMovement) return false;
     const nowSec = performance.now() / 1000;
@@ -840,6 +847,7 @@ function getIceKillParts() {
     };
     return _iceKillParts;
 }
+
 function clearIceChunks() {
     if (!iceChunks) return;
     for (const c of iceChunks) scene.remove(c.mesh);

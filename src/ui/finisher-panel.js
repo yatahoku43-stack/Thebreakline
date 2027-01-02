@@ -94,6 +94,7 @@ function ensureFinisherUi() {
     document.body.appendChild(pr);
     finUi.promptEl = pr;
 }
+
 function renderFinisherPanel() {
     if (!finUi.panelEl) return;
     finUi.panelEl
@@ -103,6 +104,7 @@ function renderFinisherPanel() {
         .querySelectorAll('.fp-snd')
         .forEach((b) => b.classList.toggle('active', b.dataset.snd === killSnd.id));
 }
+
 function openFinisherPanel() {
     if (gameMode !== 'lobby') return;
     ensureFinisherUi();
@@ -113,6 +115,7 @@ function openFinisherPanel() {
     finUi.panelEl.classList.add('show');
     blExitLock();
 }
+
 function closeFinisherPanel() {
     if (!finUi.panelEl) return;
     finUi.open = false;

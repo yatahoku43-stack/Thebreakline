@@ -1,6 +1,7 @@
 function newDaggerAnim() {
     return { h: [-1, -1], vis: [true, true], rel: -1 };
 }
+
 function resetDaggerAnim(a) {
     a.h[0] = a.h[1] = -1;
     a.vis[0] = a.vis[1] = true;
@@ -12,6 +13,7 @@ const daggerState = {
     t: 0,
     reloadWait: -1,
 };
+
 function resetDaggerLocalState() {
     resetDaggerAnim(daggerState.anim);
     daggerState.queue.length = 0;
@@ -20,9 +22,11 @@ function resetDaggerLocalState() {
     heldDaggerModel.userData.gun.reloading = false;
     syncDaggerLocalVisibility();
 }
+
 function isDaggerHeldNow() {
     return isHolding('dagger');
 }
+
 function daggerSpeedMult() {
     return isDaggerHeldNow() ? DAGGER.moveSpeedMul : 1.0;
 }
@@ -58,6 +62,7 @@ function sampleDaggerReload(t) {
     if (t < 0 || t >= DAGGER.reloadDuration) return 0;
     return Math.sin((Math.PI * t) / DAGGER.reloadDuration);
 }
+
 function daggerAnimOf(mesh) {
     if (mesh === player) return daggerState.anim;
     const entry = findRemoteEntryByMesh(mesh);
@@ -74,22 +79,26 @@ function posInSmoke(pos) {
     }
     return false;
 }
+
 function localReactKind() {
     if (pvp.isDown) return 0;
     if (flashBlind.hold > 0.15) return 1;
     if (typeof player !== 'undefined' && player && posInSmoke(player.position)) return 2;
     return 0;
 }
+
 function botReactKind(bot) {
     if (bot.down) return 0;
     if (bot.blindLeft > 0.1) return 1;
     return posInSmoke(bot.pos) ? 2 : 0;
 }
+
 function reactKindOf(mesh) {
     if (mesh === player) return localReactKind();
     const entry = findRemoteEntryByMesh(mesh);
     return entry ? entry.reactKind | 0 : 0;
 }
+
 function unposeReactArms(mesh) {
     const d = mesh.userData,
         o = d.reactArmOfs;
@@ -102,6 +111,7 @@ function unposeReactArms(mesh) {
         v[0] = v[1] = v[2] = 0;
     }
 }
+
 function poseReactArms(mesh, delta) {
     const d = mesh.userData;
     if (!d.armPivots) return;
@@ -246,6 +256,7 @@ function playDaggerThrowSound(pos, vol) {
     g.connect(gunAudio.destination);
     src.start(now);
 }
+
 function playDaggerDrawSound(pos, vol) {
     const dist = pos ? pos.distanceTo(player.position) : 0;
     const v = (vol || 1) * Math.max(0, 1 - dist / 30);
@@ -295,6 +306,7 @@ function daggerStickAt(point, dir) {
     s.life = DAGGER.stickLife;
     s.mode = gameMode;
 }
+
 function updateDaggerStuck(delta) {
     for (const s of daggerStuck) {
         if (s.life <= 0) continue;
@@ -356,6 +368,7 @@ function throwDaggerFromArm(arm) {
     crosshairKick = Math.max(crosshairKick, 4);
     updateAmmoUI();
 }
+
 function triggerDaggerReload() {
     if (!isDaggerHeldNow() || equipAnim.state !== 'idle' || pvp.isDown) return;
     const g = heldDaggerModel.userData.gun;

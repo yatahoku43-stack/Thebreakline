@@ -84,6 +84,7 @@ function duelFfaScoresOf(sc) {
     for (const id in duel.teams) if (sc[id]) out[id] = sc[id];
     return out;
 }
+
 function isDuelFfa(mode) {
     return (mode === undefined ? duel.mode : mode) === 'ffa';
 }
@@ -105,9 +106,11 @@ function duelRecentDamagerId() {
     }
     return best;
 }
+
 function duelStatOf(id) {
     return duelStats[id] || (duelStats[id] = { k: 0, d: 0, a: 0, w: {}, h: {} });
 } // w=武器ごとの倒した数 / h=武器ごとの持っていた秒数
+
 function vicKeyOf(k) {
     // 当たりの名前(lanceThrow など)を武器のキーにそろえる
     if (!k) return null;
@@ -117,6 +120,7 @@ function vicKeyOf(k) {
     for (const q in WEAPON_REGISTRY) if (k.startsWith(q) && (!b || q.length > b.length)) b = q;
     return b;
 }
+
 function duelHoldTick(dt) {
     // 持っていた時間を数える(倒した数が同じ時に使う)
     if (!duel.active || duelResultShow.active || duel.phase === 'matchEnd') return;
@@ -129,6 +133,7 @@ function duelHoldTick(dt) {
     add(localPlayerId, currentHotbarSlot >= 0 ? HOTBAR_ITEMS[currentHotbarSlot] : null);
     for (const id in remotePlayers) if (!remotePlayers[id].isDown) add(id, remotePlayers[id].weaponKey);
 }
+
 function resetDuelStats() {
     for (const id in duelStats) delete duelStats[id];
     duelLifeDamagers = {};
@@ -171,6 +176,7 @@ function duelTeamMembers(team) {
 function duelEnemyTeamId() {
     return duelEnemyTeamIds()[0] || (duel.myTeam === 'A' ? 'B' : 'A');
 }
+
 function duelEnemyTeamIds() {
     return duelTeamIds().filter((t) => t !== duel.myTeam);
 }
@@ -195,6 +201,7 @@ const DUEL_TEAM_SPAWNS = {
         { x: -11.2, z: 4 },
     ],
 };
+
 // アリーナの1v1だけ、真ん中の両端から始める(2v2・FFAは上の表)
 const DUEL_TEAM_SPAWNS_1V1 = {
     A: [{ x: -0.1, z: -15.7 }],
@@ -265,6 +272,7 @@ function isDuelRespawnMode(mode) {
     const m = mode === undefined ? duel.mode : mode;
     return m === '2v2v2' || m === '3v3' || m === 'ffa';
 }
+
 function duelWinScore() {
     return isDuelFfa() ? DUEL_FFA_WIN_SCORE : isDuelRespawnMode() ? DUEL_RESPAWN_WIN_SCORE : DUEL_WIN_SCORE;
 }
@@ -376,10 +384,13 @@ function flashHitOverlay() {
     const el = document.getElementById('hit-flash');
     if (!el) return;
     el.style.transition = 'none';
-    el.style.background = 'rgba(255,0,0,0.35)';
+    const k = { on: 0.35, weak: 0.14, off: 0 }[cfg.hurt],
+        rgb = [1, 3, 5].map((i) => parseInt(cfg.hurtCol.slice(i, i + 2), 16)).join(',');
+    if (!k) return;
+    el.style.background = 'rgba(' + rgb + ',' + k + ')';
     requestAnimationFrame(() => {
         el.style.transition = 'background 0.4s ease-out';
-        el.style.background = 'rgba(255,0,0,0)';
+        el.style.background = 'rgba(' + rgb + ',0)';
     });
 }
 

@@ -1,7 +1,6 @@
-// ===== 広間の上の通路(張り出し)と、そこへ上がるガラス張りのエレベーター3号機(接頭辞 gal*) =====
+// 広間の上の通路(張り出し)と、そこへ上がるガラス張りのエレベーター3号機
 // 位置: 橙の机の左の壁ぎわ。1階(0)・2階(4.7)・3階(9.2)。扉は広間の側(+x)。上の階は、かごの前を回り込む踊り場で通路の奥までつながる
 // 歩ける所は床の表(lobbyHF)ではなく GAL_FLOOR の四角で決める(1階と重なるため)。手すりは越えられない
-// 知らせは 'hq' イベントの 'g3,動き,階,今の階'。かごは押した合図から各自の画面で同じ動きをする。操作盤の「エレベーター停止」でも止まる
 const G3L = {
     x0: -11.6,
     x1: -8.8,
@@ -49,17 +48,21 @@ const gal = {
     fc: null,
     ft: null,
 };
+
 function galIn(p) {
     return p.x > -11.4 && p.x < -9.15 && Math.abs(p.z - G3L.cz) < 1.3 && Math.abs(p.y - gal.y) < 1.2;
 }
+
 function galLevel(y) {
     return y > 8.7 ? 2 : y > 4.2 ? 1 : 0;
 }
+
 function galOn(x, z, k) {
     k = k || 0;
     for (const q of GAL_FLOOR) if (x >= q[0] - k && x <= q[2] + k && z >= q[1] - k && z <= q[3] + k) return true;
     return false;
 }
+
 // true=ふさがる / false=通れる / null=このあたりではない
 function galBlocked(x, z, y) {
     if (x > 15.4 || z > 22.4) return null;
@@ -80,6 +83,7 @@ function galBlocked(x, z, y) {
     }
     return false;
 }
+
 function galGround(x, z, y) {
     if (x > 15.4 || z > 22.4) return null;
     if (x < -8.95 && Math.abs(z - G3L.cz) < 1.35 && Math.abs(y - gal.y) < 1.5) return gal.y;
@@ -87,7 +91,8 @@ function galGround(x, z, y) {
         ? G3L.y[galLevel(y)]
         : null;
 }
-// ---- 動かない形(本体の頂点に混ぜる) ----
+
+// 動かない形(本体の頂点に混ぜる)
 function galBuildStatic() {
     const E = G3L,
         S = HC.steel,
@@ -128,12 +133,14 @@ function galBuildStatic() {
         ])
             hgrBeam([a[0], y - 1.4, a[1]], [b[0], y - 0.4, b[1]], 0.1, 0.12, S);
     }
+
     // 踊り場を支える柱
     for (const z of [E.lz + 0.08, HGR.z1 - 0.3]) {
         hgrBox(E.lx - 0.2, 0, z - 0.1, E.lx, E.y[2] - 0.36, z + 0.1, S, { seg: 1.2 });
         hgrBox(E.lx - 0.28, 0, z - 0.18, E.lx + 0.08, 0.12, z + 0.18, D);
         hgrHf(E.lx - 0.25, z - 0.12, E.lx, z + 0.13, null);
     }
+
     // かごの通り道: 青い鉄骨の柱と横の帯。面はガラス(galBuild)
     for (const z of [E.z0, E.z1])
         for (const x of [E.x0 + 0.08, E.x1 - 0.12])
@@ -160,7 +167,8 @@ function galBuildStatic() {
     for (const y of [E.y[1], E.y[2]]) hgrBox(E.x1 - 0.22, y - 0.5, E.z0, E.x1, y - 0.03, E.z1, D);
     hgrHf(E.x0, E.z0 - 0.1, E.x1, E.z1 + 0.1, 0);
 }
-// ---- 動く形 ----
+
+// 動く形
 function galBuild() {
     const E = G3L,
         cx = (E.bx + E.fx) / 2,
@@ -357,6 +365,7 @@ function galBuild() {
     galPose();
     galFace();
 }
+
 function galPose() {
     gal.cab.position.y = gal.y;
     const o = gal.open * gal.open * (3 - 2 * gal.open) * G3L.dh * 0.93;
@@ -366,6 +375,7 @@ function galPose() {
         for (let f = 0; f < 3; f++) gal.dl[f][i].position.z = G3L.cz + s * (f === gal.floor && !gal.moving ? o : 0);
     }
 }
+
 function galFace() {
     const up = gal.to > gal.from,
         n = G3L.name[gal.moving ? (gal.y > 6.95 ? 2 : gal.y > 2.35 ? 1 : 0) : gal.floor],
@@ -393,10 +403,12 @@ function galFace() {
     }
     gal.ft.needsUpdate = true;
 }
-// ---- 操作 ----
+
+// 操作
 function galPos() {
     return { x: -10, y: gal.y + 1, z: G3L.cz };
 }
+
 function galBtn(op, f) {
     if (sec.ctl.st && (op === 'go' || (op === 'call' && (gal.moving || f !== gal.floor)))) {
         hqSnd('deny', galPos());
@@ -408,6 +420,7 @@ function galBtn(op, f) {
     galPress(op, f);
     broadcastEvent('hq', null, { hq: ['g3', op, f, at].join(',') });
 }
+
 function galPress(op, f) {
     const g = gal;
     if (op === 'open') {
@@ -431,6 +444,7 @@ function galPress(op, f) {
         g.want = 0;
     }
 }
+
 function galRemote(a) {
     // 途中から来てかごの階がずれていたら、乗っていない時だけ相手の階に合わせる
     const f = parseInt(a[2], 10),
@@ -445,6 +459,7 @@ function galRemote(a) {
     }
     galPress(a[1], f);
 }
+
 function galHint() {
     // E(スマホはタップ)の案内
     const p = player.position;
@@ -458,6 +473,7 @@ function galHint() {
     if (p.x < G3L.x1 || Math.abs(p.y - G3L.y[f]) > 1.5 || (gal.floor === f && gal.open > 0.3)) return null;
     return { h: '<b>E</b> エレベーターを呼ぶ', f: () => galBtn('call', f) };
 }
+
 function galBusy() {
     const b = (p) => p.x > -9.6 && p.x < -8.4 && Math.abs(p.z - G3L.cz) < 0.95 && Math.abs(p.y - gal.y) < 1.2;
     if (b(player.position)) return true;
@@ -467,7 +483,8 @@ function galBusy() {
     }
     return false;
 }
-// ---- 毎フレーム ----
+
+// 毎フレーム
 function galTick(delta) {
     if (!gal.built || gameMode !== 'lobby') return;
     const g = gal,
@@ -544,6 +561,7 @@ function galTick(delta) {
     galPose();
     galFace();
 }
+
 function galFixRemotes() {
     if (!gal.built || !gal.moving || gameMode !== 'lobby') return;
     for (const id in remotePlayers) {
@@ -587,6 +605,7 @@ function exdChain(L, geos) {
         }
     }
 }
+
 function exdSag(a, b, sag) {
     const o = [];
     for (let i = 0; i <= 12; i++) {
@@ -599,6 +618,7 @@ function exdSag(a, b, sag) {
     }
     return o;
 }
+
 function exdBuild() {
     const X = HGR.x0,
         Y = EXD.y,
@@ -680,6 +700,7 @@ function exdBuild() {
             { spots: [[X + 1.3, Y + 3.3, Z, 0.95, 60, 1]], unlit: false, floorY: Y }
         )
     );
+
     // 曇りガラス: 外の光がにじむだけで、形は分からない。昼夜の明るさは exdTick
     const gt = hqTex(256, 512, (k, w, h) => {
         const q = k.createLinearGradient(0, 0, 0, h);
@@ -739,6 +760,7 @@ function exdBuild() {
     hqAdd(g, new THREE.PlaneGeometry(1.0, 0.288), hqMat({ map: sg }), X + 0.196, Y + 2.91, Z).rotation.y = Math.PI / 2;
     hqLabel(g, '準備中  立入禁止', 0.62, 0.17, '#f4c21c', '#1a1d26', X + 0.056, Y + 1.98, Z + 1.64, Math.PI / 2);
     hqLabel(g, '開放の日をお待ちください', 0.62, 0.1, '#f7f8fb', '#2a3142', X + 0.056, Y + 1.83, Z + 1.64, Math.PI / 2);
+
     // 鎖と南京錠: 調べた時に揺れるので、別の形
     const C = (exd.chain = new THREE.Group());
     C.position.set(X, Y, Z);
@@ -818,6 +840,7 @@ function exdBuild() {
     });
     exdTick(9);
 }
+
 function exdHint() {
     const p = player.position;
     if (
@@ -832,6 +855,7 @@ function exdHint() {
         return null;
     return { h: '<b>E</b> 扉を調べる', f: exdTry };
 }
+
 function exdTry() {
     if (exd.cd > 0) return;
     exd.cd = 1.4;
@@ -839,11 +863,13 @@ function exdTry() {
     broadcastEvent('hq', null, { hq: 'ex' });
     lobbyDrinkToast('鎖と鍵で、しっかり閉じられています');
 }
+
 function exdShake() {
     if (!exd.g) return;
     exd.t = 0;
     hqSnd('chain', { x: HGR.x0, y: EXD.y + 1.2, z: EXD.z });
 }
+
 function exdTick(delta) {
     if (!exd.g || (gameMode !== 'lobby' && delta < 5)) return;
     exd.cd = Math.max(0, exd.cd - delta);
@@ -865,7 +891,7 @@ function exdTick(delta) {
     exd.glass.color.setRGB(...a.map((q, i) => Math.min(1.05, q * (1 - n) + [0.2, 0.23, 0.33][i] * n))); // 夜は、街明かりがうっすら
 }
 
-// ---- 1号機の当たり判定 ----
+// 1号機の当たり判定
 function elvBlocked(x, z, y) {
     const sb = secBlocked(x, z, y);
     if (sb !== null) return sb;
@@ -877,12 +903,15 @@ function elvBlocked(x, z, y) {
     if (x > E.fx - r) return !pass;
     return !(Math.abs(y - elv.y) < 1.0 && x >= E.bx + r && dz <= E.hw - r);
 }
+
 function elvGround(x, z, y) {
     return x > 15 && x < 17.9 && Math.abs(z - ELV.cz) < 1.35 && Math.abs(y - elv.y) < 1.5 ? elv.y : null;
 }
+
 function elvInCab(p) {
     return p.x > 15.4 && p.x < 17.85 && Math.abs(p.z - ELV.cz) < 1.3 && Math.abs(p.y - elv.y) < 1.2;
 }
+
 function elvDoorBusy() {
     // 戸口に人がいたら閉めない
     const b = (p) => p.x > 17.4 && p.x < 18.6 && Math.abs(p.z - ELV.cz) < 0.95 && Math.abs(p.y - elv.y) < 1.2;
@@ -893,10 +922,12 @@ function elvDoorBusy() {
     }
     return false;
 }
-// ---- 操作 ----
+
+// 操作
 function elvQueue(f) {
     if (elv.calls.indexOf(f) < 0) elv.calls.push(f);
 }
+
 function elvPress(op, f, remote) {
     if (elv.stop && (op === 'go' || op === 'call') && !(op === 'call' && !elv.moving && f === elv.floor)) {
         if (!remote) secSfx('deny');
@@ -932,8 +963,10 @@ function elvPress(op, f, remote) {
         broadcastEvent('elv', null, { o: op, f: f, c: elv.moving ? elv.to : elv.floor });
     }
 }
+
 function elvRemote(d) {
     if (!elv.built || ['open', 'close', 'go', 'call'].indexOf(d.o) < 0 || ELV.y[d.f] === undefined) return;
+
     // 途中から来た人はかごの階がずれている事がある。自分が乗っていなければ相手の階に合わせる
     if (!elv.moving && ELV.y[d.c] !== undefined && d.c !== elv.floor && !elvInCab(player.position)) {
         elv.floor = d.c;
@@ -968,6 +1001,7 @@ function elvPick(rad) {
     }
     return best;
 }
+
 function elvUsable() {
     return (
         elv.built &&
@@ -981,12 +1015,14 @@ function elvUsable() {
         !hqBusy()
     );
 }
+
 function elvFire(b) {
     if (b.fn) {
         b.lit = 1;
         b.fn();
     } else elvPress(b.op, b.f);
 }
+
 function elvEKey() {
     // E: 見ているボタン。どれも見ていなければ、外なら呼ぶ・中なら進んでいる向きの次の階へ
     if (!elvUsable()) return false;
@@ -1056,7 +1092,8 @@ window.addEventListener(
         { capture: true, passive: true }
     );
 }
-// ---- 音 ----
+
+// 音
 function elvSfx(kind) {
     const p = player.position,
         d = Math.hypot(p.x - 17, p.z - ELV.cz),
@@ -1158,13 +1195,15 @@ function elvSfx(kind) {
         }
     } catch (e) {}
 }
-// ---- 毎フレーム ----
+
+// 毎フレーム
 function elvEase(u) {
     const a = 0.26,
         k = 1 - a,
         s = (q) => a * (q * q * q - (q * q * q * q) / 2);
     return (u < a ? s(u / a) : u > 1 - a ? k - s((1 - u) / a) : a / 2 + u - a) / k;
 } // なめらかに加速→一定→減速
+
 function updateElevator(delta) {
     if (!elv.built) return;
     if (gameMode !== 'lobby') {
@@ -1244,6 +1283,7 @@ function updateElevator(delta) {
     } // かごの天井
     elvPose();
     elvFace();
+
     // 見ているボタンだけ、うっすら光る
     elv.aim = null;
     if (
@@ -1265,6 +1305,7 @@ function updateElevator(delta) {
         b.mesh.material.color.setHex(on ? 0xffa632 : b === elv.aim ? 0xffffff : 0xc9cdd8);
         b.mesh.scale.setScalar(b === elv.aim ? 1.12 : 1);
     }
+
     // 屋上は、近づいてから描く。上の階にいる間は、壁の裏で見えないポッド通路を描かない
     const up = p.x > 15.1 && p.y > (ride && elv.moving ? 7.2 : 8.6);
     elv.roof.visible = up;
@@ -1287,6 +1328,7 @@ function updateElevator(delta) {
         elv.snow.geometry.attributes.position.needsUpdate = true;
     }
 }
+
 function elvFixRemotes() {
     // 一緒に乗っている人は、通信の遅れで床にめり込まないようにかごの床へ合わせる
     if (!elv.built || !elv.moving || gameMode !== 'lobby') return;

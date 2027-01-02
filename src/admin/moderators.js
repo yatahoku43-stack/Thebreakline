@@ -1,7 +1,6 @@
-// ===== モデレーター(接頭辞 mod*) =====
+// モデレーター
 // 募集で入る人の役。管理者・ミニ管理者とは別物で、localIsAdmin には絶対に混ぜない(混ぜると、ほかの管理者機能が全部開いてしまう)。
-//   できるのは 理由つきの期限つきBAN(最長1日)・自分がしたBANの解除・コントロールセンターの扉・その奥から屋上へのエレベーター・青の告知・Q&Aの回答・スタッフチャット だけ。ルールも同じ線で断る。
-//   印は共通の置き場の mods/<アカウントのUID> = 名前(管理者パネルで付け外し)。遊ぶサーバーの印 mods/<端末のUID> はGASが付ける。ほかの人へは在室情報の mo で知らせる
+// できるのは 理由つきの期限つきBAN(最長1日)・自分がしたBANの解除・コントロールセンターの扉・その奥から屋上へのエレベーター・青の告知・Q&Aの回答・スタッフチャット だけ
 var localMod = false,
     fbModRef = null;
 const MOD_BAN_MAX = 1440,
@@ -10,9 +9,11 @@ const MOD_BAN_MAX = 1440,
 function isStaff() {
     return localIsAdmin || localMod;
 }
+
 function isPlayerMod(id) {
     return id === localPlayerId ? localMod : !!(remoteMeta[id] && remoteMeta[id].mo && !remoteMeta[id].ad);
 }
+
 function modWatch() {
     // 今いるサーバーの印を見る(アカウントがモデレーターの人だけ。ほかの人は通信しない)
     const uid = fbAuthUid;
@@ -31,6 +32,7 @@ function modWatch() {
         }
     );
 }
+
 function modUnwatch() {
     if (fbModRef) {
         fbModRef.off();
@@ -38,6 +40,7 @@ function modUnwatch() {
     }
     adminBy.o = false;
 }
+
 function setLocalMod(on) {
     on = !!on;
     if (localMod === on) return;
@@ -54,7 +57,8 @@ function setLocalMod(on) {
         }, 3400);
     }
 }
-// ---- 盾の絵(バッジ・カード・ボタンで共通)。s = 高さの半分 ----
+
+// 盾の絵(バッジ・カード・ボタンで共通)。s = 高さの半分
 function modShield(k, cx, cy, s) {
     k.beginPath();
     k.moveTo(cx, cy - s);
@@ -64,6 +68,7 @@ function modShield(k, cx, cy, s) {
     k.bezierCurveTo(cx - s * 0.55, cy - s * 0.74, cx - s * 0.28, cy - s * 0.8, cx, cy - s);
     k.closePath();
 }
+
 function modShieldDraw(k, cx, cy, s) {
     const lg = (a, b, c) => {
         const g = k.createLinearGradient(cx - s, cy - s, cx + s, cy + s);
@@ -119,6 +124,7 @@ function modIconUrl() {
     }
     return modIcon;
 }
+
 // 胸のバッジ(立体の盾)
 let modBadgeP = null;
 function buildModBadge3D() {
@@ -212,7 +218,8 @@ function buildModBadge3D() {
     o.userData.isAdminBadge = true;
     return o;
 }
-// ---- キーカード(シアンの盾) ----
+
+// キーカード(シアンの盾)
 function modCardCanvas() {
     const c = document.createElement('canvas');
     c.width = 768;
@@ -226,6 +233,7 @@ function modCardCanvas() {
     g.addColorStop(1, '#031a24');
     k.fillStyle = g;
     k.fillRect(0, 0, W, H);
+
     // 地紋: 小さい盾をうろこのように並べる
     k.save();
     k.globalAlpha = 0.13;
@@ -237,6 +245,7 @@ function modCardCanvas() {
             k.stroke();
         }
     k.restore();
+
     // 右の大きい盾と、後ろの光
     const X = 612,
         Y = 246;
@@ -250,6 +259,7 @@ function modCardCanvas() {
     modShield(k, X, Y, 178);
     k.stroke();
     modShieldDraw(k, X, Y, 152);
+
     // 左の帯
     g = k.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, '#7ff6ff');
@@ -277,6 +287,7 @@ function modCardCanvas() {
     k.beginPath();
     k.ellipse(W / 2, 30, 46, 11, 0, 0, 7);
     k.fill();
+
     // ICチップ(銀)
     const cx = 128,
         cy = 158;
@@ -322,7 +333,8 @@ function modCardCanvas() {
     }
     return c;
 }
-// ---- パネル ----
+
+// パネル
 function modPanelHtml(act, sec, input) {
     const b = adminBanners.blue;
     return (
@@ -347,6 +359,7 @@ function modPanelHtml(act, sec, input) {
             : '<div class="ap-empty">まだ何もしていません</div>')
     );
 }
+
 // 管理者が任命する所(本物の管理者だけ)
 const modAdm = { list: null, msg: '', busy: false };
 function modLoad() {
@@ -365,6 +378,7 @@ function modLoad() {
             if (adminState.open && !isAdminPanelTyping()) renderAdminPanel();
         });
 }
+
 function modAdmHtml(act, sec) {
     if (!modAdm.list) {
         modAdm.list = [];
@@ -395,6 +409,7 @@ function modAdmHtml(act, sec) {
             .join('')
     );
 }
+
 function modAdmAction(a, id) {
     if (!adminReal() || modAdm.busy) return;
     let job;

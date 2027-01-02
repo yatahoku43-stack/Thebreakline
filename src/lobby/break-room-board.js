@@ -40,6 +40,7 @@ function breakClockDraw(ctx, w, h, now) {
     ctx.arc(w / 2, h / 2, 6, 0, Math.PI * 2);
     ctx.fill();
 }
+
 function updateBreakClock() {
     if (!breakClock.tex) return;
     const now = new Date(),
@@ -78,6 +79,7 @@ const breakBoard = {
     promptEl: null,
     lastPostAt: 0,
 };
+
 function breakBoardOnline() {
     try {
         return !!(breakBoard.db && breakBoard.connected && !fullyOffline);
@@ -85,6 +87,7 @@ function breakBoardOnline() {
         return false;
     }
 }
+
 function breakBoardFmtDate(ts) {
     if (!ts) return '';
     const d = new Date(ts),
@@ -120,6 +123,7 @@ function breakBoardWrap(ctx, text, maxW, maxLines) {
     }
     return lines.slice(0, maxLines);
 }
+
 function breakBoardDraw() {
     const cv = breakBoard.canvas;
     if (!cv) return;
@@ -211,6 +215,7 @@ function breakBoardDraw() {
     breakBoard.dirty = false;
     breakBoard.lastDraw = performance.now();
 }
+
 function breakBoardTeardown() {
     try {
         if (breakBoard.postsRef && breakBoard.onPosts) breakBoard.postsRef.off('value', breakBoard.onPosts);
@@ -228,6 +233,7 @@ function breakBoardTeardown() {
     breakBoard.dirty = true;
     if (breakBoardOpen) breakBoardRenderList();
 }
+
 function breakBoardSubscribePosts() {
     const db = breakBoard.db;
     if (!db || breakBoard.postsRef) return;
@@ -292,9 +298,11 @@ function breakBoardSync() {
         if (p.x < BREAK.xIn + 5 && Math.abs(p.z - BREAK.doorZ) < 14) breakBoardSubscribePosts();
     }
 }
+
 function breakBoardEnsureCss() {
     if (document.getElementById('board-style')) return;
 }
+
 function breakBoardEnsureUi() {
     if (breakBoard.ui) return breakBoard.ui;
     breakBoardEnsureCss();
@@ -342,6 +350,7 @@ function breakBoardEnsureUi() {
     breakBoard.ui = ui;
     return ui;
 }
+
 function breakBoardRenderList() {
     const ui = breakBoard.ui;
     if (!ui) return;
@@ -412,6 +421,7 @@ function breakBoardRenderList() {
         ui.list.appendChild(box);
     }
 }
+
 function breakBoardSubmit() {
     const ui = breakBoard.ui;
     if (!ui) return;
@@ -467,6 +477,7 @@ function breakBoardSubmit() {
         ui.status.textContent = '書き込めませんでした';
     }
 }
+
 function breakBoardOpenUi() {
     if (breakBoardOpen || gameMode !== 'lobby' || !breakBoardOnline()) return;
     const ui = breakBoardEnsureUi();
@@ -480,6 +491,7 @@ function breakBoardOpenUi() {
     ui.ov.classList.add('show');
     ui.list.scrollTop = 0;
 }
+
 function breakBoardClose() {
     if (!breakBoardOpen) return;
     breakBoardOpen = false;
@@ -489,6 +501,7 @@ function breakBoardClose() {
     }
     for (const k in keys) keys[k] = false;
 }
+
 function breakBoardSetPrompt(show) {
     if (!breakBoard.promptEl) {
         if (!show) return;
@@ -590,6 +603,7 @@ function updateSmokeDoor(delta) {
     updateNorthDoor(smokeDoor, delta);
     updateNorthDoor(foodDoor, delta);
 }
+
 function updateNorthDoor(d, delta) {
     if (!d.pivot) return;
 
@@ -623,6 +637,7 @@ function updateNorthDoor(d, delta) {
     d.pivot.rotation.y = d.angle;
     d.collider.maxY = Math.abs(d.angle) < 0.5 ? d.h : 0;
 }
+
 function updateLobbyBreakDoor(delta) {
     const d = breakDoor;
     if (!d.pivot || gameMode !== 'lobby') return;
@@ -690,6 +705,7 @@ function lobbyFindNearSeat() {
     }
     return best;
 }
+
 function lobbySeatSit(seat) {
     const L = lobbySeat;
     L.active = true;
@@ -708,6 +724,7 @@ function lobbySeatSit(seat) {
     state.yaw = seat.yaw;
     state.pitch = -0.08;
 }
+
 function lobbySeatClear() {
     lobbySeat.active = false;
     lobbySeat.seat = null;

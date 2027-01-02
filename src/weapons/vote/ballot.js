@@ -1,9 +1,6 @@
-// ============================================================
-// 武器投票(接頭辞 wv*)。開催・締め切り・結果発表は、本物の管理者が管理者パネルの「イベント」でする
-//   状態: 共通の置き場の rooms/_global/ghosts/wvote = { on, res, r:回の名前, w:{武器:true} }(書けるのは本物の管理者だけ)
-//   票:   wv/<回>/v/<UID> = 武器、wv/<回>/c/<武器> = 合計。自分の票と合計を同時に書き、ルールが「1人1票で、増減が合っているか」を確かめる
-//   候補を足す時は、VT_NAMES・VT_WEAPONS・WV_INFO に1行ずつ
-// ============================================================
+// 武器投票。開催・締め切り・結果発表は、本物の管理者が管理者パネルの「イベント」でする
+// 状態: 共通の置き場の rooms/_global/ghosts/wvote = { on, res, r:回の名前, w:{武器:true} }(書けるのは本物の管理者だけ)
+// 候補を足す時は、VT_NAMES・VT_WEAPONS・WV_INFO に1行ずつ
 const WV_PATH = 'rooms/_global/ghosts/wvote';
 const WV_INFO = {
     kar98k: {
@@ -57,26 +54,32 @@ const WVB = {
     t: 0,
     key: '',
 };
+
 function wvLive() {
     return wv.on || !!wv.res;
 }
+
 function wvTotal() {
     let n = 0;
     if (wv.c) for (const k of VT_LIST) n += wv.c[k] || 0;
     return n;
 }
+
 function wvPct(k) {
     const n = wvTotal();
     return n ? Math.round(((wv.c[k] || 0) / n) * 100) : 0;
 }
+
 function wvTop() {
     let b = null;
     if (wv.c) for (const k of VT_LIST) if ((wv.c[k] || 0) > 0 && (!b || wv.c[k] > wv.c[b])) b = k;
     return b && VT_LIST.filter((k) => wv.c[k] === wv.c[b]).length === 1 ? b : null;
 }
+
 function wvShowNum() {
     return !!wv.res || !!wv.mine;
 } // 票の割合は、自分が投票した後か、結果発表の時だけ見せる
+
 function wvApply(v) {
     v = v || {};
     const on = v.on === true,
@@ -111,6 +114,7 @@ function wvApply(v) {
         lobbyDrinkToast('武器投票を開催中です。ロビーの中央の掲示板で投票できます');
     }
 }
+
 function wvWatch() {
     // 読み方はチートランブルの開催(chtWatch)と同じ
     if (fullyOffline || (fbDb && fbDb.isBotLocalDb)) return;
@@ -142,6 +146,7 @@ function wvWatch() {
         .then(wvApply)
         .catch(() => {});
 }
+
 function wvFetch(mine) {
     // 合計(と、最初の1回だけ自分の票)を読む
     const r = wv.r;
@@ -165,6 +170,7 @@ function wvFetch(mine) {
         );
     return Promise.all(a).then(wvRefresh, () => {});
 }
+
 function wvVote(k) {
     if (!wv.on || !VT_LIST.includes(k) || wv.busy || k === wv.mine) return;
     if (fullyOffline || !fbAuthUid) {
@@ -208,7 +214,8 @@ function wvVote(k) {
             wvRefresh();
         });
 }
-// ---------- 管理者パネル ----------
+
+// 管理者パネル
 function wvPanelHtml(act) {
     const s = wv.on ? '開催中' : wv.res ? '結果を発表中' : wv.r ? '締め切り済み' : 'まだ開催していません',
         n = wvTotal();
@@ -244,6 +251,7 @@ function wvPanelHtml(act) {
     }
     return h;
 }
+
 function wvPanelAction(a, id) {
     if (!adminReal()) return;
     if (fullyOffline || !fbAuthUid) {
@@ -296,7 +304,8 @@ function wvPanelAction(a, id) {
             if (adminState.open) renderAdminPanel();
         });
 }
-// ---------- 投票の画面 ----------
+
+// 投票の画面
 function wvEnsureUi() {
     const B = WVB;
     if (B.el) return;
@@ -325,6 +334,7 @@ function wvEnsureUi() {
     pr.addEventListener('mousedown', (e) => e.stopPropagation());
     document.body.appendChild(pr);
 }
+
 function wvOpen() {
     if (!wvLive() || gameMode !== 'lobby') return;
     wvEnsureUi();
@@ -335,10 +345,12 @@ function wvOpen() {
     blExitLock();
     if (Date.now() - wv.t > 8000) wvFetch(!wv.mine);
 }
+
 function wvClose() {
     WVB.open = false;
     if (WVB.el) WVB.el.classList.remove('active');
 }
+
 function wvRender() {
     const B = WVB;
     if (!B.open || !B.el) return;
@@ -391,7 +403,8 @@ function wvRender() {
             : '合計 ' + wvTotal() + '票');
     q('.wv-foot').classList.toggle('err', !!wv.msg);
 }
-// ---------- ロビー中央の掲示板 ----------
+
+// ロビー中央の掲示板
 function wvBuild() {
     const B = WVB;
     if (B.built) return;
@@ -479,9 +492,11 @@ function wvBuild() {
     });
     lobbyGroup.add(g);
 }
+
 function wvX(i) {
     return (i - (VT_LIST.length - 1) / 2) * 2.05;
 } // 正面(+Z側)から見て、左から並ぶ順
+
 function wvPaint() {
     // 掲示板の絵。変わった時だけ描き直す
     const B = WVB,
@@ -566,6 +581,7 @@ function wvPaint() {
     });
     B.tex.needsUpdate = true;
 }
+
 function wvCells(on) {
     // 当たり: 床の表の、掲示板の足と台の所を壁にする。片付ける時は元に戻す
     const F = lobbyHF,
@@ -605,10 +621,12 @@ function wvCells(on) {
     )
         player.position.z = B.z + 4; // 中に立っていた人は、前へ出す
 }
+
 function wvRefresh() {
     wvRender();
     if (WVB.built) wvPaint();
 }
+
 function updateWv(delta) {
     const B = WVB,
         lobby = gameMode === 'lobby',

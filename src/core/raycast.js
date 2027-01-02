@@ -11,10 +11,9 @@ window.addEventListener('resize', () => {
     renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// ===== ホロプロジェクタ(接頭辞 holo*。本物の管理者だけのユーティリティ) =====
-//   画像(アップロード・リンク)・動画(直リンク)・テレビの番組を、3つの形で映す: 0=手に持った機械の上に浮かべる / 1=向いている方へ映す / 2=置く
-//   状態は、今いるサーバーの rooms/_global/ghosts/holo/<ID>。画像の中身は holoi/<ID> に1枚だけ(どちらもルールで管理者しか書けない)。0と1は、機械を手に持っている間だけ見える
-//   { k:'img'|'vid'|'tv', u:リンク, i:画像の番号, m:形, s:横幅(m), v:再生中, t:再生中なら0秒だった時刻・止めているならその秒, a:音, e:上下の向き, o:[x,y,z,向き,床置きか], r:部屋, g:モード, mp:マップ }
+// ホロプロジェクタ(本物の管理者だけのユーティリティ)
+// 画像(アップロード・リンク)・動画(直リンク)・テレビの番組を、3つの形で映す: 0=手に持った機械の上に浮かべる / 1=向いている方へ映す / 2=置く
+// { k:'img'|'vid'|'tv', u:リンク, i:画像の番号, m:形, s:横幅(m), v:再生中, t:再生中なら0秒だった時刻・止めているならその秒, a:音, e:上下の向き, o:[x,y,z,向き,床置きか], r:部屋, g:モード, mp:マップ }
 const HOLO = {
     path: 'rooms/_global/ghosts/holo',
     img: 'rooms/_global/ghosts/holoi',
@@ -71,13 +70,16 @@ const _hoA = new THREE.Vector3(),
 function holoHeld() {
     return chtHeld() === 'holoproj';
 }
+
 function holoPlace() {
     return duel.active || gameMode === 'duelArena' ? activeDuelMap : '';
 }
+
 function holoTvSeen() {
     return !!holo && holo.tvSeen;
 } // 起動の途中は、まだ holo が無い
-// ---- 映す物を読む ----
+
+// 映す物を読む
 function holoScan() {
     // 走査線。黒地の足し算
     if (holo.scan) return holo.scan;
@@ -102,6 +104,7 @@ function holoScan() {
     t.repeat.set(1, 3);
     return t;
 }
+
 function holoView(id, P) {
     // 1人分の入れ物。映す物が替わったら作り直す
     const key = P.k + '|' + (P.u || '') + '|' + (P.i || 0);
@@ -154,6 +157,7 @@ function holoView(id, P) {
     } else holoImage(V, P.u);
     return V;
 }
+
 function holoCanvas(im, max) {
     // 透けない1枚の絵にする(大きすぎる物は縮める)
     const w = im.naturalWidth || im.width,
@@ -168,6 +172,7 @@ function holoCanvas(im, max) {
     x.drawImage(im, 0, 0, c.width, c.height);
     return c;
 }
+
 function holoLoadImg(src) {
     return new Promise((ok, ng) => {
         const im = new Image();
@@ -180,6 +185,7 @@ function holoLoadImg(src) {
         im.src = src;
     });
 }
+
 function holoImage(V, src) {
     if (!/^(https:|data:image\/)/.test(src || '')) {
         V.st = 'err';
@@ -200,6 +206,7 @@ function holoImage(V, src) {
             V.st = 'err';
         });
 }
+
 function holoVideo(V, u) {
     if (!/^https:/.test(u || '')) {
         V.st = 'err';
@@ -236,6 +243,7 @@ function holoVideo(V, u) {
     e.src = u;
     e.load();
 }
+
 function holoFace(V) {
     // 横幅1mで作って、全体を大きさに合わせて伸び縮みさせる。裏から見ても正しく読めるように、表と裏の2枚
     const h = 1 / V.asp,
@@ -294,6 +302,7 @@ function holoFace(V) {
     box(1 + b * 2, b, 0, -h / 2 - b / 2, V.g);
     box(b, h, -0.5 - b / 2, 0, V.g);
     box(b, h, 0.5 + b / 2, 0, V.g);
+
     // 機械(置いた時は床の台)から画面の四隅へ広がる光
     const bg = new THREE.BufferGeometry();
     bg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(15), 3));
@@ -315,6 +324,7 @@ function holoFace(V) {
         if (o.isMesh) o.raycast = () => {};
     });
 }
+
 function holoStand(V) {
     // 床に置いた時の台
     if (V.stand) return V.stand;
@@ -324,6 +334,7 @@ function holoStand(V) {
     holo.root.add(g);
     return g;
 }
+
 function holoDrop(id) {
     const V = holo.views[id];
     if (!V) return;
@@ -350,7 +361,8 @@ function holoDrop(id) {
         } catch (e) {}
     }
 }
-// ---- 動画の時間と音 ----
+
+// 動画の時間と音
 function holoVidStep(V, P, show, d) {
     const e = V.vid,
         now = performance.now();
@@ -420,7 +432,7 @@ window.addEventListener(
     },
     true
 );
-// ---- 置き場所 ----
+// 置き場所
 function holoWall(V, eye, dir, max) {
     // 壁までの距離(0.1秒ごと)
     const n = performance.now();
@@ -433,6 +445,7 @@ function holoWall(V, eye, dir, max) {
     }
     return V.hit;
 }
+
 function holoAim(w, h) {
     // 狙った所に置く。壁なら貼り付け、床なら立てる
     camera.updateMatrixWorld(true);
@@ -460,6 +473,7 @@ function holoAim(w, h) {
     const r = (v) => Math.round(v * 100) / 100;
     return [r(p.x), r(p.y), r(p.z), r(yaw), fl];
 }
+
 function holoBeam(V, from) {
     const b = V.beam;
     if (!b) return;
@@ -479,6 +493,7 @@ function holoBeam(V, from) {
     });
     a.needsUpdate = true;
 }
+
 function holoShow(id, P, e, dt) {
     // e: 相手(自分なら null)
     const V = holoView(id, P),
@@ -585,7 +600,8 @@ function holoShow(id, P, e, dt) {
     }
     if (V.vid && V.lvl > holo.vidLv) holo.vidLv = V.lvl;
 }
-// ---- ほかの人へ知らせる ----
+
+// ほかの人へ知らせる
 function holoPacket() {
     const M = holo.me,
         p = {
@@ -607,15 +623,19 @@ function holoPacket() {
     if (!M.on) p.on = false;
     return p;
 }
+
 function holoCan() {
     return adminReal() && adminBy.srv === 'a' && !!holo.db && !!localPlayerId;
 }
+
 function holoPush() {
     holo.pubT = 0.15;
 }
+
 function holoFail() {
     holoMsg('ほかの人へ送れませんでした。少し待ってから、もう一度操作してください');
 }
+
 function holoPublish() {
     const M = holo.me,
         V = holo.views[localPlayerId || 'me'];
@@ -645,6 +665,7 @@ function holoPublish() {
         : go()
     ).catch(holoFail);
 }
+
 function holoUnpub() {
     const p = holo.pub;
     holo.pub = null;
@@ -657,6 +678,7 @@ function holoUnpub() {
         } catch (e) {}
     }
 }
+
 function holoWatch() {
     const db = onlineEnabled && fbAuthUid && !fsv.moving ? fbDatabase() : null;
     if (db === holo.db) return;
@@ -685,12 +707,14 @@ function holoWatch() {
     );
     if (holo.me.k) holoPush();
 }
-// ---- 操作 ----
+
+// 操作
 function holoMsg(t) {
     holo.msg = t;
     const e = holo.el && holo.el.querySelector('.i');
     if (e) e.textContent = t;
 }
+
 function holoSet(o, unknown) {
     // 映す物を替える
     const M = holo.me;
@@ -726,6 +750,7 @@ function holoSet(o, unknown) {
     wait();
     holoUi();
 }
+
 function holoClear(msg) {
     const M = holo.me;
     M.k = M.u = '';
@@ -737,6 +762,7 @@ function holoClear(msg) {
     holoMsg(msg || '消しました');
     holoUi();
 }
+
 function holoLink(u) {
     const f = secLinkFix(u);
     if (f.e) {
@@ -751,6 +777,7 @@ function holoLink(u) {
     if (/\.(mp4|webm|mov|m4v|ogv)$/.test(p)) holoSet({ k: 'vid', u: f.u });
     else holoSet({ k: 'img', u: f.u }, !/\.(png|jpe?g|webp|gif|avif|bmp|svg)$/.test(p));
 }
+
 function holoFile(f) {
     if (!f) return;
     if (!/^image\//.test(f.type)) {
@@ -780,6 +807,7 @@ function holoFile(f) {
         .catch(() => holoMsg('この画像は読めません。JPEG か PNG にしてください'))
         .then(() => URL.revokeObjectURL(url));
 }
+
 function holoMode(m) {
     const M = holo.me;
     M.m = (m + 3) % 3;
@@ -790,6 +818,7 @@ function holoMode(m) {
     holoUi();
     updateAmmoUI();
 }
+
 function holoPlay() {
     const M = holo.me,
         V = holo.views[localPlayerId || 'me'];
@@ -804,6 +833,7 @@ function holoPlay() {
     holoPush();
     holoUi();
 }
+
 function holoFire(st) {
     const M = holo.me;
     if (!M.k) {
@@ -827,6 +857,7 @@ function holoFire(st) {
     updateAmmoUI();
     return true;
 }
+
 function holoOpen() {
     if (!chtMine('holoproj')) return;
     if (!holo.el) holoBuildUi();
@@ -836,6 +867,7 @@ function holoOpen() {
     holoUi();
     blExitLock();
 }
+
 function holoClose() {
     holo.open = false;
     if (holo.el) {
@@ -844,6 +876,7 @@ function holoClose() {
         if (a && holo.el.contains(a)) a.blur();
     }
 }
+
 function holoBuildUi() {
     const st = document.createElement('style');
     st.textContent =
@@ -915,6 +948,7 @@ function holoBuildUi() {
         else if (a === 'play') holoPlay();
     });
 }
+
 function holoUi(sl) {
     const e = holo.el,
         M = holo.me;
@@ -936,6 +970,7 @@ function holoUi(sl) {
 window.addEventListener('keydown', (e) => {
     if (!e.repeat && e.key.toLowerCase() === 'p' && holoHeld() && !isChatTyping()) holoPlay();
 });
+
 function updateHolo(dt) {
     if (!holo) return;
     holo.tick -= dt;
@@ -999,8 +1034,8 @@ function updateHolo(dt) {
     }
 }
 
-// ===== テレビのニュースの曲(接頭辞 tvm*。sfx/news.mp3) =====
-//   テレビの近くにいて、ニュースが映っている間だけ流れる。その分だけロビーの曲を下げる(lobbyBgmTargets の tvm.duck)。鳴る所はサーバーの時計で決めるので、みんな同じ所を聞く
+// テレビのニュースの曲(sfx/news.mp3)
+// テレビの近くにいて、ニュースが映っている間だけ流れる。その分だけロビーの曲を下げる(lobbyBgmTargets の tvm.duck)
 const TVM = { vol: 0.5, duck: 0.9, keep: 60 };
 var tvm = { lv: 0, duck: 0, sent: 0, snd: null, buf: null, wait: null, idle: 0, retry: 0 };
 function tvmLevel() {
@@ -1024,6 +1059,7 @@ function tvmLevel() {
     }
     return [lv, at];
 }
+
 function tvmLoad() {
     if (tvm.buf || tvm.wait || performance.now() < tvm.retry) return;
     const emb = window.BL_SFX || {},
@@ -1052,6 +1088,7 @@ function tvmLoad() {
             tvm.wait = null;
         });
 }
+
 function updateTvm(dt) {
     if (!tvm) return;
     {
@@ -1112,7 +1149,7 @@ function updateTvm(dt) {
     }
 }
 
-// ---------- 効果音: 前からの関数の差し替え(snx*)。作り置きがまだの間は、前の音が鳴る ----------
+// 効果音: 前からの関数の差し替え。作り置きがまだの間は、前の音が鳴る
 {
     const pos1 = (a) => {
             for (const v of a) if (v && v.isVector3) return v;
@@ -1165,6 +1202,7 @@ function updateTvm(dt) {
         }
         return snxAt(q, () => ex.call(this, p));
     };
+
     // 場所の分かる音は、左右に振る(大きさは前の計算のまま)
     playFlashbangSound = at(playFlashbangSound);
     playSickleSwingSound = at(playSickleSwingSound);
@@ -1191,6 +1229,7 @@ function updateTvm(dt) {
     playWarpArriveSound = at(playWarpArriveSound);
     playWarpNoiseSound = at(playWarpNoiseSound);
     playEpistolZapAt = at(playEpistolZapAt);
+
     // 前の合成音に、作り置きの層を重ねる(前の音の形は残るので、何の音かは変わらない)
     const lay = (f, n, o) =>
         function (...a) {
@@ -1246,6 +1285,7 @@ function updateTvm(dt) {
     playFlareSnapCloseSound = lay(playFlareSnapCloseSound, 'r_slap');
     playFlareBreakOpenSound = lay(playFlareBreakOpenSound, 'r_out', { rate: 0.9, vol: 0.8 });
     playXbowLockSound = lay(playXbowLockSound, 'snapF');
+
     // 爆発物が割れた場所から鳴らす(前は、遠くても目の前で鳴っていた)
     const from = (f) =>
         function (p) {
@@ -1254,6 +1294,7 @@ function updateTvm(dt) {
     shatterMolotov = from(shatterMolotov);
     popSmokeGrenade = from(popSmokeGrenade);
     igniteFlareZone = from(igniteFlareZone);
+
     // リロードなどの部品の音に重ねる層(武器の大きさで高さを変える)
     const RATE = {
             glock: 1.2,
@@ -1361,3 +1402,5 @@ function updateTvm(dt) {
         ks(n, v);
     };
 }
+cfgApply(); // 設定の効き目を、全部そろってから付ける
+blStart.ok = true; // ここまで来たら、起動は終わり

@@ -42,97 +42,7 @@ function arkGate(g) {
         return m;
     });
 }
-function arkWindow(g) {
-    const t = hqTex(1024, 512, (k, W, H) => {
-        const D = k.createImageData(W, H);
-        for (let y = 0; y < H; y++)
-            for (let x = 0; x < W; x++) {
-                const u = (x / W) * 9,
-                    v = (y / H) * 6;
-                let n = 0,
-                    a = 0.5,
-                    f = 1;
-                for (let o = 0; o < 5; o++) {
-                    n += a * arkNoise(u * f + 9, v * f * 1.5 + o * 3, 4.2);
-                    a *= 0.5;
-                    f *= 2.03;
-                }
-                const h = 1 - y / H,
-                    c = Math.pow(Math.max(0, n * 1.5 - 0.22), 1.5),
-                    g2 = Math.exp(-Math.pow((x / W - 0.5) * 2.4, 2) - Math.pow((h - 0.4) * 2.6, 2)),
-                    i = (y * W + x) * 4;
-                D.data[i] = 255 * Math.min(1, 0.03 + c * 0.24 + g2 * (0.18 + 0.36 * c));
-                D.data[i + 1] = 255 * Math.min(1, 0.06 + c * 0.38 + g2 * (0.3 + 0.48 * c));
-                D.data[i + 2] = 255 * Math.min(1, 0.11 + c * 0.55 + g2 * (0.42 + 0.6 * c));
-                D.data[i + 3] = 255;
-            }
-        k.putImageData(D, 0, 0);
-        const B = 'rgb(9,13,19)';
-        k.fillStyle = B;
-        k.beginPath();
-        k.moveTo(0, H);
-        for (let x = 0; x <= W; x += 8)
-            k.lineTo(x, H * (0.86 - 0.1 * arkNoise(x * 0.011, 3, 8) - 0.05 * arkNoise(x * 0.05, 1, 2)));
-        k.lineTo(W, H);
-        k.fill();
-        const tower = (x, b, h, w) => {
-            k.strokeStyle = B;
-            k.lineWidth = Math.max(1.4, w * 0.06);
-            const n = 13,
-                P = (i, s) => {
-                    const q = i / n;
-                    return [x + s * w * (0.5 - 0.42 * Math.pow(q, 0.7)), b - h * q];
-                };
-            k.beginPath();
-            for (let i = 0; i < n; i++)
-                for (const s of [-1, 1]) {
-                    k.moveTo(...P(i, s));
-                    k.lineTo(...P(i + 1, s));
-                    k.moveTo(...P(i, s));
-                    k.lineTo(...P(i + 1, -s));
-                    k.moveTo(...P(i, -1));
-                    k.lineTo(...P(i, 1));
-                }
-            k.moveTo(x, b - h);
-            k.lineTo(x, b - h * 1.16);
-            for (const q of [0.72, 0.86]) {
-                k.moveTo(x - w * 0.6, b - h * q);
-                k.lineTo(x + w * 0.6, b - h * q);
-            }
-            k.stroke();
-            k.fillStyle = '#ff5a3a';
-            for (const q of [1.16, 0.72]) {
-                k.beginPath();
-                k.arc(x, b - h * q, w * 0.05 + 1.5, 0, 7);
-                k.fill();
-            }
-        };
-        tower(W * 0.5, H * 0.84, H * 0.56, 74);
-        tower(W * 0.33, H * 0.82, H * 0.26, 34);
-        tower(W * 0.69, H * 0.82, H * 0.32, 42);
-    });
-    const pos = [],
-        uv = [],
-        idx = [],
-        N = 28,
-        M = 1.36;
-    for (let i = 0; i <= N; i++)
-        for (let j = 0; j < 2; j++) {
-            const a = -M + (2 * M * i) / N;
-            pos.push(AK.x + Math.sin(a) * 18.6, AK.y1 - 5 + j * 18, 110 + Math.cos(a) * 18.6);
-            uv.push(1 - i / N, j);
-        }
-    for (let i = 0; i < N; i++) {
-        const q = i * 2;
-        idx.push(q, q + 1, q + 3, q, q + 3, q + 2);
-    }
-    const G = new THREE.BufferGeometry();
-    G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    G.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    G.setIndex(idx);
-    ark.win = hqMat({ map: t, side: THREE.DoubleSide, fog: false });
-    hqAdd(g, G, ark.win, 0, 0, 0).frustumCulled = false;
-}
+
 function arkHolo(g) {
     const L = [],
         B = (x0, y0, z0, x1, y1, z1) => {
@@ -189,6 +99,7 @@ function arkHolo(g) {
     m.raycast = () => {};
     g.add(m);
 }
+
 function arkHaloMesh(list) {
     const pos = [],
         off = [],
@@ -232,6 +143,7 @@ function arkHaloMesh(list) {
     m.raycast = () => {};
     return m;
 }
+
 function arkPaneMesh(list) {
     const pos = [],
         uv = [],

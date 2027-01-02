@@ -1,8 +1,6 @@
-// ===== 休憩室のテレビのニュース(接頭辞 nws*) =====
-//   だれも試合をしていない間に流す。1本 NWS.sec 秒。どれを出すかはサーバーの時計だけで決まるので、全員が同じ番組を見る
-//   4本に1本は「今の情勢」(NWS_LIVE。材料が無ければ null を返して次の種類へ)、残りは意味のないニュース(NWS_ODD)
-//   画面は3枚重ね: 映像(試合中継) / 絵(ニュースと試合の文字) / 下を流れる天気の帯。絵は切り替わる時だけ描く
-//   天気は、47都道府県の県庁所在地の本当の今の天気(Open-Meteo。鍵は要らない)。テレビを見ている間だけ、30分に1回読む
+// 休憩室のテレビのニュース
+// だれも試合をしていない間に流す。1本 NWS.sec 秒。どれを出すかはサーバーの時計だけで決まるので、全員が同じ番組を見る
+// 4本に1本は「今の情勢」(NWS_LIVE。材料が無ければ null を返して次の種類へ)、残りは意味のないニュース(NWS_ODD)
 const NWS = { sec: 12, wx: 1024, h: 576, band: 74, cell: 256, wxMs: 1800000, key: 'breakline_wx_v1' };
 const nws = {
     slot: -1,
@@ -24,6 +22,7 @@ const nws = {
     txt: '',
     now: 0,
 };
+
 // [見出し, 本文, 絵, 背景のマップの番号, 飾り(t=規制線 g=グラフ w=武器の写真)]
 const NWS_ODD = [
     [
@@ -674,15 +673,19 @@ const NWS_NY = [
 function nwsJst() {
     return new Date(nwsTime() + 32400000);
 }
+
 function nwsYear() {
     return nwsJst().getUTCFullYear();
 }
+
 function nwsNy() {
     return nyIn(nyDate());
 }
+
 function nwsTime() {
     return Date.now() + (nameServerOffset || 0);
 }
+
 function nwsPeople() {
     // ロビーで見えている人(姿を消した管理者は数えない)
     const L = [];
@@ -694,6 +697,7 @@ function nwsPeople() {
     }
     return L.sort();
 }
+
 function nwsFace(id) {
     if (id === localPlayerId)
         return {
@@ -711,12 +715,14 @@ function nwsFace(id) {
         name: m.name || (e && e.name) || 'Player',
     };
 }
+
 function nwsSkinName(sk) {
     const s = skinUnpack(sk),
         L = [];
     for (const k of ['head', 'torso', 'shoes']) if (s[k]) L.push(SKINS[k][s[k]].name);
     return L.join('・');
 }
+
 // 在室の情報が届くたびに、ニュースになる出来事を拾う(今いるサーバーのロビーだけ)
 function nwsPresence(val) {
     if (gameMode !== 'lobby' || duel.active) {
@@ -738,6 +744,7 @@ function nwsPresence(val) {
     seen[localPlayerId] = { sk: 0 };
     nws.known = seen;
 }
+
 function nwsWxBest(sign) {
     let b = null;
     for (const c of nws.wx || []) if (!b || (c.t - b.t) * sign > 0) b = c;
@@ -752,9 +759,11 @@ function nwsWho(f) {
         return e.localState && f(e.localState, e.mesh.position);
     });
 }
+
 function nwsMost(n) {
     return Object.keys(n).sort((a, b) => n[b] - n[a] || (a < b ? -1 : 1))[0];
 }
+
 function nwsTopWeapon(i, h, f, bg) {
     const n = {},
         add = (w) => {
@@ -765,6 +774,7 @@ function nwsTopWeapon(i, h, f, bg) {
     const k = nwsMost(n);
     return k ? { h, b: f(WEAPON_DISPLAY_NAME[k] || k, n[k]), wp: k, bg } : null;
 }
+
 function nwsTopSkin(kind, h, f, bg) {
     const n = {},
         L = nwsPeople();
@@ -777,15 +787,18 @@ function nwsTopSkin(kind, h, f, bg) {
     const id = L.find((q) => skinUnpack(remoteMeta[q].sk | 0)[kind] === +k);
     return { h, b: f(SKINS[kind][k].name, n[k]), face: nwsFace(id), bg };
 }
+
 function nwsCity(txt, f) {
     const L = (nws.wx || []).filter((c) => nwsWxText(c.c).indexOf(txt) === 0 && (txt !== '晴れ' || c.c < 2));
     return L.length ? f(L.length, L[(nws.slot >> 2) % L.length].n) : null;
 }
+
 function nwsClock(z) {
     return new Intl.DateTimeFormat('ja-JP', { timeZone: z, hour: 'numeric', hourCycle: 'h23' })
         .format(new Date(nwsTime()))
         .replace(/時?$/, '時台');
 }
+
 // 今の情勢 50種類。{ h 見出し, b 本文, ic 絵 / face 人の写真 / wp 武器の写真, bg }
 const NWS_LIVE = [
     () => {
@@ -1460,7 +1473,7 @@ const NWS_LIVE = [
         };
     },
 ];
-// ---- 天気 ----
+// 天気
 const NWS_CITY =
     '札幌,43.06,141.35|青森,40.82,140.74|盛岡,39.70,141.15|仙台,38.27,140.87|秋田,39.72,140.10|山形,38.24,140.36|福島,37.75,140.47|水戸,36.34,140.45|宇都宮,36.57,139.88|前橋,36.39,139.06|さいたま,35.86,139.65|千葉,35.61,140.12|東京,35.69,139.69|横浜,35.45,139.64|新潟,37.90,139.02|富山,36.70,137.21|金沢,36.59,136.63|福井,36.07,136.22|甲府,35.66,138.57|長野,36.65,138.18|岐阜,35.39,136.72|静岡,34.98,138.38|名古屋,35.18,136.91|津,34.73,136.51|大津,35.00,135.87|京都,35.02,135.76|大阪,34.69,135.52|神戸,34.69,135.18|奈良,34.69,135.83|和歌山,34.23,135.17|鳥取,35.50,134.24|松江,35.47,133.05|岡山,34.66,133.93|広島,34.40,132.46|山口,34.19,131.47|徳島,34.07,134.56|高松,34.34,134.04|松山,33.84,132.77|高知,33.56,133.53|福岡,33.61,130.42|佐賀,33.25,130.30|長崎,32.74,129.87|熊本,32.79,130.74|大分,33.24,131.61|宮崎,31.91,131.42|鹿児島,31.56,130.56|那覇,26.21,127.68'
         .split('|')
@@ -1484,6 +1497,7 @@ function nwsWxIcon(c, day) {
                   ? '🌨️'
                   : '⛈️';
 }
+
 function nwsWxText(c) {
     return c < 2
         ? '晴れ'
@@ -1499,6 +1513,7 @@ function nwsWxText(c) {
                   ? '雪'
                   : '雷雨';
 }
+
 function nwsWxLoad() {
     const now = Date.now();
     if (now < nws.wxTry || (nws.wx && now - nws.wxAt < NWS.wxMs) || fullyOffline) return;
@@ -1542,6 +1557,7 @@ function nwsWxLoad() {
         })
         .catch((e) => console.warn('天気を読めませんでした', e));
 }
+
 // 流れる帯。16マス分の絵を横へずらすだけ。12マス進んだら、続きの絵に描き替える(端の4マスは前と同じなので、つなぎ目は見えない)
 function nwsBand(reset) {
     const T = nws.tick;
@@ -1590,7 +1606,8 @@ function nwsBand(reset) {
     }
     T.needsUpdate = true;
 }
-// ---- 絵 ----
+
+// 絵
 function nwsImg(url) {
     // 別の置き場の絵もあるので、必ず CORS で読む(読めなければ色だけで描く)
     if (!url) return null;
@@ -1625,6 +1642,7 @@ function nwsPhoto(f) {
     nwsPh.set(key, c);
     return c;
 }
+
 function nwsWrap(x, s, w) {
     const L = [];
     let q = '';
@@ -1638,6 +1656,7 @@ function nwsWrap(x, s, w) {
     if (q) L.push(q);
     return L;
 }
+
 function nwsText(x, s, X, Y, lw) {
     x.lineJoin = 'round';
     x.lineWidth = lw;
@@ -1646,6 +1665,7 @@ function nwsText(x, s, X, Y, lw) {
     x.fillStyle = '#ffffff';
     x.fillText(s, X, Y);
 }
+
 function nwsPick(slot) {
     const S = nws,
         n = NWS_ODD.length;
@@ -1670,6 +1690,7 @@ function nwsPick(slot) {
     if (typeof c === 'function') return c();
     return { h: c[0], b: c[1], ic: c[2], bg: c[3], dc: c[4] }; // 23 は 90 と、11 は 30 と共通の約数が無いので、全部が1回ずつ出る
 }
+
 // お正月の画面: 金の青海波・紅白の幕・梅の花と、写真のまわりの金の枠
 function nwsNyBack(x, W, H) {
     x.save();
@@ -1722,6 +1743,7 @@ function nwsNyBack(x, W, H) {
     }
     x.restore();
 }
+
 function nwsNyFrame(x, X, Y, P) {
     x.save();
     x.translate(X, Y);
@@ -1754,6 +1776,7 @@ function nwsNyFrame(x, X, Y, P) {
     x.fill();
     x.restore(); // 水引
 }
+
 function nwsPaint(x, q, W, H) {
     // 1本分を描く
     const im = nwsImg(getDuelMapThumbnail(DUEL_MAPS[q.bg]));
@@ -1773,6 +1796,7 @@ function nwsPaint(x, q, W, H) {
         x.fillRect(0, 0, W, H);
     }
     if (nws.ny) nwsNyBack(x, W, H);
+
     // 左の写真(少しだけ傾ける)
     const P = 292;
     x.save();
@@ -1861,6 +1885,7 @@ function nwsPaint(x, q, W, H) {
     }
     x.restore();
     if (nws.ny) nwsNyFrame(x, 52 + P / 2, 78 + P / 2, P);
+
     // 右の見出しと本文(斜めの字に紫の縁)
     const F = 'Menlo,Consolas,"Hiragino Sans","Noto Sans JP",monospace',
         X = 384,
@@ -1886,6 +1911,7 @@ function nwsPaint(x, q, W, H) {
     nwsText(x, nws.ny ? '謹賀新年  BREAK LINE NEWS' : 'BREAK LINE NEWS', W - 28, 46, 6);
     x.textAlign = 'left';
 }
+
 function nwsUpdate(dt) {
     // テレビが見えている間だけ、毎フレーム
     const x = lobbyTv.overlayCtx,

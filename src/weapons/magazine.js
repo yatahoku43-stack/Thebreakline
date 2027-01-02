@@ -34,17 +34,16 @@ const AR_RELOAD_PHASE_DURATIONS = {
 
 const MAG_PULL_DISTANCE = { rifle: 0.52, glock: 1.1, ar: 0.95 };
 
-// ---- マガジン交換の動き ----
+// マガジン交換の動き
 // 外したマガジンは手から落とし、手がいったん腰のほうへ下がって新しいマガジンを出し、
 // 銃のマガジン穴の真下で位置を合わせてから、ぐっと押し込む。
-// (前は予備マガジンを手に持ったまま穴から離れた所で揺らして、最後に銃のマガジンが一瞬で現れてくっついて見えていた。
-//  今は外した時と同じ銃のマガジンを、外した時の道筋を逆にたどって差し込むので、手とマガジンがずっと一緒に動く)
 function reloadMagInTime(pr) {
     if (pr < 0.58) return 0.86 * easeInOutQuad(pr / 0.58); // 穴の下まで運ぶ
     if (pr < 0.72) return 0.86 + 0.02 * ((pr - 0.58) / 0.14); // 位置を合わせる(ちょっと止まる)
     const q = (pr - 0.72) / 0.28;
     return 0.88 + 0.12 * q * q * q; // 一気に押し込む
 }
+
 function reloadMagInFraction(pr, isSniper) {
     // 0 = 外した位置 / 1 = 差し込み終わり(手の動きと同じ割合)
     if (!isSniper) return reloadMagInTime(pr);
@@ -66,11 +65,13 @@ function reloadSwapDipPose(P) {
     }
     return d;
 }
+
 function setMagScaleK(mag, k) {
     if (!mag) return;
     if (!mag.userData._origScale) mag.userData._origScale = mag.scale.clone();
     mag.scale.copy(mag.userData._origScale).multiplyScalar(k);
 }
+
 // 外した古いマガジンを手から離して落とす(見た目だけ。しばらくして消える)
 const _droppedMags = [];
 const _dmP = new THREE.Vector3(),

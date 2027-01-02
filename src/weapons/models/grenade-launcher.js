@@ -79,6 +79,7 @@ function buildGlMoonClip(mat) {
     g.add(handle);
     return g;
 }
+
 function buildGrenadeLauncherModel() {
     const G = GL_GEO;
     const tan = new THREE.MeshStandardMaterial({

@@ -447,6 +447,7 @@ function cigNearAsh() {
     }
     return best;
 }
+
 function cigInSmokeRoom() {
     const p = player.position;
     return (
@@ -454,6 +455,7 @@ function cigInSmokeRoom() {
         (p.y < 3 && p.x < SMOKE_ROOM.x1 && p.x > SMOKE_ROOM.x0 && p.z >= BREAK.zMax && p.z < SMOKE_ROOM.z1)
     );
 }
+
 function cigInShopZone() {
     const p = player.position;
     return p.y < 0.6 && p.x > CIG_ZONE.x0 && p.x < CIG_ZONE.x1 && p.z > CIG_ZONE.z0 && p.z < CIG_ZONE.z1;
@@ -549,6 +551,7 @@ function cigGlowTex() {
         ))
     );
 }
+
 function cigSmokeTex() {
     return (
         _cigSmokeTex ||
@@ -567,6 +570,7 @@ function cigSmokeTex() {
         ))
     );
 }
+
 function cigFinishMesh(g) {
     g.userData.noCull = true;
     g.traverse((o) => {
@@ -745,7 +749,7 @@ function cigEnsureUi() {
     const ov = document.createElement('div');
     ov.id = 'cig-shop';
     ov.innerHTML =
-        '<div id="cig-shop-panel"><h3><span>たばこ売り場</span><button type="button" aria-label="閉じる">×</button></h3><p>買うたばこを選んでください(ゲーム内に通貨は無いので無料です)。持っている箱は棚へ戻ります。</p><div id="cig-shop-grid"></div></div>';
+        '<div id="cig-shop-panel"><h3><span>たばこ売り場</span><button type="button" aria-label="閉じる">×</button></h3><p>買うたばこを選んでください(無料です)。持っている箱は棚へ戻ります。</p><div id="cig-shop-grid"></div></div>';
     const grid = ov.querySelector('#cig-shop-grid');
     for (const b of CIG_BRANDS) {
         const btn = document.createElement('button');
@@ -801,6 +805,7 @@ function cigEnsureUi() {
     S.ui = { ov };
     return S.ui;
 }
+
 function cigToast(msg) {
     const S = cigSt;
     if (!S.toast) {
@@ -814,6 +819,7 @@ function cigToast(msg) {
     S.toast.style.opacity = '1';
     S.toastT = 2.8;
 }
+
 function cigSetPrompt(which, mode, html) {
     const S = cigSt,
         key = 'prompt' + which;
@@ -849,6 +855,7 @@ function cigSetPrompt(which, mode, html) {
     }
     el.style.display = 'block';
 }
+
 function cigHidePrompts() {
     cigSetPrompt('E', '', '');
     cigSetPrompt('H', '', '');
@@ -867,12 +874,14 @@ function cigShopOpenUi() {
     state.moveRight = 0;
     ui.ov.classList.add('show');
 }
+
 function cigShopClose() {
     if (!cigShopOpen) return;
     cigShopOpen = false;
     if (cigSt.shopOv) cigSt.shopOv.classList.remove('show');
     for (const k in keys) keys[k] = false;
 }
+
 function cigSetPack(b) {
     const S = cigSt;
     if (S.packMesh) {
@@ -888,6 +897,7 @@ function cigSetPack(b) {
         lobbyGroup.add(S.packMesh);
     }
 }
+
 function cigBuy(b) {
     const S = cigSt;
     if (S.phase !== 'none') {
@@ -900,6 +910,7 @@ function cigBuy(b) {
     lobbyDrinkSfx('buy');
     cigToast(b.name + ' を買いました(' + b.count + '本)。喫煙所か屋上で吸えます');
 }
+
 function cigDiscardPack() {
     cigSetPack(null);
     cigToast('空き箱を捨てました');
@@ -933,6 +944,7 @@ function cigStartTake(borrow) {
     }
     cigSfx('pack');
 }
+
 function cigDropButt(ash) {
     const S = cigSt;
     if (!S.cigMesh) return;
@@ -968,6 +980,7 @@ function cigDropButt(ash) {
     }
     S.cigMesh = null;
 }
+
 function cigEnd(msg, sfx, ash) {
     const S = cigSt;
     cigDropButt(ash);
@@ -984,6 +997,7 @@ function cigEnd(msg, sfx, ash) {
     if (S.brand && S.left <= 0) cigDiscardPack();
     else if (msg) cigToast(msg);
 }
+
 function cigCoughStart() {
     const S = cigSt;
     S.phase = 'cough';
@@ -994,6 +1008,7 @@ function cigCoughStart() {
     cigSfx('cough');
     cigToast('げほっ！げほっ！吸いすぎた…');
 }
+
 function cigHKey() {
     if (
         gameMode !== 'lobby' ||
@@ -1030,6 +1045,7 @@ function cigHKey() {
     }
     return true;
 }
+
 function cigUKey() {
     if (gameMode !== 'lobby' || cigShopOpen || cigBanActive || cigPen.active) return false;
     const S = cigSt;

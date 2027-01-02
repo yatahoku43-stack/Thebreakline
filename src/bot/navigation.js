@@ -54,9 +54,11 @@ function botNavBegin(map, opts) {
     botNavCache[map] = nav;
     return nav;
 }
+
 function botNavBucket(nav, x, z) {
     return nav.bk.get(Math.floor(x / BOT_NAV_BK) * 100003 + Math.floor(z / BOT_NAV_BK)) || [];
 }
+
 function botNavBodyBlocked(list, x, z, y) {
     const r2 = PLAYER_RADIUS * PLAYER_RADIUS;
     for (const c of list) {
@@ -70,6 +72,7 @@ function botNavBodyBlocked(list, x, z, y) {
     }
     return false;
 }
+
 function botNavBuildStep(nav, budget) {
     const nx = nav.nx,
         cs = nav.cs;
@@ -115,6 +118,7 @@ function botNavBuildStep(nav, budget) {
     }
     return nav.ready;
 }
+
 function botNavCell(nav, x, z) {
     const ix = Math.round((x - nav.minX) / nav.cs),
         iz = Math.round((z - nav.minZ) / nav.cs);
@@ -149,10 +153,12 @@ function botNavNodeAt(nav, x, y, z, searchR) {
     }
     return best;
 }
+
 function botNavPos(nav, node, out) {
     const c = (node / BOT_NAV_LV) | 0;
     return out.set(nav.minX + (c % nav.nx) * nav.cs, nav.h[node], nav.minZ + ((c / nav.nx) | 0) * nav.cs);
 }
+
 function botNavHasLevelNear(nav, c, h, tol) {
     for (let l = 0; l < BOT_NAV_LV; l++) {
         const v = nav.h[c * BOT_NAV_LV + l];
@@ -186,6 +192,7 @@ function botHeapPush(f, n) {
     H.f[i] = f;
     H.n[i] = n;
 }
+
 function botHeapPop() {
     const H = _botHeap;
     const top = H.n[0];
@@ -205,6 +212,7 @@ function botHeapPop() {
     H.n[i] = ln;
     return top;
 }
+
 function botNavFindPath(nav, startNode, goalNode, maxExpand) {
     if (!nav.ready || startNode < 0 || goalNode < 0) return null;
     const LV = BOT_NAV_LV,
@@ -392,9 +400,11 @@ function botLoadMemory() {
         m = { v: 1, age: 0, strafe: 0, strafeN: 0, retreat: 0, retreatN: 0, maps: {} };
     return m;
 }
+
 function botFreshMemory() {
     return { v: 1, age: 0, strafe: 0, strafeN: 0, retreat: 0, retreatN: 0, maps: {} };
 }
+
 function botSaveMemory(m) {
     try {
         localStorage.setItem(BOT_MEMORY_KEY, JSON.stringify(m));

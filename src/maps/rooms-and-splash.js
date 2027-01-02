@@ -1,4 +1,4 @@
-// ================= 新しいマップ: バックルーム(rooms)とスプラッシュ(splash) =================
+// 新しいマップ: バックルーム(rooms)とスプラッシュ(splash)
 // どちらも点対称(x,z を両方とも裏返すと同じ形)。見た目は decor、弾が当たる物は group の直下に置く
 const ROOMS = { halfX: 19, halfZ: 27, ceil: 3.4 };
 const SPLASH = { halfX: 19, halfZ: 28, floorY: -0.14, bounce: 12.6, slow: 0.85, pads: [] }; // floorY=水の底(水面は0)
@@ -62,9 +62,11 @@ const SPLASH_TEAM_SPAWNS = {
         ],
     },
 };
+
 function isRoomsActive() {
     return gameMode === 'duelArena' && activeDuelMap === 'rooms';
 }
+
 function isSplashActive() {
     return gameMode === 'duelArena' && activeDuelMap === 'splash';
 }
@@ -87,7 +89,7 @@ function splashStandAt(x, z) {
     return top;
 }
 
-// ---------- バックルーム ----------
+// バックルーム
 {
     const C = ROOMS.ceil,
         HX = ROOMS.halfX,
@@ -199,6 +201,7 @@ function splashStandAt(x, z) {
         return 0.4 + 1.0 * (1 - Math.exp(-s * 1.05));
     };
     const mk = () => ({ p: [], n: [], u: [], c: [], i: [] });
+
     // 四角い面を細かく分けて、角ごとに明るさを焼き込む。o=角 a,b=辺 n=向き
     const quad = (G, o, a, b, n, us, vs, step, tint) => {
         const la = Math.hypot(...a),
@@ -225,6 +228,7 @@ function splashStandAt(x, z) {
                 G.i.push(k, k + 1, k + na + 2, k, k + na + 2, k + na + 1);
             }
     };
+
     // 箱の側面を、下から順に [高さ, 張り出し] の形で積む(幅木の段もこれで作る)
     const sides = (G, b, prof, us, vs, step, tint) => {
         for (let k = 0; k < prof.length - 1; k++) {
@@ -425,6 +429,7 @@ function splashStandAt(x, z) {
     show(floor, std({ map: carpetT }), true);
     show(ceil, std({ map: ceilT }));
     show(box, std({ color: 0xdca662 }), true);
+
     // 灯り: 黒い枠と、光る板
     {
         const fr = [],
@@ -454,6 +459,7 @@ function splashStandAt(x, z) {
         put(on, new THREE.MeshBasicMaterial({ color: 0xffeea6 }));
         put(off, new THREE.MeshStandardMaterial({ color: 0x5d5030, roughness: 0.6 }));
     }
+
     // 当たる所は、見えない簡単な箱で受ける(見た目の細かい面は弾の計算に使わない)
     const hitM = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 }),
         wM = hitM(0xb8943d),
@@ -482,7 +488,7 @@ function splashStandAt(x, z) {
     hit(0, C, 0, HX * 2, 0.4, HZ * 2, wM);
 }
 
-// ---------- スプラッシュ ----------
+// スプラッシュ
 {
     const S = SPLASH,
         H0 = -0.9,
@@ -499,6 +505,7 @@ function splashStandAt(x, z) {
         TR = pvc(0xa8512f, { roughness: 0.8 }),
         LF = pvc(0x37a343, { roughness: 0.6 });
     const cache = new Map();
+
     // 角の丸い、ふくらんだ箱
     const puff = (w, h, d, r, lo) => {
         // lo=平たいマットと遠くの物は粗く
@@ -525,6 +532,7 @@ function splashStandAt(x, z) {
         cache.set(key, g);
         return g;
     };
+
     // 見える物は decor へ(まとめて描く)。弾が当たるのは、同じ形の見えない写し(1つずつ離れているので、弾の計算が軽い)
     const put = (geo, m, x, y, z, ry, o) => {
         const q = new THREE.Mesh(geo, m),
@@ -552,6 +560,7 @@ function splashStandAt(x, z) {
         put(puff(w, y1 - y0, d, r, lo), m, x, (y0 + y1) / 2, z, 0, { flat: lo });
         col(x, y0, z, w - 0.06, y1 - y0, d - 0.06);
     };
+
     // 道筋に沿って、角の丸い断面を押し出す。up=断面の縦の向き、k(t)=太さの波
     const sweep = (pts, w, h, up, k, M) => {
         const P = [],
@@ -726,6 +735,7 @@ function splashStandAt(x, z) {
         );
         col(s * 4.6, 3.03, 0, 0.8, 0.84, 7.9); // 横の梁は上を歩ける
     });
+
     // まわりのマットと、丸い壁
     both((s) => {
         block(0, H0, s * 6.35, 5.0, MAT, 3.0, R);
@@ -776,6 +786,7 @@ function splashStandAt(x, z) {
             }
         }
     });
+
     // トンネル(上にも乗れる)
     const tunnel = (cx, cz, L, dec) => {
         const RX = 2.5,
@@ -831,6 +842,7 @@ function splashStandAt(x, z) {
         tunnel(0, s * 14.6, 6.6);
         block(0, H0, s * 20.1, 3.6, MAT, 3.6, R);
     });
+
     // 滑り台: 黄色い段を登って、青い坂を下りる
     const slide = (x, z, s, dec) => {
         const o = { decor: dec },
@@ -877,6 +889,7 @@ function splashStandAt(x, z) {
                 col(x + s * q * 1.62, H0, z + s * (1.5 + L * t), 0.44, y + 0.42 - H0, L / c + 0.01);
         }
     };
+
     // 点対称: (13.6,-12.4) から +z へ下りる物と、その裏返し
     const slideAt = (s) => {
         slide(s * 13.6, s * -12.4, s);
@@ -884,6 +897,7 @@ function splashStandAt(x, z) {
         block(s * 7.2, H0, s * -12.4, 2.6, MAT, 3.4, G);
     };
     both(slideAt);
+
     // 角の広場: 輪とバーの遮蔽物
     both((s) => {
         const x = s * -13.4,
@@ -975,6 +989,7 @@ function splashStandAt(x, z) {
         block(s * 15.1, MAT - 0.1, 0, 0.8, 1.5, 3.0, Y, 0.36);
         block(s * 10.4, H0, s * 0.2, 3.0, MAT, 2.6, G, 0.3);
     });
+
     // ヤシの木。遊び場の中の幹は当たる
     {
         const seg = [],
@@ -1071,6 +1086,7 @@ function splashStandAt(x, z) {
             decor.add(m);
         }
     }
+
     // 遠くの遊具・あひるの浮き輪・境目のロープ
     {
         const o = { decor: true };
@@ -1149,6 +1165,7 @@ function splashStandAt(x, z) {
             decor.add(r);
         }
     }
+
     // 水: 明るい水色に、ゆれる光の筋。絵は1枚を繰り返して、ゆっくり流す
     {
         const N = 256,
@@ -1194,9 +1211,11 @@ function splashStandAt(x, z) {
     }
     mergeTouchingColliders(splashColliders);
 }
+
 function mapSpeedMult() {
     return isSplashActive() && state.onGround && player.position.y < -0.05 ? SPLASH.slow : 1;
 } // 水の中は少し遅い
+
 function roomsCeil(y, h) {
     return isRoomsActive() && y + h > ROOMS.ceil - 0.02 ? ROOMS.ceil - 0.02 - h : null;
 }
@@ -1237,6 +1256,7 @@ function isConstructionActive() {
 function isSkyArenaActive() {
     return gameMode === 'duelArena' && activeDuelMap === 'classic';
 }
+
 function duelGroundAt(x, z) {
     if (isGroundMapActive()) return groundMapStandAt(x, z);
     if (isSkyArenaActive()) return skyArenaStandAt(x, z);

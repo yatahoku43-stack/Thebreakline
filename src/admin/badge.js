@@ -344,6 +344,7 @@ function drawAdminBadge(ctx, w, h) {
 
     ctx.restore();
 }
+
 function getAdminBadgeMaterial() {
     if (!adminBadgeMat) {
         const canvas = document.createElement('canvas');
@@ -389,6 +390,7 @@ function adminBadgeHoneycombTexture() {
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     return t;
 }
+
 function getAdminBadge3DParts() {
     if (adminBadge3DParts) return adminBadge3DParts;
     const B = ADMIN_BADGE_3D,
@@ -603,6 +605,7 @@ function getAdminBadge3DParts() {
     adminBadge3DParts = parts;
     return parts;
 }
+
 function buildAdminBadge3D() {
     const g = new THREE.Group();
     for (const [geo, mat, z] of getAdminBadge3DParts()) {
@@ -638,6 +641,7 @@ function setModelAdminBadge(model, on) {
     }
     if (ud.adminBadge) ud.adminBadge.visible = !!on;
 }
+
 function isPlayerAdmin(id) {
     if (id === localPlayerId) return localIsAdmin;
     return !!((remoteMeta[id] && remoteMeta[id].ad) || (remoteAdminGhosts[id] && remoteAdminGhosts[id].ad));

@@ -1,4 +1,4 @@
-// ===== 新ロビー: 変換した形(lobby/lobby_new.bin)と、歩ける高さの地図(lobby/lobby_hf.bin) =====
+// 新ロビー: 変換した形(lobby/lobby_new.bin)と、歩ける高さの地図(lobby/lobby_hf.bin)
 const lobbyHF = { ready: false, w: 0, h: 0, x0: 0, z0: 0, res: 0.25, y0: 0, data: null };
 function lobbyNewBuffer(path, b64Name) {
     const b64 = window[b64Name];
@@ -10,6 +10,7 @@ function lobbyNewBuffer(path, b64Name) {
     }
     return rlFile((window.BL_BASE || './') + path);
 }
+
 // lobby_new.bin(BLL2): 材質の種類ごとのメッシュ。種類 0=金属(壁・柱・梁・扉・置物) 1=つや消し(床・天井) 2=発光 3=ガラス
 function lobbyParseBin(buf) {
     const dv = new DataView(buf);
@@ -55,15 +56,18 @@ function lobbyParseBin(buf) {
     }
     return out;
 }
+
 function lobbyHFRaw(x, z, d) {
     const i = Math.floor((x - lobbyHF.x0) / lobbyHF.res),
         j = Math.floor((z - lobbyHF.z0) / lobbyHF.res);
     if (i < 0 || j < 0 || i >= lobbyHF.w || j >= lobbyHF.h) return 254;
     return (d || lobbyHF.data)[j * lobbyHF.w + i];
 }
+
 function lobbyHFLayer(x, y) {
     return x > 15 && y > 4.9 && lobbyHF.up ? (y > 8.6 ? lobbyHF.up : lobbyHF.mid) : lobbyHF.data;
 } // 2階と屋上は武器庫の真上なので、床の表を分けてある
+
 function lobbyHFH(v) {
     return v / 10 + lobbyHF.y0;
 }
@@ -101,6 +105,7 @@ function lobbyHFBlocked(x, z, y) {
     }
     return false;
 }
+
 // 足元の床の高さ(いまの高さ+段差で届く範囲のうち一番高い所)
 function lobbyHFGround(x, z, y) {
     if (hq.built) {
@@ -128,6 +133,7 @@ function lobbyHFGround(x, z, y) {
     }
     return best > -1e8 ? best : y;
 }
+
 // その場所の床の高さ(物を置く時用)
 function lobbyHFFloor(x, z) {
     const v = lobbyHFRaw(x, z);
@@ -144,10 +150,12 @@ function lobbyBuildNewPods() {
     const padFfa = lobbyCreatePodPadTexture(false, false, false, true);
     const ZS = [-25.8, -29.5, -35.4, -39.1, -46.4, -50.2, -54.2, -57.9, -61.6, -64.9, -68.1];
     const D = (g) => ({ duelGroup: g });
+
     // 左: 1v1が隣り合い(2基で1組)×5組 + FFA
     const left = [];
     for (let i = 0; i < 10; i++) left.push([padTex, '0/1', false, undefined, undefined, D(Math.floor(i / 2))]);
     left.push([padFfa, '0/6', true, 'ffa', null]);
+
     // 右: 2v2(A,B)×2組、3v3(A,B)、2v1(A,B)、2v2v2(A,B,C)
     const right = [
         [padTex, '0/2', true, undefined, 'A2'],
@@ -162,6 +170,7 @@ function lobbyBuildNewPods() {
         [padTex, '0/2', true, '2v2v2', 'B'],
         [padGray, '0/2', true, '2v2v2', 'C'],
     ];
+
     // xD: 列の中心 / wallD: 画面を掛ける壁 / yawD: 画面の向き / kxD: 台の横位置(通路側)
     const place = (col, xD, wallD, yawD, kxD) => {
         col.forEach((e, i) => {
@@ -196,6 +205,7 @@ function lobbyBuildNewPods() {
     };
     place(left, -8.3, -10.9, Math.PI / 2, -6.6);
     place(right, 4.3, 6.5, -Math.PI / 2, 2.6);
+
     // 2v2はハブに近い順に(A,B)=1組目、(A,B)=2組目
     const pods2v2 = lobbyPods.filter((p) => p.is2v2).sort((a, b) => a.zPos - b.zPos);
     pods2v2.forEach((p, idx) => {
@@ -232,6 +242,7 @@ function lobbyBuildRangeGate() {
     disc.rotation.x = -Math.PI / 2;
     disc.position.y = 0.04;
     grp.add(disc);
+
     // 頭上の看板は付けない: 文字は床の円の中に描く(ハブから入ってくる向きで読める)
     const cv = document.createElement('canvas');
     cv.width = 512;
@@ -256,6 +267,7 @@ function lobbyBuildRangeGate() {
     grp.add(label);
     lobbyGroup.add(grp);
 }
+
 function lobbyCheckRangeGate(dt) {
     if (!NEW_LOBBY || gameMode !== 'lobby' || !lobbyHF.ready) return;
     if (lobbyRangeGateSign)
@@ -317,6 +329,7 @@ function lobbyBuildBreakEntrance() {
     add(t, HH, gz0 - z0, wallMat, cx, HH / 2, (z0 + gz0) / 2);
     add(t, HH, z1 - gz1, wallMat, cx, HH / 2, (gz1 + z1) / 2);
     add(t, HH - B.doorH, B.doorW, wallMat, cx, (HH + B.doorH) / 2, B.doorZ);
+
     // くぼみの両脇と天井
     for (const zz of [z0 - 0.1, z1 + 0.1]) {
         add(xOut - xw, HH, 0.2, wallMat, (xw + xOut) / 2, HH / 2, zz);
@@ -327,11 +340,12 @@ function lobbyBuildBreakEntrance() {
     add(xOut - xIn, 0.02, z1 - z0, floorMat, (xIn + xOut) / 2, 0.005, (z0 + z1) / 2);
 }
 
-// ---- 新ロビーの置物(元モデルの置物の位置そのまま。形はこのゲームの作り方で作り直す) ----
+// 新ロビーの置物(元モデルの置物の位置そのまま。形はこのゲームの作り方で作り直す)
 // 座標はすべて設計用のD座標(ハブ中心が原点)。高さもD座標(ハブの床が0)で、F座標へは nlX/nlZ と NLT.floorY で直す
 function nlP(x, y, z) {
     return new THREE.Vector3(nlX(x), y + NLT.floorY, nlZ(z));
 }
+
 // D座標で(dx,dz)の方を向く時のヨー(F座標は180°回っているので向きも反転する)
 function nlFaceYaw(dx, dz) {
     return Math.atan2(-dx, -dz);
@@ -434,6 +448,7 @@ function nlFrondGeo(len, width, rise, droop) {
     g.computeVertexNormals();
     return g;
 }
+
 function nlAddCrown(origin, spanX, spanZ, height, n, mat, seed) {
     const len = Math.max(spanX, spanZ) * 0.55;
     for (let i = 0; i < n; i++) {
@@ -446,6 +461,7 @@ function nlAddCrown(origin, spanX, spanZ, height, n, mat, seed) {
         lobbyGroup.add(f);
     }
 }
+
 function lobbyBuildNewProps() {
     const trunkMat = new THREE.MeshStandardMaterial({
         color: 0x4a3424,
@@ -481,6 +497,7 @@ function lobbyBuildNewProps() {
         side: THREE.DoubleSide,
     });
     const up = new THREE.Vector3(0, 1, 0);
+
     // ヤシ: 幹は根元から先へ少しずつ細くなる筒を4本つなぐ。先に葉を放射状に
     NL_PALMS.forEach((p, pi) => {
         const b = nlP(...p.b),
@@ -529,6 +546,7 @@ function lobbyBuildNewProps() {
             pi * 0.7 + 0.35
         );
     });
+
     // シダ: 植え込みの土から低く広がる葉
     NL_FERNS.forEach((f, fi) => {
         const o = nlP(f.c[0], f.y0, f.c[1]);
@@ -548,6 +566,7 @@ function lobbyBuildNewProps() {
     NL_CANOPY.forEach((c, i) =>
         nlAddCrown(nlP(c[0], c[1] + 0.6, c[2]), 3.9, 3.9, 2.7, 9, i % 2 ? leafMat : leafDark, i * 0.9)
     );
+
     // 水風船: 色とりどりの小さい玉
     const bcols = [0xff4d6d, 0x3fa9ff, 0x4dd97a, 0xffb02e, 0xffe14d, 0xb46bff, 0xff7ad9];
     const bmats = bcols.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.35, metalness: 0.0 }));
@@ -560,6 +579,7 @@ function lobbyBuildNewProps() {
     });
     lobbyBuildToyPoliceCar();
 }
+
 // おもちゃのパトカー(元モデルの位置・向き・大きさに合わせる。車輪の位置から向きを出した)
 function lobbyBuildToyPoliceCar() {
     const g = new THREE.Group();
@@ -608,7 +628,7 @@ function lobbyBuildToyPoliceCar() {
     lobbyGroup.add(g);
 }
 
-// ---- 武器庫: ホールの両側の壁(元モデルの展示用ライトが照らしている所)に武器ラックを掛ける ----
+// 武器庫: ホールの両側の壁(元モデルの展示用ライトが照らしている所)に武器ラックを掛ける
 // 右の壁 D x=14.5、左の壁 D x=-18.5。ホールの床はF座標でちょうど0
 const NL_HALL_RACKS = [
     // [壁, D z, 武器, 長さ, 追加オプション]
@@ -633,17 +653,19 @@ function lobbyBuildHallArmoury() {
     }
 }
 
-// ---- 人の置物: 元モデルで人形が立っていた所に、このゲームのキャラを置く ----
+// 人の置物: 元モデルで人形が立っていた所に、このゲームのキャラを置く
 function nlSkinIdx(slot, id) {
     const i = SKINS[slot].findIndex((d) => d.id === id);
     return i < 0 ? 0 : i;
 }
+
 function nlPoseArm(model, i, a) {
     const d = model.userData;
     d.armPivots[i].rotation.set(a[0], a[1], a[2]);
     d.armElbows[i].rotation.set(a[3], 0, 0);
     d.armWrists[i].rotation.set(a[4] || 0, 0, 0);
 }
+
 function nlPlaceFigure(xD, yFootD, zD, faceDx, faceDz, color, skin, pose) {
     const m = createPlayerModel(DEFAULT_PLAYER_MODEL_CONFIG, color);
     m.position.copy(nlP(xD, yFootD, zD));
@@ -664,6 +686,7 @@ function nlPlaceFigure(xD, yFootD, zD, faceDx, faceDz, color, skin, pose) {
     lobbyGroup.add(m);
     return m;
 }
+
 function lobbyBuildNewNpcs() {
     // つきあたりの広間: 本を読んでいる人(元モデルの読書キャラの位置)
     nlPlaceFigure(-3.12, -1.15, -70.63, 0, 1, 0x7a5cff, ['neko', 'parka', 'sneaker'], (m) => {
@@ -687,11 +710,13 @@ function lobbyBuildNewNpcs() {
         book.rotation.x = -0.55;
         m.add(book);
     });
+
     // ブロックの部屋: 立っている人
     nlPlaceFigure(-22.78, 0.56, 6.3, 0, -1, 0xffc857, ['headphone', 'tshirt', 'hightop'], (m) => {
         nlPoseArm(m, 0, [-0.15, 0, 0.12, -0.3]);
         nlPoseArm(m, 1, [-0.15, 0, -0.12, -0.3]);
     });
+
     // ダイヤ部屋の手前: 腕を組んで壁にもたれる人(水風船のバケツの横)
     nlPlaceFigure(29.17, 0.56, -3.71, -1, 0, 0x9be08a, ['bucket', 'track', 'boot'], (m) => {
         nlPoseArm(m, 0, [-0.55, 0.5, 0.45, -1.75]);
@@ -699,6 +724,7 @@ function lobbyBuildNewNpcs() {
         m.rotation.z = 0;
         m.userData.upperBody.rotation.x = -0.06;
     });
+
     // ダイヤ部屋のロープの奥: 6体のマネキン(台の高さは元モデルのまま)。スキンを着せて飾る
     const MANNEQ = [
         [33.04, 1.0, -16.99, ['crown', 'cape', 'flame']],

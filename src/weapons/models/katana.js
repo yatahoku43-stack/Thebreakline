@@ -104,7 +104,7 @@ function updateKatanaEdgeGlow(model, kp) {
     }
 }
 
-// ---------- カタナのモデル ----------
+// カタナのモデル
 // 実寸(m)、+Z=刃先、-Y=刃、原点は右手で握る所(つばのすぐ後ろ)。背の側へ反った長い刃・八角のつば・白いひし形が並ぶ柄
 const KTN_GEO = {
     z0: 0.052,
@@ -115,6 +115,7 @@ const KTN_GEO = {
     T: 0.0065,
     butt: -0.178,
 };
+
 function ktnPoint(z, off) {
     // 背の線の上の点から、刃の方へ off だけ下がった所 [z, y]
     const G = KTN_GEO,
@@ -123,6 +124,7 @@ function ktnPoint(z, off) {
         l = Math.hypot(1, s);
     return [z + (s / l) * off, 0.03 + G.bend * d * d - off / l];
 }
+
 function kcMat(color, r, m, k) {
     const t = new THREE.MeshStandardMaterial({
         color,
@@ -134,6 +136,7 @@ function kcMat(color, r, m, k) {
     t.userData.plasticFinished = true;
     return t;
 }
+
 function buildKatanaModel() {
     const wrapper = new THREE.Group(),
         body = new THREE.Group(),
@@ -150,7 +153,8 @@ function buildKatanaModel() {
         collar = kcMat(0xaaa6c4, 0.4, 0.25, 0.42);
     flat.emissive.setHex(0x2c2a38);
     bevel.emissive.setHex(0x1c1b25);
-    // --- 刃: 背・しのぎ・刃先の3本の線をつないで面にする。先は斜めに落とす
+
+    // 刃: 背・しのぎ・刃先の3本の線をつないで面にする。先は斜めに落とす
     const line = (end, a, b) => {
             const o = [];
             for (let i = 0; i <= N; i++) {
@@ -191,7 +195,8 @@ function buildKatanaModel() {
     F.push([P(-T, S[N]), P(0, tip), P(T, S[N])]);
     B.add(flat, face(F));
     B.add(bevel, face(C));
-    // --- はばき・つば・柄
+
+    // はばき・つば・柄
     B.add(
         collar,
         revSlab(

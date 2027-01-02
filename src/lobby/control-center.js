@@ -19,6 +19,7 @@ const HQ = {
     cz0: 14.5,
     cz1: 17.1,
 };
+
 // カードの読み取り機・差し口: [x, 高さ, z, 手前の向き, 名前]。6番はかごの中なので、高さはかごの床から
 const HQ_SPOT = [
     [25.925, 6.4, 11.2, [-1, 0, 0]],
@@ -65,26 +66,32 @@ const hq = {
     pop: null,
     vend: 0,
 };
+
 function hqDeepAt(p) {
     return p.y < 3.5 && p.x > 22.9 && p.z > -1 && p.z < 33 && (p.y < -6 || lftIn(p));
 }
+
 function hqRoomAt(p) {
     return p.x > 22.9 && p.z > 13.95 && p.z < 22.5 && p.y > 4.9 && p.y < 8.6;
 }
+
 function lftIn(p) {
     return p.x > 23.4 && p.x < 25.85 && Math.abs(p.z - LF.cz) < 1.3 && Math.abs(p.y - lft.y) < 1.2;
 }
+
 function hqPass() {
     return isStaff() || hq.visitor;
 } // コントロールセンターの扉を通れるか
+
 function hqSlotOn() {
     return !!hq.slot;
 } // 操作盤に管理者のカードが差さっているか
+
 function hqMyCard() {
     return localIsAdmin ? 1 : localMod ? 3 : hq.visitor ? 2 : 0;
 } // 1=管理者(ミニも同じ) 2=ビジター 3=モデレーター(扉と、屋上へのエレベーター)
 
-// ---- 当たり判定(true=ふさがる / false=通れる / null=このあたりではない) ----
+// 当たり判定(true=ふさがる / false=通れる / null=このあたりではない)
 function hqBlocked(x, z, y) {
     if (hq.built && y < -6 && ark) {
         const a = arkBlocked(x, z, y);
@@ -114,6 +121,7 @@ function hqBlocked(x, z, y) {
     if (z < 14.1 + r) return !(d.o > 0.7 && x >= a + r && x <= b - r);
     return top ? !inR(LF.x1, 14.1, 29, 17.5) : !inR(HQ.x0, 14.1, HQ.x1, HQ.z1) || hit(hq.obs);
 }
+
 function hqGround(x, z, y) {
     if (hq.built && y < -6 && ark && arkAt({ x: x, y: y, z: z })) return arkGround(x, z, y);
     if (!hq.built || x < 22.9) return null;
@@ -123,7 +131,7 @@ function hqGround(x, z, y) {
     return y > 8.6 ? LF.y[2] : HQ.Y;
 }
 
-// ---- キーカード: 管理者とミニ管理者は同じ見た目。ビジターは白と緑 ----
+// キーカード: 管理者とミニ管理者は同じ見た目。ビジターは白と緑
 function hqCardCanvas(kind) {
     if (kind === 3) return modCardCanvas();
     const c = document.createElement('canvas');
@@ -160,6 +168,7 @@ function hqCardCanvas(kind) {
             k.stroke();
         }
     k.restore();
+
     // 左の帯: 管理者は虹色のホログラム、ビジターは緑
     if (vis) {
         k.fillStyle = '#12a066';
@@ -185,11 +194,13 @@ function hqCardCanvas(kind) {
         k.fillStyle = '#f1c84a';
         k.fillRect(96, 0, 6, H);
     }
+
     // 首ひもの穴
     k.fillStyle = vis ? '#b8c6bf' : '#04060b';
     k.beginPath();
     k.ellipse(W / 2, 30, 46, 11, 0, 0, 7);
     k.fill();
+
     // ICチップ
     const cx = 160,
         cy = 170;
@@ -215,6 +226,7 @@ function hqCardCanvas(kind) {
         k.lineTo(cx + d, cy + e);
         k.stroke();
     }
+
     // 紋章(六角+B)
     const ex = 640,
         ey = 210;
@@ -314,6 +326,7 @@ function hqCardMesh(kind) {
     g.userData.hqKeep = true;
     return g;
 }
+
 // 受け取った時: 画面の下からカードの絵が出る
 function hqCardPop(kind, title) {
     if (hq.pop) hq.pop.remove();
@@ -335,6 +348,7 @@ function hqCardPop(kind, title) {
         e.remove();
     }, 3800);
 }
+
 function hqGive(on, from) {
     // 管理者からの合図(管理者だけが書ける通り道で届く)。覚えるのはこのページを閉じるまで
     const was = hq.visitor;
@@ -345,19 +359,22 @@ function hqGive(on, from) {
     } else if (was) showAdminToast('ビジターキーカードを返しました', from + ' より');
 }
 
-// ---- カードを使う動き(差す ins / 抜く rem / かざす tap) ----
+// カードを使う動き(差す ins / 抜く rem / かざす tap)
 const HQ_ACT = {
     tap: { d: 1.15, ev: 0.44, a: 0.38, b: 0.74 },
     ins: { d: 1.45, ev: 0.66, a: 0.4, b: 1.0 },
     rem: { d: 1.25, ev: 0.46, a: 0.4, b: 0.82 },
     pull: { d: 1.7, ev: 0.74, a: 0.44, b: 1.15 },
 };
+
 function hqBusy() {
     return hq.acts.some((a) => a.mesh === player);
 }
+
 function hqModOk(spot, go) {
     return (spot === 3 || spot === 5 || spot === 6 || spot === 7) && go !== 0;
 } // モデレーターのカードが使える所(2階と屋上の行き来だけ)
+
 function hqDo(kind, spot, go) {
     if (hqBusy() || pvp.isDown) return;
     const cd = hqMyCard() || ((spot === 9 || spot === 10) && dpOk(spot, 0) ? 2 : 0);
@@ -371,6 +388,7 @@ function hqDo(kind, spot, go) {
     hqActAdd(player, localPlayerId, kind, spot, ok, cd, go === undefined ? -1 : go);
     broadcastEvent('hq', null, { hq: [kind, spot, ok ? 1 : 0, cd, go === undefined ? -1 : go].join(',') });
 }
+
 function hqActAdd(mesh, id, kind, spot, ok, cd, go) {
     hq.acts = hq.acts.filter((a) => {
         if (a.mesh !== mesh) return true;
@@ -394,6 +412,7 @@ function hqActAdd(mesh, id, kind, spot, ok, cd, go) {
     hq.acts.push(a);
     mesh.userData.hqA = a;
 }
+
 function hqActEnd(a) {
     lobbyGroup.remove(a.card);
     if (a.mesh.userData.hqA === a) a.mesh.userData.hqA = null;

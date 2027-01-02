@@ -25,13 +25,24 @@ window.addEventListener('keydown', (e) => {
         }
         if (k === KEY_ADS) toggleAds();
         if (k === KEY_QUICK_UTILITY) tryQuickUtility();
-        if (k === KEY_QUICK_MELEE) tryQuickMelee();
+        if (k === KEY_QUICK_MELEE) {
+            cfgQuickDown(true);
+            tryQuickMelee();
+        }
         if (k === KEY_INSPECT) inspPress();
     }
     if (e.key.toLowerCase() === 'c') toggleView();
     if (e.code === 'Space') tryJump();
-    if (e.key === 'Shift' && !adminState.fly) handleSlideCrouchButton();
-    if (e.key === 'Control' || e.key.toLowerCase() === 'z') toggleCrouch();
+    if (e.key === 'Shift' && !adminState.fly) {
+        if (!cfg.autoRun) {
+            if (!e.repeat) cfgRun = cfg.runToggle ? !cfgRun : true;
+        } else if (!cfgSlideWant()) handleSlideCrouchButton();
+    }
+    if ((e.key === 'Control' || e.key.toLowerCase() === 'z') && !(cfg.crouchHold && e.repeat)) {
+        if (cfg.autoRun) toggleCrouch();
+        else if (!cfgSlideWant()) handleSlideCrouchButton();
+    }
+    if (k === 'v' && !e.repeat) sigSend();
     if (e.key.toLowerCase() === 'r') reloadGun();
 
     if (k === 'x' && !e.repeat && localIsAdmin && adminState.clickTp) adminTeleportToAim();
@@ -53,19 +64,25 @@ window.addEventListener('keyup', (e) => {
         releaseSatchelDetonate();
         releaseBriefcaseAds();
         releaseLanceAds();
+        cfgHoldUp('ads');
     }
+    if (k === KEY_QUICK_MELEE) cfgQuickDown(false);
+    if (k === 'shift') cfgHoldUp(cfg.autoRun ? 'crouch' : 'run');
+    if (k === 'control' || k === 'z') cfgHoldUp('crouch');
     if (!isChatTyping()) keys[k] = false;
 });
 
-// ---- スライディングジャンプ: 滑っている時・滑り終わってすぐのジャンプは2割高く、空中にいる間だけ速く動ける。体の後ろに白い尾を引く ----
+// スライディングジャンプ: 滑っている時・滑り終わってすぐのジャンプは2割高く、空中にいる間だけ速く動ける。体の後ろに白い尾を引く
 const SLJ = { up: Math.sqrt(1.2), air: 1.12, grace: 0.4 }; // 高さは速さの2乗
 var slj = { on: false, endAt: -9 };
 function sljSpeedMult() {
     return slj.on && !state.onGround ? SLJ.air : 1;
 }
+
 function sljReady() {
     return state.sliding || performance.now() / 1000 - slj.endAt < SLJ.grace;
 }
+
 function sljGo() {
     slj.on = true;
     slj.endAt = -9;
@@ -82,6 +99,7 @@ const SLJ_TAIL = {
         [-0.17, 0.34, 0.075],
     ],
 }; // [左右, 高さ, 太さ]: 背中と両足
+
 function sljTail(mesh, on, delta) {
     let t = sljTails.get(mesh);
     if (!t && !on) return;
@@ -157,6 +175,7 @@ function sljTail(mesh, on, delta) {
         }
     pos.needsUpdate = col.needsUpdate = true;
 }
+
 function updateSlj(delta) {
     if (
         slj.on &&
@@ -189,6 +208,7 @@ function updateSlj(delta) {
             sljTails.delete(k);
         }
 }
+
 function tryJump() {
     if (lobbySeat.active) {
         lobbySeatStand();
@@ -275,7 +295,7 @@ function handleSlideCrouchButton() {
     }
 }
 
-// ===== スマホの操作ボタンの絵 =====  濃い灰色の円から、絵の形をくり抜く(100×100 の座標)。暗い所でも見えるように、抜いた所にうすい白を重ねる
+// スマホの操作ボタンの絵。濃い灰色の円から、絵の形をくり抜く(100×100 の座標)。暗い所でも見えるように、抜いた所にうすい白を重ねる
 const PAD_ICON = {
     ads:
         '<circle cx="50" cy="50" r="7"/><circle cx="50" cy="50" r="28.3" fill="none" stroke="currentColor" stroke-width="9.6" pathLength="360" stroke-dasharray="55 35" stroke-dashoffset="-17.5"/>' +
@@ -307,6 +327,7 @@ const PAD_ICON = {
     inspect:
         '<circle cx="44" cy="44" r="19" fill="none" stroke="currentColor" stroke-width="8.4"/><path fill="none" stroke="currentColor" stroke-width="10.5" stroke-linecap="round" d="M61 61 L75 75"/>',
 };
+
 function padIcon(id, icon, attr) {
     const el = document.getElementById(id);
     if (!el) return;

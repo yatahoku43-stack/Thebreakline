@@ -30,6 +30,7 @@ const specState = {
     camReady: false,
     lookAt: new THREE.Vector3(),
 };
+
 function ensureSpectatorHud() {
     if (specState.el) return specState.el;
     const el = document.createElement('div');
@@ -65,6 +66,7 @@ function ensureSpectatorHud() {
     specState.el = el;
     return el;
 }
+
 function cycleSpectatorMode() {
     specState.mode = (specState.mode + 1) % SPEC_MODES.length;
     specState.camReady = false;
@@ -79,6 +81,7 @@ function specRestoreHidden() {
         specState.hiddenHead = null;
     }
 }
+
 function setSpectatorUi(on) {
     specRestoreHidden();
     document.body.classList.toggle('spectating', !!on);
@@ -102,9 +105,11 @@ window.addEventListener('pointerdown', (e) => {
     if (!duel.spectator || !duel.active || duelResultShow.active) return;
     if (e.target && e.target.tagName && e.target.tagName.toLowerCase() === 'canvas') cycleSpectatorMode();
 });
+
 function specBotShortName(b) {
     return (b && b.name) || '?';
 }
+
 function updateSpectatorHud() {
     const el = ensureSpectatorHud();
     const [A, B] = botMatch.bots;

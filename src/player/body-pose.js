@@ -42,6 +42,7 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
     const acfg = weaponAimPoseConfig(wKey, poseSeenFromOutside);
 
     if (data.runPoseBlend === undefined) data.runPoseBlend = 0;
+
     // 走りの持ち方(RUN_CARRY_KIND)。撃つ・リロード・ADS・構え直し中はすぐ通常の構えへ戻す
     const runCarryKind = RUN_CARRY_KIND[wKey] || null;
     let runCarryOk = !!(
@@ -54,12 +55,14 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
         (airState.runHoldTime || 0) >= RUN_POSE_DELAY &&
         !(meshEquipAnim && meshEquipAnim.blend < 0.999)
     );
+
     // 撃つ・ADSなどで解く時は素早く戻す(走るのをやめただけならゆっくり)
     // 走ったまま撃った直後(runHoldTimeが戻されてRUN_POSE_DELAY未満)・スライディングは素早く戻す。走るのをやめた時はゆっくり
     let runCarryCut = !!(
         airState &&
         ((airState.isRunning && airState.runHoldTime < RUN_POSE_DELAY) || airState.sliding)
     );
+
     // リロード(コッキング・ポンプ含む)が最優先: その間は走りの持ち方を即座に解いて干渉しない。
     // 終わってからRUN_CARRY_AFTER_RELOAD秒たってから移り始める
     let runReloading = false;
@@ -93,12 +96,14 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
             }
         }
     }
+
     // 持ち方が切り替わったら(武器を替えた等)いったん0から
     if (data.runCarryKind !== runCarryKind) {
         data.runCarryKind = runCarryKind;
         data.runPoseBlend = 0;
         data.runPoseEase = 0;
     }
+
     // 進み具合(0→1)は時間に比例して進め、なめらかに(smoothstep)したrunPoseEaseで腕・手・銃・腕の伸びを全部決める。
     // 移り変わりの間は腕の「追いかけ」(poseSpeed)を使わず直接その角度にするので、銃と手が同時に動いて同時に終わる
     const runDur = runCarryOk ? RUN_POSE_ENTER_SEC : runCarryCut ? RUN_POSE_CUT_SEC : RUN_POSE_RELEASE_SEC;
@@ -119,6 +124,7 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
               ? RUN_CARRY_POSE_MIRROR
               : RUN_CARRY_POSE;
     const acfgBlended = runEase > 0.001 && runCarryKind !== 'dagger' ? blendEquipPose(acfg, runPoseCfg, runEase) : acfg;
+
     // 脚と逆に振るための値。sin>0で右脚(legHips[0])が後ろ。runSwingOf(i)>0でその腕が前
     const runLegSw = Math.sin(rgPhase(data, data.walkPhase || 0, delta));
     const runSwingOf = (i) => (i === 0 ? 1 : -1) * runLegSw;
@@ -949,6 +955,7 @@ function updatePlayerBodyPose(mesh, movedDist, delta, airState) {
 
     if (data.landSquatT === undefined) data.landSquatT = 1;
     if (airState.justLanded) data.landSquatT = 0;
+
     // 着地音: 空中に一定時間いたあと接地した瞬間(自分も他人も同じ判定。他人はjustLandedが来ないので時間で見る)
     if (!airState.onGround) data._fsAir = (data._fsAir || 0) + delta;
     else {
@@ -1154,6 +1161,7 @@ function sickleRigFor(mesh) {
     const k = 1 - (anim ? anim.blend : 1);
     const e = k * k * (3 - 2 * k);
     const fp = kvFp(mesh) ? 1 : 0;
+
     // 三人称は体のひねりも足されるので腕ごと回す量は控えめに。一人称は鎌が画面の端に残る所で止め、前へ出てくる肩の切り口が映らないよう腕の付け根を引く
     const c = sickleReapOf(mesh).cur,
         yaw = c[0] * (fp ? 0.72 : 0.8),

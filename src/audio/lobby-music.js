@@ -42,6 +42,7 @@ function lobbyBgmTargets() {
     if (paBgmHush || facBgmOff || roofOn || (ark && arkHere())) vol = 0;
     return { vol: vol * (1 - (tvm ? TVM.duck * tvm.duck : 0)), freq: freq }; // テレビのニュースの曲・映している動画の音が聞こえる間は下げる
 }
+
 function applyLobbyBgmState() {
     const ctx = lobbyAudioListener.context;
     if (!ctx) return;
@@ -60,6 +61,7 @@ function applyLobbyBgmState() {
     gain.setValueAtTime(gain.value, now);
     gain.linearRampToValueAtTime(targetVol, now + LOBBY_BGM_MUFFLE_FADE);
 }
+
 function setLobbyBgmMuffled(muffled) {
     lobbyBgmIsMuffled = muffled;
     applyLobbyBgmState();
@@ -85,7 +87,7 @@ function refreshLobbyBgmVolume() {
 }
 
 let lobbyBgmLoaded = false;
-// ロビーの曲は sfx/ から読む。2027年1月1日(日本時間)からは lobbynewyear.mp3、その前は theme.mp3。読めない時は、theme → 予備 の順(sfx/lobby_bgm.mp3 は、12/22〜27に流していた曲)
+// ロビーの曲は sfx/ から読む。2027年1月1日(日本時間)からは lobbynewyear.mp3、その前は theme.mp3
 const LOBBY_BGM_BASE = (typeof window !== 'undefined' && window.BL_BASE ? window.BL_BASE : './') + 'sfx/',
     LOBBY_BGM_NEWYEAR_FROM = '2027-01-01';
 const LOBBY_BGM_FALLBACK_URL =
@@ -100,6 +102,7 @@ function lobbyBgmWant() {
     }
     return d >= LOBBY_BGM_NEWYEAR_FROM ? 'lobbynewyear' : 'theme';
 } // 起動の途中は、サーバーの時計がまだ無いので端末の時計
+
 function lobbyBgmPick() {
     // 日付が変わったら、ロビーにいるまま次の曲へ替える(ロビーの間、5秒ごとに見る)
     const want = lobbyBgmWant();
@@ -129,12 +132,14 @@ lobbyBgmPick();
 function updateLobbyBgmPosition() {
     lobbyBgmEmitter.position.set(player.position.x, LOBBY_BGM_CEILING_Y, player.position.z);
 }
+
 // 許可が下りていて、ロビーにいて、曲が読めていれば鳴らす。何度呼んでもよい
 function lobbyBgmStart() {
     if (lobbyAudioListener.context.state !== 'running' || gameMode !== 'lobby' || !lobbyBgmLoaded || lobbyBgm.isPlaying)
         return;
     lobbyBgm.play();
 }
+
 // 操作のたびに確かめる。鳴っている間は何もしない(電話や画面ロックで止められた後も、次の操作で戻る)
 function unlockLobbyBgm() {
     const ctx = lobbyAudioListener.context;

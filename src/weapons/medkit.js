@@ -19,6 +19,7 @@ const MK = {
     rim: 0.016,
     hingeZ: 0.135,
 };
+
 function medkitShieldShape(w, d) {
     const s = new THREE.Shape();
     const hw = w / 2,
@@ -98,6 +99,7 @@ function buildMedkitBandageRoll(whiteMat, redMat) {
     g.userData.length = len;
     return g;
 }
+
 function buildMedkitModel() {
     const whiteMat = new THREE.MeshStandardMaterial({ color: 0xe9e8ee, roughness: 0.55, flatShading: true });
     const redMat = new THREE.MeshStandardMaterial({ color: 0xd8231f, roughness: 0.5, flatShading: true });
@@ -236,6 +238,7 @@ function buildMedkitHandProps() {
     });
     return props;
 }
+
 function applyMedkitTransforms(gunData) {
     gunData.lidGroup.rotation.x = gunData.lidOpen || 0;
     const g = gunData.gripSide === undefined ? 1 : gunData.gripSide;
@@ -443,6 +446,7 @@ function layoutMedkitWrap(mesh, props) {
         ring.scale.set(0.06, L * 0.052, 0.06);
     });
 }
+
 function resetMedkitProps(mesh) {
     const d = mesh.userData;
     const props = d.medkitProps;
@@ -569,6 +573,7 @@ function stepMedkitLid(st, delta) {
 
 function beginMedkitAction(st, kind, pos) {
     st.active = true;
+
     // 動きの全部に合わせた1本の音なので、これが鳴る時は細かい合成音を出さない
     st.sfx =
         kind === 'briefcase' ? null : playSfx(kind === 'long' ? 'medkit_long' : 'medkit_short', pos ? { pos } : null);
@@ -679,6 +684,7 @@ function canUseMedkit() {
     if (medkitState.cooldownLeft > 0) return false;
     return true;
 }
+
 function startLocalMedkit(kind) {
     if (!canUseMedkit()) return false;
 
@@ -692,16 +698,20 @@ function startLocalMedkit(kind) {
     updateAmmoUI();
     return true;
 }
+
 function tryMedkitLongHeal() {
     return startLocalMedkit('long');
 }
+
 function tryMedkitQuickHeal() {
     return startLocalMedkit('quick');
 }
+
 function abortLocalMedkitAction() {
     if (!medkitAction.active) return;
     finishMedkitAction(medkitAction, player);
 }
+
 function updateMedkit(delta) {
     if (medkitState.cooldownLeft > 0) medkitState.cooldownLeft = Math.max(0, medkitState.cooldownLeft - delta);
     const st = medkitAction;
@@ -730,9 +740,11 @@ function setHealGlow(on) {
     healGlowOn = on;
     healGlowEl.classList.toggle('on', on);
 }
+
 function medkitSpeedMult() {
     return isMedkitHeldNow() ? MEDKIT.moveSpeedMult : 1.0;
 }
+
 function resetMedkitState() {
     abortLocalMedkitAction();
     setHealGlow(false);
@@ -745,6 +757,7 @@ function startRemoteMedkit(entry, gunData, kind) {
     if (st.active) finishMedkitAction(st, entry.mesh);
     beginMedkitAction(st, kind, entry.mesh.position);
 }
+
 function updateRemoteMedkitActions(delta) {
     for (const id in remotePlayers) {
         const entry = remotePlayers[id];
@@ -815,6 +828,7 @@ function briefcaseSlab(w, d, h, mat, bevel, corner) {
     m.castShadow = true;
     return m;
 }
+
 function buildBriefcaseModel() {
     const shellMat = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.62, flatShading: true });
     const seamMat = new THREE.MeshStandardMaterial({ color: 0x33363d, roughness: 0.6, flatShading: true });

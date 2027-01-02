@@ -19,7 +19,7 @@
 
 <div id="resume-overlay"><span>クリックして視点操作を再開</span></div>
 
-<div id="crosshair">
+<div id="crosshair" class="crosshair">
     <div class="ch-dot"></div>
     <div class="ch-line ch-top"></div>
     <div class="ch-line ch-bottom"></div>
@@ -199,6 +199,7 @@ REVEAL 4.0m/2.0s</div>
     <div class="duel-victory-buttons" id="duel-result-buttons">
         <button id="duel-btn-lobby">ロビーに戻る</button>
         <button id="duel-btn-rematch">リマッチ</button>
+        <button id="duel-btn-emote">エモート</button>
     </div>
 </div>
 
@@ -495,6 +496,8 @@ REVEAL 4.0m/2.0s</div>
                 </svg>
                 <span class="acc-btn-label">アカウント</span>
             </div>
+            <div id="gem-btn" title="ショップ"><img alt="" src="data:image/webp;base64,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"><span>ショップ</span></div>
+            <div id="emo-btn" title="エモート"><i></i><span class="tb-l">エモート</span></div>
             <div id="patch-btn" title="パッチノート">
                 <svg class="patch-btn-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                     <rect x="5" y="3.5" width="14" height="17" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8" />
@@ -537,8 +540,12 @@ REVEAL 4.0m/2.0s</div>
 </div>
 
 <div id="settings-overlay">
-    <div id="settings-window">
-        <h2>設定</h2>
+    <div id="cf-wrap">
+        <div id="cf-side"><div id="cf-prof"><button type="button" data-p="0" aria-label="設定1">1</button><button type="button" data-p="1" aria-label="設定2">2</button><button type="button" data-p="2" aria-label="設定3">3</button></div><button type="button" id="cf-save" aria-label="設定のコード"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M11 2h2.500v9H17l-5 6-5-6h4zM3 15h2.500v4.500h13V15H21v7H3z"/></svg></button></div>
+        <div id="cf-top"><div id="cf-tabs"></div><button id="settings-close-btn" type="button" aria-label="閉じる"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M5 2l7 6 7-6 3 3-6 7 6 7-3 3-7-6-7 6-3-3 6-7-6-7z"/></svg></button></div>
+        <div id="cf-list">
+            <div id="cf-rows"></div>
+            <div id="cf-acct">
         <div class="settings-row settings-row-slider" id="settings-username-row">
             <div class="settings-slider-head">
                 <div>
@@ -595,118 +602,6 @@ REVEAL 4.0m/2.0s</div>
             </div>
             <button class="settings-reset-btn" id="settings-server-btn" type="button" style="display:none">もう一方へ移る</button>
         </div>
-        <div class="settings-row settings-row-slider">
-            <div class="settings-slider-head">
-                <div>
-                    <div class="settings-row-label">マスター音量</div>
-                    <div class="settings-row-desc">効果音・BGMをまとめて調整します。他の音量設定にも掛け合わされます。</div>
-                </div>
-                <div class="settings-slider-value" id="settings-volume-master-value">100</div>
-            </div>
-            <div class="settings-slider-line">
-                <input type="range" id="settings-volume-master-slider" min="0" max="100" step="1" value="100" aria-label="マスター音量" />
-                <button class="settings-reset-btn" id="settings-volume-master-reset" type="button">100に戻す</button>
-            </div>
-        </div>
-        <div class="settings-row settings-row-slider">
-            <div class="settings-slider-head">
-                <div>
-                    <div class="settings-row-label">効果音音量</div>
-                    <div class="settings-row-desc">銃声・被弾音・ヒット音など、効果音全般の音量です。</div>
-                </div>
-                <div class="settings-slider-value" id="settings-volume-sfx-value">100</div>
-            </div>
-            <div class="settings-slider-line">
-                <input type="range" id="settings-volume-sfx-slider" min="0" max="100" step="1" value="100" aria-label="効果音音量" />
-                <button class="settings-reset-btn" id="settings-volume-sfx-reset" type="button">100に戻す</button>
-            </div>
-        </div>
-        <div class="settings-row settings-row-slider">
-            <div class="settings-slider-head">
-                <div>
-                    <div class="settings-row-label">BGM音量</div>
-                    <div class="settings-row-desc">ロビーで流れる音楽の音量です。</div>
-                </div>
-                <div class="settings-slider-value" id="settings-volume-bgm-value">100</div>
-            </div>
-            <div class="settings-slider-line">
-                <input type="range" id="settings-volume-bgm-slider" min="0" max="100" step="1" value="100" aria-label="BGM音量" />
-                <button class="settings-reset-btn" id="settings-volume-bgm-reset" type="button">100に戻す</button>
-            </div>
-        </div>
-        <div class="settings-row settings-row-slider">
-            <div class="settings-slider-head">
-                <div>
-                    <div class="settings-row-label">自分の足音</div>
-                    <div class="settings-row-desc">自分の足音だけの音量です。敵の足音は変わりません。</div>
-                </div>
-                <div class="settings-slider-value" id="settings-volume-step-value">100</div>
-            </div>
-            <div class="settings-slider-line">
-                <input type="range" id="settings-volume-step-slider" min="0" max="100" step="1" value="100" aria-label="自分の足音" />
-                <button class="settings-reset-btn" id="settings-volume-step-reset" type="button">100に戻す</button>
-            </div>
-        </div>
-        <div class="settings-row settings-row-slider">
-            <div class="settings-slider-head">
-                <div>
-                    <div class="settings-row-label">自分のスライディング音</div>
-                    <div class="settings-row-desc">自分が滑る音だけの音量です。敵のスライディング音は変わりません。</div>
-                </div>
-                <div class="settings-slider-value" id="settings-volume-slide-value">60</div>
-            </div>
-            <div class="settings-slider-line">
-                <input type="range" id="settings-volume-slide-slider" min="0" max="100" step="1" value="60" aria-label="自分のスライディング音" />
-                <button class="settings-reset-btn" id="settings-volume-slide-reset" type="button">60に戻す</button>
-            </div>
-        </div>
-        <div class="settings-row settings-row-slider">
-            <div class="settings-slider-head">
-                <div>
-                    <div class="settings-row-label">視点感度</div>
-                    <div class="settings-row-desc">マウス・画面スワイプで視点を動かす速さです。値が大きいほど少しの操作で大きく振り向きます。</div>
-                </div>
-                <div class="settings-slider-value" id="settings-sensitivity-value">1.00x</div>
-            </div>
-            <div class="settings-slider-line">
-                <input type="range" id="settings-sensitivity-slider" min="0.2" max="3" step="0.05" value="1" aria-label="視点感度" />
-                <button class="settings-reset-btn" id="settings-sensitivity-reset" type="button">1.00xに戻す</button>
-            </div>
-        </div>
-        <div class="settings-row">
-            <div>
-                <div class="settings-row-label">エイムアシスト</div>
-                <div class="settings-row-desc">照準が近くの敵へ少しだけ吸い寄せられるようになります。オンにしていることは、ロビーでは全員に、2v2デュエルでは味方だけに、頭上のアイコンで伝わります(1v1デュエル・敵側には伝わりません)。</div>
-            </div>
-            <label class="toggle-switch">
-                <input type="checkbox" id="settings-aim-assist-toggle" />
-                <span class="toggle-track"></span>
-                <span class="toggle-knob"></span>
-            </label>
-        </div>
-        <div class="settings-row">
-            <div>
-                <div class="settings-row-label">ping / FPS を表示</div>
-                <div class="settings-row-desc">ロビーにいる間だけ、画面の右上に通信の往復時間(ping)と1秒あたりの描画回数(FPS)を表示します。</div>
-            </div>
-            <label class="toggle-switch">
-                <input type="checkbox" id="settings-perf-hud-toggle" />
-                <span class="toggle-track"></span>
-                <span class="toggle-knob"></span>
-            </label>
-        </div>
-        <div class="settings-row">
-            <div>
-                <div class="settings-row-label">画質</div>
-                <div class="settings-row-desc">下げると画面の細かさ(解像度)と影の細かさが下がって軽くなります。「最高」が今までの画質です。重い時・熱くなる時は下げてください。</div>
-            </div>
-            <select class="settings-select" id="settings-quality-select">
-                <option value="max">最高</option>
-                <option value="high">高</option>
-                <option value="mid">標準</option>
-                <option value="low">低</option>
-            </select>
-        </div>
         <div class="settings-row" id="settings-offline-row">
             <div>
                 <div class="settings-row-label">通信 <span id="settings-offline-status" class="settings-net-status">オンライン</span></div>
@@ -714,15 +609,12 @@ REVEAL 4.0m/2.0s</div>
             </div>
             <button class="settings-action-btn" id="settings-offline-btn" type="button">完全オフラインにする</button>
         </div>
-        <div class="settings-row" id="settings-hud-layout-row">
-            <div>
-                <div class="settings-row-label">ボタン配置・大きさ</div>
-                <div class="settings-row-desc">スマホ用の操作ボタンをドラッグで動かしたり、大きさを変えたりできます。</div>
             </div>
-            <button class="settings-action-btn" id="settings-hud-layout-btn" type="button">編集する</button>
         </div>
-        <button id="settings-close-btn" type="button">閉じる</button>
+        <div id="cf-right"><div id="cf-pv"></div><div id="cf-desc"></div><div id="cf-ver"></div></div>
     </div>
+    <div id="cf-say" role="status"></div>
+    <div id="cf-code"><div><h3>設定のコード</h3><p></p><textarea rows="4" spellcheck="false" aria-label="設定のコード"></textarea><div><button type="button" data-c="copy">コピー</button><button type="button" data-c="clr">消す</button><button type="button" data-c="load">読み込む</button><button type="button" data-c="x">閉じる</button></div></div></div>
 </div>
 
 <div id="patch-overlay">

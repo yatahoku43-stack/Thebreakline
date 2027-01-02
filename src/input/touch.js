@@ -46,6 +46,7 @@ document.addEventListener('visibilitychange', () => {
         for (const k in keys) keys[k] = false;
     }
 });
+
 // PCで歩いている時に文字の欄へ移ると、キーを離したことが届かず、歩き続けていた。Macの Command も、押している間に離したキーが届かない
 document.addEventListener('focusin', (e) => {
     const n = e.target && e.target.tagName;
@@ -80,8 +81,11 @@ function updateJoystickFromTouch(t) {
     }
     joystickKnob.style.left = 33 + dx / joyScale + 'px';
     joystickKnob.style.top = 33 + dy / joyScale + 'px';
-    state.moveRight = dx / radius;
-    state.moveForward = -dy / radius;
+    const dz = cfg.dead / 100,
+        mag = Math.min(1, dist / radius),
+        k = mag > dz ? (mag - dz) / (1 - dz) / (mag || 1) : 0; // 遊び
+    state.moveRight = (dx / radius) * k;
+    state.moveForward = (-dy / radius) * k;
 }
 
 joystickZone.addEventListener(
@@ -124,8 +128,10 @@ function moveLookTouch(t) {
     const dx = t.clientX - lastLookPos.x;
     const dy = t.clientY - lastLookPos.y;
     lastLookPos = { x: t.clientX, y: t.clientY };
-    state.yaw -= dx * 0.0045 * LOOK_SENSITIVITY * scopeLookMult();
-    state.pitch -= dy * 0.0045 * LOOK_SENSITIVITY * scopeLookMult();
+    const [kx, ky] = lookK(true);
+    if (dx || dy) aas.lookAt = performance.now() / 1000;
+    state.yaw -= dx * 0.0045 * kx;
+    state.pitch -= dy * 0.0045 * ky;
     state.pitch = Math.max(-1.3, Math.min(1.3, state.pitch));
 }
 
@@ -137,6 +143,7 @@ function isTouchStillActive(touchList, id) {
     for (let i = 0; i < touchList.length; i++) if (touchList[i].identifier === id) return true;
     return false;
 }
+
 function dropStaleTouchTracking(e) {
     const active = e.touches;
     if (!active) return;
@@ -158,10 +165,42 @@ lookZone.addEventListener(
     'touchstart',
     (e) => {
         const t = e.changedTouches[e.changedTouches.length - 1];
-        if (t) startLookTouch(t);
+        if (t) {
+            startLookTouch(t);
+            tapFireDown(t);
+        }
     },
     { passive: true }
 );
+// 続けて2回触ると攻撃(設定)
+const tapFire = { id: null, at: -9999, x: 0, y: 0 };
+function tapFireDown(t) {
+    const now = performance.now();
+    if (
+        cfg.tapFire &&
+        tapFire.id === null &&
+        now - tapFire.at < 280 &&
+        Math.hypot(t.clientX - tapFire.x, t.clientY - tapFire.y) < 60
+    ) {
+        tapFire.id = t.identifier;
+        tapFire.at = -9999;
+        tryFireGun();
+        startAutoFireHold();
+        startSickleFireHold();
+        return;
+    }
+    tapFire.at = now;
+    tapFire.x = t.clientX;
+    tapFire.y = t.clientY;
+}
+
+function tapFireUp(t) {
+    if (t.identifier !== tapFire.id) return;
+    tapFire.id = null;
+    stopAutoFireHold();
+    stopSickleFireHold();
+    releaseGrenadeCook();
+}
 
 lookZone.addEventListener(
     'touchmove',
@@ -173,7 +212,10 @@ lookZone.addEventListener(
 );
 
 function endLook(e) {
-    for (const t of e.changedTouches) endLookTouchIfMatches(t);
+    for (const t of e.changedTouches) {
+        endLookTouchIfMatches(t);
+        tapFireUp(t);
+    }
 }
 lookZone.addEventListener('touchend', endLook, { passive: true });
 lookZone.addEventListener('touchcancel', endLook, { passive: true });
@@ -228,10 +270,32 @@ document.getElementById('slide-btn').addEventListener(
     'touchstart',
     (e) => {
         e.preventDefault();
-        handleSlideCrouchButton();
+        if (!cfgSlideWant()) handleSlideCrouchButton();
     },
     { passive: false }
 );
+for (const t of ['touchend', 'touchcancel'])
+    document.getElementById('slide-btn').addEventListener(t, () => cfgHoldUp('crouch'));
+// ボタンを押した指で、そのまま視点を動かす(設定で「すべて」にした時)
+for (const id of ['jump-btn', 'slide-btn', 'reload-btn', 'ads-btn']) {
+    const el = document.getElementById(id);
+    el.addEventListener(
+        'touchstart',
+        (e) => {
+            if (cfg.padLook === 'all' && lookTouchId === null) startLookTouch(e.changedTouches[0]);
+        },
+        { passive: true }
+    );
+    el.addEventListener(
+        'touchmove',
+        (e) => {
+            if (e.cancelable) e.preventDefault();
+            for (const t of e.changedTouches) moveLookTouch(t);
+        },
+        { passive: false }
+    );
+    for (const t of ['touchend', 'touchcancel']) el.addEventListener(t, endLook, { passive: true });
+}
 document.getElementById('fire-btn').addEventListener(
     'touchstart',
     (e) => {
@@ -240,7 +304,7 @@ document.getElementById('fire-btn').addEventListener(
         startAutoFireHold();
         startSickleFireHold();
 
-        if (lookTouchId === null) startLookTouch(e.changedTouches[0]);
+        if (lookTouchId === null && cfg.padLook !== 'off') startLookTouch(e.changedTouches[0]);
     },
     { passive: false }
 );
@@ -298,6 +362,7 @@ document.getElementById('ads-btn').addEventListener(
         releaseSatchelDetonate();
         releaseBriefcaseAds();
         releaseLanceAds();
+        cfgHoldUp('ads');
     },
     { passive: false }
 );
@@ -308,6 +373,7 @@ document.getElementById('ads-btn').addEventListener(
         releaseSatchelDetonate();
         releaseBriefcaseAds();
         releaseLanceAds();
+        cfgHoldUp('ads');
     },
     { passive: false }
 );

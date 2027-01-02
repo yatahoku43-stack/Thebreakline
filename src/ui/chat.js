@@ -19,6 +19,7 @@ try {
 function isChatTyping() {
     return (
         document.activeElement === chatInputEl ||
+        !!(crw && crw.open) ||
         breakBoardOpen ||
         lobbyVendOpen ||
         cigShopOpen ||
@@ -29,9 +30,11 @@ function isChatTyping() {
         accOpenNow ||
         rec.on ||
         stf.on ||
+        gms.on ||
         (typeof isAdminPanelTyping === 'function' && isAdminPanelTyping())
     );
 }
+
 function setChatCollapsed(collapsed) {
     chatCollapsed = !!collapsed;
     chatPanelEl.classList.toggle('collapsed', chatCollapsed);
@@ -44,17 +47,19 @@ function setChatCollapsed(collapsed) {
         updateChatBadge();
         scrollChatToBottom();
     }
-    if (chatCollapsed && isChatTyping()) chatInputEl.blur();
+    if (chatCollapsed && document.activeElement === chatInputEl) chatInputEl.blur(); // 起動中にも呼ばれる。isChatTyping() はまだ使えない(ここでログインが止まっていた)
 }
+
 function updateChatBadge() {
     chatBadgeEl.textContent = chatUnread > 99 ? '99+' : String(chatUnread);
     chatBadgeEl.classList.toggle('on', chatCollapsed && chatUnread > 0);
 }
+
 function scrollChatToBottom() {
     chatLogEl.scrollTop = chatLogEl.scrollHeight;
 }
 
-// ===== チャットの見た目と、頭の上の吹き出し(接頭辞 say*) =====
+// チャットの見た目と、頭の上の吹き出し
 // 誰の発言かは、発言に付いている f(在室のID)で分かるので、ルールも通信も前のまま。
 // 吹き出しは名札の子ではなく、体に付けて名札のすぐ上に置く。1人2つまで(古い方は上へ押し上がって薄くなる)
 const SAY = {
@@ -86,6 +91,7 @@ function sayColor(name) {
     for (const c of String(name)) h = (h * 31 + c.codePointAt(0)) >>> 0;
     return SAY_COL[h % SAY_COL.length];
 }
+
 function sayWrap(k, text) {
     const out = [];
     let line = '';
@@ -103,6 +109,7 @@ function sayWrap(k, text) {
     if (line) out.push(line);
     return out;
 }
+
 function saySprite(text, color) {
     const c = document.createElement('canvas'),
         k = c.getContext('2d'),
@@ -161,17 +168,20 @@ function saySprite(text, color) {
     s.visible = false;
     return s;
 }
+
 function sayDrop(o) {
     if (o.sp.parent) o.sp.parent.remove(o.sp);
     o.sp.material.map.dispose();
     o.sp.material.dispose();
 }
+
 function sayClear(L) {
     if (L) {
         L.forEach(sayDrop);
         L.length = 0;
     }
 }
+
 // 発言が届いた時。まだ部屋に出ていない人の分は、チャットの欄だけに出る
 function sayPut(from, name, text) {
     const me = from === localPlayerId,
@@ -222,6 +232,7 @@ function sayStep(L, body, show, y, over, delta) {
         up += u.h * comp + 0.03;
     }
 }
+
 // 名札が見える相手の分だけ出す(試合中の敵の居場所が分からないように)。自分の分は、三人称の時だけ見える
 function updateSay(delta) {
     for (const id in remotePlayers) {
@@ -244,7 +255,8 @@ function updateSay(delta) {
         delta
     );
 }
-// ---- チャットの欄 ----
+
+// チャットの欄
 const sayUi = { last: null, dim: 0, peek: null, peekT: 0, more: null, quick: null, cnt: null };
 function sayWake() {
     chatPanelEl.classList.remove('dim');
@@ -254,14 +266,17 @@ function sayWake() {
             chatPanelEl.classList.add('dim');
     }, 9000);
 }
+
 function sayTime(ts) {
     const d = new Date(ts || Date.now());
     return d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2);
 }
+
 function sayMention(text) {
     const n = String(shownName() || '');
     return Array.from(n).length >= 2 && text.toLowerCase().includes(n.toLowerCase());
 }
+
 function saySfx() {
     try {
         gunAudio.init();
@@ -285,6 +300,7 @@ function saySfx() {
         });
     } catch (e) {}
 }
+
 // kind: 'me'=自分 / 'system'=お知らせ / なし=ほかの人。同じ人が続けて話した時は、名前と丸を1回だけ出す
 function appendChatLine(name, text, kind, ts) {
     const near = chatLogEl.scrollHeight - chatLogEl.scrollTop - chatLogEl.clientHeight < 40,
@@ -325,6 +341,7 @@ function appendChatLine(name, text, kind, ts) {
     sayWake();
     return { hit, line };
 }
+
 // 今届いた発言(部屋に入った時の昔の発言では呼ばない)
 function sayLive(from, name, text, hit) {
     const o = sayPut(from, name, text);
@@ -337,10 +354,12 @@ function sayLive(from, name, text, hit) {
     }
     return o;
 }
+
 function sayQuick(on) {
     chatPanelEl.classList.toggle('quick', on);
     sayWake();
 }
+
 function sayInit() {
     const $ = (id) => document.getElementById(id),
         S = sayUi;

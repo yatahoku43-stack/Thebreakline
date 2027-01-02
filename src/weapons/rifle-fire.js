@@ -96,6 +96,7 @@ function applyARTransforms(gunData) {
     const g = gunData.gun;
 
     gunData.boltGroup.position.z = -g.slidePos * 0.22;
+
     // 銃身は動かさない(撃つたびに銃身だけが傾いてブレて見えていた)。動くのはボルト(スライド)だけ
     gunData.barrelGroup.rotation.x = 0;
     gunData.barrelGroup.position.y = 0;

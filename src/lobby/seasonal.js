@@ -1,4 +1,4 @@
-// ---- クリスマス飾り(新ロビー)。外す時は NL_XMAS を false にする ----
+// クリスマス飾り(新ロビー)。外す時は NL_XMAS を false にする
 const NL_XMAS = false;
 const nlXmas = { built: false, t: 0, mats: [], snow: null };
 const NL_XMAS_COLS = [0xff2233, 0x22e04a, 0xffc93a, 0xf4f8ff];
@@ -11,6 +11,7 @@ function lobbyBuildXmas() {
     const bulb = (p) => {
         bulbs[n++ % 4].push(p);
     };
+
     // たるんだ電飾コード(D座標の2点の間)
     const swag = (a, b, sag, step) => {
         const A = nlP(...a),
@@ -27,20 +28,24 @@ function lobbyBuildXmas() {
             prev = p;
         }
     };
+
     // ポッド通路: 横に渡すコードと、両脇を流れるコード
     for (let z = -23; z >= -68; z -= 7.5) swag([-7.6, 4.8, z], [3.6, 4.8, z], 0.9);
     for (let z = -23; z > -63; z -= 7.5) {
         swag([-7.6, 4.6, z], [-7.6, 4.6, z - 7.5], 0.45);
         swag([3.6, 4.6, z], [3.6, 4.6, z - 7.5], 0.45);
     }
+
     // ハブ: 池の上の輪
     for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2,
             b = ((i + 1) / 12) * Math.PI * 2;
         swag([-2 + Math.cos(a) * 8, 5.4, Math.sin(a) * 8], [-2 + Math.cos(b) * 8, 5.4, Math.sin(b) * 8], 0.6);
     }
+
     // 射撃場ホールと手前の通路
     for (let z = 22; z <= 54; z += 8) swag([-14, 7.6, z], [10, 7.6, z], 1.6, 0.6);
+
     // ヤシの幹にらせん、葉の下にも
     for (const p of NL_PALMS) {
         for (let i = 0; i <= 46; i++) {
@@ -56,6 +61,7 @@ function lobbyBuildXmas() {
             );
         }
     }
+
     // ツリー: ポッド通路の入口の両脇
     const green = new THREE.MeshStandardMaterial({
         color: 0x1f7a37,
@@ -111,6 +117,7 @@ function lobbyBuildXmas() {
         }
         lobbyColliders.push({ minX: X - 0.8, maxX: X + 0.8, minY: y, maxY: y + 2.4, minZ: Z - 0.8, maxZ: Z + 0.8 });
     }
+
     // 電球(色ごとにまとめて1回で描く)
     const geo = new THREE.SphereGeometry(0.075, 6, 5),
         m4 = new THREE.Matrix4();
@@ -131,6 +138,7 @@ function lobbyBuildXmas() {
     const wl = new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0x1d3a24 }));
     wl.raycast = () => {};
     lobbyGroup.add(wl);
+
     // ハブに降る雪
     const N = 260,
         pos = new Float32Array(N * 3);
@@ -150,6 +158,7 @@ function lobbyBuildXmas() {
     lobbyGroup.add(snow);
     nlXmas.snow = snow;
 }
+
 function updateXmas(delta) {
     if (!nlXmas.built || gameMode !== 'lobby') return;
     nlXmas.t += delta;

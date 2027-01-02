@@ -1,6 +1,6 @@
 // Q&A  qa/<uid>/<id> = { n, q, ts, a, an, at }  本人と管理者だけ読める(従来どおり)
 // 公開用 qa_pub/<id> = { n, q, ts, a, an, at }  回答済みだけの写し。ログインしていれば誰でも読めて、書けるのは管理者だけ
-//   <id> は qa/<uid>/<id> の <id> と同じ(pushIdなので全体で重ならない。UIDは公開しない)
+// <id> は qa/<uid>/<id> の <id> と同じ(pushIdなので全体で重ならない。UIDは公開しない)
 const QA_PATH = 'qa';
 const QA_PUB_PATH = 'qa_pub';
 const QA_TEXT_MAX = 300,
@@ -32,6 +32,7 @@ function qaClean(s) {
         .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '')
         .trim();
 }
+
 function qaTimeLabel(ts) {
     if (typeof ts !== 'number') return '';
     const d = new Date(ts);
@@ -46,17 +47,21 @@ function qaTimeLabel(ts) {
         ('0' + d.getMinutes()).slice(-2)
     );
 }
+
 function qaEntriesOf(obj, uid) {
     return Object.keys(obj || {})
         .filter((k) => obj[k] && typeof obj[k] === 'object')
         .map((k) => ({ uid, id: k, v: obj[k] }));
 }
+
 function qaAdminEntries() {
     let list = [];
     for (const uid in qa.all) list = list.concat(qaEntriesOf(qa.all[uid], uid));
+
     // 未回答を上に、その中は新しい順
     return list.sort((x, y) => (x.v.a ? 1 : 0) - (y.v.a ? 1 : 0) || (y.v.ts || 0) - (x.v.ts || 0));
 }
+
 function qaItemHtml(v, showName) {
     return (
         '<div class="qa-item"><div class="qa-meta">' +
@@ -76,6 +81,7 @@ function qaItemHtml(v, showName) {
         '</div>'
     );
 }
+
 function renderQaPub() {
     if (!qaPubListEl) return;
     const list = qaEntriesOf(qa.pub, '')
@@ -93,6 +99,7 @@ function renderQaPub() {
     );
     qaPubListEl.innerHTML = list.map((e) => qaItemHtml(e.v, true)).join('');
 }
+
 function qaSetTab(tab) {
     qa.tab = tab === 'mine' ? 'mine' : 'pub';
     document
@@ -101,6 +108,7 @@ function qaSetTab(tab) {
     if (qaPubListEl) qaPubListEl.style.display = qa.tab === 'pub' ? '' : 'none';
     if (qaListEl) qaListEl.style.display = qa.tab === 'mine' ? '' : 'none';
 }
+
 function qaSubscribePub() {
     if (qa.pubRef || typeof firebase === 'undefined' || fullyOffline) {
         renderQaPub();
@@ -140,6 +148,7 @@ function qaSubscribePub() {
     );
     renderQaPub();
 }
+
 function qaUnsubscribePub() {
     clearTimeout(qa.pubT);
     qa.fails = 0;
@@ -150,6 +159,7 @@ function qaUnsubscribePub() {
     qa.pub = {};
     qa.pubReady = false;
 }
+
 // パッチノート(縦長パネル。記事データは patchnotes/articles.json、画像・動画は patchnotes/ 以下)
 const patchNotes = { cbs: [], loaded: false, loading: false, articles: [], openId: null };
 const patchOverlayEl = document.getElementById('patch-overlay');
@@ -159,18 +169,21 @@ const patchBackBtnEl = document.getElementById('patch-back-btn');
 function pnBase() {
     return (typeof window !== 'undefined' && window.BL_BASE ? window.BL_BASE : './') + 'patchnotes/';
 }
+
 function pnEsc(t) {
     return String(t == null ? '' : t)
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;');
 }
+
 // 本文は <b> と <br> だけ使える
 function pnRich(t) {
     return pnEsc(t)
         .replace(/&lt;(\/?)b&gt;/g, '<$1b>')
         .replace(/&lt;br\s*\/?&gt;/g, '<br>');
 }
+
 function pnAsset(path) {
     return /^(https?:)?\/\//.test(path)
         ? path
@@ -180,6 +193,7 @@ function pnAsset(path) {
                   .map(encodeURIComponent)
                   .join('/');
 }
+
 function pnLoad(cb) {
     if (patchNotes.loaded) {
         cb();
@@ -210,12 +224,14 @@ function pnLoad(cb) {
             patchBodyEl.querySelector('button').addEventListener('click', () => openPatchOverlay());
         });
 }
+
 function pnMissing(el, label) {
     const d = document.createElement('div');
     d.className = 'pn-missing';
     d.textContent = label;
     el.replaceWith(d);
 }
+
 function pnRenderList() {
     patchNotes.openId = null;
     if (patchTitleEl) patchTitleEl.textContent = 'パッチノート';
@@ -251,6 +267,7 @@ function pnRenderList() {
     }
     patchBodyEl.scrollTop = 0;
 }
+
 function pnRenderArticle(id) {
     const a = patchNotes.articles.find((x) => x.id === id);
     if (!a || !patchBodyEl) return;
@@ -330,6 +347,7 @@ function pnRenderArticle(id) {
     }
     patchBodyEl.scrollTop = 0;
 }
+
 function openPatchOverlay() {
     if (!patchOverlayEl) return;
     patchOverlayEl.classList.add('active');
@@ -341,6 +359,7 @@ function openPatchOverlay() {
         else pnRenderList();
     });
 }
+
 function closePatchOverlay() {
     if (patchOverlayEl) patchOverlayEl.classList.remove('active');
 }
@@ -370,12 +389,14 @@ function openQaOverlay() {
     qaOverlayEl.classList.add('active');
     blExitLock();
 }
+
 function closeQaOverlay() {
     if (!qaOverlayEl || !qaOverlayEl.classList.contains('active')) return;
     qaOverlayEl.classList.remove('active');
     if (!localIsAdmin) qaUnsubscribePub();
     if (!isMobileDevice() && startOverlay.style.display === 'none') blRequestLock();
 }
+
 // 管理者: すでに回答済みの質問(公開用ができる前のものも含む)を公開用に写す。1件ずつ、セッション中1回だけ
 function qaMirrorAnswered() {
     if (!isStaff() || !qa.allReady || !qa.pubReady) return;
@@ -391,6 +412,7 @@ function qaMirrorAnswered() {
         }
     }
 }
+
 function qaPublish(id, v) {
     const o = {
         n: String(v.n || '名無し').slice(0, PLAYER_NAME_MAX_LENGTH),
@@ -410,15 +432,18 @@ function qaPublish(id, v) {
             }
         });
 }
+
 function renderQaMine() {
     if (!qaListEl) return;
     qaListEl.setAttribute('data-empty', '自分の質問はまだ無い');
     const list = qaEntriesOf(qa.mine, '').sort((x, y) => (y.v.ts || 0) - (x.v.ts || 0));
     qaListEl.innerHTML = list.map((e) => qaItemHtml(e.v, false)).join('');
 }
+
 function qaSay(msg) {
     if (qaStatusEl) qaStatusEl.textContent = msg;
 }
+
 function qaSubscribeMine(uid) {
     if (qa.mineRef) qa.mineRef.off();
     qa.mine = {};
@@ -442,6 +467,7 @@ function qaSubscribeMine(uid) {
         () => {}
     );
 }
+
 function qaSend() {
     if (!qaInputEl) return;
     const text = qaClean(qaInputEl.value).slice(0, QA_TEXT_MAX);
@@ -466,6 +492,7 @@ function qaSend() {
         q: text,
         ts: firebase.database.ServerValue.TIMESTAMP,
     };
+
     // rl/qa も一緒に書かないとルールで弾かれる
     upd['rl/qa/' + hubUid()] = firebase.database.ServerValue.TIMESTAMP;
     if (qaSendBtnEl) qaSendBtnEl.disabled = true;
@@ -509,6 +536,7 @@ if (qaInputEl) {
         }
     });
 }
+
 function qaSyncAdmin() {
     const want = isStaff() && !!hubUid() && typeof firebase !== 'undefined';
     if (want && !qa.allRef) {
@@ -561,6 +589,7 @@ function qaSyncAdmin() {
         if (!(qaOverlayEl && qaOverlayEl.classList.contains('active'))) qaUnsubscribePub();
     }
 }
+
 function qaAnswer(key, text) {
     const p = key.split('/');
     const e = p.length === 2 && qa.all[p[0]] && qa.all[p[0]][p[1]];
@@ -582,6 +611,7 @@ function qaAnswer(key, text) {
             () => showAdminToast('回答を保存できなかった')
         );
 }
+
 function qaDelete(key) {
     const p = key.split('/');
     const e = p.length === 2 && qa.all[p[0]] && qa.all[p[0]][p[1]];

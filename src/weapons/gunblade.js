@@ -1,7 +1,8 @@
-// ===== ガンブレード =====
+// ガンブレード
 function newGunbladeAnim() {
     return { swingT: -1, side: 1, kick: 0, reloadT: -1 };
 }
+
 function resetGunbladeAnim(a) {
     a.swingT = -1;
     a.kick = 0;
@@ -17,6 +18,7 @@ const gunbladeState = {
     mode: 'gun',
     dash: { active: false, yaw: 0, pitch: 0, left: 0, t: 0, hitGround: false, cooldownLeft: 0 },
 };
+
 function resetGunbladeLocalState() {
     resetGunbladeAnim(gunbladeState.anim);
     gunbladeState.cooldownLeft = 0;
@@ -29,18 +31,23 @@ function resetGunbladeLocalState() {
     heldGunbladeModel.userData.gun.reloading = false;
     if (hdOf(player) === 'gunblade') hdStop(player);
 }
+
 function isGunbladeDashing() {
     return gunbladeState.dash.active;
 }
+
 function isGunbladeHeldNow() {
     return isHolding('gunblade');
 }
+
 function gunbladeSpeedMult() {
     return isGunbladeHeldNow() ? GUNBLADE.moveSpeedMul : 1.0;
 }
+
 function gbGunMode() {
     return gunbladeState.mode === 'gun' && heldGunbladeModel.userData.gun.magAmmo > 0;
 } // 次に撃てる(銃の構え)か
+
 // 弾の出る所。斬った直後に撃つと、銃はまだ振った先にあるので、その時は銃の構えの銃口の場所から出す
 function gbMuzzle() {
     const u = heldGunbladeModel.userData,
@@ -60,6 +67,7 @@ function gbMuzzle() {
         .addScaledVector(x, -S[0] * 0.75)
         .addScaledVector(y, S[1] + GB_GEO.boreY);
 }
+
 function gbShotMotion(mesh, more) {
     hdPlay(mesh, more ? 'shot' : 'shotE');
     const st = hdState(mesh),
@@ -71,6 +79,7 @@ function gbShotMotion(mesh, more) {
     f.scale.setScalar(0.85 + Math.random() * 0.4);
     chtKick(st, [0.08 * s, 0.5, -2.0, 6.4, 0.4 * s, 1.3 * s]);
 }
+
 function playGunbladeSwingSound(pos, vol) {
     const dist = pos ? pos.distanceTo(player.position) : 0;
     const v = (vol || 1) * Math.max(0, 1 - dist / 35);
@@ -95,6 +104,7 @@ function playGunbladeSwingSound(pos, vol) {
     g.connect(gunAudio.destination);
     src.start(now);
 }
+
 function playGunbladeShotSound(pos) {
     const dist = pos ? pos.distanceTo(player.position) : 0;
     if (dist > 90) return;
@@ -111,6 +121,7 @@ function tryGunbladeFire() {
     }
     tryGunbladeSwing();
 }
+
 function tryGunbladeSwing() {
     if (pvp.isDown || duelFreezeMovement) return;
     if (!isGunbladeHeldNow() || equipAnim.state !== 'idle') return;
@@ -157,6 +168,7 @@ function gunbladeShotHit() {
     gunbladeState.mode = 'blade';
     updateAmmoUI();
 } // 弾が人か的に当たった: 剣の構えへ
+
 function tryGunbladeShot() {
     if (pvp.isDown || duelFreezeMovement) return;
     if (!isGunbladeHeldNow() || equipAnim.state !== 'idle') return;
@@ -216,6 +228,7 @@ function startGunbladeDash() {
     hdPlay(player, 'dash');
     broadcastFireEvent('gunblade', { dashStart: true });
 }
+
 function stepGunbladeDash(delta) {
     const ds = gunbladeState.dash;
     if (!ds.active) return;
@@ -309,9 +322,11 @@ const chainsawState = Object.assign(newChainsawAnimState(), {
     boostTickT: 0,
     shownFuel: -1,
 });
+
 function isChainsawHeldNow() {
     return isHolding('chainsaw');
 }
+
 function chainsawAnimOf(mesh) {
     if (mesh === player) return isChainsawHeldNow() ? chainsawState : null;
     const entry = findRemoteEntryByMesh(mesh);
@@ -358,6 +373,7 @@ class ChainsawEngineVoice {
         this.osc2.stop(now + 0.5);
     }
 }
+
 function playChainsawPull(vol) {
     gunAudio.init();
     const ctx = gunAudio.ctx,
@@ -402,6 +418,7 @@ function playChainsawSwingRev(vol) {
     o.stop(now + 0.42);
     gunAudio.playFistWhoosh();
 }
+
 function chainsawVolAt(pos) {
     return Math.max(0, 1 - pos.distanceTo(player.position) / 40);
 }
@@ -501,6 +518,7 @@ function toggleChainsawRev() {
     st.boostTickT = 0;
     updateAmmoUI();
 }
+
 function stopChainsawRev() {
     const st = chainsawState;
     if (st.mode !== 'start' && st.mode !== 'boost') return;
@@ -514,9 +532,11 @@ function stopChainsawRev() {
     }
     updateAmmoUI();
 }
+
 function isChainsawRevving() {
     return isChainsawHeldNow() && (chainsawState.mode === 'start' || chainsawState.mode === 'boost');
 }
+
 function chainsawSpeedMult() {
     if (!isChainsawHeldNow()) return 1.0;
     if (chainsawState.mode === 'boost') return CHAINSAW.boostSpeedMul;
@@ -564,6 +584,7 @@ function chainsawBoostHits() {
         applyDirectDamageToDummy(dm, amount, tc, 'chainsaw');
     }
 }
+
 function applyChainsawDamageToRemotePlayer(remoteId, part, amount) {
     const entry = remotePlayers[remoteId];
     if (!entry || entry.isDown || entry.remoteGameMode !== gameMode || isTeammate(remoteId)) return;
@@ -580,6 +601,7 @@ function applyChainsawDamageToRemotePlayer(remoteId, part, amount) {
         .push()
         .set({ from: localPlayerId, part, weaponKind: 'chainsaw', amount, ts: Date.now() });
 }
+
 function resolveChainsawSweepHit(hit) {
     crosshairKick = 9;
     {
@@ -590,6 +612,7 @@ function resolveChainsawSweepHit(hit) {
     if (hit.kind === 'player') applyChainsawDamageToRemotePlayer(hit.remoteId, hit.part, CHAINSAW.damage);
     else applyDamageToDummy(hit.dummy, hit.part, 'chainsaw', hit.distance);
 }
+
 function updateChainsaw(delta) {
     const st = chainsawState;
     if (st.swingCooldown > 0) st.swingCooldown = Math.max(0, st.swingCooldown - delta);

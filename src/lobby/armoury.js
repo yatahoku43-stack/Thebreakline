@@ -23,6 +23,7 @@ function lobbyFitFont(ctx, text, maxW, startPx, family) {
     }
     return px;
 }
+
 function lobbyCreateCeilingSignTexture(mainText, subText, accent) {
     return lobbyCreateTextureFromCanvas(
         (ctx, w, h) => {
@@ -229,6 +230,7 @@ function createCloudAlphaTexture(rnd, count, y0, yr, r0, rr) {
     }
     return new THREE.CanvasTexture(cv);
 }
+
 function createCloudMaterial(alphaTex, opacity) {
     return new THREE.SpriteMaterial({
         color: 0xf7f9ff,

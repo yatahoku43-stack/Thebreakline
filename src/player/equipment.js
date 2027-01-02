@@ -558,6 +558,7 @@ function quickMeleeCooling() {
     const c = slotAbilityCooldown(m);
     return !!(c && c[0] > 0);
 }
+
 function tryQuickMelee() {
     if (!canStartQuickAction()) return;
     const meleeItem = currentLoadout.melee;
@@ -662,7 +663,7 @@ function onQuickReturnDrawn() {
 function updateQuickAction() {
     if (!quickAction.active || quickAction.stage !== 'waitingAttack') return;
     if (!quickActionWatchActive || !quickActionWatchActive()) {
-        beginQuickReturn();
+        if (!cfgKeepMelee()) beginQuickReturn();
     }
 }
 

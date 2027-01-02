@@ -1,4 +1,4 @@
-// ---------- kar98k の性能 ----------
+// kar98k の性能
 const K98 = {
     damageBody: 75,
     damageHead: 100, // 体力150: どこに当てても2発(頭1発で倒せるのはスナイパーだけの強み)
@@ -53,14 +53,16 @@ WEAPON_REGISTRY.kar98k = {
     drawPoseConfig: AR_DRAW_POSE_CONFIG,
     aimPoseConfig: Object.assign({ poseSpeed: 14 }, AR_DRAW_POSE_CONFIG), // 腕は下のIKが毎フレーム決めるので、ここの値は最初の1フレームだけ
 };
+
 function isKar98kHeld() {
     return isHolding('kar98k');
 }
+
 function k98SpeedMult() {
     return isKar98kHeld() ? K98.moveSpeedMul : 1;
 }
 
-// ---------- 音 ----------
+// 音
 // 部品: { t:始まり, d:長さ, n:雑音か, f0→f1:高さ, q, g:大きさ, w:波形 }
 function k98Synth(parts, vol) {
     gunAudio.init();
@@ -152,13 +154,14 @@ const K98_SND = {
         { f0: 900, f1: 700, w: 'triangle', d: 0.03, g: 0.18 },
     ],
 };
+
 function k98Sound(name, vol) {
     try {
         k98Synth(K98_SND[name], vol);
     } catch (e) {}
 }
 
-// ---------- 動きの道具 ----------
+// 動きの道具
 // キーの並び [時刻, 値, そこまでの動き方]。S=なめらか(既定) I=だんだん速く(当たって止まる) O=だんだんゆっくり L=一定 B=少し行き過ぎて戻る
 function k98Ease(u, e) {
     if (e === 'I') return u * u * (0.35 + 0.65 * u);
@@ -171,6 +174,7 @@ function k98Ease(u, e) {
     }
     return u * u * u * (u * (u * 6 - 15) + 10);
 }
+
 function k98Track(K, t) {
     if (t <= K[0][0]) return K[0][1];
     for (let i = 1; i < K.length; i++)
@@ -180,6 +184,7 @@ function k98Track(K, t) {
             );
     return K[K.length - 1][1];
 }
+
 // 銃の姿勢の並び [時刻, [左右, 上下, 前後, 上向き, 左向き, 傾き], 動き方]
 function k98PoseTrack(K, t, out) {
     let i = 1;
@@ -270,6 +275,7 @@ const K98_CLIPS = {
             [0.88, 1],
         ],
     },
+
     // 最後の1発の後: 引いた所で止まる(弾倉の板がボルトを止める)
     boltOpen: {
         dur: 0.66,
@@ -308,6 +314,7 @@ const K98_CLIPS = {
             [0.66, 1],
         ],
     },
+
     // クリップで5発: 差す→親指で押し込む→ボルトを押すと空のクリップが弾け飛ぶ
     clip: {
         dur: K98.clipDur,
@@ -379,6 +386,7 @@ const K98_CLIPS = {
             [1.42, 1, 'L'],
         ],
     },
+
     // 撃ち残しがある時: 開けて(薬室の弾は弾倉へ戻る)、足りない分を1発ずつ
     open: {
         dur: K98.openDur,
@@ -485,6 +493,7 @@ const K98_CLIPS = {
             [0.49, 'grip'],
         ],
     },
+
     // 眺める(虫眼鏡ボタン): 左の面を見る→薬室を少し開けて弾を確かめる→戻す
     inspect: {
         dur: K98.inspectDur,
@@ -541,6 +550,7 @@ const K98_CLIPS = {
             [3.18, 'grip'],
         ],
     },
+
     // 弾が無い時の眺め: 左の面→傾けて、開いたままの空の弾倉をのぞく→親指で押し板を2回押す(ボルトは開いたまま終わる)
     inspectE: {
         dur: 3.9,
@@ -595,11 +605,12 @@ const K98_CLIPS = {
         ],
     },
 };
+
 function k98Looking(st) {
     return st.clip === 'inspect' || st.clip === 'inspectE';
 } // 眺めている途中か(弾あり・弾なし)
 
-// ---------- 状態(メッシュごと) ----------
+// 状態(メッシュごと)
 function k98State(mesh, key) {
     // key: 武器ごとの状態の名前(Kar98k は省略)
     const d = mesh.userData;
@@ -633,6 +644,7 @@ function k98State(mesh, key) {
         })
     );
 }
+
 // ばね(6つ: 左右・上下・前後・上向き・左向き・傾き)。衝撃を足すと、揺れて元へ戻る
 function k98Kick(st, v) {
     for (let i = 0; i < 6; i++) st.sp[6 + i] += v[i];
@@ -663,15 +675,18 @@ INSP_OF.kar98k = {
         }
     },
 };
+
 function k98Play(st, name) {
     st.clip = name;
     st.t = 0;
     st.evi = 0;
 }
+
 function k98Busy() {
     const st = k98State(player);
     return !!st.clip && !k98Looking(st);
 }
+
 function k98Reloading() {
     const c = k98State(player).clip;
     return c === 'clip' || c === 'open' || c === 'round' || c === 'close';
@@ -690,6 +705,7 @@ function roundRefillKar98k(gd) {
     if (gd === heldKar98kModel.userData) k98Reset(player);
     k98ApplyParts(gd);
 }
+
 // 途中で止める(武器を替えた・倒れた)。ボルトは、弾の状態に合う所へ落ち着かせる
 function k98Reset(mesh) {
     const st = mesh.userData.k98;
@@ -720,6 +736,7 @@ function k98Reset(mesh) {
     g.lift = g.pull = g.open ? 1 : 0;
     if (g.open) g.cocked = true;
 }
+
 // 親指: 手は箱なので、弾やクリップをつまむ間だけ、右手から指を1本出す。つまんでいる間は弾の横、押す時は一番上の弾の上
 const K98_THUMB = { len: 0.054, a: new THREE.Vector3(), b: new THREE.Vector3() };
 function k98Thumb(data, gd, st, RH, S) {
@@ -742,6 +759,7 @@ function k98Thumb(data, gd, st, RH, S) {
     }
     const attach = data.gunAttachPoints[HAND_IDX_RIGHT];
     if (m.parent !== attach) attach.add(m);
+
     // 指先の行き先(手の座標)
     const tip = K98_THUMB.a,
         root = K98_THUMB.b.set(0, -0.034, 0.03);
@@ -788,13 +806,14 @@ function k98Thumb(data, gd, st, RH, S) {
     m.position.copy(root).addScaledVector(v, L / 2);
     m.quaternion.setFromUnitVectors(k.b.set(0, 1, 0), v);
 }
+
 function k98DropProp(st) {
     if (st.prop && st.prop.parent) st.prop.parent.remove(st.prop);
     st.prop = null;
     st.propKind = '';
 }
 
-// ---------- 撃つ・リロード ----------
+// 撃つ・リロード
 function tryFireKar98k() {
     if (pvp.isDown || duelFreezeMovement || equipAnim.state !== 'idle') return;
     const gd = heldKar98kModel.userData,
@@ -843,6 +862,7 @@ function tryFireKar98k() {
     triggerCameraShake(0.06);
     updateAmmoUI();
 }
+
 function triggerKar98kReload() {
     if (!isKar98kHeld() || equipAnim.state !== 'idle' || pvp.isDown || duelFreezeMovement) return;
     const gd = heldKar98kModel.userData,
@@ -872,7 +892,7 @@ function triggerKar98kReload() {
     broadcastEvent('reload', 'kar98k', { chamberWasLive: g.chambered, m: g.magAmmo, n: can });
 }
 
-// ---------- 出来事(音・弾の出入り・銃への衝撃) ----------
+// 出来事(音・弾の出入り・銃への衝撃)
 function k98Event(name, st, mesh, gd, local) {
     const g = gd.gun,
         snd = (n, v) => {
@@ -998,6 +1018,7 @@ function k98Event(name, st, mesh, gd, local) {
             break;
     }
 }
+
 function k98NextClip(st, g) {
     // 1つ終わった後
     const c = st.clip;
@@ -1010,6 +1031,7 @@ function k98NextClip(st, g) {
     }
     if (c === 'close') st.stop = false;
 }
+
 function k98Advance(st, mesh, gd, dt, local) {
     const g = gd.gun;
     if (st.boltIn >= 0) {
@@ -1040,6 +1062,7 @@ function k98Advance(st, mesh, gd, dt, local) {
         if (st.clip) st.t = over;
     }
 }
+
 // 薬莢とクリップは、右上へ回りながら飛ぶ(床で跳ねる処理は本体と同じ物を使う)
 const _k98V = new THREE.Vector3(),
     _k98Q = new THREE.Quaternion();
@@ -1057,6 +1080,7 @@ function k98Fling(gd, mesh, local3, vel, spin) {
         bounces: 0,
     });
 }
+
 function k98EjectCase(gd, local) {
     const R = () => Math.random() - 0.5;
     k98Fling(
@@ -1073,6 +1097,7 @@ function k98EjectCase(gd, local) {
             } catch (e) {}
         }, 520);
 }
+
 function k98ThrowProp(gd, obj, vel) {
     const p = obj.position.toArray();
     if (obj.parent) obj.parent.remove(obj);
@@ -1100,6 +1125,7 @@ function updateKar98k(delta) {
         st.q = false;
         triggerKar98kReload();
     } // ボルト操作の途中にRを押していた分
+
     // 反動で上がった視点は、7割ほど自分で戻る
     const V = st.view,
         up = V[1] * smoothK(delta, 26),

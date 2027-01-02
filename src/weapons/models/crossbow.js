@@ -13,6 +13,7 @@ const CROSSBOW_GEO = {
     boltLen: 2.3,
     frontGrip: { y: 0.3, z: 0.45 },
 };
+
 function buildCrossbowBolt(limeMat, shaftMat) {
     const bolt = new THREE.Group();
     const L = CROSSBOW_GEO.boltLen;
@@ -57,6 +58,7 @@ function buildCrossbowBolt(limeMat, shaftMat) {
     }
     return bolt;
 }
+
 function buildCrossbowModel() {
     const G = CROSSBOW_GEO;
     const bodyMat = new THREE.MeshStandardMaterial({

@@ -11,6 +11,7 @@ function updateShadowMapCadence() {
         shadowForceUpdate = false;
     }
 }
+
 function bakeLobbyShadows() {
     lobbyShadowBakePending = false;
     if (!lobbyShadowBakeTarget) lobbyShadowBakeTarget = new THREE.WebGLRenderTarget(1, 1);

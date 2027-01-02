@@ -1,7 +1,6 @@
-// ===== Kar98k(武器投票の候補) =====
-// ---------- kar98k のモデル ----------
+// Kar98k(武器投票の候補)
+// kar98k のモデル
 // 単位はメートル(実銃の寸法)。原点は引き金の真上の銃身の軸。+Z=銃口、+Y=上、-X=射手から見て右(ボルトの側)
-// 全体を K98_SCALE 倍して使う。部品は材質ごとに1つの形にまとめる(動く部品だけ別のグループ)
 const K98_SCALE = 1.2;
 const K98_GEO = {
     boreR: 0.0088,
@@ -24,6 +23,7 @@ function k98Rand(seed) {
         return s / 2147483647;
     };
 }
+
 // 合板のストック: 薄い板の層が木目に沿って流れる。色むら・導管・使い込んだ艶まで1枚に描く(透明は使わない)
 let _k98Wood = null;
 function k98WoodTexture() {
@@ -208,6 +208,7 @@ function k98Loft(secs, o) {
     }
     return g;
 }
+
 // 回転体(軸はZ)。[z, 半径] の並び
 function k98Lathe(pts, seg) {
     const g = new THREE.LatheGeometry(
@@ -218,6 +219,7 @@ function k98Lathe(pts, seg) {
     g.computeVertexNormals();
     return g;
 }
+
 // 角を落とした箱
 function k98Box(w, h, d, bv) {
     if (!bv) return new THREE.BoxGeometry(w, h, d);
@@ -239,6 +241,7 @@ function k98Box(w, h, d, bv) {
     g.translate(0, 0, -d / 2 + bv);
     return g;
 }
+
 function k98Tube(pts, r, seg, rs) {
     return new THREE.TubeGeometry(
         new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1], p[2]))),
@@ -309,6 +312,7 @@ function k98RoundGeometry(part) {
     }[part];
     return (_k98RoundGeo[part] = k98Lathe(P, 12));
 }
+
 function buildK98Round(spent) {
     const M = k98Materials(),
         g = new THREE.Group();
@@ -323,6 +327,7 @@ function buildK98Round(spent) {
     }
     return g;
 }
+
 // 5発を束ねる板(ストリッパークリップ)。弾は下から上へ積み、互い違いに少しずらす
 const K98_CLIP_PITCH = 0.0118;
 function buildK98Clip() {
@@ -361,7 +366,7 @@ function buildKar98kModel() {
             return u * u * (3 - 2 * u);
         };
 
-    // --- ストック: 床尾から先まで1本。握りの膨らみ、頬の当たる線、前の指溝まで断面で作る
+    // ストック: 床尾から先まで1本。握りの膨らみ、頬の当たる線、前の指溝まで断面で作る
     B.add(
         M.wood,
         k98Loft(
@@ -398,6 +403,7 @@ function buildKar98kModel() {
             }
         )
     );
+
     // 上の木被(照門の前から前のバンドまで)
     B.add(
         M.wood,
@@ -411,6 +417,7 @@ function buildKar98kModel() {
             { seg: 20, sub: 3 }
         )
     );
+
     // ボルトのハンドルが収まる、ストックの右の削り込み
     B.add(
         M.dark,
@@ -425,7 +432,7 @@ function buildKar98kModel() {
         [-0.0165, 0, 0]
     );
 
-    // --- 銃身と機関部
+    // 銃身と機関部
     B.add(
         M.blued,
         k98Lathe(
@@ -495,7 +502,7 @@ function buildKar98kModel() {
     B.add(M.blued, k98Box(0.005, 0.013, 0.021, 0.001), [0.0186, 0.001, 0.0]); // 左のボルト止め
     B.add(M.worn, new THREE.CylinderGeometry(0.0022, 0.0022, 0.0016, 10), [0.0213, 0.001, 0.006], [0, 0, Math.PI / 2]);
 
-    // --- 照門(タンジェントサイト): 台、傾いた板、つまみ、V の切り欠き
+    // 照門(タンジェントサイト): 台、傾いた板、つまみ、V の切り欠き
     B.add(
         M.blued,
         k98Loft(
@@ -536,7 +543,8 @@ function buildKar98kModel() {
         g.translate(0, 0, G.rear[2]);
         B.add(M.sight, g);
     }
-    // --- 照星: 山形の先と、丸い覆い
+
+    // 照星: 山形の先と、丸い覆い
     B.add(
         M.blued,
         k98Loft(
@@ -585,7 +593,7 @@ function buildKar98kModel() {
         for (const g of [hood, inn, flip]) B.add(M.blued, g, [0, 0.0238, 0.727]);
     }
 
-    // --- バンドと金具
+    // バンドと金具
     const band = (z, d, t, b, w) =>
         B.add(
             M.worn,
@@ -640,6 +648,7 @@ function buildKar98kModel() {
             [2.2, 1, 0.8]
         );
     }
+
     // 負い革: 左側に沿わせる(床尾の穴から後ろのバンドまで)
     {
         const C = new THREE.CatmullRomCurve3(
@@ -686,7 +695,7 @@ function buildKar98kModel() {
         B.add(M.worn, k98Box(0.003, 0.025, 0.01, 0.0008), [0.0292, -0.048, 0.12]);
     }
 
-    // --- 弾倉の床板と用心金
+    // 弾倉の床板と用心金
     B.add(M.worn, k98Box(0.026, 0.006, 0.108, 0.0014), [0, -0.052, 0.083]);
     B.add(M.blued, new THREE.CylinderGeometry(0.0032, 0.0032, 0.0014, 12), [0, -0.0554, 0.126]);
     B.add(M.blued, new THREE.CylinderGeometry(0.0032, 0.0032, 0.0014, 12), [0, -0.0554, 0.036]);
@@ -710,7 +719,7 @@ function buildKar98kModel() {
     }
     B.to(body);
 
-    // --- 引き金
+    // 引き金
     const trigger = new THREE.Group();
     {
         const b = k98Baker();
@@ -732,7 +741,7 @@ function buildKar98kModel() {
     trigger.position.set(0, -0.051, 0.0);
     body.add(trigger);
 
-    // --- ボルト(回って前後に動く): 筒・抽筒子・曲がったハンドルと玉。後ろの覆いと安全子は回らない
+    // ボルト(回って前後に動く): 筒・抽筒子・曲がったハンドルと玉。後ろの覆いと安全子は回らない
     const slide = new THREE.Group(),
         turn = new THREE.Group(),
         cock = new THREE.Group();
@@ -846,7 +855,7 @@ function buildKar98kModel() {
         slide.add(cock);
     }
 
-    // --- 弾倉の中: 上から2発と、弾を押し上げる板
+    // 弾倉の中: 上から2発と、弾を押し上げる板
     const magRounds = [];
     for (let i = 0; i < 2; i++) {
         const r = buildK98Round();
@@ -857,6 +866,7 @@ function buildKar98kModel() {
     const follower = new THREE.Mesh(k98Box(0.019, 0.003, 0.058, 0.0008), M.bolt);
     follower.position.set(0, G.magY - 0.004, 0.064);
     body.add(follower);
+
     // 薬室から出入りする弾(ボルトの顔に付いて動く)
     const faceLive = buildK98Round(),
         faceSpent = buildK98Round(true);
@@ -923,6 +933,7 @@ function k98ApplyParts(u) {
     u.magRounds[0].position.y = G.magY - press * 0.01;
     u.magRounds[1].position.y = G.magY - 0.0085 - press * 0.01;
     u.follower.position.y = G.magY - 0.004 - Math.min(2, n) * 0.0085 - press * 0.01;
+
     // ボルトの顔に付いた弾: 閉じた時は薬室の中。押し込む間は弾倉から持ち上がって入っていく
     const f = 0.1236 + z,
         live = u.faceLive,

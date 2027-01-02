@@ -42,6 +42,7 @@ const GROUND_TEAM_SPAWNS = {
         ],
     },
 };
+
 function isGroundMapActive() {
     return gameMode === 'duelArena' && activeDuelMap === 'ground';
 }

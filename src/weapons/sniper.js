@@ -27,7 +27,7 @@ function ejectRifleCasing(gunData) {
 }
 
 function triggerRifleMuzzleFlashFX(gunData) {
-    if (!MUZZLE_FLASH_ENABLED) return;
+    if (!MUZZLE_FLASH_ENABLED || cfg.noMuzzle) return;
     if (!MUZZLE_FLASH_LEGACY) {
         spawnMuzzleFlashSprite(gunData);
         return;
@@ -117,7 +117,8 @@ function completeReloadRackInstantly(gunData, isSniperRifle, isAR) {
     }
     updateAmmoUI();
 }
-// 銃ごとのリロードの速さ。アニメの時間は AR と共通なので、DMR だけ時間の進みを変えて 空 DMR.reloadEmpty 秒 / 残りあり DMR.reloadPart 秒 にする
+
+// 銃ごとのリロードの速さ
 function reloadSpeedOf(gunData, rack) {
     if (!gunData || !gunData.isDmr) return 1;
     const D = AR_RELOAD_PHASE_DURATIONS;

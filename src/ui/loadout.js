@@ -33,6 +33,7 @@ function loadoutDisplayOrder(weapons) {
         .sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1])
         .map((x) => x[0]);
 }
+
 function renderLoadoutScreen() {
     let html = '';
     LOADOUT_CATEGORIES.forEach((cat) => {
@@ -178,6 +179,7 @@ function startDuelLoadoutPhase(startAt) {
     duelLoadoutPick.readyRef = ref;
     duelLoadoutPick.readyCb = cb;
 }
+
 function stopDuelLoadoutWatch() {
     if (duelLoadoutPick.readyRef) {
         try {
@@ -198,6 +200,7 @@ let duelCountdownActive = false;
 function isDuelCountdownPhase() {
     return duelCountdownActive;
 }
+
 // 試合の準備中(武器を選んでいる間)は、だれの攻撃も受けない。前のラウンドの攻撃が遅れて届いても、ここで止まる
 function duelPrepNow() {
     return duel.active && duelCountdownActive;

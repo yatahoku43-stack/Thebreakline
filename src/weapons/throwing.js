@@ -219,6 +219,7 @@ function throwAimPath(kind) {
     }
     return pts;
 }
+
 function updateThrowAim() {
     const A = throwAim,
         on =
@@ -294,6 +295,7 @@ function updateThrowAim() {
     A.ring.scale.setScalar(Math.max(1, Math.min(2.2, e.distanceTo(cam) * 0.08)));
     A.ring.visible = true;
 }
+
 function releaseGrenadeCook() {
     if (throwAnim.active && throwAnim.cooking) throwAnim.cooking = false;
 }
@@ -368,6 +370,10 @@ function spawnProjectile(kind, pos, vel, ownerId, isLocalOwner) {
                               : buildGrenadeModel();
 
     if ((kind === 'smoke' || kind === 'flash') && model.userData.pinGroup) model.userData.pinGroup.visible = false;
+    if (wskCan(kind) && WEAPON_CATEGORY_OF[kind] === 'utility') {
+        const q = wskOfAny(ownerId, kind);
+        if (q) wskApply(model, kind, q);
+    } // 投げた後も、手に持っていた時と同じ柄
     model.position.copy(pos);
     scene.add(model);
     const p = {
@@ -768,6 +774,7 @@ function updateProjectiles(delta) {
         }
     }
 }
+
 function setProjectileTint(p, hex, amt) {
     p.mesh.traverse((o) => {
         if (o.isMesh && o.material && o.material.emissive) {
@@ -776,6 +783,7 @@ function setProjectileTint(p, hex, amt) {
         }
     });
 }
+
 function updateProjectileFlame(p) {
     const ud = p.mesh.userData;
     if (!ud.flameMesh) return;

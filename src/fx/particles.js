@@ -37,6 +37,7 @@ function getFxPool(kind) {
     pool = fxPools[kind] = { mesh, opacityAttr, items: [] };
     return pool;
 }
+
 function fxSpawn(kind, pos, vel, life, size, color, opts) {
     const pool = getFxPool(kind);
     if (pool.items.length >= FX_POOL_CAPACITY) {

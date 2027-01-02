@@ -13,7 +13,8 @@ const erifleState = { lastFire: -10 };
 function isErifleHeldNow() {
     return isHolding('erifle');
 }
-// ---------- エネルギーライフルのモデル ----------
+
+// エネルギーライフルのモデル
 // 前へ行くほど太い、薄い紫がかった白の胴。横に大きな光る窓、後ろに丸い目盛り。上の背と前床は黒、肩当てはグリップと一体で穴が空いている
 const ERF_GEO = { boreY: 0.375, muzzleZ: 1.34, sightY: 0.615, rearZ: -0.075, frontZ: 1.08, hw: 0.122 };
 const ERF_COLORS = {
@@ -64,6 +65,7 @@ function erfHaloMat() {
         side: THREE.DoubleSide,
     }));
 }
+
 function buildEnergyRifleModel() {
     const G = ERF_GEO,
         K = ERF_COLORS,
@@ -115,7 +117,8 @@ function buildEnergyRifleModel() {
             );
         }
     }; // 面の細い溝
-    // --- 白い胴: 前が太いくさび形。後ろは肩当ての上まで続く
+
+    // 白い胴: 前が太いくさび形。後ろは肩当ての上まで続く
     B.add(
         M.white,
         revSlab(
@@ -159,7 +162,8 @@ function buildEnergyRifleModel() {
             0.022
         )
     );
-    // --- 上の黒い背: 前から後ろへ下がる
+
+    // 上の黒い背: 前から後ろへ下がる
     B.add(
         M.dark,
         revSlab(
@@ -189,7 +193,8 @@ function buildEnergyRifleModel() {
             0
         )
     );
-    // --- 前床の黒
+
+    // 前床の黒
     B.add(
         M.dark,
         revSlab(
@@ -208,7 +213,8 @@ function buildEnergyRifleModel() {
             0.016
         )
     );
-    // --- 溝
+
+    // 溝
     seam([
         [0.965, 0.352],
         [0.76, 0.326],
@@ -237,7 +243,8 @@ function buildEnergyRifleModel() {
         ],
         0.01
     );
-    // --- 前の2本: 上が銃口、下は飾りの棒
+
+    // 前の2本: 上が銃口、下は飾りの棒
     B.add(
         M.dark,
         revLathe([
@@ -267,7 +274,8 @@ function buildEnergyRifleModel() {
         ]),
         [0, 0.165, 0]
     );
-    // --- 前の照準: 筒から立ち上がる、二股の台と真ん中の柱
+
+    // 前の照準: 筒から立ち上がる、二股の台と真ん中の柱
     B.add(
         M.dark,
         revSlab(
@@ -316,7 +324,8 @@ function buildEnergyRifleModel() {
     both((s) =>
         B.add(M.deep, new THREE.CylinderGeometry(0.02, 0.02, 0.012, 8), [s * 0.056, 0.596, 1.085], [0, 0, Math.PI / 2])
     );
-    // --- 後ろの照準: 四角い枠(上が空いている)
+
+    // 後ろの照準: 四角い枠(上が空いている)
     B.add(
         M.dark,
         revSlab(
@@ -348,7 +357,8 @@ function buildEnergyRifleModel() {
             [s * 0.05, 0, 0]
         )
     );
-    // --- 丸い目盛りと、下の白い突起、後ろの白い羽根
+
+    // 丸い目盛りと、下の白い突起、後ろの白い羽根
     both((s) => {
         const cyl = (m, r, h, x) =>
             B.add(m, new THREE.CylinderGeometry(r, r, h, 10), [s * x, 0.262, -0.215], [0, 0, Math.PI / 2]);
@@ -370,7 +380,8 @@ function buildEnergyRifleModel() {
             [s * (W + 0.002), 0, 0]
         );
     });
-    // --- グリップと肩当て: 穴の空いた1つの黒い枠。穴の上と後ろに白い縁
+
+    // グリップと肩当て: 穴の空いた1つの黒い枠。穴の上と後ろに白い縁
     B.add(
         M.dark,
         revSlab(
@@ -442,7 +453,8 @@ function buildEnergyRifleModel() {
         )
     ); // 引き金
     B.to(body);
-    // --- 光る所: 大きな窓・目盛りの輪・後ろの角
+
+    // 光る所: 大きな窓・目盛りの輪・後ろの角
     const N = revBaker();
     both((s) => {
         N.add(
@@ -531,6 +543,7 @@ WEAPON_REGISTRY.erifle = Object.assign({}, WEAPON_REGISTRY.ar, {
     duelReserve: false,
     drawPoseConfig: BURST_DRAW_POSE_CONFIG,
 });
+
 function erifleMuzzleWorld(model, out) {
     const ud = model.userData;
     ud.bodyGroup.updateMatrixWorld(true);
@@ -667,6 +680,7 @@ function spawnErifleBeam(pts, strong) {
     }
     erifleBeams.push({ meshes, life: 0, max: ERIFLE.beamLife });
 }
+
 function updateErifleBeams(delta) {
     for (let i = erifleBeams.length - 1; i >= 0; i--) {
         const bm = erifleBeams[i];
@@ -805,6 +819,7 @@ function updateErifleModelFx(model, delta) {
     ud.kickGroup.position.z = -0.01 * k;
     ud.glowMat.emissiveIntensity = 1.3 + 2.2 * k;
 }
+
 function updateErifle(delta) {
     updateErifleModelFx(heldErifleModel, delta);
     updateErifleBeams(delta);

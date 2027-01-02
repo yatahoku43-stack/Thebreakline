@@ -1,4 +1,4 @@
-// ---------- 盾のモデル ----------
+// 盾のモデル
 const SHIELD_SCALE = 1.0;
 const SHIELD_ARM_STRETCH = 1.0;
 
@@ -30,14 +30,17 @@ function shdZ(x) {
     const t = x / SHIELD_W;
     return -SHIELD_CURVE * t * t * 4;
 }
+
 function shdHi(x) {
     const a = Math.abs(x);
     return a < 0.31 ? 0.58 : a < 0.355 ? 0.58 - ((a - 0.31) / 0.045) * 0.022 : 0.558 - ((a - 0.355) / 0.035) * 0.058;
 }
+
 function shdLo(x) {
     const a = Math.abs(x);
     return a < 0.27 ? -0.58 : a < 0.325 ? -0.58 + ((a - 0.27) / 0.055) * 0.04 : -0.54 + ((a - 0.325) / 0.065) * 0.64;
 }
+
 function shdPlate(xs, lo, hi, zb, zf) {
     // 反りに沿った板。zb〜zf は、反りの面からの厚み
     const o = [],
@@ -57,6 +60,7 @@ function shdPlate(xs, lo, hi, zb, zf) {
     q(p(0, 0, zb), p(0, 0, zf), p(0, 1, zf), p(0, 1, zb));
     return triGeo(o);
 }
+
 function shdRing(pts, w, zb, zf, bv) {
     // 輪郭(左回り)に沿った、一段高い縁。角は面取り
     const n = pts.length,
@@ -94,6 +98,7 @@ function shdRing(pts, w, zb, zf, bv) {
     }
     return triGeo(o);
 }
+
 function buildShieldModel() {
     const wrapper = new THREE.Group(),
         shield = new THREE.Group(),
@@ -116,7 +121,7 @@ function buildShieldModel() {
             return o;
         },
         c = (v) => () => v;
-    // --- 板(窓の所だけ抜く)。裏は明るめの内張り
+    // 板(窓の所だけ抜く)。裏は明るめの内張り
     const side = [0.235, 0.27, 0.31, 0.325, 0.355, 0.39],
         L = side
             .slice()
@@ -140,7 +145,8 @@ function buildShieldModel() {
             )
         );
     }
-    // --- 太い縁
+
+    // 太い縁
     const loop = [];
     for (const x of [0, 0.1, 0.2, 0.27, 0.325]) loop.push([x, shdLo(x)]);
     loop.push([0.39, shdLo(0.39)], [0.39, shdHi(0.39)]);
@@ -152,7 +158,8 @@ function buildShieldModel() {
             .map((p) => [-p[0], p[1]])
     );
     B.add(rim, shdRing(all, 0.052, -H - 0.01, H + 0.026, 0.01));
-    // --- 窓の枠(表と裏)・ガラス
+
+    // 窓の枠(表と裏)・ガラス
     const box = (x, y0, y1, k) => [
             [-x + k, y0],
             [-x / 2, y0],
@@ -172,7 +179,8 @@ function buildShieldModel() {
         g = 0.046;
     B.add(frame, shdRing(box(W.x + g, W.y0 - g, W.y1 + g, 0.026), g + 0.008, H - 0.002, H + 0.036, 0.009));
     B.add(rib, shdRing(box(W.x + 0.03, W.y0 - 0.03, W.y1 + 0.03, 0.018), 0.036, -H - 0.016, -H + 0.004, 0.004));
-    // --- 横帯と六角ボルト(上下3個ずつ)・窓の下の板
+
+    // 横帯と六角ボルト(上下3個ずつ)・窓の下の板
     for (const y of [W.y1 + g + 0.052, W.y0 - g - 0.052]) {
         B.add(frame, shdPlate(span(-0.3, 0.3, 8), c(y - 0.03), c(y + 0.03), H - 0.002, H + 0.016));
         for (const x of [-0.205, 0, 0.205]) {
@@ -183,7 +191,8 @@ function buildShieldModel() {
         }
     }
     B.add(slab, shdPlate(span(-0.255, 0.255, 8), c(-0.4), c(-0.165), H - 0.002, H + 0.007));
-    // --- 裏: 縦の補強・腕を当てる板・右手の縦の握り・左手の握り
+
+    // 裏: 縦の補強・腕を当てる板・右手の縦の握り・左手の握り
     for (const x of [-0.3, 0.3]) B.add(rib, shdPlate([x - 0.02, x + 0.02], c(-0.44), c(0.42), -H - 0.016, -H + 0.002));
     for (const y of [-0.3, -0.425])
         B.add(rib, shdPlate(span(-0.285, 0.285, 8), c(y - 0.018), c(y + 0.018), -H - 0.014, -H + 0.002));
@@ -246,6 +255,7 @@ const shieldState = {
     bashCooldownLeft: 0,
     lastBlockFlash: 0,
 };
+
 function isShieldHeldNow() {
     return isHolding('shield');
 }
@@ -285,6 +295,7 @@ function updateShieldUI() {
     const where = shieldState.broken ? '破損' : isShieldHeldNow() ? '構え' : '背負い';
     label.textContent = 'SHIELD ' + Math.ceil(shieldState.durability) + ' / ' + SHIELD_CONFIG.durability + '  ' + where;
 }
+
 function resetShieldState() {
     shieldState.durability = SHIELD_CONFIG.durability;
     shieldState.broken = false;

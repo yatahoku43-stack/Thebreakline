@@ -1,6 +1,7 @@
 function hqMat(o) {
     return new THREE.MeshBasicMaterial(Object.assign({ toneMapped: false }, o));
 }
+
 function hqTex(w, h, fn) {
     const c = document.createElement('canvas');
     c.width = w;
@@ -10,6 +11,7 @@ function hqTex(w, h, fn) {
     t.anisotropy = 4;
     return t;
 }
+
 function hqLabel(par, txt, w, h, bg, fg, x, y, z, ry, px) {
     const t = hqTex(512, Math.round((512 * h) / w), (k, W, H) => {
             k.fillStyle = bg;
@@ -24,6 +26,7 @@ function hqLabel(par, txt, w, h, bg, fg, x, y, z, ry, px) {
     m.rotation.y = ry;
     return m;
 }
+
 function hqCap(fn, o) {
     const g = hgrCapture(fn, Object.assign({ spots: [], unlit: true, floorY: 0 }, o));
     g.traverse((m) => {
@@ -32,6 +35,7 @@ function hqCap(fn, o) {
     g.userData.hqKeep = true;
     return g;
 }
+
 function hqReader(par, i) {
     // カードをかざす機械: 黒い板+光る帯+カードの絵
     const s = HQ_SPOT[i],
@@ -65,6 +69,7 @@ function hqReader(par, i) {
     hq.led[i] = { m: m, v: 0, t: 0 };
     return g;
 }
+
 function hqBuild() {
     const F = lobbyHF,
         keep = F.data;
@@ -76,6 +81,7 @@ function hqBuild() {
     } finally {
         F.data = keep;
     }
+
     // 操作盤の差し口
     const G = sec.group,
         s = HQ_SPOT[2],
@@ -139,6 +145,7 @@ function hqBuild() {
     }
     hq.built = true;
 }
+
 function hqBuildRoom() {
     const Y = HQ.Y,
         T = HQ.T,
@@ -346,6 +353,7 @@ function hqBuildRoom() {
     });
     hqAdd(g, new THREE.PlaneGeometry(7.5, 2.75), glass, 29.75, Y + 1.98, A.z1 + 0.04);
     hqAdd(g, new THREE.PlaneGeometry(3.7, 2.75), glass, A.x1 + 0.04, Y + 1.98, 19.65).rotation.y = Math.PI / 2;
+
     // 窓の外: 地面・ポッド通路の外の壁・東と北の街(屋上の街の形を使い回す)
     const out = hqCap(() => {
         const G = -30;
@@ -364,6 +372,7 @@ function hqBuildRoom() {
         b.position.set(34, 0, 18);
         g.add(b);
     }
+
     // パソコンの画面(kamuのノートパソコンと同じ絵)
     const tex = new THREE.Texture(),
         img = new Image();
@@ -380,6 +389,7 @@ function hqBuildRoom() {
         m.rotation.y = -Math.PI / 2;
     }
     hqLabel(g, 'STAFF LOUNGE', 1.5, 0.2, '#1c2740', '#ffe2a8', 28.4, Y + 2.72, 14.11, 0);
+
     // 自販機の正面と看板
     const vt = hqTex(560, 960, (k, W, H) => {
         k.fillStyle = '#c4141f';
@@ -494,6 +504,7 @@ function hqBuildRoom() {
         base: Y,
         front: [-1, 0],
     });
+
     // 扉(2枚が横へ)。コントロールセンターからも見えるので、部屋とは別に置く
     for (const s of [-1, 1]) {
         const q = hqCap(() => {
@@ -509,6 +520,7 @@ function hqBuildRoom() {
     hqArcBuild(g);
     hqReader(g, 3);
 }
+
 function hqCabinet(x, z, c, d) {
     // 筐体1台: 横板・台・操作パネル・画面の枠・上の看板。x=背中, 東向き
     const Y = HQ.Y,
@@ -571,6 +583,7 @@ function hqCabinet(x, z, c, d) {
     b(0.775, 0.5, 0.05, 0.78, 0.58, 0.09, 0x07090f);
     hq.obs.push([x, z - 0.46, x + 0.84, z + 0.46]);
 }
+
 // 屋上の裏口: 高い壁の裏の小部屋
 function hqBuildTop() {
     const Y = LF.y[2],

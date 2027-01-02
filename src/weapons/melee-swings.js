@@ -266,6 +266,7 @@ function stepFistInspectDust(st, mesh) {
         if (data && data.armWrists) spawnFistInspectDust(data.armWrists[idx]);
     }
 }
+
 function advanceFistInspect(st, mesh, delta) {
     const phase = FIST_INSPECT_PHASES[st.phaseIndex];
     st.t += delta;
@@ -282,6 +283,7 @@ function advanceFistInspect(st, mesh, delta) {
     }
     return true;
 }
+
 function beginFistInspectState(st) {
     st.active = true;
     st.phaseIndex = 0;
@@ -290,6 +292,7 @@ function beginFistInspectState(st) {
     st.progress = 0;
     st.dustSpawned = 0;
 }
+
 function resetFistInspectState(st) {
     st.active = false;
     st.phase = 'idle';
@@ -303,10 +306,12 @@ function startFistInspect() {
     beginFistInspectState(fistInspectAnim);
     broadcastFireEvent('fist', { ins: 1 });
 }
+
 function cancelFistInspect() {
     if (!fistInspectAnim.active) return;
     resetFistInspectState(fistInspectAnim);
 }
+
 function updateFistInspect(delta) {
     const st = fistInspectAnim;
     const held = isFistHeldNow();
@@ -345,11 +350,13 @@ function startRemoteFistInspect(entry) {
     const st = entry.fistInspect || (entry.fistInspect = makeFistInspectState());
     beginFistInspectState(st);
 }
+
 function cancelRemoteFistInspect(entry) {
     const st = entry.fistInspect;
     if (!st || !st.active) return;
     resetFistInspectState(st);
 }
+
 function updateRemoteFistInspect(entry, delta) {
     const st = entry.fistInspect;
     if (entry.weaponKey !== 'fist' || !entry.mesh) {

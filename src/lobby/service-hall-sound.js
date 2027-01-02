@@ -103,6 +103,7 @@ function arkRnd(x, y, z) {
     h = Math.imul(h ^ (h >>> 13), 1274126177);
     return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
 }
+
 function arkNoise(x, y, z) {
     const X = Math.floor(x),
         Y = Math.floor(y),
@@ -120,6 +121,7 @@ function arkNoise(x, y, z) {
             );
     return m(L(0), L(1), c);
 }
+
 function arkShade(x, y, z, nx, ny, nz, c, out) {
     const A = hgr.ark;
     let r = A.amb[0],
@@ -144,6 +146,7 @@ function arkShade(x, y, z, nx, ny, nz, c, out) {
     const m = 0.8 + 0.4 * arkNoise(x * 0.55, y * 0.55, z * 0.55);
     out.push(Math.min(1, c[0] * r * m), Math.min(1, c[1] * g * m), Math.min(1, c[2] * b * m));
 }
+
 function arkGrain() {
     if (ark.grain) return ark.grain;
     const S = 256,
@@ -184,24 +187,30 @@ function arkGrain() {
     t.anisotropy = 8;
     return (ark.grain = t);
 }
+
 function arkMat() {
     if (ark.mat) return ark.mat;
     const m = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false }),
         G = { value: arkGrain() };
     m.onBeforeCompile = (sh) => {
         sh.uniforms.akG = G;
+        sh.uniforms.akL = cmr.uL;
         sh.vertexShader = sh.vertexShader
             .replace('#include <common>', '#include <common>\nvarying vec3 vAk;')
             .replace('#include <fog_vertex>', '#include <fog_vertex>\nvAk = position;');
         sh.fragmentShader = sh.fragmentShader
-            .replace('#include <common>', '#include <common>\nvarying vec3 vAk; uniform sampler2D akG;')
+            .replace(
+                '#include <common>',
+                '#include <common>\nvarying vec3 vAk; uniform sampler2D akG; uniform vec3 akL;'
+            )
             .replace(
                 '#include <fog_fragment>',
-                '#include <fog_fragment>\n{ vec2 q = vec2(vAk.x + vAk.z * 0.31, vAk.z - vAk.x * 0.31 + vAk.y * 1.07); if (gl_FragColor.r < 0.94) gl_FragColor.rgb *= 0.62 + 0.50 * texture2D(akG, q * 0.21).r + 0.26 * texture2D(akG, q.yx * 0.83).r; }'
+                '#include <fog_fragment>\n{ vec2 q = vec2(vAk.x + vAk.z * 0.31, vAk.z - vAk.x * 0.31 + vAk.y * 1.07); if (gl_FragColor.r < 0.94 && vAk.z > 127.9 && abs(vAk.x - 55.0) < 34.7 && vAk.y < -47.5) { float lb = 0.72 + 0.40 * exp(-pow((mod(vAk.z, 8.6) - 4.3) / 2.6, 2.0)); gl_FragColor.rgb = min(gl_FragColor.rgb * akL * mix(1.0, lb, clamp((akL.x + akL.y + akL.z - 3.0) / 3.0, 0.0, 1.0)), vec3(0.93)); } if (gl_FragColor.r < 0.94) gl_FragColor.rgb *= 0.62 + 0.50 * texture2D(akG, q * 0.21).r + 0.26 * texture2D(akG, q.yx * 0.83).r; }'
             );
     };
     return (ark.mat = m);
 }
+
 function arkCap(fn, lamps, amb) {
     const g = hgrCapture(fn, { ark: { lamps: lamps, amb: amb }, spots: [], unlit: false, floorY: AK.y1 });
     g.traverse((m) => {
@@ -215,6 +224,7 @@ function arkCap(fn, lamps, amb) {
     g.userData.hqKeep = true;
     return g;
 }
+
 function arkPut(x, z, yaw, fn) {
     const c = Math.cos(yaw),
         s = Math.sin(yaw),
@@ -226,6 +236,7 @@ function arkPut(x, z, yaw, fn) {
         hgr.xf = null;
     }
 }
+
 function arkObsAt(x, z, yaw, x0, z0, x1, z1) {
     const c = Math.cos(yaw),
         s = Math.sin(yaw),

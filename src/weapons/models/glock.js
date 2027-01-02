@@ -37,7 +37,7 @@ function buildGlockModel() {
             f(1);
         },
         Y = G.boreY;
-    // --- フレーム: 上の長い塊(前の下と後ろの下を斜めに落とす)とグリップ
+    // フレーム: 上の長い塊(前の下と後ろの下を斜めに落とす)とグリップ
     const F = revBaker();
     F.add(
         M.frame,
@@ -100,7 +100,8 @@ function buildGlockModel() {
         );
     });
     F.to(frameGroup);
-    // --- 銃身と、前へ突き出た太い八角の輪(中は空洞)
+
+    // 銃身と、前へ突き出た太い八角の輪(中は空洞)
     const barrelMesh = new THREE.Mesh(
         revLathe([
             [-0.25, 0.0001],
@@ -162,7 +163,8 @@ function buildGlockModel() {
         B.add(M.pin, new THREE.CylinderGeometry(0.034, 0.034, 1.15, 8), [0, 0.085, 0.42], [Math.PI / 2, 0, 0]);
         B.to(recoilSpringGroup);
     }
-    // --- スライド: 前の箱・切り欠きの低い所・後ろの箱
+
+    // スライド: 前の箱・切り欠きの低い所・後ろの箱
     const S = revBaker(),
         W = 0.37,
         zF = G.slideF,
@@ -188,6 +190,7 @@ function buildGlockModel() {
             0.01
         )
     );
+
     // 切り欠きの中。横の壁の内側をくり抜いたように見せる黒い底
     S.add(M.hole, new THREE.BoxGeometry(0.29, 0.006, G.portF - G.portR - 0.06), [
         0,
@@ -211,6 +214,7 @@ function buildGlockModel() {
                 [s * 0.188, 0, 0]
             );
     });
+
     // 前の照準: 前が切り立ち、後ろへ2段で下がる山
     S.add(
         M.black,
@@ -226,6 +230,7 @@ function buildGlockModel() {
             0.008
         )
     );
+
     // 後ろの照準: 角ばった2つの塊。横に青紫のピン、後ろに白い点
     both((s) => {
         S.add(
@@ -280,7 +285,7 @@ function buildGlockModel() {
         },
         adsRearSight = dot(G.rearZ),
         adsFrontSight = dot(G.frontZ);
-    // --- 弾倉: グリップの中の筒と、すき間をあけて下に付く底板
+    // 弾倉: グリップの中の筒と、すき間をあけて下に付く底板
     {
         const B = revBaker(),
             P = [0, -0.62, -0.195],

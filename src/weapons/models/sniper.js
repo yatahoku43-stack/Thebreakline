@@ -1,7 +1,6 @@
-// ===== スナイパーの形 =====
-// ---------- スナイパーのモデル(作り直し) ----------
+// スナイパーの形
+// スナイパーのモデル(作り直し)
 // 八角形の太い銃身、緑の一体型ストック(親指の穴つき)、大きなスコープ。面をはっきり見せる角ばった作り
-// 単位はメートル。原点は引き金の真上の銃身の軸。+Z=銃口、+Y=上、-X=射手から見て右(ボルトの側)
 const AWM_SCALE = 1.1;
 const AWM_GEO = {
     boltPull: 0.092,
@@ -24,6 +23,7 @@ function awmMaterials() {
         m.userData.plasticFinished = true;
         return m;
     };
+
     // 樹脂の細かいざらつき(ほんのわずかな明暗)
     const c = document.createElement('canvas');
     c.width = c.height = 128;
@@ -41,6 +41,7 @@ function awmMaterials() {
     grain.format = THREE.RGBFormat;
     grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
     grain.repeat.set(7, 7);
+
     // レンズ: 空が映り込んだ青いガラス。下に暗い山の影
     const l = document.createElement('canvas');
     l.width = l.height = 128;
@@ -67,6 +68,7 @@ function awmMaterials() {
     const glass = new THREE.CanvasTexture(l);
     glass.format = THREE.RGBFormat;
     glass.encoding = THREE.sRGBEncoding;
+    grain.userData = { wsk: true }; // ざらつきだけの絵なので、スキンを貼ってよい
     return (_awmMats = {
         green: M(0x2e581c, 0.0, 0.66, 0.14, { map: grain }),
         dark: M(0x232936, 0.35, 0.46, 0.55),
@@ -80,6 +82,7 @@ function awmMaterials() {
         glass: new THREE.MeshBasicMaterial({ map: glass }),
     });
 }
+
 function awmBaker() {
     // 面ごとに法線を持たせて(角ばって見える)、材質ごとに1つにまとめる
     const by = new Map(),
@@ -107,6 +110,7 @@ function awmBaker() {
         },
     };
 }
+
 // 八角形(など)の回転体。[z, 半径] の並び。面が真上を向くように回す
 function awmLathe(pts, seg) {
     const n = seg || 8,
@@ -118,6 +122,7 @@ function awmLathe(pts, seg) {
     g.rotateZ(Math.PI / n);
     return g;
 }
+
 // 横から見た形 [z, y] を、幅 w の板にする(角は少し落とす)
 function awmSlab(pts, w, bv, holes) {
     const s = new THREE.Shape(pts.map((p) => new THREE.Vector2(p[0], p[1])));
@@ -135,6 +140,7 @@ function awmSlab(pts, w, bv, holes) {
     g.rotateY(-Math.PI / 2);
     return g;
 }
+
 // 八角の筒の一部(a0〜a1度)。機関部の、弾の出る窓を開けるため
 function awmShell(r0, r1, z0, z1, a0, a1) {
     const s = new THREE.Shape(),
@@ -191,6 +197,7 @@ function buildAwmRound(spent) {
     }
     return g;
 }
+
 function buildAwmMag() {
     // マガジン。原点は中心
     const M = awmMaterials(),
@@ -270,7 +277,8 @@ function buildSniperRifleModel() {
         body = new THREE.Group(),
         B = awmBaker();
     wrapper.add(body);
-    // --- 緑のストック(1枚の板から切り出した形)
+
+    // 緑のストック(1枚の板から切り出した形)
     const oct = (cz, cy, rz, ry) => {
         const l = [];
         for (let i = 0; i < 8; i++) {
@@ -375,7 +383,8 @@ function buildSniperRifleModel() {
             0.002
         )
     );
-    // --- 銃身と、2段の太い銃口
+
+    // 銃身と、2段の太い銃口
     B.add(
         M.dark,
         awmLathe([
@@ -425,7 +434,8 @@ function buildSniperRifleModel() {
         g.rotateZ(Math.PI / 8);
         B.add(M.hole, g, [0, 0, 0.831]);
     }
-    // --- 機関部: 八角の筒。右上が弾の出る窓、右の後ろがボルトの通り道
+
+    // 機関部: 八角の筒。右上が弾の出る窓、右の後ろがボルトの通り道
     B.add(M.dark, awmShell(0.0128, 0.0255, 0.086, 0.18, 22.5, 382.5));
     B.add(M.dark, awmShell(0.0128, 0.0255, -0.006, 0.086, -157.5, 112.5));
     B.add(M.dark, awmShell(0.0128, 0.0255, -0.098, -0.006, -157.5, 157.5));
@@ -445,7 +455,7 @@ function buildSniperRifleModel() {
     );
     for (let i = 0; i < 13; i++)
         B.add(M.dark, new THREE.BoxGeometry(0.022, 0.003, 0.011), [0, 0.0322, -0.083 + i * 0.0205]);
-    // --- 用心金と引き金
+    // 用心金と引き金
     B.add(
         M.black,
         awmSlab(
@@ -465,7 +475,8 @@ function buildSniperRifleModel() {
             0
         )
     );
-    // --- スコープ
+
+    // スコープ
     const y = G.rear[1];
     B.add(
         M.dark,
@@ -542,7 +553,8 @@ function buildSniperRifleModel() {
     }
     trigger.position.set(0, -0.059, 0.002);
     body.add(trigger);
-    // --- ボルト(回って前後に動く)
+
+    // ボルト(回って前後に動く)
     const slide = new THREE.Group(),
         turn = new THREE.Group();
     body.add(slide);
@@ -660,6 +672,7 @@ function buildSniperRifleModel() {
     awmApplyParts(wrapper.userData);
     return wrapper;
 }
+
 function awmApplyParts(u) {
     const g = u.gun,
         G = AWM_GEO;

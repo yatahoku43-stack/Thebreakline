@@ -717,6 +717,7 @@ function botFoeSpawn(bot) {
     if (bot.foe.isPlayer) return duel.mySpawn || null;
     return bot.foe.other.spawn || null;
 }
+
 function botPickSearchPoint(bot) {
     const E = bot.E;
     if (bot.nav && bot.persona && Math.random() < bot.persona.patrol) {
@@ -814,6 +815,7 @@ function botMaybeSlide(bot, want) {
     bot.flipWin = 0;
     bot.slide = { vx: dirX * SLIDE_START_SPEED, vz: dirZ * SLIDE_START_SPEED, t: 0 };
 }
+
 function botStepSlide(bot, dt, want) {
     const S = bot.slide;
     S.t += dt;
@@ -881,6 +883,7 @@ function botPredictLanding(pr, out) {
     }
     return out;
 }
+
 function botThreatOf(bot, pr) {
     const k = pr.kind;
     if (k === 'grenade' || k === 'molotov') {
@@ -905,6 +908,7 @@ function botThreatOf(bot, pr) {
     }
     return null;
 }
+
 function botUpdateThreats(bot, dt) {
     const E = bot.E;
     const eye = botEye(bot, _bv1);

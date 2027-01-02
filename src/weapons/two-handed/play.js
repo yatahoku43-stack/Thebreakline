@@ -21,6 +21,7 @@ const _gk = {
     h: [0, 1, 2, 3].map(() => ({ p: new THREE.Vector3(), q: new THREE.Quaternion() })),
     sv: { on: false },
 };
+
 function gmoState(mesh) {
     const d = mesh.userData;
     return (
@@ -43,9 +44,11 @@ function gmoState(mesh) {
         })
     );
 }
+
 function gmoClip(st) {
     return st.clip ? GMO[st.key].clips[st.clip] : null;
 }
+
 function gmoPartsRest(st, u) {
     try {
         gmoPartsRest0(st, u);
@@ -54,6 +57,7 @@ function gmoPartsRest(st, u) {
         console.warn('gmo', e);
     }
 } // 「撃つ」処理の途中でも呼ばれる。ここで止まると弾が減らなくなるので、必ず戻る
+
 function gmoPartsRest0(st, u) {
     // 部品を元の場所へ
     if (!st.base) return;
@@ -78,6 +82,7 @@ function gmoPartsRest0(st, u) {
     }
     st.base = null;
 }
+
 function gmoPlay(mesh, key, clip) {
     const st = gmoState(mesh),
         gun = mesh.userData.heldGun,
@@ -114,15 +119,18 @@ function gmoPlay(mesh, key, clip) {
     }
     return true;
 }
+
 function gmoLooking(st) {
     return !!st && (st.clip === 'inspect' || st.clip === 'inspectE');
 } // 眺めている途中か
+
 function gmoLookClip(k, u) {
     const g = u.gun;
     return GMO[k].clips.inspectE && g && g.magAmmo <= 0 && !g.chambered && !(k === 'glock' && g.chamber === 'LIVE')
         ? 'inspectE'
         : 'inspect';
 } // 弾が無い時は、弾なし用の眺め
+
 function gmoStop(mesh) {
     // 途中でやめる。銃と手は今の場所から、すばやく構えへ戻る
     const st = mesh.userData.gmo;
@@ -135,6 +143,7 @@ function gmoStop(mesh) {
     st.from.set(st.cur);
     st.fromHand = st.hand ? { p: st.hand.p.clone(), q: st.hand.q.clone() } : null;
 }
+
 function gmoClear(mesh) {
     const st = mesh.userData.gmo;
     if (!st) return;
@@ -147,6 +156,7 @@ function gmoClear(mesh) {
     st.hand = null;
     st.ab = st.abN = null;
 }
+
 function gmoToss(st, mesh) {
     // 空の弾倉を捨てる
     const o = GMO[st.key].mag(st.u),
@@ -164,6 +174,7 @@ function gmoToss(st, mesh) {
     });
     setTimeout(() => revSound('drop', mesh, 0.8), 470);
 }
+
 function gmoAdvance(mesh, delta, local) {
     const st = mesh.userData.gmo,
         C = gmoClip(st);
@@ -213,11 +224,12 @@ function gmoAdvance(mesh, delta, local) {
     }
 }
 
-// ---------- 自分 ----------
+// 自分
 function gmoLocalOn(clip) {
     const st = player.userData.gmo;
     return !!(st && st.clip && (!clip || st.clip === clip));
 }
+
 function gmoInspectStart(k) {
     if (isWeaponReloading() || isWeaponBusy() || rpgReloadAnim.active || crossbowReload.active) return;
     const g = player.userData.heldGun.userData.gun;
@@ -228,9 +240,10 @@ function gmoInspectStart(k) {
             Object.assign({ ins: 1 }, magzNow(), k === 'glock' && g.chamber === 'LIVE' ? { live: 1 } : {})
         );
 }
+
 // 自分の眺めを先に登録している武器(武器テスト版の作り直したスナイパーなど)は上書きしない。上書きすると、部品の無いモデルを動かそうとして毎フレームエラーになる
-// ---------- 鎌とキャンディケインの眺め(両手で柄を持つ構えはそのまま。眺めている間だけ、体から見た場所と向きで動かす) ----------
-//   pose: [時刻, [握る手の場所(目から), 柄の先の向き, 刃の向き] か null(いつもの構え), 動き方] / turn: 体から見た軸のまわりの回転(手ごと) / spin: 手の中で柄を回す
+// 鎌とキャンディケインの眺め(両手で柄を持つ構えはそのまま。眺めている間だけ、体から見た場所と向きで動かす)
+// pose: [時刻, [握る手の場所(目から), 柄の先の向き, 刃の向き] か null(いつもの構え), 動き方] / turn: 体から見た軸のまわりの回転(手ごと) / spin: 手の中で柄を回す
 const GMO_ABS = {
     X: new THREE.Vector3(),
     Y: new THREE.Vector3(),
@@ -242,6 +255,7 @@ const GMO_ABS = {
     q: new THREE.Quaternion(),
     d: new THREE.Vector3(),
 };
+
 function gmoAbsAt(P, W, fp, o) {
     const A = GMO_ABS;
     if (!P) {
@@ -265,6 +279,7 @@ function gmoAbsAt(P, W, fp, o) {
     }
     return o;
 }
+
 function gmoAbs(st, C, W, fp, V, mx, rg) {
     // k.p / k.q(いつもの銃の場所)を、台本の場所へ置き換える
     const A = GMO_ABS,
@@ -316,6 +331,7 @@ function gmoAbs(st, C, W, fp, V, mx, rg) {
         st.abN.w = st.aw;
     } else if (st.mix >= 1) st.ab = null;
 }
+
 function gmoAbsGrip(st, gh, G) {
     // 柄を握る手: 手首の向きを、肩から来る腕に合わせる
     if (!st.aw) return;
@@ -494,6 +510,25 @@ for (const k in GMO)
             stop: () => gmoStop(player),
             start: () => gmoInspectStart(k),
         };
+// ミスティックのスキンは、眺めるボタンでまず浮かぶ。撃つ・のぞく・持ち替えるとすぐ手に戻る
+for (const k of LOADOUT_CATEGORIES[0].weapons) {
+    const o = INSP_OF[k];
+    if (!o || !o.start) continue;
+    const start = o.start,
+        on = o.on,
+        stop = o.stop;
+    o.wsk = start;
+    o.on = () => wskLev(player) || on();
+    o.stop = () => {
+        if (wskLev(player)) wskLevStop(player);
+        else stop();
+    };
+    o.start = () => {
+        if (!on() && wskMystic(player.userData.heldGun) && wskLevStart(player)) broadcastEvent('wsl', k);
+        else start();
+    };
+}
+
 function gmoHit(kind) {
     const st = player.userData.gmo;
     if (
@@ -505,22 +540,27 @@ function gmoHit(kind) {
     )
         gmoStop(player);
 } // 撃つ・リロードなどの合図を送る所で呼ぶ
+
 function gmoFx(k) {
     return gmoRl(k) || !!(GMO[k] && GMO[k].fx);
 } // 取り出しと反動も台本で動く銃
+
 function gmoDone(st, mesh) {
     const C = gmoClip(st);
     return !!C && !!C.keep && st.t < C.lock - 0.05 && !GMO[st.key].live(mesh);
 } // 元の動きが途中で止まったか
+
 function gmoRl(k) {
     return !!(GMO[k] && GMO[k].clips.part);
 } // リロードも台本で動く銃(AR・バースト・DMR など)
+
 function gmoStartReload(k) {
     reloadAnim.gmo = true;
     reloadAnim.phase = 'tilt_in';
     reloadAnim.progress = 0;
     gmoPlay(player, k, reloadAnim.arRack ? 'empty' : 'part');
 }
+
 function updateGmo(delta) {
     const st = gmoState(player),
         k = heldWeaponKey(player);
@@ -591,7 +631,7 @@ function gmoForeKey(st, mesh, k) {
     }
 }
 
-// ---------- ほかの人 ----------
+// ほかの人
 function gmoRemote(entry, delta) {
     const m = entry.mesh,
         st = m.userData.gmo,
@@ -638,6 +678,7 @@ function gmoRemote(entry, delta) {
         ra.phase = 'idle';
     }
 }
+
 function gmoRemoteEvent(entry, data) {
     // 戻り値: ここで受け取ったか
     magzHear(entry, data);
@@ -670,6 +711,7 @@ function gmoRemoteEvent(entry, data) {
     }
     return false;
 }
+
 function gmoGunKick(mesh, key) {
     const s = Math.random() < 0.5 ? -1 : 1,
         V = GMO[key].kick || [0.05, 0.16, -0.95, 1.5, 0.25, 0.7];
@@ -681,7 +723,7 @@ function gmoGunKick(mesh, key) {
     }
 }
 
-// ---------- 姿勢 ----------
+// 姿勢
 function unposeGmo(mesh) {
     // IKで動かした腕を、毎フレームの頭で元へ戻す(元の姿勢は前の値から少しずつ動かしているので)
     const st = mesh.userData.gmo,
@@ -709,6 +751,7 @@ function unposeGmo(mesh) {
         S.gun.quaternion.copy(S.gq);
     }
 }
+
 function gmoHandQ(D, sx) {
     const c = _chtK,
         Y = c.y.set(-D.d[0] * sx, -D.d[1], -D.d[2]).normalize(),
@@ -716,6 +759,7 @@ function gmoHandQ(D, sx) {
     Z.addScaledVector(Y, -Z.dot(Y)).normalize();
     return c.T.makeBasis(c.x.crossVectors(Y, Z), Y, Z);
 } // 手の向き(指先と幅)から、回転の行列
+
 function gmoSpot(st, name, off, fp, mesh, hold, out) {
     // 手の場所 → 銃の座標 or 体の座標。戻り値は体の座標
     const k = _gk,
@@ -857,6 +901,7 @@ function poseGmo(mesh, delta) {
     S.gq.copy(gun.quaternion);
     S.gun = gun;
     S.on = true;
+
     // 体の座標での、いつもの銃と手
     d.upperBody.updateWorldMatrix(true, true);
     k.iB.copy(mesh.matrixWorld).invert();
@@ -882,6 +927,7 @@ function poseGmo(mesh, delta) {
         hold[oh].p.lerp(k.v.set(D.p[0] * sx, D.p[1], D.p[2]), st.fw);
         hold[oh].q.slerp(k.dq.setFromRotationMatrix(_chtK.T), st.fw);
     }
+
     // 銃を動かす(重さの中心あたりで回す)
     const pv = k.v.set(...W.piv),
         pw = k.v2.copy(pv).applyQuaternion(k.q);
@@ -893,6 +939,7 @@ function poseGmo(mesh, delta) {
     k.p.sub(pv.applyQuaternion(k.q));
     if (W.abs) gmoAbs(st, C, W, fp, V, mx, rg);
     k.G.compose(k.p, k.q, k.one);
+
     // 両手
     const H = _chtK.H,
         GH = gmoSpot(st, 'hold', gh, fp, mesh, hold[gh], H[gh]),
@@ -930,6 +977,7 @@ function poseGmo(mesh, delta) {
     if (!st.hand) st.hand = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
     st.hand.p.copy(OH.p);
     st.hand.q.copy(OH.q);
+
     // 弾倉を手で運ぶ: 差さっている時の手の場所を基準に、手に付けて動かす
     let mag = null;
     if (C && C.carry) {
@@ -941,6 +989,7 @@ function poseGmo(mesh, delta) {
             k.N.compose(OH.p, OH.q, k.one).multiply(k.M.compose(s.p, s.q, k.one).invert());
         } else k.N.identity();
     }
+
     // 腕を付ける
     k.iP.copy(d.aimPitchPivot.matrixWorld).invert().multiply(mesh.matrixWorld);
     k.iP.decompose(k.dp, k.dq, k.s);

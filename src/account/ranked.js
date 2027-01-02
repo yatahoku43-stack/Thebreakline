@@ -1,8 +1,5 @@
-// ===== ランク戦(1v1) =====
-//   ポイントを計算して書くのは GAS だけ(rank/ はルールでゲームから書けない)。ゲームは結果を報告するだけ
-//   1. マッチングの1回の書き込みで rankM/<部屋> に「誰と誰の試合か」を残す(待っていた札とルールで照らすので、後から作れない)
-//   2. 終わったら2人が別々に rankR/<部屋>/<名前> へ報告する(1人1回だけ・書き直せない)。相手の動きも見張って一緒に送る
-//   3. GASが2人の報告を突き合わせて、合っている試合だけ rank/ に反映し、rankOut/<部屋> に結果を出す。おかしい試合は保留にして管理者へ
+// ランク戦(1v1)
+// ポイントを計算して書くのは Apps Script だけ(rank/ はルールでゲームから書けない)。ゲームは結果を報告するだけ
 const RANK_MODE = 'r1v1';
 const RANK_BASE = 760,
     RANK_STEP = 60,
@@ -72,12 +69,14 @@ function rankInfo(r) {
         hi: RANK_BASE + RANK_STEP * (i + 1),
     };
 }
+
 function rankSeason(t) {
     const d = new Date((t || Date.now() + nameServerOffset) + 9 * 3600000),
         y = d.getUTCFullYear(),
         k = Math.floor(d.getUTCMonth() / 2);
     return y + '-' + (k + 1);
 }
+
 function rankIcon(id, cls) {
     const s = RANK_ICONS[id];
     return s
@@ -145,6 +144,7 @@ function rankCardHtml() {
         '"></i></div></div>'
     );
 }
+
 function rankAdminOn() {
     return (
         localMini &&
@@ -165,6 +165,7 @@ function rankAdminOn() {
         ].some((k) => adminState[k])
     );
 }
+
 // 参加できない理由(出られるなら null)
 function rankWhyNot() {
     if (!acc.aid) return 'ランク戦はアカウントにログインすると参加できます';
@@ -180,22 +181,27 @@ function rankWhyNot() {
     if (rankAdminOn()) return '管理者の機能をオンにしたままでは参加できません';
     return null;
 }
+
 function rankRating() {
     return acc.rank && typeof acc.rank.r === 'number' ? acc.rank.r : RANK_START;
 }
+
 function rankQueueExtra() {
     return { rk: acc.aid, r: rankRating() };
 }
+
 function rankQueueFail(e) {
     if (qm.mode !== RANK_MODE) return;
     qmCancel();
     accFetchRank();
     lobbyDrinkToast(rankWhyNot() || 'ランク戦に参加できませんでした(サーバーの設定待ちかもしれません)');
 }
+
 // 近い点数の相手から組む。待つほど幅を広げて、60秒で誰でも
 function rankRangeOf(waitMs) {
     return waitMs >= 60000 ? Infinity : 100 + 100 * Math.floor(Math.max(0, waitMs) / 10000);
 }
+
 function rankPairs(list, now) {
     const used = new Set(),
         out = [];
@@ -219,12 +225,14 @@ function rankPairs(list, now) {
     });
     return out;
 }
+
 function rankRoster(list) {
     const p = rankPairs(list, Date.now() + mm.offset).find((x) => x.some((e) => e.id === localPlayerId));
     if (!p) return null;
     const ids = p.map((e) => e.id).sort();
     return { teams: { [ids[0]]: 'A', [ids[1]]: 'B' }, participants: ids, key: ids.join('|'), full: true };
 }
+
 function rankMatchRecord(upd, room, entries, sv) {
     upd['rankM/' + room] = {
         a: entries[0].rk,
@@ -235,6 +243,7 @@ function rankMatchRecord(upd, room, entries, sv) {
         ts: firebase.database.ServerValue.TIMESTAMP,
     };
 }
+
 function rankMatchBegin(d) {
     clearTimeout(rankNow.poll);
     rankNow = {
@@ -254,14 +263,17 @@ function rankMatchBegin(d) {
     };
     document.body.classList.add('rank-match');
 }
+
 function rankMatchStarted() {
     if (rankNow.on && !rankNow.t0) rankNow.t0 = Date.now();
 }
-// ----- 相手の見張り(おかしな値の回数を数えて、報告に添える。その場では何もしない) -----
+
+// 相手の見張り(おかしな値の回数を数えて、報告に添える。その場では何もしない)
 function rankFree(id) {
     const m = remoteMeta[id];
     return !!(m && m.ad && !m.mi);
 } // 本物の管理者は、不正の見張りの対象にしない
+
 function rankSeeHit(amount, from, kind) {
     if (!rankNow.on || !duel.active || from === localPlayerId || !(amount > 0)) return;
     const o = rankNow.ob,
@@ -283,6 +295,7 @@ function rankSeeHit(amount, from, kind) {
         }
     }
 }
+
 function rankSeePos(id, x, z) {
     if (!rankNow.on || !duel.active || duel.teams[id] === duel.myTeam || rankFree(id)) return;
     const now = performance.now(),
@@ -309,10 +322,12 @@ function rankSeePos(id, x, z) {
     }
     rankNow.pos = { t: now, x, z };
 }
+
 function rankTick() {
     if (rankNow.on && duel.active && rankAdminOn()) rankNow.ad = 1;
 }
-// ----- 報告 -----
+
+// 報告
 function rankReport(won, how) {
     // how: 0=決着 1=自分が抜けた 2=相手が抜けた
     if (!rankNow.on || rankNow.sent) return;
@@ -367,13 +382,16 @@ function rankReport(won, how) {
         };
     N.poll = setTimeout(look, 5000);
 }
+
 function rankPing() {
     if (typeof RANK_GAS_URL !== 'undefined' && /^https:/.test(RANK_GAS_URL || ''))
         fetch(RANK_GAS_URL + '?op=tick', { mode: 'no-cors' }).catch(() => {});
 }
+
 function rankOnLeave() {
     rankReport(false, 1);
 }
+
 function rankShowOut(v) {
     const el = document.getElementById('rank-result');
     if (!el) return;
@@ -409,16 +427,19 @@ function rankShowOut(v) {
     el.className = 'show';
     el.innerHTML = h;
 }
+
 function rankHideOut() {
     const el = document.getElementById('rank-result');
     if (el) el.className = '';
     document.body.classList.remove('rank-match');
     rankNow.on = false;
 }
-// ----- 管理者: 保留の試合 -----
+
+// 管理者: 保留の試合
 function rankLoadHolds() {
     return accAnonReq('GET', 'rankHold').then((v) => v || {});
 }
+
 function rankVerdict(room, v) {
     return accAnonReq('PUT', 'rankVerdict/' + room, v).then(() => rankPing());
 }

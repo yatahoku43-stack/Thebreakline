@@ -1,7 +1,6 @@
-// ===== マウス固定と、その代わり =====
-// GASの枠の中ではマウス固定がブラウザに断られる(枠の sandbox に allow-pointer-lock が無く、こちらからは足せない)。
+// マウス固定と、その代わり
+// Apps Scriptの枠の中ではマウス固定がブラウザに断られる(枠の sandbox に allow-pointer-lock が無く、こちらからは足せない)。
 // その時は「代わりの動き」にする: カーソルを消して普通のマウス移動で視点を動かし、画面の端に着いたら、その向きへ回り続ける。
-// 新しいタブは枠の制限の外で開けるので、そこで同じゲームを開けば本物の固定が使える
 var pointerSoftLock = false;
 var BL_SOFT_ONLY = false;
 var BL_IN_FRAME = (function () {
@@ -21,9 +20,11 @@ function blIsLocked() {
         return false;
     }
 }
+
 function blSyncLock() {
     document.dispatchEvent(new Event('pointerlockchange'));
 }
+
 function blEnterSoftLock() {
     if (pointerSoftLock) return;
     pointerSoftLock = true;
@@ -33,6 +34,7 @@ function blEnterSoftLock() {
     document.body.classList.add('bl-soft');
     blSyncLock();
 }
+
 function blExitLock() {
     if (document.pointerLockElement) document.exitPointerLock();
     if (blSoft.card) {
@@ -45,6 +47,7 @@ function blExitLock() {
         blSyncLock();
     }
 }
+
 // 固定を断られた時。「この場所では絶対にできない」と分かった時だけ、代わりの動きに切り替える。
 // Esc の直後や、まだクリックしていない時に断られただけなら、次のクリックで本物をもう一度試す
 function blLockFailed(err) {
@@ -65,6 +68,7 @@ function blLockFailed(err) {
         document.body.classList.add('bl-resume');
     }
 }
+
 function blRequestLock() {
     if (blIsLocked()) return;
     if (BL_SOFT_ONLY) {
@@ -79,10 +83,12 @@ function blRequestLock() {
         blLockFailed(e);
     }
 }
-// 新しいタブで開けるのは、入口だけのページ(GAS)から来た時で、試合の外にいる時だけ
+
+// 新しいタブで開けるのは、入口だけのページ(Apps Script)から来た時で、試合の外にいる時だけ
 function blCanPopOut() {
     return BL_IN_FRAME && !!document.querySelector('script[src*="js/boot.js"]') && gameMode === 'lobby' && !duel.active;
 }
+
 function blPopOut() {
     const w = window.open('', '_blank');
     if (!w) return false;
@@ -112,7 +118,8 @@ function blPopOut() {
     }
     return true;
 }
-// 画面の上の「新しいタブで開く」。入口だけのページ(GAS)は blPopOut、ふつうのページは同じアドレスを開く。どちらも、こちら側は閉じる(同じ人が2人にならないように)
+
+// 画面の上の「新しいタブで開く」。入口だけのページ(Apps Script)は blPopOut、ふつうのページは同じアドレスを開く
 function blTabOpen() {
     if (gameMode !== 'lobby') return;
     let ok = false;
@@ -130,6 +137,7 @@ function blTabOpen() {
     }
     if (!ok) showAdminToast('開けませんでした。ブラウザの設定で、ポップアップを許可してください', '新しいタブ');
 }
+
 function blLeftPage() {
     try {
         location.replace(
@@ -144,6 +152,7 @@ function blLeftPage() {
         );
     } catch (e) {}
 }
+
 // 上のボタンの帯。横に開け閉めする。閉じている間に届いたお知らせは、つまみの赤い点で知らせる
 const TOPBAR_KEY = 'breakline_topbar_v1';
 function topBarSet(open, save) {
@@ -185,6 +194,7 @@ function topBarSet(open, save) {
     });
     dot();
 }
+
 function blPopBtn() {
     const b = document.createElement('button');
     b.type = 'button';
@@ -196,6 +206,7 @@ function blPopBtn() {
     });
     return b;
 }
+
 function blSoftStart() {
     if (pointerSoftLock || blSoft.card) return;
     let stay = false;
@@ -227,6 +238,7 @@ function blSoftStart() {
     resumeOverlay.style.display = 'none';
     document.body.classList.remove('bl-resume');
 }
+
 // 代わりの動きの間は、ボタンや表示の上を押しても、画面(canvas)を押したことにする(本物の固定と同じ)
 for (const t of ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'dragstart'])
     window.addEventListener(
@@ -270,6 +282,7 @@ window.addEventListener('blur', () => {
     blSoft.x = blSoft.y = null;
     blSoft.re = true;
 });
+
 function blSoftMove(e) {
     const d = blSoft.re || blSoft.x === null ? [0, 0] : [e.clientX - blSoft.x, e.clientY - blSoft.y];
     blSoft.x = e.clientX;
@@ -288,11 +301,11 @@ function blSoftEdge(delta) {
         const b = Math.max(20, Math.min(80, size * 0.06));
         return v < b ? (v - b) / b : v > size - b ? (v - size + b) / b : 0;
     };
-    const k = delta * LOOK_SENSITIVITY * scopeLookMult(),
+    const [kx, ky] = lookK(),
         ex = edge(blSoft.x, innerWidth),
         ey = edge(blSoft.y, innerHeight);
-    state.yaw -= ex * BL_EDGE_YAW * k;
-    if (ey) state.pitch = Math.max(-1.3, Math.min(1.3, state.pitch - ey * BL_EDGE_PITCH * k));
+    state.yaw -= ex * BL_EDGE_YAW * delta * kx;
+    if (ey) state.pitch = Math.max(-1.3, Math.min(1.3, state.pitch - ey * BL_EDGE_PITCH * delta * ky));
 }
 window.addEventListener('keydown', (e) => {
     if (!pointerSoftLock || e.key !== 'Escape') return;
@@ -318,6 +331,11 @@ renderer.domElement.addEventListener('mousedown', (e) => {
         toggleAds();
         return;
     }
+    if (e.button === 1) {
+        e.preventDefault();
+        if (pointerLocked) sigSend();
+        return;
+    }
     if (e.button !== 0) return;
     if (!pointerLocked) return;
     tryFireGun();
@@ -329,6 +347,7 @@ renderer.domElement.addEventListener('mouseup', (e) => {
         releaseSatchelDetonate();
         releaseBriefcaseAds();
         releaseLanceAds();
+        cfgHoldUp('ads');
         return;
     }
     if (e.button !== 0) return;
@@ -338,6 +357,29 @@ renderer.domElement.addEventListener('mouseup', (e) => {
 });
 
 renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+let cfgWheelAt = 0,
+    cfgWheelTo = -1;
+window.addEventListener(
+    'wheel',
+    (e) => {
+        // ホイールで、次(前)の武器へ
+        if (!cfg.wheel || !pointerLocked || !e.deltaY || isLoadoutScreenOpen() || isChatTyping()) return;
+        const now = performance.now(),
+            on = now - cfgWheelAt;
+        if (on < 110) return;
+        cfgWheelAt = now;
+        let i = on < 500 && cfgWheelTo >= 0 ? cfgWheelTo : currentHotbarSlot;
+        for (let n = 0; n < 4; n++) {
+            i = (i + (e.deltaY > 0 ? 1 : 3)) % 4;
+            if (i < 0) i = 0;
+            if (HOTBAR_ITEMS[i]) break;
+        }
+        if (!HOTBAR_ITEMS[i] || i === currentHotbarSlot) return;
+        cfgWheelTo = i;
+        equipHotbarSlot(i);
+    },
+    { passive: true }
+);
 
 window.addEventListener('blur', () => {
     stopAutoFireHold();
@@ -376,13 +418,14 @@ document.addEventListener('pointerlockerror', () => {
 document.addEventListener('mousemove', (e) => {
     if (!pointerLocked) return;
     const [mx, my] = pointerSoftLock ? blSoftMove(e) : [e.movementX, e.movementY];
-    state.yaw -= mx * 0.0022 * LOOK_SENSITIVITY * scopeLookMult();
-    state.pitch -= my * 0.0022 * LOOK_SENSITIVITY * scopeLookMult();
+    const [kx, ky] = lookK();
+    state.yaw -= mx * 0.0022 * kx;
+    state.pitch -= my * 0.0022 * ky;
     state.pitch = Math.max(-1.3, Math.min(1.3, state.pitch));
 });
 
-// ===== エレベーターの中は、いつも1人称(接頭辞 ride*) =====
-//   乗った時に1人称へ替え、降りたら元の視点へ戻す(中では視点の切り替えも効かない)
+// エレベーターの中は、いつも1人称
+// 乗った時に1人称へ替え、降りたら元の視点へ戻す(中では視点の切り替えも効かない)
 var ride = { on: false, was: false };
 function rideCab() {
     if (gameMode !== 'lobby' || duel.active) return false;
@@ -395,6 +438,7 @@ function rideCab() {
         (ark.car && arkIn(p))
     );
 }
+
 function rideStep() {
     if (rideCab()) {
         if (!ride.on) {
@@ -407,17 +451,20 @@ function rideStep() {
         if (!duel.active) state.thirdPerson = ride.was;
     }
 }
+
 function toggleView() {
-    if (duel.active || ride.on) return;
+    if (duel.active || ride.on || emo.on) return;
     state.thirdPerson = !state.thirdPerson;
 }
 
 function blHasTouch() {
     return 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 }
+
 // スマホの操作にするか。タッチつきのPC(Chromebook など)は、マウスが主ならPCの操作で始め、画面を触ったらスマホの操作、マウスを押したらPCの操作に替える
 var blInput;
 function isMobileDevice() {
+    if (!blInput && cfg.input !== 'auto') blInput = cfg.input;
     if (!blInput) {
         const phone =
             /Android|iPhone|iPad|iPod/.test(navigator.userAgent || '') ||
@@ -431,6 +478,7 @@ function isMobileDevice() {
 }
 document.body.classList.toggle('pad', isMobileDevice()); // 操作ボタンの見た目(スマホの操作の間だけ)
 function blSetInput(v) {
+    if (cfg.input !== 'auto') v = cfg.input;
     if (isMobileDevice() === (v === 'touch')) return;
     blInput = v;
     const m = v === 'touch';
@@ -442,9 +490,9 @@ function blSetInput(v) {
     if (startOverlay.style.display === 'none')
         document.getElementById('mobile-controls').style.display = m ? 'block' : 'none';
     document.body.classList.toggle('pad', m);
-    const row = document.getElementById('settings-hud-layout-row');
-    if (row) row.style.display = m ? '' : 'none';
     layoutUnderSlotBar();
+    publishPresenceMeta();
+    cfgUiSync();
 }
 window.addEventListener(
     'pointerdown',

@@ -12,6 +12,7 @@ function arkScreen() {
     for (let i = 0; i < 8; i++) arkDraw(i);
     return ark.scr;
 }
+
 function arkPeople() {
     const o = [[player.position, shownName(), 1]];
     for (const id in remotePlayers) {
@@ -21,6 +22,7 @@ function arkPeople() {
     }
     return o;
 }
+
 function arkDraw(i) {
     const S = ark.scr,
         k = S.k,
@@ -187,6 +189,7 @@ function arkDraw(i) {
     k.restore();
     S.t.needsUpdate = true;
 }
+
 function arkBuildRoom(i) {
     const R = ARK_ROOM[i],
         F = lobbyHF,
@@ -210,7 +213,7 @@ function arkBuildRoom(i) {
         if (ark.halo.length) g.add(arkHaloMesh(ark.halo));
         if (i === 0) {
             hqReader(g, 14);
-            ark.ld[1] = ark.mkDoors(AK.y1, AK.c1 + 0.13, g);
+            ark.ld[2] = ark.mkDoors(AK.y1, AK.c1 + 0.13, g);
             hqAdd(g, new THREE.PlaneGeometry(0.5, 0.125), ark.fm, AK.x, AK.y1 + AK.doorH + 0.62, 40.23);
             arkLiftPose();
         }

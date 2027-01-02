@@ -2,8 +2,8 @@ function vtSnd(n, mesh, local, v) {
     chtSound(n, local ? null : mesh, v);
 }
 
-// ---------- 構えと台本 ----------
-//   hands: 手の置き場所。o=部品の名前(その部品に付いて動く)。carry: 部品が手に付いて動く時間 / p: 部品の動き / ev: 音と衝撃
+// 構えと台本
+// hands: 手の置き場所。o=部品の名前(その部品に付いて動く)。carry: 部品が手に付いて動く時間 / p: 部品の動き / ev: 音と衝撃
 Object.assign(CHT_POSE, {
     hmg: {
         fp: [-0.165, -0.235, 0.35, 0.02, 0.055, -0.03],
@@ -355,6 +355,7 @@ function vtEase(u, e) {
     if (e === 'I2') return u * u;
     return chtEase(u, e);
 }
+
 function vtVal(K, t) {
     if (t <= K[0][0]) return K[0][1];
     for (let i = 1; i < K.length; i++)
@@ -365,6 +366,7 @@ function vtVal(K, t) {
         }
     return K[K.length - 1][1];
 }
+
 function vtPart(st, kb, n, def, dt) {
     // 部品の今の値。台本が途中で止まった時は、なめらかに元へ戻す
     const C = st.clip && VT[kb].clips[st.clip],
@@ -374,12 +376,14 @@ function vtPart(st, kb, n, def, dt) {
     else pv[n] += (def - pv[n]) * smoothK(dt, 16);
     return pv[n];
 }
+
 function vtPlay(st, name) {
     st.clip = name;
     st.t = 0;
     st.evi = 0;
     st.pv = {};
 }
+
 function vtStop(st, kb) {
     // 途中でやめる: 今の姿勢をばねへ預けて、飛ばないようにする
     if (!st.clip) return;
@@ -393,17 +397,21 @@ function vtStop(st, kb) {
         u.beltFull = false;
     }
 }
+
 function vtLoading(st) {
     return !!st.clip && st.clip !== 'inspect';
 }
+
 function vtHeldState() {
     const k = chtHeld();
     return k && VT[k] ? chtState(player) : null;
 }
+
 function vtReloading() {
     const st = vtHeldState();
     return !!st && vtLoading(st);
 }
+
 function vtEvent(n, mesh, st, u, local) {
     const s = (a, v) => vtSnd(a, mesh, local, v),
         K = (...v) => chtKick(st, v);
@@ -455,6 +463,7 @@ function vtEvent(n, mesh, st, u, local) {
         K(0, -0.5, 0, -0.3, 0, 0);
     }
 }
+
 function vtLoad(u, local) {
     const g = u.gun,
         need = g.maxAmmo - g.magAmmo;
@@ -468,6 +477,7 @@ function vtLoad(u, local) {
     duelReserveConsume(g, can);
     updateAmmoUI();
 }
+
 function vtAirPuff(u, local) {
     const p = computeMuzzleWorldPos(u);
     for (let i = 0; i < 5; i++)
@@ -481,6 +491,7 @@ function vtAirPuff(u, local) {
             { grow: 2.4, drag: 3, fade: 0.4, opacity: 0.4 }
         );
 }
+
 function vtAdvance(mesh, st, u, dt, local) {
     st.u = u;
     if (!st.clip) return;
@@ -496,6 +507,7 @@ function vtAdvance(mesh, st, u, dt, local) {
         if (local) updateAmmoUI();
     }
 }
+
 function vtPoseAdd(kb, st, P, dt, local) {
     if (st.clip) chtTrack(VT[kb].clips[st.clip].gun, st.t, P);
     if (kb !== 'boomerang') return;
@@ -526,6 +538,7 @@ function vtHandAt(name, kb, u, fp, out) {
     k.G.copy(_vtG);
     return out;
 }
+
 function vtHandTrack(K, t, kb, u, fp, out) {
     let i = 1;
     while (i < K.length && t >= K[i][0]) i++;
@@ -543,6 +556,7 @@ function vtHandTrack(K, t, kb, u, fp, out) {
     out.p.y += arc * 0.25;
     return out;
 }
+
 function vtHands(kb, st, u, fp, H, dt) {
     const C = st.clip && VT[kb].clips[st.clip];
     if (C) {
@@ -581,6 +595,7 @@ function vtHands(kb, st, u, fp, H, dt) {
         } else u[part].position.copy(u[rest]);
     }
 }
+
 function vtParts(u, kb, st, local, dt, mesh) {
     if (kb === 'hmg') {
         u.beltFeed = Math.max(0, u.beltFeed - dt / 0.055);
@@ -616,7 +631,7 @@ function vtParts(u, kb, st, local, dt, mesh) {
     }
 }
 
-// ---------- 撃つ ----------
+// 撃つ
 const vtS = { loose: 1, slowUntil: 0, climb: 0 };
 function vtReload() {
     const k = chtHeld(),
@@ -632,6 +647,7 @@ function vtReload() {
     broadcastReloadEvent(k, g.magAmmo > 0);
     updateAmmoUI();
 }
+
 function vtInspect() {
     const k = chtHeld(),
         st = chtState(player);
@@ -694,6 +710,7 @@ function vtTick(k, c, st) {
     }
     updateAmmoUI();
 }
+
 // 飛び出す薬きょう(1回の描画にまとめる)
 const vtShells = { m: null, L: [] };
 function vtShell(u, mesh) {
@@ -721,6 +738,7 @@ function vtShell(u, mesh) {
         n: 0,
     });
 }
+
 function vtShellStep(dt) {
     const S = vtShells;
     if (!S.m || (!S.L.length && !S.m.count)) return;

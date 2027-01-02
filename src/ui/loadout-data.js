@@ -19,6 +19,7 @@ function sanitizeLoadout(raw) {
     }
     return out;
 }
+
 function loadSavedLoadout() {
     try {
         const s = localStorage.getItem(LOADOUT_STORAGE_KEY);
@@ -26,6 +27,7 @@ function loadSavedLoadout() {
     } catch (e) {}
     return sanitizeLoadout(null);
 }
+
 function saveLoadout() {
     try {
         localStorage.setItem(LOADOUT_STORAGE_KEY, JSON.stringify(chtSaveLoadout()));

@@ -37,6 +37,7 @@ function hqActFire(a) {
     } else if (a.spot === 7) hq.rd.hold = 4;
     else if (a.spot >= 8) dpFire(a.spot, a.go);
 }
+
 function hqActsTick(delta) {
     for (const a of hq.acts) {
         a.t += delta;
@@ -53,10 +54,12 @@ function hqActsTick(delta) {
             return false;
         });
 }
+
 function hqSpotPos(i) {
     const s = HQ_SPOT[i];
     return { x: s[0], y: s[1] + (i === 6 ? lft.y : i === 10 ? dp.lift.y : i === 15 ? ark.lift.y : 0), z: s[2] };
 }
+
 function hqLed(i, v) {
     const l = hq.led[i];
     if (l) {
@@ -79,6 +82,7 @@ const _hqK = {
     q2: new THREE.Quaternion(),
     H: { p: new THREE.Vector3(), q: new THREE.Quaternion() },
 };
+
 function unposeHq(mesh) {
     // 前のコマで動かした腕を元へ戻す
     const o = mesh.userData.hqOld;
@@ -98,6 +102,7 @@ function unposeHq(mesh) {
     ua.position.y = o.y[4];
     la.position.y = o.y[5];
 }
+
 function poseHq(mesh) {
     // 腕1本を読み取り機・差し口へ伸ばす。元の姿勢から始めて、元の姿勢へ戻る
     const a = mesh.userData.hqA,
@@ -131,6 +136,7 @@ function poseHq(mesh) {
     d.aimPitchPivot.updateWorldMatrix(true, false);
     piv.updateWorldMatrix(false, true);
     k.I.copy(d.aimPitchPivot.matrixWorld).invert();
+
     // 手とカードの場所(世界)
     let lift = 0,
         inHand = true;
@@ -180,6 +186,7 @@ function poseHq(mesh) {
         dir.y += 0.25;
         wide.set(side, 0.2, 0);
     } // 手を当てて、手前へ引く
+
     // 今の手の場所から、狙いの場所へ
     d.gunAttachPoints[i].getWorldPosition(k.s);
     const HP = k.H.p.copy(k.s).lerp(k.c, w);
@@ -202,6 +209,7 @@ function poseHq(mesh) {
             .multiply(off)
             .decompose(a.card.position, a.card.quaternion, k.s);
     }
+
     // 肩から見た場所へ直してIK
     k.H.p.applyMatrix4(k.I);
     d.aimPitchPivot.getWorldQuaternion(k.q);
@@ -209,7 +217,7 @@ function poseHq(mesh) {
     chtArm(d, i, k.H);
 }
 
-// ---- 音 ----
+// 音
 function hqSnd(kind, pos, vol) {
     if (!kind) return;
     const p = player.position,
@@ -343,6 +351,7 @@ function hqSnd(kind, pos, vol) {
         }
     } catch (e) {}
 }
+
 // 放送のチャイム: 用意した音(始まり)と、その逆再生(終わり)。読めない時は今までの合成音
 function paChime(at, down) {
     const b = sfxBuf.pa_chime;
@@ -376,7 +385,8 @@ function paChime(at, down) {
         secChime(at, down);
     }
 }
-// ---- 形を組み立てる ----
+
+// 形を組み立てる
 function hqAdd(par, geo, mat, x, y, z) {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);

@@ -1,7 +1,6 @@
-// ===== 新ロビー パターン2「格納庫」(?newlobby=2) =====
+// 新ロビー パターン2「格納庫」(?newlobby=2)
 // 明るい白壁+青い鉄骨の3部屋: 広間(街が見える大窓)・吹き抜けのポッド通路・武器庫。形は全部ここで組む(外部データなし)。
 // 座標はF座標そのまま。広間の床が y=0、ポッド通路は階段で1.2m下がる。休憩所は広間の西の壁(x=-11.6)の奥に旧座標のまま埋め込み。
-// 光は頂点色に焼き込み(MeshBasic)。灯りの下が明るく、天井ぎわと床ぎわが暗くなる。描画は 本体1+光の筋1+床の色1+空1 だけ
 const HGR = {
     x0: -11.6,
     x1: 15,
@@ -43,9 +42,11 @@ const HC = {
     slat: 0x8c9a9c,
     black: 0x1c2230,
 };
+
 function hgrRgb(h) {
     return [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255];
 }
+
 // 1点の明るさ: 面の向きの明るさ + 上の灯り + 床ぎわの暗がり
 function hgrShade(x, y, z, nx, ny, nz, c, out) {
     if (hgr.ark) {
@@ -84,6 +85,7 @@ function hgrShade(x, y, z, nx, ny, nz, c, out) {
         Math.min(1, c[2] * b * (1.06 - 0.05 * t))
     );
 }
+
 // 四角い面(a→b→c→dの順)。segごとに分割して灯りのムラを出す
 function hgrQuad(a, b, c, d, color, seg, glow) {
     if (hgr.xf) {
@@ -120,6 +122,7 @@ function hgrQuad(a, b, c, d, color, seg, glow) {
             hgr.idx.push(q, q + 1, q + nu + 2, q, q + nu + 2, q + nu + 1);
         }
 }
+
 // 直方体。skip: 描かない面('x-','x+','y-','y+','z-','z+'をつなげた文字)
 function hgrBox(x0, y0, z0, x1, y1, z1, color, o) {
     if (x0 > x1) {
@@ -147,6 +150,7 @@ function hgrBox(x0, y0, z0, x1, y1, z1, color, o) {
     if (k.indexOf('z+') < 0) hgrQuad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], color, s, g);
     if (k.indexOf('z-') < 0) hgrQuad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], color, s, g);
 }
+
 // 斜めの角材: p→q、幅w・厚みh
 function hgrBeam(p, q, w, h, color, glow) {
     const d = new THREE.Vector3(q[0] - p[0], q[1] - p[1], q[2] - p[2]);
@@ -175,6 +179,7 @@ function hgrBeam(p, q, w, h, color, glow) {
     hgrQuad(P(p, -1, -1), P(p, 1, -1), P(p, 1, 1), P(p, -1, 1), color, 0, glow);
     hgrQuad(P(q, 1, -1), P(q, -1, -1), P(q, -1, 1), P(q, 1, 1), color, 0, glow);
 }
+
 function hgrCyl(x, y0, z, r0, r1, h, color, seg, glow) {
     const n = seg || 14;
     for (let i = 0; i < n; i++) {
@@ -204,6 +209,7 @@ function hgrCyl(x, y0, z, r0, r1, h, color, seg, glow) {
         );
     }
 }
+
 // 光の筋(加算合成): 頂点色が黒へ消えていく三角形
 function hgrGlowTri(a, b, c, ca, cb, cc) {
     const n = hgr.gp.length / 3;
@@ -211,6 +217,7 @@ function hgrGlowTri(a, b, c, ca, cb, cc) {
     hgr.gc.push(...ca, ...cb, ...cc);
     hgr.gi.push(n, n + 1, n + 2);
 }
+
 function hgrHalo(x, y, z, rx, rz, k) {
     const N = 14,
         c = [k, k, k * 1.05],
@@ -228,10 +235,12 @@ function hgrHalo(x, y, z, rx, rz, k) {
         );
     }
 }
+
 // ダウンライト: 白い円盤+にじみ+下へ広がる光の筋。先に hgrSpot で登録しておき、形はあとで作る
 function hgrSpot(x, y, z, k, cone) {
     hgr.spots.push([x, y - 0.05, z, k === undefined ? 0.95 : k, 60, cone === undefined ? 1.5 : cone]);
 }
+
 function hgrBuildSpotMeshes() {
     for (const [x, y, z, , , cone] of hgr.spots) {
         if (!cone) continue;
@@ -266,6 +275,7 @@ function hgrBuildSpotMeshes() {
         hgrHalo(x, y - 0.01, z, 0.75, 0.75, 0.3);
     }
 }
+
 // 壁の枠: 壁から見た座標(u=壁に沿う, v=部屋の内側へ)を世界座標へ。dir: 部屋の内側の向き
 function hgrFrame(dir, at) {
     const m = {
@@ -288,6 +298,7 @@ function hgrFrame(dir, at) {
         xz: m,
     };
 }
+
 // 壁(穴あき)。holes: [u0,u1,y0,y1]。vは壁の厚み(部屋の外側へ)
 function hgrWall(f, u0, u1, y0, y1, th, holes, color) {
     const o = { seg: 1.15 },
@@ -311,6 +322,7 @@ function hgrRail(f, u0, u1, y, v, color) {
     f.box(u0, y + HGR_RAIL_H, v - 0.06, u1, y + HGR_RAIL_H + 0.09, v + 0.06, color);
     for (const h of [0.4, 0.74]) f.box(u0, y + h, v - 0.03, u1, y + h + 0.06, v + 0.03, color);
 }
+
 // 2階・3階の張り出し: 床版+青い鉄骨のふち+手すり+下の三角の腕木とダウンライト
 function hgrBalconyLights(f, u0, u1, y, depth) {
     const n = Math.max(1, Math.round((u1 - u0) / 3.7));
@@ -319,6 +331,7 @@ function hgrBalconyLights(f, u0, u1, y, depth) {
         hgrSpot(p[0], y - 0.42, p[1]);
     }
 }
+
 function hgrBalcony(f, u0, u1, y, depth, edge) {
     f.box(u0, y - 0.36, 0, u1, y, depth, HC.grey, { seg: 1.2 });
     f.box(u0, y - 0.5, depth, u1, y - 0.42, depth + 0.16, edge);
@@ -337,6 +350,7 @@ function hgrBalcony(f, u0, u1, y, depth, edge) {
         }
     }
 }
+
 // 縦のひだの柱(細い角材を並べた形)
 function hgrPillar(f, u, y0, y1, w, d) {
     const n = 4,
@@ -351,7 +365,8 @@ function hgrPillar(f, u, y0, y1, w, d) {
     }
     f.box(u - w / 2, y0, 0, u + w / 2, y1, d - 0.12, HC.steelD, { skip: 'y-y+' });
 }
-// ---- 歩ける高さの地図(コードで塗る) ----
+
+// 歩ける高さの地図(コードで塗る)
 function hgrHfInit() {
     const F = lobbyHF;
     F.res = 0.25;
@@ -362,6 +377,7 @@ function hgrHfInit() {
     F.y0 = -3;
     F.data = new Uint8Array(F.w * F.h).fill(254);
 }
+
 function hgrHf(x0, z0, x1, z1, y) {
     const F = lobbyHF,
         v = y === null ? 254 : Math.round((y - F.y0) * 10);
@@ -371,7 +387,8 @@ function hgrHf(x0, z0, x1, z1, y) {
         j1 = Math.min(F.h, Math.round((Math.max(z0, z1) - F.z0) / F.res));
     for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) F.data[j * F.w + i] = v;
 }
-// ---- 置物 ----
+
+// 置物
 function hgrToolbox(x, y, z, w, h, d, c) {
     // 紺の工具箱: 本体+ふた+縦のリブ+取っ手
     hgrBox(x - w / 2, y, z - d / 2, x + w / 2, y + h * 0.62, z + d / 2, c);
@@ -389,6 +406,7 @@ function hgrToolbox(x, y, z, w, h, d, c) {
         );
     hgrBox(x - w * 0.14, y + h * 0.42, z - d / 2 - 0.09, x + w * 0.14, y + h * 0.7, z + d / 2 + 0.09, HC.navyD);
 }
+
 function hgrCrate(x, y, z, w, h, d, c, solid) {
     hgrBox(x - w / 2, y, z - d / 2, x + w / 2, y + h, z + d / 2, c);
     const e = 0.07;
@@ -405,6 +423,7 @@ function hgrCrate(x, y, z, w, h, d, c, solid) {
             );
     if (solid !== false) hgrHf(x - w / 2, z - d / 2, x + w / 2, z + d / 2, y + h);
 }
+
 function hgrChair(x, z, yaw, base) {
     // 赤い丸ソファ(足は橙)
     const ca = Math.cos(yaw),
@@ -460,6 +479,7 @@ function hgrChair(x, z, yaw, base) {
     }
     for (let i = v0 + 1; by && i < hgr.pos.length; i += 3) hgr.pos[i] += by;
     hgrHf(x - 0.5, z - 0.5, x + 0.5, z + 0.5, by + 1.0);
+
     // 座れる椅子に登録(休憩所の椅子と同じ仕組み)。座ると窓の方を向き、立つ時は椅子の前へ出る
     const st = P(0, 0.27);
     lobbySeats.push({
@@ -475,6 +495,7 @@ function hgrChair(x, z, yaw, base) {
         front: by ? [sa, ca] : null,
     });
 }
+
 function hgrCounter(x0, z0, x1, z1) {
     // 橙のカウンター(天板は灰色)
     hgrBox(x0, 0, z0, x1, 0.98, z1, HC.orange, { seg: 1 });
@@ -491,6 +512,7 @@ function hgrCounter(x0, z0, x1, z1) {
     }
     hgrHf(x0 - 0.1, z0 - 0.1, x1 + 0.1, z1 + 0.1, 1.1);
 }
+
 function hgrShelf(x0, z0, x1, z1, h, n) {
     const dx = x1 - x0,
         dz = z1 - z0;
@@ -509,13 +531,14 @@ function hgrShelf(x0, z0, x1, z1, h, n) {
         hgrBox(x0 - 0.03, (h * i) / n - 0.08, z0 - 0.03, x1 + 0.03, (h * i) / n, z1 + 0.03, HC.wallLo);
     hgrHf(x0, z0, x1, z1, h);
 }
+
 function hgrBarrel(x, z) {
     hgrCyl(x, 0, z, 0.42, 0.42, 1.05, HC.grey, 16);
     for (const y of [0.02, 0.5, 0.98]) hgrCyl(x, y, z, 0.45, 0.45, 0.07, HC.wallLo, 16);
     hgrHf(x - 0.4, z - 0.4, x + 0.4, z + 0.4, 1.0);
 }
 
-// ---- 窓の外の街と空(参考画像の並び: 左=コンクリの塔、オレンジの格子のビル、丸いひさしの段々のビル、右=看板のビル) ----
+// 窓の外の街と空(参考画像の並び: 左=コンクリの塔、オレンジの格子のビル、丸いひさしの段々のビル、右=看板のビル)
 // 角の丸い板(ひさし・建物の本体)
 function hgrRound(x, z, w, d, r, y0, y1, side, top) {
     const P = [],
@@ -541,6 +564,7 @@ function hgrRound(x, z, w, d, r, y0, y1, side, top) {
         }
     }
 }
+
 // 段々のビル: 階ごとに 本体+クリーム色の窓+丸い張り出しのひさし。上へ行くほど引っ込む
 function hgrTerrace(x, z, w, d, base, floors, R, o) {
     o = o || {};
@@ -594,6 +618,7 @@ function hgrTerrace(x, z, w, d, base, floors, R, o) {
     }
     return { x: cx, z: cz + d / 2, y, w: cw };
 }
+
 function hgrBush(x, y, z, r, R) {
     // こんもりした茂み: 葉の小さな面を球に散らす
     const g = [0x1f8a63, 0x2a9d6d, 0x176f55, 0x3bb07c];

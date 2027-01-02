@@ -157,6 +157,7 @@ const heldJumpPadModel = buildJumpPadHeldModel();
 function isJumpPadHeldNow() {
     return isHolding('jumppad');
 }
+
 function refillJumpPad() {
     jumpPadState.charges = JUMPPAD.maxCharges;
     jumpPadState.lastFire = -10;
@@ -247,10 +248,13 @@ function jumpPadQuaternion(n, t) {
     const x = new THREE.Vector3().crossVectors(n, t).normalize();
     return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, n, t));
 }
+
 function spawnJumpPad(ownerId, pos, n, t) {
     const mine = jumpPads.filter((p) => p.ownerId === ownerId);
     while (mine.length >= JUMPPAD.maxPerOwner) removeJumpPad(mine.shift());
-    const mesh = buildJumpPadModel(false);
+    const mesh = buildJumpPadModel(false),
+        skin = wskOfAny(ownerId, 'jumppad');
+    if (skin) wskApply(mesh, 'jumppad', skin);
     mesh.position.copy(pos);
     mesh.quaternion.copy(jumpPadQuaternion(n, t));
     scene.add(mesh);
@@ -269,11 +273,13 @@ function spawnJumpPad(ownerId, pos, n, t) {
     jumpPads.push(pad);
     return pad;
 }
+
 function removeJumpPad(pad) {
     const i = jumpPads.indexOf(pad);
     if (i >= 0) jumpPads.splice(i, 1);
     if (pad.mesh && pad.mesh.parent) pad.mesh.parent.remove(pad.mesh);
 }
+
 // 銃で壊す: 弾の通り道が板に触れたら、撃った弾の威力(胴)だけ減らす。弾はみんなの画面で飛ぶので、減り方も全員が数える。
 // 0にした本人が「壊れた」を知らせて、ずれを直す(合図は上書きされて抜けることがあるので、少し後にもう1回送る)
 const _jpA = new THREE.Vector3(),
@@ -314,6 +320,7 @@ function jumpPadRay(from, to) {
     }
     return best;
 }
+
 function jumpPadHurt(pad, amount, mine, point) {
     if (!(amount > 0) || jumpPads.indexOf(pad) < 0) return;
     if (mine && adminState.oneshot) amount *= 100;
@@ -337,6 +344,7 @@ function jumpPadHurt(pad, amount, mine, point) {
             broadcastEvent('fire', 'jumppad', P);
     }, 450);
 }
+
 function jumpPadBreak(pad) {
     const p = pad.pos,
         near = player.position.distanceTo(p) < 40;
@@ -359,6 +367,7 @@ function jumpPadBreak(pad) {
         );
     if (!snxPlay('i_metal', { pos: p, vol: 0.9 })) playBulletImpactSound(p, false);
 }
+
 // 爆発する弾(RPG・グレネードランチャー・エクソガン)。離れるほど減る
 function jumpPadBlast(pos, radius, dmg, mine) {
     for (const pad of jumpPads.slice()) {
@@ -366,9 +375,11 @@ function jumpPadBlast(pos, radius, dmg, mine) {
         if (pad.mode === gameMode && d < radius) jumpPadHurt(pad, dmg * (1 - (0.6 * d) / radius), mine);
     }
 }
+
 function clearAllJumpPads() {
     while (jumpPads.length) removeJumpPad(jumpPads[0]);
 }
+
 function removeJumpPadsOwnedBy(ownerId) {
     for (let i = jumpPads.length - 1; i >= 0; i--) if (jumpPads[i].ownerId === ownerId) removeJumpPad(jumpPads[i]);
 }
@@ -380,6 +391,7 @@ function resetJumpPadLocal() {
         broadcastFireEvent('jumppad', { jc: 1 });
     }
 }
+
 function playJumpPadPlaceSound(pos) {
     try {
         gunAudio.init();
@@ -412,6 +424,7 @@ function playJumpPadPlaceSound(pos) {
         o2.stop(now + 0.26);
     } catch (e) {}
 }
+
 function tryFireJumpPad() {
     if (!isJumpPadHeldNow() || equipAnim.state !== 'idle' || pvp.isDown || duelFreezeMovement || grappledStunned())
         return false;
@@ -514,6 +527,7 @@ function jumpPadTouches(pad, wx, wy, wz) {
         lim = JUMPPAD.size / 2 + 0.25;
     return a > -0.25 && a < 0.5 && Math.abs(bx) < lim && Math.abs(bz) < lim;
 }
+
 function updateJumpPad(delta) {
     jumpPadT += delta;
     const parts = _jpParts;

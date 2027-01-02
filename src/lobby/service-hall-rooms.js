@@ -13,8 +13,13 @@ var ARK_ROOM = [
             arkRock(40.3, 62.4, 4.3, 4.7, 3.3);
             arkFloor(-4.8, 40.0, 4.8, 62.4, 2.4);
             const S = { seg: 0.7 };
-            arkB(-5.6, 0, 40.02, -AK.dh, 5.6, 40.22, AKC.wall, S);
-            arkB(AK.dh, 0, 40.02, 5.6, 5.6, 40.22, AKC.wall, S);
+            for (const s of [-1, 1]) {
+                arkB(s * 3.95, 0, 40.02, s * 5.6, 5.6, 40.22, AKC.wall, S);
+                arkB(s * AK.dh, 0, 40.02, s * 1.8, 5.6, 40.22, AKC.wall, S);
+                arkB(s * 1.8, 2.6, 40.02, s * 3.95, 5.6, 40.22, AKC.wall, S);
+                for (const x of [1.78, 3.85]) arkB(s * x, 0, 40.2, s * (x + 0.1), 2.7, 40.27, AKC.or);
+                arkB(s * 1.78, 2.6, 40.2, s * 3.95, 2.7, 40.27, AKC.or);
+            }
             arkB(-AK.dh, AK.doorH, 40.02, AK.dh, 5.6, 40.22, AKC.wall, S);
             for (const s of [-1, 1]) arkB(s * AK.dh, 0, 40.0, s * (AK.dh + 0.1), AK.doorH + 0.1, 40.27, AKC.or);
             arkB(-AK.dh, AK.doorH, 40.0, AK.dh, AK.doorH + 0.1, 40.27, AKC.or);
@@ -446,10 +451,14 @@ var ARK_ROOM = [
                 ]);
                 arkDesk(s * 8.2, 118.4, s * 0.45, 2.8, { s: s < 0 ? 3 : 7, b: [s] });
             }
-            arkRail([
-                [-7.3, 125.8],
-                [7.3, 125.8],
-            ]);
+            for (const s of [-1, 1]) {
+                arkRail([
+                    [s * 2.2, 125.8],
+                    [s * 7.3, 125.8],
+                ]);
+                arkB(s * 2.36, 0, 126.95, s * 2.64, 3.7, 127.45, AKC.or, S);
+            }
+            arkB(-2.64, 3.5, 126.95, 2.64, 3.78, 127.45, AKC.or, S);
             arkTable();
             arkDesk(0, 121.6, 0, 4.8, { s: 0, b: [-1, 1] });
             arkChair(0, 120.7, Math.PI);
@@ -484,6 +493,7 @@ var ARK_ROOM = [
                     w = i % 3 ? 0.1 : 0.3;
                 for (let j = 0; j < 5; j++) {
                     const y = -2.6 + j * 3.1;
+                    if (i === 9 && j < 2) continue;
                     hgrBeam(P(a, y, K(y)), P(a, y + 3.1, K(y + 3.1)), w, w, i % 3 ? 0x3a3833 : 0x55514a);
                 }
                 if (i < N) {
@@ -491,10 +501,11 @@ var ARK_ROOM = [
                     for (let j = 0; j < 9; j++) {
                         const y = -2.6 + j * 1.55,
                             t = j % 2 ? 0.08 : 0.18;
+                        if ((i === 8 || i === 9) && (j === 2 || j === 3)) continue;
                         hgrBeam(P(a, y, K(y)), P(b, y, K(y)), t, t, j % 2 ? 0x3a3833 : 0x55514a);
                     }
                     dpQ(P(a, -5.5), P(b, -5.5), P(b, -2.5), P(a, -2.5), [AK.x, AK.y1 - 4, 110], 0x4a4843);
-                    if (i % 2 === 0) hgrBeam(P(a, 0.5, K(0.5)), P(b, 2.05, K(2.05)), 0.05, 0.05, 0x3a3833);
+                    if (i % 2 === 0 && i !== 8) hgrBeam(P(a, 0.5, K(0.5)), P(b, 2.05, K(2.05)), 0.05, 0.05, 0x3a3833);
                 }
             }
             for (const s of [-1, 1]) arkB(s * 16.6, -5.5, 104.4, s * 19.4, T + 2, 114.6, 0x55514a, S);
@@ -506,7 +517,6 @@ var ARK_ROOM = [
                 ark.halo.push([AK.x + x, AK.y1 + 5, z, 16, [0.05, 0.09, 0.14]]);
         },
         lab: (g) => {
-            arkWindow(g);
             arkTableLab(g);
             hqLabel(g, '観測室', 1.5, 0.26, '#6e3412', '#ffe9c4', AK.x - 18.64, AK.y1 + 2.96, 99, Math.PI / 2);
             hqLabel(g, '執務室', 1.5, 0.26, '#6e3412', '#ffe9c4', AK.x + 18.64, AK.y1 + 2.96, 99, -Math.PI / 2);
@@ -514,7 +524,7 @@ var ARK_ROOM = [
         },
     },
     {
-        see: (z, x) => z > 93 && x < AK.x - 6,
+        see: (z, x) => z > 93 && z < 128 && x < AK.x - 6,
         lamps: () => [
             arkL(-27, 4.0, 99.5, 1.05, 12, 'y'),
             arkL(-36, 4.0, 99.5, 1.05, 12, 'y'),
@@ -670,7 +680,7 @@ var ARK_ROOM = [
         lab: (g) => arkHolo(g),
     },
     {
-        see: (z, x) => z > 93 && x > AK.x + 6,
+        see: (z, x) => z > 93 && z < 128 && x > AK.x + 6,
         lamps: () => {
             const L = [arkL(41.6, 1.5, 99.4, 0.55, 5, 'y'), arkL(41.6, 1.5, 108.6, 0.55, 5, 'y')];
             for (const [x, z] of [

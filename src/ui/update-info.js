@@ -137,6 +137,7 @@ function openUpdateInfoOverlay(onClosed) {
 
     blExitLock();
 }
+
 function closeUpdateInfoOverlay() {
     if (!updateInfoOverlayEl || !updateInfoOverlayEl.classList.contains('active')) return;
     updateInfoOverlayEl.classList.remove('active');
@@ -151,6 +152,7 @@ function closeUpdateInfoOverlay() {
         blRequestLock();
     }
 }
+
 function showUpdateInfoIfFirstTime(onClosed) {
     let alreadySeen = false;
     try {

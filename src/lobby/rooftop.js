@@ -27,6 +27,7 @@ function cigRoofAsh() {
         hgrHf(x - 0.17, z - 0.17, x + 0.17, z + 0.17, null);
     }
 }
+
 // 乗り口の左の壁の案内板
 function cigRoofSign(roof) {
     const t = hqTex(384, 448, (k, W, H) => {
@@ -59,7 +60,8 @@ function cigRoofSign(roof) {
     const m = hqAdd(roof, new THREE.PlaneGeometry(0.6, 0.7), hqMat({ map: t }), ELV.x1 + 0.012, ELV.y[2] + 1.62, 8.74);
     m.rotation.y = Math.PI / 2;
 }
-// ===== たばこの箱を捨てる所(箱ごと)と、屋上の AZAHi の自販機 =====
+
+// たばこの箱を捨てる所(箱ごと)と、屋上の AZAHi の自販機
 const CIG_BOXBIN = [
     { x: -17.18, z: 10.5, y: 0 },
     { x: 18.2, z: 7.55, y: 10 },
@@ -79,6 +81,7 @@ function cigNearBoxBin() {
     }
     return b;
 }
+
 function cigTossPack() {
     const S = cigSt,
         a = cigNearBoxBin();
@@ -96,6 +99,7 @@ function cigTossPack() {
     cigToast(n > 0 ? '箱ごと捨てました(残っていた' + n + '本も一緒に)' : '空き箱を捨てました');
     return true;
 }
+
 function cigPackFlyTick(dt) {
     const f = cigSt.packFly;
     if (!f) return;
@@ -110,6 +114,7 @@ function cigPackFlyTick(dt) {
         if (gameMode === 'lobby') lobbyDrinkSfx('trash');
     }
 }
+
 function cigBoxBinMesh(par, a, ry, basic) {
     const parts = [
         [binBox(0.34, 0.8, 0.3, 0, 0.42, 0), 0x3a404b],
@@ -170,11 +175,13 @@ const RVD = {
         [2.51, 'plastic', 'プラ', 0xe9c32a],
     ],
 }; // 休憩所からのずれと、機械の正面
+
 function roofVendHf() {
     hgrHf(15.5, 4.0, 16.5, 5.25, null);
     hgrHf(15.5, 2.25, 16.25, 3.75, null);
     for (const a of CIG_BOXBIN) if (a.y) hgrHf(a.x - 0.17, a.z - 0.17, a.x + 0.17, a.z + 0.17, null);
 }
+
 // 休憩所の自販機の部品を写して、屋上用に2つの形(外側・光る中身)へまとめる。絵の付いた板だけは別
 function roofVendBuild(src) {
     const roof = elv.roof;
@@ -186,6 +193,7 @@ function roofVendBuild(src) {
         v = new THREE.Vector3();
     g.position.set(RVD.dx, Y, RVD.dz);
     roof.add(g);
+    RVD.g = g;
     for (const o of src) {
         if (!o.isMesh || !o.material) continue;
         o.updateMatrix();
@@ -217,6 +225,7 @@ function roofVendBuild(src) {
     }
     const mo = new THREE.MeshBasicMaterial({ vertexColors: true });
     skyOutdoor(mo, true);
+    g.userData.mo = mo;
     hqAdd(g, binMerge(out, true), mo, 0, 0, 0);
     hqAdd(g, binMerge(lit, true), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), 0, 0, 0);
     for (const [z, kind, name, c] of RVD.bins) {
@@ -242,6 +251,7 @@ function roofVendBuild(src) {
     }
     for (const a of CIG_BOXBIN) if (a.y) cigBoxBinMesh(roof, a, a.z > 5 ? Math.PI : 0, true);
 }
+
 function roofVendNear(p) {
     return (
         !!elv.roof &&
@@ -428,6 +438,7 @@ function hgrBuildRoof() {
         },
         { unlit: true }
     );
+
     // 東の街並み: 正面(+z)向きに組んで、西を向くように回す
     const east = hgrCapture(
         () => {
@@ -451,6 +462,7 @@ function hgrBuildRoof() {
     elv.east = east;
     roof.add(east);
     F.data = down;
+
     // 炎と、屋上に降る雪
     const fl = new THREE.Group();
     for (let i = 0; i < 5; i++) {
@@ -515,6 +527,7 @@ function hgrBuildRoof() {
     lobbyGroup.add(roof);
     elv.roof = roof;
 }
+
 function elvSnowman(x, y, z) {
     const ball = (cy, r) => {
         for (let j = 0; j < 7; j++)

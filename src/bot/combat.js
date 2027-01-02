@@ -118,6 +118,7 @@ function botMapProfile(nav) {
     nav.profile = prof;
     return prof;
 }
+
 function botExpectedDps(key, prof, E) {
     let s = 0,
         w = 0;
@@ -217,6 +218,7 @@ function botPersonalMul(bot, key) {
 function botAfter(bot, sec, fn) {
     (bot.timers || (bot.timers = [])).push({ t: sec, fn });
 }
+
 function botRunTimers(bot, dt) {
     const T = bot.timers;
     if (!T || !T.length) return;
@@ -232,6 +234,7 @@ function botRunTimers(bot, dt) {
         }
     }
 }
+
 function botInitLoadout(bot, lo) {
     bot.loadout = lo;
     bot.ammo = {};
@@ -246,6 +249,7 @@ function botInitLoadout(bot, lo) {
             bot.util[k] = { count: P.count, regen: 0, cd: 2 + Math.random() * 3 };
     }
 }
+
 function botSwitchWeapon(bot, key) {
     if (bot.weapon === key) return;
     bot.weapon = key;
@@ -261,10 +265,12 @@ function botSwitchWeapon(bot, key) {
     bot.heldSince = 0;
     botSendState(bot, true);
 }
+
 function botReloadTime(P, a) {
     if (P.reloadBase) return P.reloadBase * 0.5 + P.reloadPer * Math.max(1, P.mag - a.mag);
     return a.mag === 0 ? P.reloadEmpty : P.reloadPart;
 }
+
 function botStartReload(bot) {
     const w = bot.weapon,
         P = BOT_ARMORY[w],
@@ -287,6 +293,7 @@ function botStartReload(bot) {
     if (w === 'shotgun') extra.n = P.mag - a.mag;
     botEmit(bot, 'reload', w, extra);
 }
+
 function botFinishReload(bot) {
     const w = bot.reloadFor;
     bot.reloadFor = null;
@@ -306,6 +313,7 @@ function botAmmoFrac(bot, key) {
     if (!P || P.kind !== 'gun' || !a || !isFinite(P.mag)) return 1;
     return a.mag / P.mag;
 }
+
 function botWeaponUsable(bot, key) {
     const P = BOT_ARMORY[key],
         a = bot.ammo[key];
@@ -342,6 +350,7 @@ function botPickWeapon(bot, d, force) {
     if (best !== cur && !(bestV <= 0)) botSwitchWeapon(bot, best);
     return best;
 }
+
 function botMuzzle(bot, eye, dir) {
     let origin = eye.clone().addScaledVector(dir, 0.4);
     const entry = remotePlayers[bot.id];
@@ -401,6 +410,7 @@ function botPrefire(bot, aimPt) {
         bot.prefireCd = now + 5 + Math.random() * 4;
     }
 }
+
 function botTryAttack(bot, aimPt) {
     const f = bot.foe;
     if (bot.disarmUntil > performance.now()) return;
@@ -495,6 +505,7 @@ function botStepBurst(bot, P) {
         bot.fireCd = P.burst.delay;
     }
 }
+
 function botFireOnce(bot, P, eye, vd, dist, burstIdx) {
     const E = bot.E,
         a = bot.ammo[P.key];
@@ -645,6 +656,7 @@ function botTryMelee(bot, P, dist) {
     if (Math.abs(f.pos.y - bot.pos.y) > 1.5) return;
     botMeleeSwing(bot, P);
 }
+
 function botMeleeSwing(bot, P) {
     bot.punchCd = P.cd;
     const st = P.stages || 1;
@@ -657,6 +669,7 @@ function botMeleeSwing(bot, P) {
     const n = P.hits || 1;
     for (let i = 0; i < n; i++) botAfter(bot, P.hitDelay + i * (P.hitGap || 0), () => botMeleeHit(bot, P));
 }
+
 function botMeleeHit(bot, P) {
     if (!botIsLive(bot) || bot.down) return;
     const f = bot.foe;
@@ -732,6 +745,7 @@ function botPlanThrow(bot, key, tgt, minD, maxD) {
     u.cd = 5 + Math.random() * 4;
     return true;
 }
+
 function botReleaseThrow(bot) {
     const Pl = bot.throwPlan;
     if (!Pl || Pl.done) return;
@@ -751,6 +765,7 @@ function botReleaseThrow(bot) {
         ck: +Pl.cook.toFixed(2),
     });
 }
+
 function botUpdateUtil(bot, dt) {
     for (const k in bot.util) {
         const P = BOT_ARMORY[k],

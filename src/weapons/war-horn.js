@@ -15,6 +15,7 @@ const WARHORN_SEGMENTS = 16;
 function warhornCenterline(t) {
     return new THREE.Vector3(0, 0.34 * t * t - 0.028, -0.21 + 0.62 * t);
 }
+
 function warhornRadius(t) {
     return 0.018 + 0.046 * Math.pow(t, 1.7);
 }
@@ -29,6 +30,7 @@ function warhornSegmentMesh(p0, p1, r0, r1, mat) {
     mesh.castShadow = true;
     return mesh;
 }
+
 function buildWarHornModel() {
     const wrapper = new THREE.Group();
     const g = new THREE.Group();
@@ -133,6 +135,7 @@ const heldWarHornModel = buildWarHornModel();
 function isWarHornModel(m) {
     return !!(m && m.userData && m.userData.isWarHorn);
 }
+
 function isWarHornHeldNow() {
     return isHolding('warhorn');
 }
@@ -660,6 +663,7 @@ function stepWarHornCatchVisual(mesh, model) {
     model.position.copy(_whLiveV);
     model.quaternion.copy(_whLiveQ).multiply(_poseQ.tmp.setFromEuler(_poseE.set(WARHORN_IDLE_TILT.pitch, 0, 0, 'YXZ')));
 }
+
 function stepWarHornInspectVisual(mesh, model, st) {
     if (st.phase === 'wh_toss_up') stepWarHornTossVisual(mesh, model, st, HAND_IDX_RIGHT, 1);
     else if (st.phase === 'wh_catch') stepWarHornCatchVisual(mesh, model);
@@ -710,10 +714,12 @@ function startWarHornInspect() {
     beginWarHornInspectState(warhornInspectAnim);
     broadcastFireEvent('warhorn', { ins: 1 });
 }
+
 function cancelWarHornInspect() {
     if (!warhornInspectAnim.active) return;
     resetWarHornInspectState(warhornInspectAnim, player, heldWarHornModel);
 }
+
 function updateWarHornInspect(delta) {
     const st = warhornInspectAnim;
     const held = isWarHornHeldNow();
@@ -749,6 +755,7 @@ function startRemoteWarHornInspect(entry, gunData) {
     }
     beginWarHornInspectState(st);
 }
+
 function updateRemoteWarHornInspect(entry, delta) {
     const st = entry.warhornInspect;
     const model = entry.weaponModel;

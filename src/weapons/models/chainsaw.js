@@ -16,7 +16,8 @@ const CHAINSAW = {
     equipDuration: 0.7,
     boostReach: 0.55,
 };
-// ---------- チェーンソーのモデル ----------
+
+// チェーンソーのモデル
 // 実寸(m)、+Z=刃の先、原点は後ろの取っ手を握る所。先へ広がる板の周りを、大きな三角の刃が回る
 const CHAINSAW_ARM_STRETCH = 1.0;
 const CHAINSAW_GEO = {
@@ -39,6 +40,7 @@ const CHAINSAW_PATH = (() => {
         arc = (Math.PI + 2 * a) * G.r;
     return { a, len, arc, total: len * 2 + arc };
 })();
+
 function buildChainsawModel() {
     const wrapper = new THREE.Group(),
         body = new THREE.Group(),
@@ -67,7 +69,8 @@ function buildChainsawModel() {
         );
         B.add(m, g, A.add(C).multiplyScalar(0.5).toArray());
     };
-    // --- 本体: 角を落とした箱。上は一段細い
+
+    // 本体: 角を落とした箱。上は一段細い
     B.add(
         orange,
         revSlab(
@@ -147,7 +150,7 @@ function buildChainsawModel() {
         ),
         [-0.058, -0.052, 0.04]
     ); // 排気の口
-    // --- 前の取っ手: 横棒3本の枠。左手は後ろの太い棒を持つ
+    // 前の取っ手: 横棒3本の枠。左手は後ろの太い棒を持つ
     const f = G.frontGrip;
     for (const s of [-1, 1]) {
         rod(black, [s * 0.074, 0.07, f.z + 0.01], [s * 0.074, f.y - 0.012, f.z], 0.0125);
@@ -158,7 +161,8 @@ function buildChainsawModel() {
     rod(black, [-0.06, f.y, f.z], [0.06, f.y, f.z], 0.0145);
     rod(black, [-0.066, f.y + 0.004, f.z + 0.082], [0.066, f.y + 0.004, f.z + 0.082], 0.0105);
     rod(black, [-0.066, f.y + 0.002, f.z + 0.044], [0.066, f.y + 0.002, f.z + 0.044], 0.008);
-    // --- 後ろの取っ手: 輪。右手は上の斜めの棒を握る
+
+    // 後ろの取っ手: 輪。右手は上の斜めの棒を握る
     B.add(
         black,
         revSlab(
@@ -195,7 +199,8 @@ function buildChainsawModel() {
             0
         )
     );
-    // --- 刃の付く板。先へ広がって丸く終わる
+
+    // 刃の付く板。先へ広がって丸く終わる
     {
         const o = [],
             c = Math.cos(Q.a),
@@ -216,7 +221,8 @@ function buildChainsawModel() {
     }
     B.add(plate, new THREE.BoxGeometry(0.034, 0.14, 0.026), [0, G.barY, 0.336]);
     B.to(body);
-    // --- 回る刃: 四角い底の三角。進む方へ少し傾く
+
+    // 回る刃: 四角い底の三角。進む方へ少し傾く
     const teeth = [],
         N = 23,
         tg = (() => {
@@ -245,7 +251,8 @@ function buildChainsawModel() {
         chainGroup.add(t);
         teeth.push(t);
     }
-    // --- 始動のひも
+
+    // 始動のひも
     const starter = new THREE.Group(),
         R = revBaker();
     R.add(
@@ -287,6 +294,7 @@ function buildChainsawModel() {
     applyChainsawChain(wrapper.userData);
     return wrapper;
 }
+
 function applyChainsawChain(gd) {
     const G = CHAINSAW_GEO,
         Q = CHAINSAW_PATH,

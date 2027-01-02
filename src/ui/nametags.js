@@ -132,6 +132,7 @@ function getAimAssistIconTexture() {
     aimAssistIconTexture = texture;
     return texture;
 }
+
 function createAimAssistIconSprite() {
     const mat = new THREE.SpriteMaterial({ map: getAimAssistIconTexture(), transparent: true, depthWrite: false });
     const sprite = new THREE.Sprite(mat);

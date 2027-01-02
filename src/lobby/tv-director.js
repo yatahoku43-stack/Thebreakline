@@ -1,7 +1,6 @@
-// ===== 試合中継のカメラ(接頭辞 tvd*) =====
-//   状況を見て「どう映すか」(ショット)を選ぶ。離れている時は斜めの画面分割で全員、近づいたら1画面に合体して回り込む
-//   画面1つ = 自分の描き先(rt)とカメラ。最後に斜めの形へ貼り合わせて lobbyTv.rt に入れる(tvdCompose)
-//   重さ: 1回の更新で描くのは、スマホ1画面・PC2画面まで。分割はスマホ2・PC4まで
+// 試合中継のカメラ
+// 状況を見て「どう映すか」(ショット)を選ぶ。離れている時は斜めの画面分割で全員、近づいたら1画面に合体して回り込む
+// 画面1つ = 自分の描き先(rt)とカメラ。最後に斜めの形へ貼り合わせて lobbyTv.rt に入れる(tvdCompose)
 const TVD = { near: 11, far: 15, clip: 0.35, slant: 0.17 };
 const tvd = {
     next: false,
@@ -32,9 +31,11 @@ const tvd = {
     box: null,
     boxOf: '',
 };
+
 function tvdMax() {
     return isMobileDevice() ? 2 : 4;
 }
+
 function tvdReset() {
     tvd.down = {};
     tvd.kill = null;
@@ -51,6 +52,7 @@ function tvdReset() {
     }
     tvd.cut = [];
 }
+
 function tvdPeople() {
     const L = [],
         T = (lobbyTv.round && lobbyTv.round.teams) || {};
@@ -71,6 +73,7 @@ function tvdPeople() {
     }
     return L.sort((a, b) => (a.team < b.team ? -1 : a.team > b.team ? 1 : a.id < b.id ? -1 : 1));
 }
+
 function tvdFoe(P, q) {
     let b = null,
         bd = 1e9;
@@ -84,16 +87,19 @@ function tvdFoe(P, q) {
     }
     return b;
 }
+
 function tvdWin() {
     const r = lobbyTv.round || {};
     return r.mode === 'ffa' ? DUEL_FFA_WIN_SCORE : isDuelRespawnMode(r.mode) ? DUEL_RESPAWN_WIN_SCORE : DUEL_WIN_SCORE;
 }
+
 function tvdTop() {
     const r = lobbyTv.round || {};
     return r.mode === 'ffa'
         ? Math.max(0, ...Object.values(r.ffa || {}))
         : Math.max(r.scoreA || 0, r.scoreB || 0, r.scoreC || 0);
 }
+
 // 壁の手前で止める。map の当たり判定(箱)と線の交わりだけを見る
 const _tdA = new THREE.Vector3(),
     _tdB = new THREE.Vector3(),
@@ -135,6 +141,7 @@ function tvdClip(map, a, b) {
     if (k < 1) b.copy(a).addScaledVector(d, Math.max(0.12, k - TVD.clip / n));
     if (b.y < 0.25 && map !== 'dock') b.y = Math.max(b.y, 0.25);
 }
+
 // 壁や木に押されて近すぎる時は、人の周りを回って、いちばん空いている向きへ替える
 function tvdFit(map, t, hd) {
     const x = t.pos.x - hd.x,
@@ -163,7 +170,8 @@ function tvdFit(map, t, hd) {
     }
     at(b);
 }
-// ---- ショット。o.pos と o.look を決める。t=始まってからの秒 q=映す人 f=相手 ----
+
+// ショット。o.pos と o.look を決める。t=始まってからの秒 q=映す人 f=相手
 const TVD_SHOT = {
     // 始まり: 空から急降下して背中へ
     dive: (o, t, q) => {
@@ -177,6 +185,7 @@ const TVD_SHOT = {
         o.roll = (1 - e) * 0.5;
         o.free = e < 0.7;
     },
+
     // 分割の1枚: 斜め後ろから追う
     chase: (o, t, q) => {
         const a = q.yaw + Math.PI - 0.42 + Math.sin(t * 0.5 + q.p.x * 0.1) * 0.22;
@@ -184,6 +193,7 @@ const TVD_SHOT = {
         o.look.set(q.p.x + Math.sin(q.yaw) * 1.6, q.p.y + 1.25, q.p.z + Math.cos(q.yaw) * 1.6);
         o.fov = 54;
     },
+
     // 正面から顔
     face: (o, t, q) => {
         const a = q.yaw + 0.38,
@@ -193,6 +203,7 @@ const TVD_SHOT = {
         o.fov = 48;
         o.roll = 0.05;
     },
+
     // 全員の周りを回る
     orbit: (o, t, q, f, A) => {
         tvdMid(A, o.look);
@@ -202,6 +213,7 @@ const TVD_SHOT = {
         o.fov = 56;
         o.roll = Math.sin(t * 0.8) * 0.05;
     },
+
     // 肩越しに相手
     ots: (o, t, q, f) => {
         const g = f || q,
@@ -216,6 +228,7 @@ const TVD_SHOT = {
         o.fov = 46;
         o.roll = s * 0.06;
     },
+
     // 一人称
     fpv: (o, t, q) => {
         o.pos.set(
@@ -229,6 +242,7 @@ const TVD_SHOT = {
         o.free = true;
         o.fast = true;
     },
+
     // 低い所から見上げる広角
     low: (o, t, q, f) => {
         const a = (f ? Math.atan2(f.p.x - q.p.x, f.p.z - q.p.z) : q.yaw) + 2.5 - t * 0.22;
@@ -238,6 +252,7 @@ const TVD_SHOT = {
         o.fov = 80;
         o.roll = -0.14;
     },
+
     // 体力が残り少ない人に寄る
     hurt: (o, t, q) => {
         const a = q.yaw + 0.9 - t * 0.3,
@@ -247,6 +262,7 @@ const TVD_SHOT = {
         o.fov = 40;
         o.roll = 0.16 + Math.sin(t * 9) * 0.008;
     },
+
     // 倒れた所を、ゆっくり回り込む。後半は倒した人へ振り向く
     kill: (o, t, q, f) => {
         const k = tvd.kill,
@@ -262,6 +278,7 @@ const TVD_SHOT = {
         o.fov = 58 - Math.min(16, t * 7);
         o.roll = 0.12 - t * 0.05;
     },
+
     // 全員が入る上からの引き
     wide: (o, t, q, f, A) => {
         // いちばん離れている2人の線に、横から向く
@@ -288,6 +305,7 @@ const TVD_SHOT = {
         o.free = true;
     },
 };
+
 function tvdMid(A, out) {
     out.set(0, 0, 0);
     if (!A.length) return out.copy(lobbyTv.camTarget);
@@ -296,11 +314,13 @@ function tvdMid(A, out) {
     out.y += 1.0;
     return out;
 }
+
 function tvdSpread(A, c) {
     let r = 0;
     for (const q of A) r = Math.max(r, Math.hypot(q.p.x - c.x, q.p.z - c.z));
     return r;
 }
+
 function tvdTile(i) {
     let t = tvd.tiles[i];
     if (t) return t;
@@ -330,6 +350,7 @@ function tvdTile(i) {
     };
     return t;
 }
+
 function tvdSet(i, kind, id, sec) {
     const t = tvdTile(i);
     t.kind = kind;
@@ -341,6 +362,7 @@ function tvdSet(i, kind, id, sec) {
     t.snap = true;
     t.drawn = false;
 }
+
 function tvdPick(P, A) {
     // 1画面の時の、次の映し方
     const f = A.length ? A[tvd.seq++ % A.length] : P[0];
@@ -357,16 +379,19 @@ function tvdPick(P, A) {
     tvd.last = k;
     tvdSet(0, k, f.id, k === 'orbit' ? 4.2 : k === 'fpv' ? 2.4 : 2.2 + Math.random() * 1.2);
 }
+
 function tvdSay(s) {
     tvd.cap = s;
     tvd.capAt = performance.now();
 }
+
 function tvdUpdate(dt) {
     const P = tvdPeople(),
         A = P.filter((q) => !q.down),
         r = lobbyTv.round || {},
         name = (id) => lobbyTv.names[id] || 'Player';
     if (!P.length) return;
+
     // 出来事: 始まり・倒れた・体力が少ない・最後の1点
     const ph = r.phase + '|' + (r.startAt || 0);
     if (ph !== tvd.phase) {
@@ -431,6 +456,7 @@ function tvdUpdate(dt) {
     }
     tvd.n = n;
     const map = DUEL_MAPS.indexOf(r.map) >= 0 ? r.map : 'classic';
+
     // 仕切りの線を動かす(増える時は右から入り、減る時は右へ出ていく)
     for (let i = 1; i < 4; i++) {
         const want = i < n ? i / n : 1 + TVD.slant;
@@ -473,11 +499,13 @@ function tvdUpdate(dt) {
     }
     tvdHud(P, name);
 }
+
 function tvdRotate(A, n) {
     const s = tvd.seq;
     tvd.seq += n;
     return Array.from({ length: n }, (_, i) => A[(s + i) % A.length]);
 } // 人数が多い時は、順番に映す
+
 // 斜めの形へ貼り合わせる。中の絵は、映している人が真ん中に来るように横へずらす
 function tvdCompose() {
     let C = tvd.comp;
@@ -548,7 +576,8 @@ function tvdCompose() {
     renderer.setRenderTarget(lobbyTv.rt);
     renderer.render(C.sc, C.cam);
 }
-// ---- 中継の文字 ----
+
+// 中継の文字
 function tvdHud(P, name) {
     if (tvd.open >= 0) return;
     const r = lobbyTv.round || {},
@@ -658,13 +687,15 @@ function tvdHud(P, name) {
     }
     lobbyTv.overlayTex.needsUpdate = true;
 }
-// ---- 始まりのカットイン(3.4秒)。速報 → 斜めの帯 → 両チームの顔 → BATTLE START → 斜めに割れて中継へ ----
+
+// 始まりのカットイン(3.4秒)。速報 → 斜めの帯 → 両チームの顔 → BATTLE START → 斜めに割れて中継へ
 function tvdOpenStart(next) {
     tvd.title = next ? 'NEXT BATTLE' : 'BATTLE START';
     tvd.quick = !!next;
     tvd.open = next ? 0.45 : 0;
     tvdOpenFaces();
 }
+
 function tvdNextStart() {
     tvd.next = true;
     tvd.nextAt = Date.now();
@@ -673,6 +704,7 @@ function tvdNextStart() {
     tvd.open = 0.45;
     tvd.faces = null;
 } // 別の試合へ。相手の顔は、つながった時に入れる
+
 function tvdOpenFaces() {
     tvd.faceAt = Math.max(0.65, tvd.open + 0.1);
     const r = lobbyTv.round || {},
@@ -693,6 +725,7 @@ function tvdOpenFaces() {
                 : [ids.filter((i) => T[i] === 'A'), ids.filter((i) => T[i] !== 'A')];
     tvd.faces = L.map((l) => l.slice(0, 3).map(of));
 }
+
 function tvdOpen(dt) {
     tvd.open = tvd.next ? Math.min(1.9, tvd.open + dt) : tvd.open + dt;
     if (tvd.next) tvd.hold = (tvd.hold || 0) + dt;

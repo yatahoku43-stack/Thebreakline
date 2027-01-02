@@ -1,4 +1,4 @@
-// ===== トラック: 軽トラが突っ込んできて跳ね飛ばす(ラグドールの物理を土台に、当たった瞬間に発射) =====
+// トラック: 軽トラが突っ込んできて跳ね飛ばす(ラグドールの物理を土台に、当たった瞬間に発射)
 const TRUCK_FIN = { hitAt: 0.8, speed: 21, up: 7.5, brake: 1.7, vanishAt: 2.6, fadeSec: 0.5 };
 function buildKeiTruck(mats) {
     const g = new THREE.Group();
@@ -23,6 +23,7 @@ function buildKeiTruck(mats) {
         (parent || g).add(m);
         return m;
     };
+
     // 前が -z。全長3.4m・幅1.5m
     add(1.5, 0.22, 3.4, grey, 0, 0.5, 0);
     add(1.5, 1.05, 1.2, white, 0, 1.15, -1.1); // キャブ
@@ -64,6 +65,7 @@ function buildKeiTruck(mats) {
     g.userData.wheels = wheels;
     return g;
 }
+
 function spawnTruckFinisher(x, y, z, yaw, colorHex, byMe, isPreview, dir) {
     const T = TRUCK_FIN;
     let sound = null;
@@ -125,6 +127,18 @@ function spawnTruckFinisher(x, y, z, yaw, colorHex, byMe, isPreview, dir) {
 }
 
 function spawnFinisherCorpse(finisherCode, x, y, z, yaw, colorHex, byMe, isPreview, dir) {
+    const k = cfg.muteFin && !byMe && !isPreview ? 0 : cfg.volFin / 100,
+        n = corpses.length;
+    cfgFinK = k;
+    try {
+        return spawnFinisherBody(finisherCode, x, y, z, yaw, colorHex, byMe, isPreview, dir);
+    } finally {
+        cfgFinK = 1;
+        for (let i = n; i < corpses.length; i++) corpses[i].sndK = k;
+    }
+}
+
+function spawnFinisherBody(finisherCode, x, y, z, yaw, colorHex, byMe, isPreview, dir) {
     const id = (FINISHERS[finisherCode | 0] || FINISHERS[0]).id;
     if (id === 'freeze') return spawnFreezeFinisher(x, y, z, yaw, colorHex, byMe, isPreview);
     if (id === 'burn') return spawnBurnFinisher(x, y, z, yaw, colorHex, byMe, isPreview);

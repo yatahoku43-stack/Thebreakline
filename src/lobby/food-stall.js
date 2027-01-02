@@ -151,6 +151,7 @@ function foodMenuView() {
     }
     return { d: today, ids: foodMenuGenerate(foodMenuSeededRnd(today)), src: 'local' };
 }
+
 function foodMenuDraw() {
     const cv = foodMenu.canvas;
     if (!cv) return;
@@ -233,6 +234,7 @@ function foodMenuDraw() {
     foodMenu.lastDraw = performance.now();
     foodMenu.drawnKey = v.d;
 }
+
 function foodMenuTeardown() {
     try {
         if (foodMenu.ref && foodMenu.onVal) foodMenu.ref.off('value', foodMenu.onVal);
@@ -327,6 +329,7 @@ function foodMenuSync() {
         }
     }
 }
+
 function updateFoodMenu() {
     foodMenuSync();
     const now = performance.now();

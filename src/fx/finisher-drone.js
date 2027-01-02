@@ -64,6 +64,7 @@ function buildDroneModel() {
     g.userData.rotors = rotors;
     return g;
 }
+
 function buildDropItem(kind) {
     const g = new THREE.Group();
     const mk = (w, h, d, col, x, y, z) => {
@@ -114,6 +115,7 @@ function buildDropItem(kind) {
     }
     return g;
 }
+
 function spawnDroneFinisher(x, y, z, yaw, colorHex, byMe, isPreview) {
     const B = finBody(x, y, z, yaw, colorHex);
     const base = B.base,
@@ -428,6 +430,7 @@ function spawnRagdollFinisher(x, y, z, yaw, colorHex, byMe, isPreview, dir, opts
         const p = W(r[0], r[1], r[2]);
         return { p, o: p.clone(), r: radius[i] };
     });
+
     // 発射(delay秒後。トラックの時は当たった瞬間)
     let launched = false;
     const launch = () => {

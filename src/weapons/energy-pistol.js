@@ -53,6 +53,7 @@ function poseEpistolOffGun(mesh, delta) {
         applyEpistolTransforms(gd);
     }
 }
+
 function epistolShotFx(gd) {
     const g = gd.gun;
     g.flashT = 0.035;
@@ -92,6 +93,7 @@ function spawnEpistolSpark(point) {
     s.mesh.rotation.set(Math.random() * 3, Math.random() * 3, 0);
     s.mesh.visible = true;
 }
+
 function updateEpistolSparks(delta) {
     for (const s of epistolSparks) {
         if (s.life <= 0) continue;
@@ -115,6 +117,7 @@ function tryFireEpistol() {
     epistolShotFx(gd);
     epistolFiringUntil = now + EPISTOL.firingHold;
     crpShot('epistol');
+
     // 走ったまま撃った時は、他の銃と同じく走りの持ち方を解いて構えに戻す(これが無くて、走りの構えのまま撃てていた)
     if (state.isRunning) state.runHoldTime = Math.min(state.runHoldTime, RUN_POSE_DELAY - RUN_CARRY_FIRE_HOLD);
     if ((epistolShotIdx & 1) === 0) gunAudio.playEnergyZap(0.55);
@@ -157,6 +160,7 @@ function queueEpistolHit(remoteId, part, distance) {
     p.amount += amount;
     p.head = p.head && isHead;
 }
+
 function flushEpistolHits() {
     for (const id in epistolPending) {
         const p = epistolPending[id];
@@ -173,6 +177,7 @@ function flushEpistolHits() {
             });
     }
 }
+
 function updateEpistol(delta) {
     updateEpistolSparks(delta);
     epistolFlushT += delta;
@@ -181,6 +186,7 @@ function updateEpistol(delta) {
         flushEpistolHits();
     }
 }
+
 function isEpistolFiringNow() {
     return isHolding('epistol') && performance.now() / 1000 < epistolFiringUntil;
 }

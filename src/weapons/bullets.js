@@ -221,6 +221,7 @@ const weaponBloom = {
     exogun: 0,
     erifle: 0,
 };
+
 function updateWeaponBloom(delta) {
     for (const k in weaponBloom) {
         if (weaponBloom[k] <= 0) continue;
@@ -304,6 +305,7 @@ const CROSSBOW_BOLT_PARTS = (() => {
     });
     return { green, orange, black, steel, shaft, trail, bar: new THREE.BoxGeometry(1, 1, 1) };
 })();
+
 function buildCrossbowBoltTracer() {
     const P = CROSSBOW_BOLT_PARTS;
     const root = new THREE.Group();

@@ -1,7 +1,6 @@
-// ===== 前からの仕組みで動くプライマリ4つ(ショットガン・RPG・ボウガン・グレネードランチャー)の動き =====
-// 時間・弾・部品(ポンプ・弦・筒)は、今までの段の仕組み(shotgunAction / rpgReloadAnim / crossbowReload / glReload)が進める。ここは、銃の揺れと両手だけを上に重ねる
-//   fx: 1=取り出し・反動もここの台本で動く。keep=撃つ合図などで止めない台本。live=その台本の元の動きがまだ続いているか。lock=元の動きの長さ(その後は余韻)
-//   hands の { hold: 1, o } は、いつもの手の場所からずらした所
+// 前からの仕組みで動くプライマリ4つ(ショットガン・RPG・ボウガン・グレネードランチャー)の動き
+// 時間・弾・部品(ポンプ・弦・筒)は、今までの段の仕組み(shotgunAction / rpgReloadAnim / crossbowReload / glReload)が進める
+// fx: 1=取り出し・反動もここの台本で動く。keep=撃つ合図などで止めない台本。live=その台本の元の動きがまだ続いているか。lock=元の動きの長さ(その後は余韻)
 const MO_BELT = {
     rig: 1,
     fp: [-0.24, -0.56, 0.25],
@@ -150,6 +149,7 @@ Object.assign(GMO.rpg.clips, {
             [0.94, 'grip'],
         ],
     },
+
     // 筒先を右の手元へ振り、背中の弾頭を取って、筒へ押し込み、ひねって締める(長さと弾が入る瞬間は前のまま)
     rl: {
         keep: 1,
@@ -234,6 +234,7 @@ Object.assign(GMO.crossbow.clips, {
             [0.31, 'grip', [0, -0.12, 0, -0.3, 0, 0.2]],
         ],
     },
+
     // 弦を力いっぱい引いて掛け、腰の矢を取って溝へ置く
     rl: {
         keep: 1,
@@ -427,6 +428,7 @@ const SG_KICK = {
     tossUp: ['cloth', [0, 0, 0, 0, 0, 0]],
     tossPort: ['cloth', [0, 0, 0, 0, 0, 0]],
 };
+
 function sgClip(kind, steps) {
     if (kind === 'pump') return 'pump';
     const name = kind + steps.length,
@@ -469,7 +471,7 @@ function sgClip(kind, steps) {
     return name;
 }
 
-// ---------- 手に持っている物(弾頭・矢・榴弾・赤い弾)を、腕を動かし終わった後の手に合わせる ----------
+// 手に持っている物(弾頭・矢・榴弾・赤い弾)を、腕を動かし終わった後の手に合わせる
 const _mo = {
     p: new THREE.Vector3(),
     q: new THREE.Quaternion(),
@@ -479,10 +481,12 @@ const _mo = {
     s: new THREE.Vector3(),
     e: new THREE.Euler(),
 };
+
 function moEase(a, b, t) {
     const u = Math.max(0, Math.min(1, (t - a) / (b - a)));
     return u * u * (3 - 2 * u);
 }
+
 function moHold(mesh, o, base, eu, g, u, target, slide, w) {
     // base の向きから eu だけ傾けて持ち、u で base の向きへそろえる。最後に w で target(銃の中の本当の場所)へ合わせる
     const k = _mo,
@@ -502,6 +506,7 @@ function moHold(mesh, o, base, eu, g, u, target, slide, w) {
     o.quaternion.copy(k.q);
     o.visible = mesh.visible !== false;
 }
+
 function moLate(mesh) {
     const g = mesh.userData.heldGun,
         u = g && g.userData;

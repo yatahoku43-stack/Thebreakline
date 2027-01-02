@@ -5,6 +5,7 @@ const arcBest = (() => {
         return {};
     }
 })();
+
 function arcText(k, t, x, y, px, col, al) {
     k.font = 'bold ' + px + 'px monospace';
     k.textAlign = al || 'center';
@@ -14,6 +15,7 @@ function arcText(k, t, x, y, px, col, al) {
     k.fillStyle = col;
     k.fillText(t, x, y);
 }
+
 function arcBurst(P, x, y, col, n, v) {
     for (let i = 0; i < n; i++) {
         const a = Math.random() * 6.283,
@@ -21,6 +23,7 @@ function arcBurst(P, x, y, col, n, v) {
         P.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0.3 + Math.random() * 0.4, c: col });
     }
 }
+
 function arcParts(P, dt) {
     for (const q of P) {
         q.x += q.vx * dt;
@@ -29,6 +32,7 @@ function arcParts(P, dt) {
     }
     for (let i = P.length; i--;) if (P[i].t <= 0) P.splice(i, 1);
 }
+
 // 1台目「STAR PATROL」: 縦の撃ち合い。5面ごとに大物が出る。P を取ると弾が増える
 function arcStar() {
     const G = { id: 'star', name: 'STAR PATROL', col: '#3ad0ff', score: 0, over: false, lives: 3, wave: 0 };
@@ -311,6 +315,7 @@ function arcStar() {
     };
     return G;
 }
+
 // 2台目「BRICK RUSH」: ブロック崩し。落ちてくる札で、板が伸びる・球が増える・ゆっくりになる
 function arcBrick() {
     const G = { id: 'brick', name: 'BRICK RUSH', col: '#ffc23a', score: 0, over: false, lives: 3, lv: 0 };
@@ -531,6 +536,7 @@ function arcBrick() {
     };
     return G;
 }
+
 function hqArcBuild(par) {
     [
         [18.65, arcStar],
@@ -586,6 +592,7 @@ function hqArcBuild(par) {
         hq.arc.push(a);
     });
 }
+
 function arcTick(delta) {
     const p = player.position;
     for (const a of hq.arc) {
@@ -634,6 +641,7 @@ function arcOpen(a) {
     cancelAnimationFrame(U.raf);
     U.raf = requestAnimationFrame(arcFrame);
 }
+
 function arcClose() {
     const a = hq.arcOn;
     if (!a) return;
@@ -645,6 +653,7 @@ function arcClose() {
     for (const k in keys) keys[k] = false;
     hq.eCd = 0.4;
 }
+
 function arcSave(a) {
     const g = a.g;
     if (g.score > (arcBest[g.id] || 0)) {
@@ -655,6 +664,7 @@ function arcSave(a) {
         } catch (e) {}
     }
 }
+
 function arcFit() {
     const c = hq.arcUi.cv,
         H = window.innerHeight,
@@ -664,6 +674,7 @@ function arcFit() {
     c.style.width = Math.round(ARC_W * s) + 'px';
     c.style.height = Math.round(ARC_H * s) + 'px';
 }
+
 function arcFrame(now) {
     const a = hq.arcOn,
         U = hq.arcUi;
@@ -706,6 +717,7 @@ function arcFrame(now) {
     U.k.imageSmoothingEnabled = false;
     U.k.drawImage(a.cv, 0, 0, U.cv.width, U.cv.height);
 }
+
 function arcUi() {
     const e = document.createElement('div');
     e.id = 'arc-ui';
