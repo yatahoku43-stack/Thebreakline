@@ -370,6 +370,7 @@ function spawnProjectile(kind, pos, vel, ownerId, isLocalOwner) {
                               : buildGrenadeModel();
 
     if ((kind === 'smoke' || kind === 'flash') && model.userData.pinGroup) model.userData.pinGroup.visible = false;
+    if (kind === 'rpg') wsfHead(model.children[0], wskOfAny(ownerId, kind));
     if (wskCan(kind) && WEAPON_CATEGORY_OF[kind] === 'utility') {
         const q = wskOfAny(ownerId, kind);
         if (q) wskApply(model, kind, q);

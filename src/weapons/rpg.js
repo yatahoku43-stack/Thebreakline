@@ -475,6 +475,7 @@ function stepRpgReload(st, mesh, gunData, delta, isLocal) {
             const w = buildRpg7WarheadModel();
             w.scale.multiplyScalar(RPG7_SCALE);
 
+            wsfHead(w, mesh.userData.heldGun.userData.skId);
             w.visible = false;
             scene.add(w); // 手に合わせるのは moLate
             st.spare = w;

@@ -270,6 +270,7 @@
     "ui/gem-wallet.js",
     "ui/box-items.js",
     "ui/weapon-skin-art.js",
+    "ui/weapon-skin-shape.js",
     "ui/weapon-skin.js",
     "ui/gem-shop.js",
     "ui/charms.js",

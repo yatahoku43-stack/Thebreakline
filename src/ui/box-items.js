@@ -557,24 +557,34 @@ function boxWrapPaint(k, W, id) {
                 const P = [];
                 for (let i = 0; i < 14; i++) P.push([R() * W, R() * W]);
                 const im = k.getImageData(0, 0, W, W),
-                    d = im.data;
+                    d = im.data,
+                    M = P.length,
+                    sq = (c) => {
+                        const o = new Float64Array(M * W);
+                        for (let x = 0; x < W; x++)
+                            for (let i = 0; i < M; i++) {
+                                let u = Math.abs(x - P[i][c]);
+                                u = Math.min(u, W - u);
+                                o[x * M + i] = u * u;
+                            }
+                        return o;
+                    },
+                    X = sq(0),
+                    Y = sq(1);
                 for (let y = 0; y < W; y++)
                     for (let x = 0; x < W; x++) {
                         let a = 1e9,
                             b = 1e9;
-                        for (const p of P) {
-                            let u = Math.abs(x - p[0]),
-                                v = Math.abs(y - p[1]);
-                            u = Math.min(u, W - u);
-                            v = Math.min(v, W - v);
-                            const e = Math.hypot(u, v);
+                        for (let i = 0, m = x * M, n = y * M; i < M; i++) {
+                            const e = X[m + i] + Y[n + i];
                             if (e < a) {
                                 b = a;
                                 a = e;
                             } else if (e < b) b = e;
                         }
-                        const h = Math.max(0, 1 - (b - a) / (13 * U)),
+                        const h = 1 - (Math.sqrt(b) - Math.sqrt(a)) / (13 * U),
                             o = (y * W + x) * 4;
+                        if (h <= 0) continue;
                         d[o] = Math.min(255, d[o] + h * 255);
                         d[o + 1] = Math.min(255, d[o + 1] + h * h * 170);
                         d[o + 2] += h * h * h * 60;
@@ -649,15 +659,25 @@ function boxWrapPaint(k, W, id) {
             break;
         case 'm3': {
             const im = k.createImageData(W, W),
-                d = im.data;
-            for (let y = 0; y < W; y++)
-                for (let x = 0; x < W; x++) {
-                    const o = (y * W + x) * 4,
-                        t =
-                            ((x + y) / W) * 6.2832 * 2 +
-                            Math.sin((x / W) * 6.2832 * 2) * 1.2 +
-                            Math.sin((y / W) * 6.2832 * 3) * 0.9;
-                    for (let c = 0; c < 3; c++) d[o + c] = 168 + 87 * Math.sin(t + c * 2.1);
+                d = im.data,
+                X = new Float64Array(W),
+                Y = new Float64Array(W),
+                c1 = Math.cos(2.1),
+                s1 = Math.sin(2.1),
+                c2 = Math.cos(4.2),
+                s2 = Math.sin(4.2);
+            for (let x = 0; x < W; x++) {
+                X[x] = (x / W) * 6.2832 * 2 + Math.sin((x / W) * 6.2832 * 2) * 1.2;
+                Y[x] = (x / W) * 6.2832 * 2 + Math.sin((x / W) * 6.2832 * 3) * 0.9;
+            }
+            for (let y = 0, o = 0; y < W; y++)
+                for (let x = 0; x < W; x++, o += 4) {
+                    const t = X[x] + Y[y],
+                        e = Math.sin(t),
+                        f = Math.cos(t);
+                    d[o] = 168 + 87 * e;
+                    d[o + 1] = 168 + 87 * (e * c1 + f * s1);
+                    d[o + 2] = 168 + 87 * (e * c2 + f * s2);
                     d[o + 3] = 255;
                 }
             k.putImageData(im, 0, 0);

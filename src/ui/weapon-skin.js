@@ -1,6 +1,5 @@
-// 武器のスキンとラップ
-// 武器ごとに、スキン(その武器だけ)かラップ(どの武器にも貼れる)のどちらか1つ。形・大きさ・銃口・当たり判定は変えず、材質だけを替える
-// 武器の形は全員で共有しているので、頂点に「銃の中での場所(aSk)・向き(aSn)・部品の種類と明るさ(aSz)」を1度だけ足し、絵は横・上・前から投げて貼る
+// 形はここまで
+// 選んだ物は breakline_wskin_v1(アカウントに同期)。ほかの人へは在室情報の ws(4つの枠の順、点で区切る)
 const WSK_KEY = 'breakline_wskin_v1';
 const WSK_ZONE = {
     // 1番目(絵)と、2番目(絵の色に合わせた無地)の、もとの色。書いていない色は細かい部品
@@ -28,7 +27,8 @@ var wsk = {
     pick: {},
     prep: {},
     tex: new Map(),
-    mats: new WeakMap(),
+    cv: {},
+    half: null,
     q: [],
     qt: 0,
     black: null,
@@ -60,7 +60,10 @@ function wskFits(w, id) {
 }
 
 function wskOwns(id) {
-    return adminReal() || boxOwn().has(id);
+    if (adminReal()) return true;
+    const g = boxInv().g;
+    for (const k in g) if (g[k] === id) return true;
+    return false;
 } // 管理者は全部使える(残高が∞なのと同じ)
 
 function wskOf(w) {
@@ -157,6 +160,7 @@ function wskPrepOf(w, m, out) {
     const S = box.getSize(new THREE.Vector3()),
         L = Math.max(S.x, S.y, S.z);
     box.getCenter(out.c);
+    out.L0 = L;
     out.L = L * m.scale.x;
     out.n = Math.max(1, Math.round(out.L / 0.3));
     const Z = WSK_ZONE[w] && WSK_ZONE[w].map((s) => s.split(' ')),
@@ -223,9 +227,9 @@ function wskPrepOf(w, m, out) {
             const q = zone[h];
             (W[q[0]] = W[q[0]] || []).push(q[1]);
         }
+        for (const h in W) W[h] = W[h].reduce((x, y) => x + y, 0) / W[h].length;
         for (let i = 0; i < k; i++) {
-            const A = W[T[i * 2]],
-                e = A.reduce((x, y) => x + y, 0) / A.length;
+            const e = W[T[i * 2]];
             T[i * 2 + 1] = Math.max(0.82, Math.min(1.14, 1 + (T[i * 2 + 1] - e) * 0.9));
         } // 同じ種類の中の明るさの差だけを残す
         g.setAttribute('aSk', new THREE.BufferAttribute(P, 3));
@@ -233,6 +237,7 @@ function wskPrepOf(w, m, out) {
         g.setAttribute('aSz', new THREE.BufferAttribute(T, 2));
         out.ids.add(g.id);
     }
+    if (WSF_F[w]) wsfPrep(w, m, out, inv);
 }
 
 function wskOk(t, refs) {
@@ -253,10 +258,11 @@ function wskOk(t, refs) {
 function wskDraw(id, W, glow) {
     // 透明にすると iOS で色が乱れる
     const it = boxItem(id),
-        c = document.createElement('canvas'),
-        wrap = it.k === 'w';
+        wrap = it.k === 'w',
+        H = wrap ? W : W / 2,
+        c = wsk.cv[W + '-' + H] || (wsk.cv[W + '-' + H] = document.createElement('canvas'));
     c.width = W;
-    c.height = wrap ? W : W / 2;
+    c.height = H;
     const k = c.getContext('2d', { alpha: false });
     k.fillStyle = '#000';
     k.fillRect(0, 0, W, W);
@@ -270,6 +276,30 @@ function wskDraw(id, W, glow) {
     return c;
 }
 
+function wskTex(id, W, glow) {
+    // 元の絵は持たない。GPUへ送る時(始め・捨てた後・描画が一度切れた後)に、1枚の作業用の canvas へ描く
+    const t = new THREE.Texture();
+    let c = null;
+    Object.defineProperty(t, 'image', {
+        get: () => {
+            if (!c || c._own !== t) {
+                c = wskDraw(id, W, glow);
+                c._own = t;
+            }
+            return c;
+        },
+        set() {},
+    });
+    t.onUpdate = () => {
+        c = null;
+    };
+    t.leanFree = () => {};
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.format = THREE.RGBFormat;
+    t.needsUpdate = true;
+    return t;
+}
+
 function wskLoad(id, now) {
     // 絵ができていれば返す。まだなら順番に並べる(now なら、その場で描く)
     const had = wsk.tex.get(id);
@@ -281,24 +311,60 @@ function wskLoad(id, now) {
         if (!wsk.q.includes(id)) wsk.q.push(id);
         return null;
     }
-    const it = boxItem(id),
-        wrap = it.k === 'w',
-        A = wrap ? null : WSK_ART[it.w + '-' + it.rar + (it.i + 1)],
-        big = blHasTouch() && renderQuality === 'low' ? 512 : 1024,
-        T = (c) => {
-            const t = new THREE.CanvasTexture(c);
-            t.wrapS = t.wrapT = THREE.RepeatWrapping;
-            t.anisotropy = 4;
-            t.format = THREE.RGBFormat;
-            try {
-                renderer.initTexture(t);
-            } catch (e) {}
-            return t;
-        };
-    const e = { at: performance.now(), t: T(wskDraw(id, wrap ? 512 : big)), g: null, it, A };
-    if (A && A[3]) e.g = T(wskDraw(id, 512, true));
+    let e = wsk.half && wsk.half.id === id ? wsk.half : null;
+    wsk.half = null;
+    if (!e) e = wskBase(id);
+    if (e.A && e.A[3]) e.g = wskUp(wskTex(id, 512, true));
+    e.at = performance.now();
     wsk.tex.set(id, e);
     return e;
+}
+
+function wskUp(t) {
+    t.anisotropy = 4;
+    try {
+        renderer.initTexture(t);
+    } catch (e) {}
+    return t;
+}
+
+function wskBase(id) {
+    const it = boxItem(id),
+        wrap = it.k === 'w',
+        big = blHasTouch() && renderQuality === 'low' ? 512 : 1024;
+    return {
+        id,
+        at: 0,
+        t: wskUp(wskTex(id, wrap ? 512 : big)),
+        g: null,
+        it,
+        A: wrap ? null : WSK_ART[it.w + '-' + it.rar + (it.i + 1)],
+        mats: new WeakMap(),
+    };
+}
+
+function wskStep() {
+    // 並んでいる絵を1段だけ進める: 武器の下準備 → 絵 → 光る所
+    const id = wsk.q[0],
+        it = boxItem(id);
+    if (wsk.tex.has(id)) {
+        wsk.q.shift();
+        return;
+    }
+    if (it.k === 's' && !wsk.prep[it.w]) {
+        wskPrep(it.w);
+        return;
+    }
+    if (!(wsk.half && wsk.half.id === id)) {
+        const e = wskBase(id);
+        if (e.A && e.A[3]) {
+            wsk.half = e;
+            return;
+        }
+        wsk.half = e;
+    }
+    wsk.q.shift();
+    wskLoad(id, true);
 }
 
 function wskShade(sh, u) {
@@ -308,18 +374,18 @@ function wskShade(sh, u) {
         sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSk=aSk;vSn=aSn;vSz=aSz;');
     sh.fragmentShader =
         'varying vec3 vSk;varying vec3 vSn;varying vec2 vSz;uniform sampler2D tSk;uniform sampler2D tSg;uniform vec4 uSr;uniform vec3 uS1;uniform vec3 uS2;uniform vec4 uSm;uniform vec4 uSf;uniform vec3 uSx;uniform float uSt;\n' +
-        'vec3 skT(sampler2D t,vec2 o,vec2 r){vec3 w=pow(abs(vSn),vec3(6.));w/=w.x+w.y+w.z+1e-4;vec2 h=vec2(0.,.5)+o;vec3 c=texture2D(t,vec2(vSk.z,vSk.y)*r+h).rgb*w.x+texture2D(t,vec2(vSk.z,vSk.x)*r+h).rgb*w.y+texture2D(t,vec2(vSk.x+.5,vSk.y)*r+h).rgb*w.z;return pow(c,vec3(1.5));}\n' +
+        'vec3 skW;vec3 skT(sampler2D t,vec2 o,vec2 r){vec2 h=vec2(0.,.5)+o;vec3 c=texture2D(t,vec2(vSk.z,vSk.y)*r+h).rgb*skW.x+texture2D(t,vec2(vSk.z,vSk.x)*r+h).rgb*skW.y+texture2D(t,vec2(vSk.x+.5,vSk.y)*r+h).rgb*skW.z;return c*sqrt(c);}\n' +
         sh.fragmentShader
             .replace(
                 '#include <color_fragment>',
-                'vec3 skA=skT(tSk,vec2(0.),uSr.xy);diffuseColor.rgb=(vSz.x<.5?mix(uS1,skA,uSm.x):vSz.x<1.5?mix(uS1,skA,uSm.y):mix(uS2,skA,uSm.z))*vSz.y;'
+                'skW=vSn*vSn;skW=skW*skW*skW;skW/=skW.x+skW.y+skW.z+1e-4;vec3 skA=skT(tSk,vec2(0.),uSr.xy);diffuseColor.rgb=(vSz.x<.5?mix(uS1,skA,uSm.x):vSz.x<1.5?mix(uS1,skA,uSm.y):vSz.x<2.5?mix(uS2,skA,uSm.z):vSk)*vSz.y;'
             )
             .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vSz.x<1.5?uSr.z:.5;')
             .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vSz.x<1.5?uSr.w:.1;')
             .replace(
                 '#include <emissivemap_fragment>',
-                'if(vSz.x<1.5){vec3 skV=normalize(vViewPosition);float skF=1.-abs(dot(skV,normal));float skP=uSf.w>0.?.7+.3*sin(uSt*uSf.w+vSk.z*9.):1.;float skZ=vSz.x<.5?1.:uSm.y*.7;' +
-                    'if(uSf.z>0.)totalEmissiveRadiance+=skT(tSg,uSt*uSf.xy,uSr.xy)*uSf.z*skP*skZ;' +
+                'if(vSz.x>3.5)totalEmissiveRadiance+=vSk*(.8+.2*sin(uSt*2.2));if(vSz.x<1.5){vec3 skV=normalize(vViewPosition);float skF=1.-abs(dot(skV,normal));float skP=uSf.w>0.?.7+.3*sin(uSt*uSf.w+vSk.z*9.):1.;float skZ=vSz.x<.5?1.:uSm.y*.7;' +
+                    'if(uSf.z>0.)totalEmissiveRadiance+=(uSx.z>0.?skA:skT(tSg,uSt*uSf.xy,uSr.xy))*uSf.z*skP*skZ;' +
                     'if(uSx.x>0.){vec3 h=.5+.5*cos(6.283*(skF*1.2+vSk.z*1.4+uSt*.07+vec3(0.,.33,.67)));totalEmissiveRadiance+=h*uSx.x*(.2+skF);}' +
                     'if(uSx.y>0.){vec2 q=(vSk.zy+vSk.xx*vec2(.7,.3))*64.,i=floor(q);float h=fract(sin(dot(i,vec2(12.9898,78.233)))*43758.5453);float w=pow(max(0.,sin(uSt*(.8+h*2.6)+h*40.)),20.);float d=length(fract(q)-.5);totalEmissiveRadiance+=vec3(step(.9,h)*w*smoothstep(.38,0.,d)*uSx.y);}}'
             );
@@ -329,12 +395,11 @@ function wskMatKey() {
     return 'wsk';
 }
 
-function wskMat(org, id, w, E, small) {
-    let by = small ? null : wsk.mats.get(org);
-    if (!small && !by) wsk.mats.set(org, (by = new Map()));
-    const key = w + id,
-        had = by && by.get(key);
-    if (had && had.userData.e === E) return had;
+function wskMat(org, w, E) {
+    // 元の材質ごとに1つ(まとめると、重なった面の描く順番が変わる)。絵と一緒に捨てられる
+    let by = E.mats.get(org);
+    if (!by) E.mats.set(org, (by = {}));
+    if (by[w]) return by[w];
     const it = E.it,
         K = WSK_LOOK[it.rar],
         wrap = it.k === 'w',
@@ -362,7 +427,7 @@ function wskMat(org, id, w, E, small) {
         uS2: { value: col(wrap ? '#15181e' : A[2]) },
         uSm: { value: new THREE.Vector4(mix[0], mix[1], mix[2], 0) },
         uSf: { value: new THREE.Vector4(F[1], F[2], F[0], F[3]) },
-        uSx: { value: new THREE.Vector3(K[4], K[5], 0) },
+        uSx: { value: new THREE.Vector3(K[4], K[5], wrap && !F[1] && !F[2] ? 1 : 0) },
         uSt: wsk.time,
     };
     const m = new THREE.MeshStandardMaterial({
@@ -374,10 +439,10 @@ function wskMat(org, id, w, E, small) {
         envMap: revolverStudioEnvMap(),
         envMapIntensity: K[2],
     });
-    m.userData = { plasticFinished: true, e: E, wsk: true };
+    m.userData = { plasticFinished: true, wsk: true };
     m.onBeforeCompile = (sh) => wskShade(sh, u);
     m.customProgramCacheKey = wskMatKey;
-    if (by) by.set(key, m);
+    by[w] = m;
     return m;
 }
 
@@ -393,6 +458,7 @@ function wskApply(model, w, id, now, E0) {
         if (!E) return false;
     }
     const ids = id ? wskPrep(w).ids : null;
+    wsfOff(model);
     model.traverse((o) => {
         if (!o.isMesh) return;
         const org = o.userData.skOrg || o.material;
@@ -402,9 +468,10 @@ function wskApply(model, w, id, now, E0) {
         }
         if (id && ids.has(o.geometry.id) && wskOk(org)) {
             o.userData.skOrg = org;
-            o.material = wskMat(org, id, w, E, !!E0);
+            o.material = wskMat(org, w, E);
         }
     });
+    if (id && id[0] === 's') wsfOn(model, w, id, E);
     ud.skId = id;
     return true;
 }
@@ -438,12 +505,14 @@ function wskTick(dt) {
         if (wsk.show && o.userData.m) wskApply(o.userData.m, wsk.show[0], wsk.show[1]);
     wsk.qt -= dt;
     if (wsk.qt > 0) return;
-    wsk.qt = 0.12; // 一気に作ると固まるので少しずつ
+    wsk.qt = wsk.q.length ? 0.04 : 0.12; // 一気に作ると固まるので少しずつ
     if (wsk.q.length) {
-        const id = wsk.q.shift();
+        const id = wsk.q[0];
         try {
-            wskLoad(id, true);
+            wskStep();
         } catch (e) {
+            wsk.q.shift();
+            wsk.half = null;
             console.warn('[スキン] 絵を作れませんでした', id, e);
         }
         return;
@@ -495,13 +564,7 @@ function wskShoot(q) {
     let url = '';
     try {
         const A = WSK_ART[it.w + '-' + it.rar + (it.i + 1)],
-            T = (c) => {
-                const t = new THREE.CanvasTexture(c);
-                t.wrapS = t.wrapT = THREE.RepeatWrapping;
-                t.format = THREE.RGBFormat;
-                return t;
-            },
-            E = { it, A, t: T(wskDraw(q.id, 512)), g: A[3] ? T(wskDraw(q.id, 256, true)) : null };
+            E = { it, A, t: wskTex(q.id, 512), g: A[3] ? wskTex(q.id, 256, true) : null, mats: new WeakMap() };
         url = renderWeaponPhoto(it.w, (m) => wskApply(m, it.w, q.id, true, E));
         E.t.dispose();
         if (E.g) E.g.dispose();
